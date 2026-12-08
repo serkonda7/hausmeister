@@ -1,5 +1,5 @@
-// Builds the export archive (DESIGN §1, §3.5, §5.9) and streams it through a
-// ByteWriter. Layout: docs/export-format.md. What goes in depends on
+// Builds the export archive and streams it through a
+// ByteWriter. What goes in depends on
 // exportScope(ctx):
 //  - "all" (admin): every item with all fields, every type, location, tag,
 //    grant, group (with members), user (profile fields only, see USER_COLUMNS),

@@ -1,10 +1,10 @@
-// Item permission levels and the resolution rules of DESIGN §3.4.
+// Item permission levels and their resolution rules.
 // Pure functions: no database access. The SQL twin of `itemLevel` lives in
 // ./predicates.ts; a property test (predicates.property.test.ts) keeps them in sync.
 import type { GrantLevel, Item, ItemGrant } from '../db/schema'
 import type { AuthCtx, Role } from './ctx'
 
-/** `none < view < use < edit < manage` (DESIGN §3.2). */
+/** `none < view < use < edit < manage`. */
 export const LEVELS = ['none', 'view', 'use', 'edit', 'manage'] as const
 export type Level = (typeof LEVELS)[number]
 /** Any level that lets the caller see the item at all. */
@@ -23,7 +23,7 @@ export function grantLevelsAtLeast(min: Level): GrantLevel[] {
 	return LEVELS.filter((l): l is GrantLevel => l !== 'none' && atLeast(l, min))
 }
 
-/** The highest level a role can ever reach on an item (DESIGN §3.4, last row). */
+/** The highest level a role can ever reach on an item. */
 export const ROLE_CEILING: Record<Role, Level> = {
 	admin: 'manage',
 	member: 'manage',
@@ -71,7 +71,7 @@ export function grantLevel(
 }
 
 /**
- * The caller's level on one item (DESIGN §3.4, the reference code):
+ * The caller's level on one item:
  * admins are always `manage`; otherwise the maximum of ownership, the member
  * household rules and the grants, then capped at the role's ceiling.
  * `grants` are that item's grants (all of them, or only the ones for ctx).
@@ -90,11 +90,11 @@ export function itemLevel(ctx: AuthCtx, item: ItemAuthFields, grants: readonly G
 	return minLevel(lvl, ROLE_CEILING[ctx.role])
 }
 
-/** Price, currency and receipts are visible from `edit` up (DESIGN §3.2, §3.4). */
+/** Price, currency and receipts are visible from `edit` up. */
 export const canSeeMoney = (lvl: Level): boolean => atLeast(lvl, 'edit')
 
 /**
- * Who may change an item's owner directly, without the new owner accepting (DESIGN §3.6): an admin, or the item's direct user owner; a group-owned item only an admin.
+ * Who may change an item's owner directly, without the new owner accepting: an admin, or the item's direct user owner; a group-owned item only an admin.
  * Everyone else with `manage` offers a transfer instead (server/transfers), or a grantee or group co-member could take the item and lock the owner out.
  * Which owners may be picked is checked separately.
  */

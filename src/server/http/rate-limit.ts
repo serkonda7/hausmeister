@@ -46,7 +46,7 @@ function prune(
 
 /**
  * Client IP for throttling. Caddy is the only client of the app in production
- * and sets X-Forwarded-For (DESIGN §8.2), like Better Auth's config assumes.
+ * and sets X-Forwarded-For, like Better Auth's config assumes.
  */
 export function clientIp(headers: Headers): string {
 	return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'

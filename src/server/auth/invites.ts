@@ -1,4 +1,4 @@
-// Invites: the only way accounts are created (DESIGN §3.5, §8.6).
+// Invites: the only way accounts are created.
 // An invite link carries a random token; only its SHA-256 is stored, so the
 // link can be shown exactly once. Accepting claims the invite and creates the
 // user in one synchronous SQLite transaction: the conditional UPDATE makes

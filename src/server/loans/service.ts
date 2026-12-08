@@ -1,4 +1,4 @@
-// Loans (DESIGN §3.2, §5.3): who has an item right now.
+// Loans: who has an item right now.
 //
 //   use       check out directly (to oneself; admins and members also to another user or an external contact), hand over an approved loan, return, change the due date
 //   view      request a loan; the item's managers approve or decline

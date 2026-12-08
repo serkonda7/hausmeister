@@ -1,6 +1,10 @@
-// Export archive (GET /api/v1/export): shared constants and shapes. The layout
-// of the archive is documented in docs/export-format.md; bump
-// EXPORT_FORMAT_VERSION whenever a file or field changes meaning.
+// Export archive (GET /api/v1/export): shared constants and shapes.
+// The layout is defined in src/server/export/build.ts (PATHS in paths.ts).
+// Bump EXPORT_FORMAT_VERSION whenever a file or field changes meaning, and note it here:
+//  - 3 (v1.2): json/item-relations.json, counts.relations. Date fields may carry `warranty: true`. Starter spare parts lost the `fits` attribute (now relations).
+//  - 2 (v1.1): loans, contacts, transfers, stock-moves JSON, tabellen/ausleihen.csv, matching counts and tables.loans.
+//  - 1 (MVP): first format.
+// Never exported: `accounts` columns (password hashes), sessions, passkeys, verifications, invites, jobs, notifications, users.auth_email, users.email_verified, users.image.
 
 export const EXPORT_FORMAT = 'hausmeister-export'
 export const EXPORT_FORMAT_VERSION = 3

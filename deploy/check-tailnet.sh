@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the tailnet setup (DESIGN §8.1): MagicDNS and HTTPS certificates are on,
+# Checks the tailnet setup: MagicDNS and HTTPS certificates are on,
 # DOMAIN in ./.env is the sidecar's MagicDNS name, and Caddy serves /health with
 # a trusted certificate. Run on the VPS in /opt/hausmeister/deploy (needs jq).
 set -euo pipefail

@@ -1,4 +1,4 @@
-// The one list/search query (DESIGN §5.4). Every list of items (search page,
+// The one list/search query. Every list of items (search page,
 // location contents, container contents, item picker, facets) goes through
 // buildConditions + the visibility predicate here; nothing filters items in JS.
 //
@@ -346,7 +346,7 @@ function sortSpec(sort: ItemSort, ctx: AuthCtx): SortSpec {
 		case 'price_asc':
 		case 'price_desc': {
 			// Prices the caller may not see sort as "no price" (last), so the order
-			// never reveals them (DESIGN §3.4).
+			// never reveals them.
 			const shown = sql`(${moneyVisibleWhere(ctx)} and ${items.priceCents} is not null)`
 			const flag = sql`(case when ${shown} then 0 else 1 end)`
 			const value =

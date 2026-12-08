@@ -1,4 +1,4 @@
-// One-time upgrade of the seeded starter types for v1.2 (DESIGN §4.4, §4.5), on an instance seeded before it.
+// One-time upgrade of the seeded starter types for v1.2, on an instance seeded before it.
 // An `events` row with action TEMPLATES_UPGRADED_ACTION is the marker, as for the seeding itself (./seed.ts).
 //  - Elektronik: "Garantie bis" (warranty_until) becomes the warranty field (`warranty: true`), so its reminders start.
 //  - Ersatzteil: the "Passt zu" item field (fits) gives way to item relations. Every reference becomes a "fits" relation (item → referenced item, events reason "fits_field"), the value leaves the item's attributes (item.attributes_migrated) and the field is hidden.

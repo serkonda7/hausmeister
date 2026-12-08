@@ -1,5 +1,5 @@
-// The one place an item turns into what leaves the server (DESIGN §3.4,
-// implementation rules). Below `edit`, `priceCents` and `currency` are ABSENT
+// The one place an item turns into what leaves the server.
+// Below `edit`, `priceCents` and `currency` are ABSENT
 // from the output (not null) and receipt attachments are dropped.
 import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'

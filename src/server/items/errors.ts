@@ -1,7 +1,7 @@
 // The error thrown by the items, locations, tags, search and history services.
 // Its message is "CODE" or "CODE:detail" (codes and German text:
 // src/lib/items/errors.ts). Invisible items answer exactly like missing ones:
-// ITEM_NOT_FOUND (404), never ITEM_FORBIDDEN (DESIGN §11).
+// ITEM_NOT_FOUND (404), never ITEM_FORBIDDEN.
 import type { z } from 'zod'
 import type { ItemsErrorCode } from '../../lib/items/errors'
 import { HttpError } from '../auth/context'

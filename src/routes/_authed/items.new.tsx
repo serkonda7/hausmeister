@@ -1,4 +1,4 @@
-// Quick add (DESIGN §5.1): pick a type, take or choose a photo, enter the
+// Quick add: pick a type, take or choose a photo, enter the
 // name, save. Everything else sits in "Weitere Angaben" on the same page,
 // except fields the type requires: those show right below the name, so a
 // first save never fails on a field the user could not see.

@@ -1,12 +1,11 @@
-// Locations (DESIGN §4.5): a tree of places with short codes.
+// Locations: a tree of places with short codes.
 //
 // Rights:
 //  - read: admins and members see the whole tree; guests only the locations
 //    on the path of an item they can see (./visibility.ts). Item counts only
 //    count items visible to the caller.
-//  - create, rename, move, change kind/notes: admins and members (§3.5:
-//    "create locations"; locations are shared household structure, so any
-//    member may tidy them up). Guests never.
+//  - create, rename, move, change kind/notes: admins and members (locations are shared household structure, so any member may tidy them up).
+//    Guests never.
 //  - delete: a member only an empty location (no sub-locations, no items at
 //    all, including ones they cannot see; the error says only "not empty").
 //    An admin any location: its sub-locations and items move up to the parent

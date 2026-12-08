@@ -1,4 +1,4 @@
-// Item relations (DESIGN §4.5): "fits" (vacuum bag → vacuum), "accessory_of", "part_of" (kit), "replaces".
+// Item relations: "fits" (vacuum bag → vacuum), "accessory_of", "part_of" (kit), "replaces".
 //
 //   see     a relation shows on an item's page only when the caller can see the other item too (SQL join with visibleItemsWhere).
 //   add     both items visible (an invisible one answers ITEM_NOT_FOUND), and edit on at least one of them: a relation says something about both, so the owner of the vacuum may record which bags fit it.

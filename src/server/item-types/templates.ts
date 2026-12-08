@@ -1,7 +1,7 @@
-// Starter templates (DESIGN §4.4), seeded once on a fresh instance (see seed.ts).
+// Starter templates, seeded once on a fresh instance (see seed.ts).
 // Quantity, unit, min quantity, serial-free receipts etc. are real item columns
-// or attachments (§4.1, §6), so they are not repeated as attributes here.
-// What a spare part fits is an item relation (§4.5), not a field.
+// or attachments, so they are not repeated as attributes here.
+// What a spare part fits is an item relation, not a field.
 import type { FieldDefinition } from '../../lib/item-types/fields'
 import type { TypeIcon } from '../../lib/item-types/icons'
 import type { TrackingMode } from '../../lib/item-types/type-input'

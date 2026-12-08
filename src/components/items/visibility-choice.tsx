@@ -1,4 +1,4 @@
-// Household / private choice with the plain sentence from DESIGN §3.3.
+// Household / private choice with a plain-language explanation.
 // Household-owned items cannot be private (HOUSEHOLD_PRIVATE).
 import { Show } from 'solid-js'
 import { m } from '~/paraglide/messages'

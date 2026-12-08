@@ -2,7 +2,7 @@
 // grants, delete, bulk reassignment. Independent of the request (take `db`,
 // `ctx`); ./functions.ts wraps these as server functions.
 //
-// Levels needed (DESIGN §3.2):
+// Levels needed:
 //   view    getItem, history
 //   use     moveItem, setItemStatus (except gone statuses, see below)
 //   edit    updateItem (fields, price, attributes, tags), changeItemType, tags
@@ -811,7 +811,7 @@ export function deleteItem(db: AppDb, ctx: AuthCtx, raw: { id: string; version: 
 	})
 }
 
-// --- Bulk reassignment (admin, DESIGN §3.6) ----------------------------------------------
+// --- Bulk reassignment (admin) ----------------------------------------------
 
 /** Gives every item owned by `fromUserId` to the household or another user. */
 export function reassignUserItems(

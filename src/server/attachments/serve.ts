@@ -1,4 +1,4 @@
-// GET /files/:attachmentId[?size=thumb] (DESIGN §6: never static). Authorized
+// GET /files/:attachmentId[?size=thumb] (never static). Authorized
 // through loadAttachmentForCtx, so invisible items, receipts below `edit` and
 // unknown ids all answer the same 404. The body is streamed from disk (Bun.file),
 // single byte ranges are honoured, and the content hash is a strong ETag.

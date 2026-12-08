@@ -1,4 +1,4 @@
-// Writes item, location and tag events to the `events` log (DESIGN §5.7).
+// Writes item, location and tag events to the `events` log.
 // Item events carry item_id; location and tag events have item_id NULL.
 // Like recordEvent (../audit.ts) it refuses secret-looking diff keys, except
 // under "attributes.*": those are user-defined field keys holding user data

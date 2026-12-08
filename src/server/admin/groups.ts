@@ -1,6 +1,6 @@
-// Admin → groups (DESIGN §3.5 "Manage groups": admin only).
+// Admin → groups (admin only).
 // Deleting a group removes its item grants and memberships; it is refused
-// while the group still owns items (those must be reassigned first, §3.6).
+// while the group still owns items (those must be reassigned first).
 import { and, asc, count, eq, ne, sql } from 'drizzle-orm'
 import { recordEvent } from '../audit'
 import { HttpError, requireRole } from '../auth/context'

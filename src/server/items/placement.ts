@@ -1,4 +1,4 @@
-// Where an item is: its location and its container chain (DESIGN §4.5).
+// Where an item is: its location and its container chain.
 //
 // Invariant: an item inside a container has the container's (effective)
 // location in its own location_id. Moving a container rewrites location_id of

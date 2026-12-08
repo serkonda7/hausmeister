@@ -1,6 +1,6 @@
-// Which locations a caller may see (DESIGN §4.5 + §3.1).
+// Which locations a caller may see.
 //  - admins and members: the whole tree. Locations are household structure,
-//    not anyone's property; members create and edit them (§3.5).
+//    not anyone's property; members create and edit them.
 //  - guests: only the locations on the path of an item they can see (its
 //    location and ancestors): enough to find the shared thing, and no room
 //    names ("Lenas Zimmer") beyond that.

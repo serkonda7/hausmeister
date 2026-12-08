@@ -1,4 +1,4 @@
-// Type inheritance (DESIGN §4.2): a child type inherits its ancestors' fields
+// Type inheritance: a child type inherits its ancestors' fields
 // and adds its own. Pure helpers over a flat list of type rows, usable on the
 // client (live preview) and the server.
 //

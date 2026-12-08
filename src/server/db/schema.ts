@@ -1,4 +1,4 @@
-// Drizzle schema (DESIGN §6). After editing, run `bun run db:generate`
+// Drizzle schema. After editing, run `bun run db:generate`
 // and commit the generated SQL in ./drizzle. Timestamps are integer milliseconds
 // (Drizzle `timestamp_ms` -> Date); calendar dates (acquired_on) are 'YYYY-MM-DD' text.
 // The FTS5 table `items_fts` lives in a hand-written migration (see drizzle/), not here.
@@ -46,7 +46,7 @@ export const LOAN_STATUSES = [
 /** pending → accepted | declined | cancelled; an admin may force a pending one (forced). */
 export const TRANSFER_STATUSES = ['pending', 'accepted', 'declined', 'forced', 'cancelled'] as const
 export const TRANSFER_TARGET_KINDS = ['user', 'group'] as const
-/** Item relations (DESIGN §4.5), read "from <kind> to": the bag fits the vacuum, the battery is an accessory of the drill, the bit is part of the set, the new kettle replaces the old one. */
+/** Item relations, read "from <kind> to": the bag fits the vacuum, the battery is an accessory of the drill, the bit is part of the set, the new kettle replaces the old one. */
 export const ITEM_RELATION_KINDS = ['fits', 'accessory_of', 'part_of', 'replaces'] as const
 /** Why a stock quantity changed (stock_moves.reason). */
 export const STOCK_REASONS = ['used', 'restocked', 'counted', 'edited', 'other'] as const
@@ -240,7 +240,7 @@ export const itemTypes = sqliteTable(
 		name: text('name').notNull(),
 		icon: text('icon'),
 		tracking: text('tracking', { enum: TRACKING_MODES }).notNull().default('individual'),
-		/** Field definitions (DESIGN §4.3); shape is owned by the item-type module. */
+		/** Field definitions; shape is owned by the item-type module. */
 		fields: text('fields', { mode: 'json' }).$type<unknown[]>().notNull().default(sql`'[]'`),
 		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),
@@ -349,7 +349,7 @@ export const itemGrants = sqliteTable(
 )
 
 /**
- * Relations between two items (DESIGN §4.5), directed: `from_item_id` <kind> `to_item_id`.
+ * Relations between two items, directed: `from_item_id` <kind> `to_item_id`.
  * Both sides are deleted with either item; the events of both items keep the history.
  */
 export const itemRelations = sqliteTable(
@@ -433,7 +433,7 @@ export const events = sqliteTable(
 	(t) => [index('events_item_idx').on(t.itemId, t.at), index('events_at_idx').on(t.at)],
 )
 
-/** External borrowers without an account (DESIGN §5.3): neighbours, friends. */
+/** External borrowers without an account: neighbours, friends. */
 export const contacts = sqliteTable('contacts', {
 	id: id(),
 	name: text('name').notNull(),
@@ -446,7 +446,7 @@ export const contacts = sqliteTable('contacts', {
 })
 
 /**
- * Loans (DESIGN §5.3).
+ * Loans.
  * The borrower is a user or a contact (exactly one is set when the loan is made; a deleted contact leaves both NULL on closed loans).
  * `lent_by` handed the item out (direct check-out or hand-over after approval).
  * `due_on` is a calendar date ('YYYY-MM-DD', Europe/Berlin); overdue is computed (status = 'out' AND due_on < today), never stored.
@@ -488,7 +488,7 @@ export const loans = sqliteTable(
 )
 
 /**
- * Ownership transfers (DESIGN §3.6): someone with `manage` offers the item to a user or group, the new owner accepts.
+ * Ownership transfers: someone with `manage` offers the item to a user or group, the new owner accepts.
  * `from_*` is the owner when it was offered; accepting fails if the owner changed meanwhile.
  * At most one pending transfer per item.
  */
@@ -520,7 +520,7 @@ export const transfers = sqliteTable(
 )
 
 /**
- * Stock changes of an item (DESIGN §4.2 `stock`): one row per adjustment or quantity edit, with the quantity it left.
+ * Stock changes of an item (`stock` tracking): one row per adjustment or quantity edit, with the quantity it left.
  * Events carry the same change for the history; this table is the stock ledger.
  */
 export const stockMoves = sqliteTable(

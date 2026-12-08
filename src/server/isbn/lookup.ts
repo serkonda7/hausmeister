@@ -1,4 +1,4 @@
-// Book data for an ISBN (DESIGN §5.2 "Book lookup"): Deutsche Nationalbibliothek SRU (MARC21, free, no key, best German coverage), then Open Library, then Google Books, in the order an `isbn` field's `lookup` lists them.
+// Book data for an ISBN: Deutsche Nationalbibliothek SRU (MARC21, free, no key, best German coverage), then Open Library, then Google Books, in the order an `isbn` field's `lookup` lists them.
 // Outbound calls go from the server, with a generic user agent and nothing about the household in them.
 //
 // Each source gets a short timeout.

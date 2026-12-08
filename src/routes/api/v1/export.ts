@@ -5,10 +5,10 @@ import { getDb } from '~/server/db/client'
 import { handleExportRequest } from '~/server/export/handler'
 
 // GET /api/v1/export[?ticket=…]: the caller's export as a streamed ZIP
-// (admin: everything, member: own and household items; DESIGN §3.5).
+// (admin: everything, member: own and household items).
 // See src/server/export/handler.ts.
 //
-// Guests must not tell this URL from a missing one (DESIGN §11), so they get
+// Guests must not tell this URL from a missing one, so they get
 // the router's not-found answer for a path no route matches (its body does
 // not contain the path).
 const NO_SUCH_PATH = '/__hausmeister_no_such_page__'

@@ -1,10 +1,10 @@
-// An item's history for a caller (DESIGN §5.7, §3.2: `view` may see history).
+// An item's history for a caller (`view` may see history).
 // Redaction, applied per event:
 //  - below `edit`: price and currency changes are removed from every diff;
 //    an item.updated event left without changes disappears entirely; every
 //    event about an attachment that is a receipt now or was one at any point
 //    (attachment.added/removed/kind_changed) is hidden: receipts are money
-//    information (§3.4), and a file reclassified as a receipt must not keep
+//    information, and a file reclassified as a receipt must not keep
 //    its name visible through an older "other" event.
 //  - grant events (item.grant_set / item.grant_removed) only at `manage`:
 //    who an item is shared with is the managers' business, like the grant list.

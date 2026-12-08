@@ -39,7 +39,7 @@ export type EntryResult = { size: number; compressed: number; crc: number }
 const enc = new TextEncoder()
 
 function dosDateTime(date: Date): { time: number; day: number } {
-	// DOS times have no zone; use the household's (DESIGN §0: Europe/Berlin).
+	// DOS times have no zone; use the household's (Europe/Berlin).
 	const parts = Object.fromEntries(
 		new Intl.DateTimeFormat('en-GB', {
 			timeZone: 'Europe/Berlin',

@@ -3,8 +3,8 @@
 // store where files are touched). Server functions (./functions.ts) and the
 // upload route (src/routes/api/v1/items/$itemId.attachments.ts) wrap these.
 //
-// Levels: listing needs `view` (receipts filtered below `edit`, §3.4); every
-// change needs `edit` (§3.2: edit changes photos and sees receipts). An item
+// Levels: listing needs `view` (receipts filtered below `edit`); every
+// change needs `edit` (edit changes photos and sees receipts). An item
 // the caller cannot see, and a receipt the caller cannot read, answer 404;
 // a visible item below `edit` answers 403.
 import { and, asc, eq, sql } from 'drizzle-orm'

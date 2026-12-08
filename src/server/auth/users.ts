@@ -142,7 +142,7 @@ export function storePasswordHash(db: DbOrTx, userId: string, hash: string) {
 	}
 }
 
-/** Replaces the password credential (admin reset, DESIGN §8.6). */
+/** Replaces the password credential (admin reset). */
 export async function setUserPassword(db: DbOrTx, userId: string, password: string) {
 	storePasswordHash(db, userId, await hashNewPassword(password))
 }

@@ -1,6 +1,6 @@
-// GET /api/v1/export: the caller's export as a streamed ZIP (DESIGN §7).
+// GET /api/v1/export: the caller's export as a streamed ZIP.
 //  - guests: exactly what an unknown URL answers (see notFoundResponse), so
-//    the endpoint's existence is not revealed (DESIGN §11).
+//    the endpoint's existence is not revealed.
 //  - `?ticket=…` claims a slot reserved by reserveExportFn (the export page);
 //    without one, the request acquires a slot itself (API clients).
 //  - busy: 429 { error: "EXPORT_BUSY" } (this user) or "EXPORT_LIMIT" (overall);

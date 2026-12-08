@@ -101,7 +101,7 @@ export type ItemPermissions = {
 	canUse: boolean
 	canEdit: boolean
 	canManage: boolean
-	/** Direct owner change: admin, or the item's direct user owner (DESIGN §3.6). */
+	/** Direct owner change: admin, or the item's direct user owner. */
 	canChangeOwner: boolean
 	/** Offer the item to another user or group (manage). */
 	canTransfer: boolean

@@ -35,7 +35,7 @@ export const ACCEPT_ATTR: Record<AttachmentKind, string> = {
 }
 
 /**
- * Caddy caps request bodies at 25 MB (= 25,000,000 bytes, DESIGN §8.2). One
+ * Caddy caps request bodies at 25 MB (= 25,000,000 bytes). One
  * file per request, so the file limit leaves room for the multipart framing.
  */
 export const MAX_BODY_BYTES = 25_000_000

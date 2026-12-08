@@ -1,4 +1,4 @@
-// The `jobs` table as a queue (DESIGN §7 "Jobs"). States of a row:
+// The `jobs` table as a queue. States of a row:
 //   pending   done_at NULL, locked_until NULL or in the past (due when run_at <= now)
 //   running   done_at NULL, locked_until in the future (a worker holds the lease)
 //   done      done_at set, last_error NULL

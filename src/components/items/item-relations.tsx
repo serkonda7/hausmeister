@@ -1,4 +1,4 @@
-// Item relations on the item page (DESIGN §4.5): grouped by role ("Passende Teile" with their stock, "Passt zu", "Zubehör" …), with add and remove.
+// Item relations on the item page: grouped by role ("Passende Teile" with their stock, "Passt zu", "Zubehör" …), with add and remove.
 // The server checks every rule again (src/server/relations/service.ts).
 import { useQuery } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'

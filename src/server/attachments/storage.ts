@@ -1,4 +1,4 @@
-// Content-addressed blob store under UPLOAD_DIR (DESIGN §6 notes):
+// Content-addressed blob store under UPLOAD_DIR:
 //   <root>/ab/cd/<sha256>               stored file (sanitized image or PDF as uploaded)
 //   <root>/thumbs/ab/cd/<sha256>.webp   WebP thumbnail of an image blob (derived, rebuildable)
 //   <root>/tmp/                         in-flight writes, renamed into place

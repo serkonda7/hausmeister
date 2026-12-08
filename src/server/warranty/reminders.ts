@@ -1,4 +1,4 @@
-// Warranty expiry (DESIGN §5.6): which items have a warranty end (a `date` field with `warranty: true`, own or inherited), and the daily reminder.
+// Warranty expiry: which items have a warranty end (a `date` field with `warranty: true`, own or inherited), and the daily reminder.
 // Every day at 08:00 Europe/Berlin the job "reminders.warranty" gives each manager of an item (managerAudience: owner or owning group, admins for household items, manage grantees) one inbox notice when a warranty ends within WARRANTY_NOTICE_DAYS days.
 // One notice per person, item, field and end date, read or not: a later run (or a restart) never repeats it; moving the date sends a new one.
 // Gone items (archived, given away, sold, disposed) get none.

@@ -1,7 +1,7 @@
 // Schema editor for one item type: meta data, own fields (add, reorder, rename,
 // hide/unhide, per-kind options), inherited fields read-only, and a live preview
 // of the resulting form. Saving an edit that would change stored values opens
-// the migration preview dialog first (DESIGN §4.3).
+// the migration preview dialog first.
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createMemo, createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
 import { createStore, produce, unwrap } from 'solid-js/store'

@@ -1,4 +1,4 @@
-// Ownership transfers (DESIGN §3.6): gifts and hand-me-downs between people and groups, with the new owner's consent.
+// Ownership transfers: gifts and hand-me-downs between people and groups, with the new owner's consent.
 //
 //   start    manage on the item. Target: an active non-guest user or a group, not the current owner.
 //            Someone who is neither an admin nor the item's direct user owner (a manage grantee, a co-member of the owning group) may not offer it to themselves or to one of their own groups: that would take the item from its owner.

@@ -1,7 +1,6 @@
 // Enum values for items, locations and search, shared by client and server.
 // Kept in sync with src/server/db/schema.ts by a test (constants.test.ts).
 
-/** DESIGN §4.6. */
 export const ITEM_STATUSES = [
 	'available',
 	'in_use',
@@ -17,7 +16,7 @@ export const ITEM_STATUSES = [
 export type ItemStatus = (typeof ITEM_STATUSES)[number]
 
 /**
- * Statuses that mean "gone": hidden from default lists and search (DESIGN §4.6),
+ * Statuses that mean "gone": hidden from default lists and search,
  * still reachable by explicit status filter, includeGone, short code and history.
  * `lost` and `outgrown` are NOT gone: a lost thing may turn up, an outgrown one
  * is waiting to be handed down.
@@ -74,8 +73,8 @@ export const SEARCH_PAGE_MAX = 200
 /** FTS5 trigram needs 3 characters; shorter queries use a name prefix match. */
 export const SEARCH_MIN_FTS = 3
 
-/** Why a stock quantity changed (DESIGN §4.2). "edited" is a quantity change in the item form. */
-/** Item relations, "from <kind> to" (DESIGN §4.5). */
+/** Why a stock quantity changed. "edited" is a quantity change in the item form. */
+/** Item relations, "from <kind> to". */
 export const ITEM_RELATION_KINDS = ['fits', 'accessory_of', 'part_of', 'replaces'] as const
 export type ItemRelationKind = (typeof ITEM_RELATION_KINDS)[number]
 

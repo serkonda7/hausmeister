@@ -1,4 +1,4 @@
-// Warranty expiry (DESIGN §5.6): a `date` field with `warranty: true` holds the day an item's warranty ends ("Garantie bis").
+// Warranty expiry: a `date` field with `warranty: true` holds the day an item's warranty ends ("Garantie bis").
 // The daily reminder job (src/server/warranty/reminders.ts) tells the item's managers WARRANTY_NOTICE_DAYS days ahead; the item page and the "Garantie endet bald" list use the same window.
 // Days are calendar days in Europe/Berlin ('YYYY-MM-DD'); the end day itself still counts as covered.
 

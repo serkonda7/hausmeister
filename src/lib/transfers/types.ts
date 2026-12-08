@@ -1,4 +1,4 @@
-// Inputs and shapes of ownership transfers (DESIGN §3.6).
+// Inputs and shapes of ownership transfers.
 import { z } from 'zod'
 import { idSchema } from '../items/inputs'
 import type { OwnerRef } from '../items/types'

@@ -1,4 +1,4 @@
-// QR codes for labels (DESIGN §5.2): the module matrix from `qrcode` and an SVG path for it, so labels render as plain markup on the server and in the browser (no canvas, no data: URLs, nothing for the CSP to allow).
+// QR codes for labels: the module matrix from `qrcode` and an SVG path for it, so labels render as plain markup on the server and in the browser (no canvas, no data: URLs, nothing for the CSP to allow).
 import QRCode from 'qrcode'
 
 export type QrMatrix = { size: number; dark: (row: number, col: number) => boolean }

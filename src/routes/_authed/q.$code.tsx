@@ -1,4 +1,4 @@
-// QR label target (DESIGN §5.2): /q/<short code> opens the item or location.
+// QR label target: /q/<short code> opens the item or location.
 // Signed out, the _authed layout sends the visitor to /login and back here.
 // Unknown and invisible codes look the same.
 import { createFileRoute, isRedirect, Link, redirect } from '@tanstack/solid-router'

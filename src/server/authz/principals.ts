@@ -1,4 +1,4 @@
-// Who may own an item and who may receive a grant (DESIGN §2, §3.3, §3.6).
+// Who may own an item and who may receive a grant.
 // Used by the items feature before it writes owner_kind/owner_id or item_grants.
 import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'

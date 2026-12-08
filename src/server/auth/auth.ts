@@ -1,4 +1,4 @@
-// Better Auth configuration (DESIGN §7, §8.4).
+// Better Auth configuration.
 //  - username + password, no email; public sign-up is impossible
 //    (emailAndPassword.disableSignUp + /sign-up/* disabled). Accounts are
 //    created only server-side via createUserWithPassword() (invite flow).

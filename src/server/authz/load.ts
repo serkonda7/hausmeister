@@ -1,5 +1,5 @@
 // Loading items together with the caller's level. "Cannot see" and "does not
-// exist" are the same answer (null / 404, never 403; DESIGN §11).
+// exist" are the same answer (null / 404, never 403).
 import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
 import { HttpError } from '../auth/context'
 import type { AppDb } from '../db/client'

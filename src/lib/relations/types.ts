@@ -1,4 +1,4 @@
-// Item relations (DESIGN §4.5): inputs, output shapes and German labels.
+// Item relations: inputs, output shapes and German labels.
 // A relation is directed, "from <kind> to": the bag fits the vacuum. On an item's page each relation appears from that item's side:
 //   direction "out"  this item is `from` ("Passt zu: Staubsauger")
 //   direction "in"   this item is `to`   ("Passende Teile: Staubsaugerbeutel")

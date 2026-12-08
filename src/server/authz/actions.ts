@@ -1,4 +1,4 @@
-// App-level actions (DESIGN §3.5): what a role may do outside of one item.
+// App-level actions: what a role may do outside of one item.
 // "Edit or delete item types" depends on item data and lives in the item-types
 // module, not here.
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
@@ -31,7 +31,7 @@ export function requireCan(ctx: AuthCtx, action: AppAction): AuthCtx {
 }
 
 /**
- * Export (DESIGN §3.5): admins export everything; members their own items
+ * Export: admins export everything; members their own items
  * (directly or via a group) and household items; guests nothing.
  */
 export type ExportScope = 'all' | 'own_and_household' | 'none'

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command upgrade of a running deployment: pull, rebuild the app image,
-# recreate the stack, then check the tailnet setup (docs/infra-runbook.md §7).
+# recreate the stack, then check the tailnet setup (README.md "Update").
 #   ./host/update.sh              upgrade to the current branch
 #   ./host/update.sh --skip-pull  build and restart what is checked out (rollback)
 # Expects /opt/hausmeister to be a git checkout; .env, data/ and ts-state/ are
@@ -10,7 +10,7 @@ self=$(readlink -f "$0")
 cd "$(dirname "$self")/../.."
 
 git rev-parse --git-dir >/dev/null 2>&1 \
-  || { echo "not a git checkout: convert /opt/hausmeister first (docs/infra-runbook.md §7)" >&2; exit 1; }
+  || { echo "not a git checkout: clone the repo to /opt/hausmeister first (docs/infra-runbook.md, VPS step 5)" >&2; exit 1; }
 
 if [[ "${1:-}" != "--skip-pull" ]]; then
   # Local changes would make the pull fail halfway; untracked files are fine.

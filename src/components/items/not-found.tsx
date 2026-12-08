@@ -1,5 +1,5 @@
 // The friendly page for an item or location that does not exist or that the
-// caller may not see; both look exactly the same (DESIGN §11).
+// caller may not see; both look exactly the same.
 import { Link } from '@tanstack/solid-router'
 import { buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'

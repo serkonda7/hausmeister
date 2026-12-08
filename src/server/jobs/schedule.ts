@@ -1,4 +1,4 @@
-// Wall-clock times in Europe/Berlin for recurring jobs (reminders at 08:00, DESIGN §5.6), independent of the server's TZ and correct across daylight saving changes.
+// Wall-clock times in Europe/Berlin for recurring jobs (reminders at 08:00), independent of the server's TZ and correct across daylight saving changes.
 import { isoDayInBerlin } from '../../lib/format'
 import { addDays } from '../../lib/warranty'
 

@@ -1,7 +1,7 @@
 // Item-type logic, independent of the request (takes `db`).
 // Server functions in ./functions.ts wrap these with authMiddleware.
 //
-// Permissions (DESIGN §3.5):
+// Permissions:
 //  - read: every signed-in user, guests included (they display shared items)
 //  - create: admin, member
 //  - update / archive / delete: admin always; a member only for a type they
@@ -372,7 +372,7 @@ function planUpdate(db: AppDb, ctx: AuthCtx, raw: UpdateItemTypeInput): PlannedU
 	assertParent(types, input.parentId)
 	if (wouldCreateCycle(types, type.id, input.parentId)) throw new ItemTypeError(409, 'CYCLE')
 
-	// Removing a field hides it (DESIGN §4.3): keys never disappear from a type.
+	// Removing a field hides it: keys never disappear from a type.
 	const newKeys = new Set(input.fields.map((f) => f.key))
 	const fields = [
 		...input.fields,

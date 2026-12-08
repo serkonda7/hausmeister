@@ -5,7 +5,7 @@ import { withAuth } from '~/server/auth/context'
 import { getDb } from '~/server/db/client'
 
 // GET /files/:attachmentId[?size=thumb][&download=1]: authorized file download
-// (DESIGN §6). 404 for unknown ids, invisible items and receipts below `edit`.
+//. 404 for unknown ids, invisible items and receipts below `edit`.
 export const Route = createFileRoute('/files/$attachmentId')({
 	server: {
 		handlers: {

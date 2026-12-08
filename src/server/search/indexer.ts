@@ -1,5 +1,5 @@
 // Keeps items_fts (and items.name_sort) in step with the items, from
-// application code (DESIGN §5.4). Every write path of the items, tags and
+// application code. Every write path of the items, tags and
 // item-types modules calls reindexItems / removeFromIndex inside its
 // transaction. Index text and query go through the same normalizeSearchText
 // (lowercase, ß -> ss, diacritics removed).

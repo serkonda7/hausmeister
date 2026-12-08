@@ -1,4 +1,4 @@
-// ISBN auto-fill in quick add (DESIGN §5.2): type or scan the ISBN, fetch the book data (lookupBookFn) and hand name and attribute values to the form.
+// ISBN auto-fill in quick add: type or scan the ISBN, fetch the book data (lookupBookFn) and hand name and attribute values to the form.
 // Shown for types whose ISBN field has lookup sources.
 // The ISBN is checksum-validated before anything is sent.
 import { Link } from '@tanstack/solid-router'

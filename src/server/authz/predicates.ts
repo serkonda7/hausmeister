@@ -1,6 +1,6 @@
 // SQL predicates over `items` that mirror `itemLevel` (./levels.ts) exactly.
-// Every list, search and export query ANDs one of these in (DESIGN §3.4,
-// implementation rules); nothing filters items in JS.
+// Every list, search and export query ANDs one of these in;
+// nothing filters items in JS.
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { itemGrants, items } from '../db/schema'

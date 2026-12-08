@@ -1,4 +1,4 @@
-// Authorization: the one module every item feature goes through (DESIGN §3).
+// Authorization: the one module every item feature goes through.
 export {
 	APP_ACTIONS,
 	type AppAction,

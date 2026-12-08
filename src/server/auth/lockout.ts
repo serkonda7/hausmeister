@@ -1,4 +1,4 @@
-// Per-username sign-in lockout (DESIGN §8.4 "rate-limited login with lockout").
+// Per-username sign-in lockout.
 // Better Auth already limits sign-ins per client IP; this adds a limit per
 // username across all clients, so a distributed guesser cannot keep trying
 // one account.

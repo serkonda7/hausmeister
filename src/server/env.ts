@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// Server configuration (DESIGN §8.2). Read once, validated with Zod.
+// Server configuration. Read once, validated with Zod.
 // Dev gets sensible defaults; production refuses to start without a real secret.
 
 const DEV_SECRET = 'dev-only-insecure-secret-change-me-0123456789'

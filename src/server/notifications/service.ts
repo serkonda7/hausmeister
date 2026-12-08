@@ -1,4 +1,4 @@
-// The in-app inbox (DESIGN §5.6): low stock, loan requests and answers, ownership transfers.
+// The in-app inbox: low stock, loan requests and answers, ownership transfers.
 // Written by the stock, loans and transfers services inside their transactions; v1.2 sends the same notices as Web Push.
 //
 // Who hears about an item:

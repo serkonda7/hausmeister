@@ -1,4 +1,4 @@
-// Attribute migration (DESIGN §4.3 "Schema evolution"). One planner serves both
+// Attribute migration. One planner serves both
 // cases that need a preview: a field's kind (or options) changes, and an item's
 // type changes. Given the target field list and an item's stored attributes:
 //  - kept:      key is active in the target and the value fits as-is

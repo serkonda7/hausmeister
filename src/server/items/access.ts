@@ -1,5 +1,5 @@
-// Loading an item for an operation, with the 404-not-403 rule (DESIGN §11),
-// optimistic locking (DESIGN §6) and unique short codes.
+// Loading an item for an operation, with the 404-not-403 rule,
+// optimistic locking and unique short codes.
 import { and, eq, inArray } from 'drizzle-orm'
 import { generateShortCode } from '../../lib/short-code'
 import { atLeast, type LeveledItem, loadItemForCtx, type VisibleLevel } from '../authz'

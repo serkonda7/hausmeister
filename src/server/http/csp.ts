@@ -1,4 +1,4 @@
-// Content Security Policy for the app's HTML pages (DESIGN §8.4 "strict CSP").
+// Content Security Policy for the app's HTML pages.
 // Scripts need the per-request nonce (the server-rendered shell's scripts all
 // carry it, see src/lib/csp-nonce.ts) or must come from the app's own origin;
 // there is no 'unsafe-inline' and no 'unsafe-eval'. /files/:id sends its own,

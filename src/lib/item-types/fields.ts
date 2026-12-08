@@ -1,4 +1,4 @@
-// Field definitions for item types (DESIGN §4.3) and the Zod schema builder for
+// Field definitions for item types and the Zod schema builder for
 // an item's `attributes` object. Shared by the dynamic form (client) and the
 // server-side check, so both accept and reject exactly the same values.
 //
@@ -56,7 +56,7 @@ export type SizeSystem = (typeof SIZE_SYSTEMS)[number]
 const range = (from: number, to: number, step: number) =>
 	Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step)
 
-/** Allowed values per size system (DESIGN §4.4). Shoe half sizes use a dot ("42.5"). */
+/** Allowed values per size system. Shoe half sizes use a dot ("42.5"). */
 export const SIZE_VALUES: Record<SizeSystem, readonly string[]> = {
 	child: range(50, 176, 6).map(String),
 	clothing_num: range(34, 58, 2).map(String),
@@ -97,7 +97,7 @@ const base = {
 	key: fieldKeySchema,
 	label: labelSchema,
 	required: z.boolean().optional(),
-	/** Removed fields are hidden, never deleted (DESIGN §4.3 "Schema evolution"). */
+	/** Removed fields are hidden, never deleted. */
 	hidden: z.boolean().optional(),
 	help: z.string().trim().max(200).optional(),
 }
@@ -164,7 +164,7 @@ export const fieldDefinitionSchema = z.discriminatedUnion('kind', [
 	z.object({
 		...base,
 		kind: z.literal('isbn'),
-		/** Metadata lookup chain (DESIGN §5.2), used by the ISBN auto-fill in v1.1. */
+		/** Metadata lookup chain, used by the ISBN auto-fill in v1.1. */
 		lookup: z.array(z.enum(ISBN_LOOKUPS)).max(ISBN_LOOKUPS.length).optional(),
 	}),
 	z.object({ ...base, kind: z.literal('barcode'), ...multiple }),

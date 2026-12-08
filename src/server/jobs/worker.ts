@@ -1,4 +1,4 @@
-// In-process job worker (DESIGN §7 "Jobs"): one loop per process that leases
+// In-process job worker: one loop per process that leases
 // due rows from `jobs` and runs the registered handler, one job at a time.
 //
 //   registerJobHandler("reminders.daily", async (payload, { db }) => { … },

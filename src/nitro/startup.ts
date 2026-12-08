@@ -18,7 +18,7 @@ export default definePlugin((nitroApp) => {
 		// The process-wide connection (snapshot + migrations on first open), shared
 		// with the app bundle through globalThis; shutdown closes it.
 		const db = getDb()
-		// Starter item types, once per instance (DESIGN §4.4); see item-types/seed.ts.
+		// Starter item types, once per instance; see item-types/seed.ts.
 		seedStarterTemplates(db)
 		// First admin (README "First admin"): while there are no users at all,
 		// print a fresh one-time admin invite link. Nothing is printed afterwards.
@@ -28,7 +28,7 @@ export default definePlugin((nitroApp) => {
 				`[bootstrap] No users yet. Create the first admin (link valid 24 h, usable once):\n[bootstrap] ${link}`,
 			)
 		}
-		// Job worker (DESIGN §7): thumbnails, blob cleanup; later reminders etc.
+		// Job worker: thumbnails, blob cleanup; later reminders etc.
 		registerAllJobHandlers()
 		startJobWorker(db)
 		// SIGTERM/SIGINT: drain requests, stop the worker, close SQLite, exit 0.

@@ -47,7 +47,7 @@ export function openDatabase(path: string, opts: { snapshotBeforeMigrate?: boole
 export const KEEP_SNAPSHOTS = 3
 
 /**
- * DESIGN §8.6: take a DB snapshot before migrations run on an existing
+ * Take a DB snapshot before migrations run on an existing
  * database, as `<db>.pre-migrate-<ISO time>.bak` next to it. Only the newest
  * KEEP_SNAPSHOTS are kept. Litestream replicates only the configured path
  * (deploy/litestream.yml), so these files are local only and never restored.

@@ -1,6 +1,6 @@
 // What the export page needs: the caller's scope with a size estimate, the
 // running export's progress, and a reservation for the download (registry.ts).
-// Guests get 404 like every other export path (DESIGN §11).
+// Guests get 404 like every other export path.
 import { count, eq, sql } from 'drizzle-orm'
 import type { ExportInfo } from '../../lib/export/types'
 import { HttpError } from '../auth/context'
