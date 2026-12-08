@@ -1,2 +1,2 @@
-export { type AppDb, getDb, openDatabase } from './client'
+export { type AppDb, getDb } from './client'
 export * as schema from './schema'

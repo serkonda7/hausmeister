@@ -9,7 +9,6 @@ import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { fileUrl } from '~/lib/attachments/rules'
-import { cn } from '~/lib/cn'
 import { m } from '~/paraglide/messages'
 import {
 	deleteAttachmentFn,
@@ -24,7 +23,7 @@ import { attachmentsQuery, attachmentsQueryKey } from './queries'
 /** Thumbnails shown before "Alle n Fotos anzeigen" (two rows on a phone). */
 export const GALLERY_PREVIEW = 6
 
-export function PhotoGallery(props: { itemId: string; level: Level; class?: string }) {
+export function PhotoGallery(props: { itemId: string; level: Level }) {
 	const qc = useQueryClient()
 	const q = useQuery(() => attachmentsQuery(props.itemId))
 	const photos = createMemo(() => (q.data?.attachments ?? []).filter((a) => a.kind === 'photo'))
@@ -89,7 +88,7 @@ export function PhotoGallery(props: { itemId: string; level: Level; class?: stri
 	const title = () => m.attachments_photo_title({ n: (open() ?? 0) + 1, total: photos().length })
 
 	return (
-		<div class={cn('grid gap-2', props.class)} data-testid="photo-gallery">
+		<div class={'grid gap-2'} data-testid="photo-gallery">
 			<Show
 				when={photos().length > 0}
 				fallback={

@@ -10,7 +10,7 @@ The repo is indexed by CodeGraph (`.codegraph/`). Before grepping or reading fil
 
 ## Layout
 - `src/routes/`: file routes; login-only pages under `_authed/`; server routes (`api/v1/*`, `files.*`, `health.ts`) too.
-- `src/server/<feature>/`: `service.ts` (logic, takes `db, ctx`) + `functions.ts` (server functions). Auth in `auth/`, permissions in `authz/`, jobs in `jobs/`.
+- `src/server/<feature>/`: usually `service.ts` (logic, takes `db, ctx`) + `functions.ts` (server functions; `auth`, `admin`, `search`, `jobs` differ). Auth in `auth/`, permissions in `authz/`, jobs in `jobs/`.
 - `src/lib/<feature>/`: shared code: Zod inputs, output types, query options (`queries.ts`), German labels and error texts.
 - `src/components/ui/`: primitives; icons are Tabler path data in `ui/icons.tsx` (copy new ones in, no icon package). Navigation: `src/lib/nav.ts`, admin sections: `src/lib/admin-sections.ts`.
 - `messages/de.json`: all UI strings. `drizzle/`: migrations (commit them).

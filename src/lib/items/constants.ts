@@ -1,5 +1,5 @@
 // Enum values for items, locations and search, shared by client and server.
-// Kept in sync with src/server/db/schema.ts by a test (constants.test.ts).
+// Kept in sync with src/server/db/schema.ts by hand.
 
 export const ITEM_STATUSES = [
 	'available',

@@ -38,7 +38,6 @@ export async function lookupBook(
 	db: AppDb,
 	ctx: AuthCtx,
 	raw: { isbn: string; typeId?: string },
-	opts: { fetch?: NonNullable<Parameters<typeof lookupIsbn>[2]>['fetch'] } = {},
 ): Promise<BookLookupResult> {
 	if (ctx.role === 'guest') throw forbidden()
 	const input = parseInput(lookupBookInput, raw)
@@ -48,8 +47,8 @@ export async function lookupBook(
 	const field = isbnFieldOf(fields)
 	const sources = field?.lookup?.length ? field.lookup : DEFAULT_SOURCES
 	if (!limiter.hit(ctx.userId)) throw new HttpError(429, 'RATE_LIMITED')
-	if (!opts.fetch && getEnv().ISBN_LOOKUP === 'off') return { status: 'unavailable', isbn }
-	const r = await lookupIsbn(isbn, sources, { fetch: opts.fetch })
+	if (getEnv().ISBN_LOOKUP === 'off') return { status: 'unavailable', isbn }
+	const r = await lookupIsbn(isbn, sources)
 	if (r.status !== 'found') return { status: r.status, isbn }
 	return {
 		status: 'found',
@@ -57,8 +56,4 @@ export async function lookupBook(
 		name: r.book.title,
 		attributes: bookAttributes(fields, r.book) as JsonObject,
 	}
-}
-
-export function resetIsbnRateLimit() {
-	limiter.reset()
 }

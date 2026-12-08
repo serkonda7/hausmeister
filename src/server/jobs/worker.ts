@@ -1,9 +1,9 @@
 // In-process job worker: one loop per process that leases
 // due rows from `jobs` and runs the registered handler, one job at a time.
 //
-//   registerJobHandler("reminders.daily", async (payload, { db }) => { … },
-//     { maxAttempts: 3, recurring: { next: (now) => nextEightOClock(now) } });
-//   enqueueJob(db, "reminders.daily", { … });       // from ./queue
+//   addJobHandler(registry, "reminders.warranty", async (payload, { db }) => { … },
+//     { maxAttempts: 3, recurring: { next: (now) => nextDailyInBerlin(now, 8) } });
+//   enqueueJob(db, "reminders.warranty", { … });    // from ./queue
 //
 // Failures retry with exponential backoff; after maxAttempts the row is "dead"
 // (done_at + last_error). While a handler runs, its lease is renewed; a handler
@@ -80,11 +80,6 @@ const globals = (): Globals => {
 
 /** The process-wide registry the startup worker runs. */
 export const jobRegistry = (): JobRegistry => globals().registry
-
-/** Registers a handler with the process-wide registry (from src/server/jobs/handlers.ts). */
-export function registerJobHandler(kind: string, run: JobHandler, opts?: JobHandlerOptions) {
-	addJobHandler(globals().registry, kind, run, opts)
-}
 
 export type JobWorker = ReturnType<typeof createJobWorker>
 

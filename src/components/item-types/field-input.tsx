@@ -17,7 +17,7 @@ import {
 	type SizeSystem,
 } from '~/lib/item-types/fields'
 import { m } from '~/paraglide/messages'
-import { ItemPicker, type ItemSearchFn, searchItemsStub, UserPicker } from './pickers'
+import { ItemPicker, type ItemSearchFn, searchVisibleItems, UserPicker } from './pickers'
 
 export type FieldInputProps = {
 	field: FieldDefinition
@@ -466,7 +466,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 					invalid={props.invalid}
 					describedBy={props.describedBy}
 					disabled={props.disabled}
-					search={props.searchItems ?? searchItemsStub}
+					search={props.searchItems ?? searchVisibleItems}
 					itemName={props.itemName}
 				/>
 			</Match>

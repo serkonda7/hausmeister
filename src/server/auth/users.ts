@@ -142,22 +142,9 @@ export function storePasswordHash(db: DbOrTx, userId: string, hash: string) {
 	}
 }
 
-/** Replaces the password credential (admin reset). */
-export async function setUserPassword(db: DbOrTx, userId: string, password: string) {
-	storePasswordHash(db, userId, await hashNewPassword(password))
-}
-
 /** Ends every session of a user (they must sign in again). */
 export function endUserSessions(db: DbOrTx, userId: string) {
 	db.delete(sessions).where(eq(sessions.userId, userId)).run()
-}
-
-/** Disables a user and ends all of their sessions. */
-export function disableUser(db: AppDb, userId: string) {
-	db.transaction((tx) => {
-		tx.update(users).set({ disabledAt: new Date() }).where(eq(users.id, userId)).run()
-		tx.delete(sessions).where(eq(sessions.userId, userId)).run()
-	})
 }
 
 /**
@@ -171,10 +158,6 @@ export function updateDisplayName(db: AppDb, userId: string, raw: string): strin
 		reindexItemsReferencingUser(tx, userId)
 	})
 	return displayName
-}
-
-export function enableUser(db: AppDb, userId: string) {
-	db.update(users).set({ disabledAt: null }).where(eq(users.id, userId)).run()
 }
 
 /**

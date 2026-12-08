@@ -1,26 +1,11 @@
-// Server functions for tags. Attach/detach need `edit` on the item; rename,
+// Server functions for tags. Rename,
 // recolour, merge and delete are admin-only (checked again in ./service.ts).
 import { createServerFn } from '@tanstack/solid-start'
 import { z } from 'zod'
-import {
-	idSchema,
-	mergeTagsInput,
-	recolorTagInput,
-	renameTagInput,
-	tagAttachInput,
-	tagDetachInput,
-} from '~/lib/items/inputs'
+import { idSchema, mergeTagsInput, recolorTagInput, renameTagInput } from '~/lib/items/inputs'
 import { authMiddleware, roleMiddleware } from '../auth/middleware'
 import { itemsDb } from '../search/ready'
-import {
-	attachTag,
-	deleteTag,
-	detachTag,
-	listTags,
-	mergeTags,
-	recolorTag,
-	renameTag,
-} from './service'
+import { deleteTag, listTags, mergeTags, recolorTag, renameTag } from './service'
 
 const admin = roleMiddleware('admin')
 
@@ -28,18 +13,6 @@ const admin = roleMiddleware('admin')
 export const listTagsFn = createServerFn({ method: 'GET' })
 	.middleware([authMiddleware])
 	.handler(({ context: { ctx } }) => listTags(itemsDb(), ctx))
-
-/** Returns { version, tagId }. */
-export const attachTagFn = createServerFn({ method: 'POST' })
-	.middleware([authMiddleware])
-	.validator(tagAttachInput)
-	.handler(({ context: { ctx }, data }) => attachTag(itemsDb(), ctx, data))
-
-/** Returns { version }. */
-export const detachTagFn = createServerFn({ method: 'POST' })
-	.middleware([authMiddleware])
-	.validator(tagDetachInput)
-	.handler(({ context: { ctx }, data }) => detachTag(itemsDb(), ctx, data))
 
 export const renameTagFn = createServerFn({ method: 'POST' })
 	.middleware([admin])

@@ -1,5 +1,5 @@
 // Shapes returned by the items, locations, tags, search and history server
-// functions (see AGENTS.md "Items, locations, search"). Money fields only
+// functions (authorization rules: AGENTS.md "Rules"). Money fields only
 // exist on rows serialized at `edit` or above (discriminated by `level`).
 import type { MigrationPlan } from '~/lib/item-types/migrate'
 import type { EffectiveField, TreeNode } from '~/lib/item-types/tree'

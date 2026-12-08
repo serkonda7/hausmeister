@@ -17,7 +17,6 @@ import {
 	getItemType,
 	listActiveUsers,
 	listItemTypes,
-	previewItemTypeUpdate,
 	updateItemType,
 } from './service'
 
@@ -45,11 +44,6 @@ export const updateItemTypeFn = createServerFn({ method: 'POST' })
 	.middleware([authMiddleware])
 	.validator(updateItemTypeInput)
 	.handler(({ context: { ctx }, data }) => updateItemType(itemsDb(), ctx, data))
-
-export const previewItemTypeUpdateFn = createServerFn({ method: 'POST' })
-	.middleware([authMiddleware])
-	.validator(updateItemTypeInput)
-	.handler(({ context: { ctx }, data }) => previewItemTypeUpdate(itemsDb(), ctx, data))
 
 export const archiveItemTypeFn = createServerFn({ method: 'POST' })
 	.middleware([authMiddleware])

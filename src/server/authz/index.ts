@@ -6,7 +6,6 @@ export {
 	type ExportScope,
 	exportItemsWhere,
 	exportScope,
-	requireCan,
 } from './actions'
 export type { AuthCtx, Role } from './ctx'
 export {
@@ -17,11 +16,9 @@ export {
 	grantLevel,
 	grantLevelsAtLeast,
 	type ItemAuthFields,
-	isVisible,
 	itemLevel,
 	LEVELS,
 	type Level,
-	levelRank,
 	maxLevel,
 	minLevel,
 	ownsItem,

@@ -432,15 +432,6 @@ function planUpdate(db: AppDb, ctx: AuthCtx, raw: UpdateItemTypeInput): PlannedU
 	}
 }
 
-/** Dry run of updateItemType: what would happen to stored values. */
-export function previewItemTypeUpdate(
-	db: AppDb,
-	ctx: AuthCtx,
-	input: UpdateItemTypeInput,
-): MigrationPreview {
-	return planUpdate(db, ctx, input).preview
-}
-
 export type UpdateResult =
 	| { status: 'saved'; migratedItems: number }
 	| { status: 'confirm'; preview: MigrationPreview }

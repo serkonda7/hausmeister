@@ -27,7 +27,6 @@ export type BookLookup =
 	| { status: 'unavailable' }
 
 type Parsed = Omit<BookData, 'isbn' | 'source'>
-type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
 export const USER_AGENT = 'Hausmeister/1.1 (self-hosted household inventory)'
 const TIMEOUT_MS = 6000
@@ -239,33 +238,24 @@ const MISS_TTL = 10 * 60_000
 const CACHE_MAX = 500
 const cache = new Map<string, { at: number; result: BookLookup }>()
 
-export function clearIsbnCache() {
-	cache.clear()
-}
-
-/**
- * Looks the ISBN-13 up in `sources`, in order, until one knows the book.
- * `fetch` is injectable for tests.
- */
+/** Looks the ISBN-13 up in `sources`, in order, until one knows the book. */
 export async function lookupIsbn(
 	isbn13: string,
 	sources: readonly IsbnLookup[],
-	opts: { fetch?: Fetch; timeoutMs?: number; now?: number } = {},
 ): Promise<BookLookup> {
-	const now = opts.now ?? Date.now()
+	const now = Date.now()
 	const key = `${isbn13}|${sources.join(',')}`
 	const hit = cache.get(key)
 	if (hit && now - hit.at < (hit.result.status === 'found' ? HIT_TTL : MISS_TTL))
 		return hit.result
-	const doFetch: Fetch = opts.fetch ?? ((u, i) => fetch(u, i))
 	let answered = false
 	let result: BookLookup = { status: 'not_found' }
 	for (const name of sources) {
 		const src = SOURCES[name]
 		try {
-			const res = await doFetch(src.url(isbn13), {
+			const res = await fetch(src.url(isbn13), {
 				headers: { 'user-agent': USER_AGENT, accept: 'application/json, application/xml' },
-				signal: AbortSignal.timeout(opts.timeoutMs ?? TIMEOUT_MS),
+				signal: AbortSignal.timeout(TIMEOUT_MS),
 				redirect: 'follow',
 			})
 			if (!res.ok) {

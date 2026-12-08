@@ -6,25 +6,18 @@
 // Listing: admins see every tag; others see the tags that are on at least one
 // item they can see, plus unused tags (a tag name only used on someone's
 // private items is that person's business). Counts only count visible items.
-import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
-import {
-	idSchema,
-	mergeTagsInput,
-	recolorTagInput,
-	renameTagInput,
-	tagAttachInput,
-	tagDetachInput,
-} from '../../lib/items/inputs'
+import { asc, count, eq, inArray, sql } from 'drizzle-orm'
+import { idSchema, mergeTagsInput, recolorTagInput, renameTagInput } from '../../lib/items/inputs'
 import type { TagSummary } from '../../lib/items/types'
 import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { items, itemTags, tags } from '../db/schema'
 import { recordCatalogEvent, recordItemEvent } from '../history/record'
-import { assertVersion, requireItem, writeVersioned } from '../items/access'
+import { writeVersioned } from '../items/access'
 import { ItemsError, parseInput } from '../items/errors'
 import { reindexItems } from '../search/indexer'
-import { findOrCreateTags, itemIdsWithTags, itemTagNames, tagKey, tagVisibleWhere } from './core'
+import { itemIdsWithTags, itemTagNames, tagKey, tagVisibleWhere } from './core'
 
 const tagNotFound = () => new ItemsError(404, 'TAG_NOT_FOUND')
 
@@ -70,48 +63,6 @@ function tagChanged(
 	})
 	reindexItems(db, [item.id])
 	return version
-}
-
-/** Puts a tag (by name; created if new) on an item. Needs edit. */
-export function attachTag(
-	db: AppDb,
-	ctx: AuthCtx,
-	raw: { itemId: string; version: number; name: string },
-): { version: number; tagId: string } {
-	const input = parseInput(tagAttachInput, raw)
-	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.itemId, 'edit')
-		assertVersion(item, input.version)
-		const [tag] = findOrCreateTags(tx, ctx, [input.name])
-		const from = itemTagNames(tx, item.id)
-		const has = tx
-			.select({ id: itemTags.tagId })
-			.from(itemTags)
-			.where(and(eq(itemTags.itemId, item.id), eq(itemTags.tagId, tag!.id)))
-			.get()
-		if (has) return { version: item.version, tagId: tag!.id }
-		tx.insert(itemTags).values({ itemId: item.id, tagId: tag!.id }).run()
-		return { version: tagChanged(tx, ctx, item, from), tagId: tag!.id }
-	})
-}
-
-export function detachTag(
-	db: AppDb,
-	ctx: AuthCtx,
-	raw: { itemId: string; version: number; tagId: string },
-): { version: number } {
-	const input = parseInput(tagDetachInput, raw)
-	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.itemId, 'edit')
-		assertVersion(item, input.version)
-		const from = itemTagNames(tx, item.id)
-		const r = tx
-			.delete(itemTags)
-			.where(and(eq(itemTags.itemId, item.id), eq(itemTags.tagId, input.tagId)))
-			.run() as unknown as { changes: number }
-		if (r.changes === 0) return { version: item.version }
-		return { version: tagChanged(tx, ctx, item, from) }
-	})
 }
 
 function requireTag(db: DbOrTx, id: string) {

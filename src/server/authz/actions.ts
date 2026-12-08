@@ -2,7 +2,6 @@
 // "Edit or delete item types" depends on item data and lives in the item-types
 // module, not here.
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
-import { HttpError } from '../auth/context'
 import { items } from '../db/schema'
 import type { AuthCtx, Role } from './ctx'
 import { type ItemsTableLike, visibleItemsWhere } from './predicates'
@@ -22,12 +21,6 @@ export type AppAction = keyof typeof APP_ACTIONS
 
 export function can(ctx: AuthCtx, action: AppAction): boolean {
 	return (APP_ACTIONS[action] as readonly Role[]).includes(ctx.role)
-}
-
-/** Throws HttpError(403) unless ctx may perform the action. */
-export function requireCan(ctx: AuthCtx, action: AppAction): AuthCtx {
-	if (!can(ctx, action)) throw new HttpError(403, 'Forbidden')
-	return ctx
 }
 
 /**

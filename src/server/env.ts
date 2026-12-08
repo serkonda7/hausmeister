@@ -20,9 +20,6 @@ const schema = z.object({
 	DATABASE_PATH: z.string().min(1).default('./data/db/app.sqlite'),
 	UPLOAD_DIR: z.string().min(1).default('./data/uploads'),
 	BETTER_AUTH_SECRET: optional,
-	SMTP_URL: optional,
-	VAPID_PUBLIC_KEY: optional,
-	VAPID_PRIVATE_KEY: optional,
 	PORT: z.coerce.number().int().positive().default(3000),
 	/** ISBN auto-fill asks DNB / Open Library / Google Books; "off" keeps every lookup local. */
 	ISBN_LOOKUP: z
@@ -36,8 +33,8 @@ export type Env = Omit<z.output<typeof schema>, 'BETTER_AUTH_SECRET'> & {
 	isProduction: boolean
 }
 
-/** Pure parser, exported for tests. Throws on invalid configuration. */
-export function parseEnv(source: Record<string, string | undefined>): Env {
+/** Pure parser. Throws on invalid configuration. */
+function parseEnv(source: Record<string, string | undefined>): Env {
 	const parsed = schema.safeParse(source)
 	if (!parsed.success) {
 		throw new Error(`Invalid environment:\n${z.prettifyError(parsed.error)}`)

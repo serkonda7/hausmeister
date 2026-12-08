@@ -3,7 +3,6 @@
 export type RateLimiter = {
 	/** Counts one hit for `key`; false when the key is over its limit. */
 	hit(key: string, now?: number): boolean
-	reset(): void
 }
 
 export function createRateLimiter(opts: {
@@ -23,9 +22,6 @@ export function createRateLimiter(opts: {
 			}
 			b.count++
 			return b.count <= opts.max
-		},
-		reset() {
-			buckets.clear()
 		},
 	}
 }

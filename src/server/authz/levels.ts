@@ -1,6 +1,6 @@
 // Item permission levels and their resolution rules.
 // Pure functions: no database access. The SQL twin of `itemLevel` lives in
-// ./predicates.ts; a property test (predicates.property.test.ts) keeps them in sync.
+// ./predicates.ts; keep the two in sync by hand.
 import type { GrantLevel, Item, ItemGrant } from '../db/schema'
 import type { AuthCtx, Role } from './ctx'
 
@@ -12,11 +12,9 @@ export type VisibleLevel = Exclude<Level, 'none'>
 
 const RANK: Record<Level, number> = { none: 0, view: 1, use: 2, edit: 3, manage: 4 }
 
-export const levelRank = (lvl: Level): number => RANK[lvl]
 export const atLeast = (lvl: Level, min: Level): boolean => RANK[lvl] >= RANK[min]
 export const maxLevel = (a: Level, b: Level): Level => (RANK[a] >= RANK[b] ? a : b)
 export const minLevel = (a: Level, b: Level): Level => (RANK[a] <= RANK[b] ? a : b)
-export const isVisible = (lvl: Level): lvl is VisibleLevel => lvl !== 'none'
 
 /** Grant levels (as stored in item_grants.level) that are >= min. */
 export function grantLevelsAtLeast(min: Level): GrantLevel[] {

@@ -1,5 +1,5 @@
 // GET /api/v1/export: the caller's export as a streamed ZIP.
-//  - guests: exactly what an unknown URL answers (see notFoundResponse), so
+//  - guests: exactly what an unknown URL answers (see deps.notFound), so
 //    the endpoint's existence is not revealed.
 //  - `?ticket=…` claims a slot reserved by reserveExportFn (the export page);
 //    without one, the request acquires a slot itself (API clients).

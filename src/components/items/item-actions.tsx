@@ -50,11 +50,10 @@ function ActionDialog(props: {
 	onOpenChange: (o: boolean) => void
 	children: JSX.Element
 	footer: JSX.Element
-	variant?: 'outline' | 'secondary' | 'default'
 }) {
 	return (
 		<>
-			<Button variant={props.variant ?? 'outline'} onClick={() => props.onOpenChange(true)}>
+			<Button variant="outline" onClick={() => props.onOpenChange(true)}>
 				{props.label}
 			</Button>
 			<Dialog open={props.open} onOpenChange={props.onOpenChange}>
