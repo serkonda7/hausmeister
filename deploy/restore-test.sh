@@ -35,7 +35,7 @@ echo "live boots: $LIVE, live items: $LIVE_ITEMS"
 mkdir -p "$T/db" "$T/uploads"; chmod 777 "$T/db" "$T/uploads"
 echo "== Litestream restore"
 docker run --rm --user 1000:1000 --env-file .env.backup -v "$PWD/litestream.yml:/etc/litestream.yml:ro" -v "$T/db:/restore" \
-  litestream/litestream:0.5.18 restore -config /etc/litestream.yml -o /restore/app.sqlite /data/db/app.sqlite
+  litestream/litestream:0.5.20 restore -config /etc/litestream.yml -o /restore/app.sqlite /data/db/app.sqlite
 
 echo "== restic restore (latest uploads)"
 docker compose run --rm -T -v "$T/uploads:/restore" restic restore latest --tag uploads --target /restore

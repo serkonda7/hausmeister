@@ -12,3 +12,4 @@ data/
 deploy/data/
 deploy/ts-state/
 src/paraglide/
+project.inlang/cache/

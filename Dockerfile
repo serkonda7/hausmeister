@@ -1,5 +1,5 @@
 # App image, built on the VPS by compose (`build: ..`).
-FROM oven/bun:1.4.4 AS build
+FROM oven/bun:1.4.5 AS build
 WORKDIR /app
 # Small VPS / slow link: don't open a registry connection storm during install,
 # and keep downloaded tarballs across builds even when the lockfile changes.
@@ -18,7 +18,7 @@ RUN mkdir -p /deps/node_modules/@img \
  && cp -a /app/node_modules/sharp /app/node_modules/detect-libc /app/node_modules/semver /deps/node_modules/ \
  && cp -a /app/node_modules/@img/. /deps/node_modules/@img/
 
-FROM oven/bun:1.4.4-slim
+FROM oven/bun:1.4.5-slim
 WORKDIR /app
 COPY --from=build /app/.output ./.output
 COPY --from=build /app/drizzle ./drizzle
