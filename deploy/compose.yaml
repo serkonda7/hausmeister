@@ -23,8 +23,8 @@ services:
     restart: unless-stopped
 
   app:
-    build: ..
-    image: hausmeister-app:${APP_VERSION:-dev}
+    # Built by CI on tag push; ./host/update.sh sets APP_VERSION to the release tag.
+    image: ghcr.io/serkonda7/hausmeister:${APP_VERSION:?set APP_VERSION in .env (a release tag, e.g. v1.0.0; ./host/update.sh does this)}
     environment:
       ORIGIN: https://${DOMAIN:?set DOMAIN in .env (hausmeister.<tailnet>.ts.net)}
       DATABASE_PATH: /data/db/app.sqlite

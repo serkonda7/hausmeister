@@ -15,7 +15,7 @@ if [[ -z "$IMG" ]]; then
   # Fallback: the tag Compose resolves, reading APP_VERSION from .env as systemd
   # does not export it into the script's environment.
   APP_VERSION=${APP_VERSION:-$(sed -n 's/^APP_VERSION=//p' .env | head -1)}
-  IMG="hausmeister-app:${APP_VERSION:-dev}"
+  IMG="ghcr.io/serkonda7/hausmeister:${APP_VERSION:-}"
 fi
 if [[ -z "$IMG" || "$IMG" == *"<none>"* || "$IMG" == *" "* || "$IMG" == *$'\n'* || "$IMG" == *":" ]]; then
   echo "FAIL: cannot determine a valid app image (got '${IMG:-<empty>}')" >&2

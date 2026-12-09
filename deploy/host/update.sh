@@ -1,46 +1,56 @@
 #!/usr/bin/env bash
-# One-command upgrade of a running deployment: pull, rebuild the app image,
-# recreate the stack, then check the tailnet setup (README.md "Update").
-#   ./host/update.sh              upgrade to the current branch
-#   ./host/update.sh --skip-pull  build and restart what is checked out (rollback)
+# One-command upgrade of a running deployment (README.md "Update"): check out the
+# release tag, pin APP_VERSION in .env, pull the prebuilt image, recreate the stack,
+# then check the tailnet setup. Nothing is built here: CI publishes the image on tag push.
+#   ./host/update.sh          newest release (v* tag)
+#   ./host/update.sh v1.2.0   that release (also how to roll back)
 # Expects /opt/hausmeister to be a git checkout; .env, data/ and ts-state/ are
 # ignored by git and stay in place.
 set -euo pipefail
+# The pre-release update.sh re-runs its successor with --skip-pull: treat it as "newest release".
+[[ "${1:-}" == "--skip-pull" ]] && shift
 self=$(readlink -f "$0")
 cd "$(dirname "$self")/../.."
 
 git rev-parse --git-dir >/dev/null 2>&1 \
   || { echo "not a git checkout: clone the repo to /opt/hausmeister first (docs/infra-runbook.md, VPS step 5)" >&2; exit 1; }
 
-if [[ "${1:-}" != "--skip-pull" ]]; then
-  # Local changes would make the pull fail halfway; untracked files are fine.
+# Re-run of the new script after a checkout replaced it (see below).
+if [[ "${1:-}" == "--checked-out" ]]; then
+  tag=${2:?}
+else
+  # Local changes would make the checkout fail halfway; untracked files are fine.
   if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
     echo "working tree has local changes; commit or discard them first:" >&2
     git status --short --untracked-files=no >&2
     exit 1
   fi
-  [[ -n "$(git symbolic-ref -q --short HEAD)" ]] \
-    || { echo "detached HEAD; git switch <branch> first (rollback: ./host/update.sh --skip-pull)" >&2; exit 1; }
+  echo "== fetch"
+  git fetch --prune --prune-tags --tags origin
+  tag=${1:-$(git tag --list 'v*' --sort=-v:refname | head -1)}
+  [[ -n "$tag" ]] || { echo "no release tag (v*) yet: push one to build the image" >&2; exit 1; }
+  git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "no such tag: $tag" >&2; exit 1; }
 
-  # The pull can replace this script, so run the new version instead of the
+  # The checkout can replace this script, so run the new version instead of the
   # rest of the old one.
   before=$(sha256sum "$self" | cut -d' ' -f1)
-  echo "== pull"
-  git fetch --prune origin
-  git pull --ff-only
+  echo "== checkout $tag"
+  git -c advice.detachedHead=false checkout --detach "$tag"
   if [[ "$(sha256sum "$self" | cut -d' ' -f1)" != "$before" ]]; then
     echo "update.sh changed, restarting it"
-    exec "$self" --skip-pull
+    exec "$self" --checked-out "$tag"
   fi
 fi
 
 cd deploy
-# Read /proc/swaps directly: `swapon` is in /usr/sbin, not on a non-root user's PATH.
-if ! awk 'NR > 1 { found = 1 } END { exit !found }' /proc/swaps; then
-  echo "warning: no active swap; builds can stall on a 1 GB VPS (see host/ensure-swap.sh)" >&2
+[[ -f .env ]] || { echo "deploy/.env missing (docs/infra-runbook.md, step 4)" >&2; exit 1; }
+if grep -q '^APP_VERSION=' .env; then
+  sed -i "s|^APP_VERSION=.*|APP_VERSION=$tag|" .env
+else
+  printf 'APP_VERSION=%s\n' "$tag" >> .env
 fi
-echo "== build $(git log -1 --format='%h %s')"
-docker compose build --progress plain app
+echo "== pull $tag"
+docker compose pull app
 echo "== up"
 docker compose up -d --remove-orphans
 echo "== check"

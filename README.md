@@ -3,23 +3,28 @@ Self-hosted family asset manager. Server setup: [docs/infra-runbook.md](docs/inf
 
 Run everything in `/opt/hausmeister/deploy`.
 
-## Update
+## Release
+On your machine, with `main` ready:
 ```sh
-./host/update.sh
+git tag v1.2.0 && git push origin v1.2.0
 ```
 
-On a 1 GB host, run `sudo bash host/ensure-swap.sh` once first, or the build gets OOM-killed.
+CI builds the image and publishes it as `ghcr.io/serkonda7/hausmeister:v1.2.0` (Actions → _Release image_). Wait for it to finish before updating.
+
+## Update
+```sh
+./host/update.sh           # newest release
+./host/update.sh v1.2.0    # a specific one
+```
+
+It checks out the release tag, sets `APP_VERSION` in `.env`, pulls the image and restarts the stack. Nothing is built on the VPS.
 
 ## Roll back
 ```sh
 docker compose stop app
 cp data/db/app.sqlite.pre-migrate-<time>.bak data/db/app.sqlite   # only if the release migrated
 rm -f data/db/app.sqlite-wal data/db/app.sqlite-shm
-git checkout <old-sha>
-./host/update.sh --skip-pull
-
-# Before the next update
-git switch main
+./host/update.sh <old tag>
 ```
 
 ## First admin

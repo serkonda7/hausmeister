@@ -39,6 +39,7 @@ Sets up `https://hausmeister.<tailnet>.ts.net`, reachable only over Tailscale. �
    ```sh
    git clone https://github.com/serkonda7/hausmeister.git /opt/hausmeister
    ```
+6. 🧑 There must be a release: push a `v*` tag ([README](../README.md#release)) and wait for the _Release image_ workflow. After the first one, open the package on GitHub (_Packages → hausmeister → Package settings_) and set its visibility to **public**, so the VPS can pull without credentials. To keep it private instead, run `docker login ghcr.io -u <github user>` on the VPS with a classic token that has only `read:packages`.
 
 ## 3. Backblaze B2 🧑
 
@@ -56,9 +57,9 @@ sed -i "s|^RESTIC_PASSWORD=.*|RESTIC_PASSWORD=$(openssl rand -base64 32)|" .env.
 nano .env          # DOMAIN, TS_AUTHKEY
 nano .env.backup   # S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
 mkdir -p data/db data/uploads ts-state && sudo chown -R 1000:1000 data
-docker compose up -d --build
+./host/update.sh     # newest release: sets APP_VERSION, pulls the image, starts the stack
 sed -i 's|^TS_AUTHKEY=.*|TS_AUTHKEY=|' .env
-./check-tailnet.sh   # must be all green; the first run can take a minute
+./check-tailnet.sh   # must be all green; the first run can take a minute (update.sh already ran it once)
 ```
 
 Save `.env`, `.env.backup` and `ts-state/` in your password manager. Then create the [first admin](../README.md#first-admin).
