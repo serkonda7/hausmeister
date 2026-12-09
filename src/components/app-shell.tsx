@@ -21,7 +21,6 @@ import {
 	on,
 	Show,
 } from 'solid-js'
-import { Button } from '~/components/ui/button'
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -204,7 +203,6 @@ function UserMenu(props: { user: SessionUser }) {
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger
-				as={Button}
 				variant="ghost"
 				class="h-11 gap-2 px-2 md:h-10"
 				title={props.user.displayName}

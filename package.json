@@ -35,7 +35,6 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.30",
-    "@kobalte/core": "0.13.14",
     "@serkonda7/solid-components": "0.10.5",
     "@tanstack/solid-form": "1.33.6",
     "@tanstack/solid-query": "5.108.7",

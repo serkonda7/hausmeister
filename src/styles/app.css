@@ -151,7 +151,7 @@ html[data-hydrated] .boot-splash {
 	display: none;
 }
 
-/* Kobalte exposes open/closed state via data attributes; keep transitions subtle. */
+/* Entry animations for menus and toasts; keep them subtle. */
 @keyframes hm-fade-in {
 	from {
 		opacity: 0;
@@ -170,10 +170,10 @@ html[data-hydrated] .boot-splash {
 		transform: translateY(0);
 	}
 }
-.hm-animate-fade[data-expanded] {
+.hm-animate-fade:popover-open {
 	animation: hm-fade-in 150ms ease-out;
 }
-.hm-animate-slide[data-opened] {
+.hm-animate-slide {
 	animation: hm-slide-in 150ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {

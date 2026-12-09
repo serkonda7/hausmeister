@@ -1,10 +1,20 @@
-import { Toast, toaster } from '@kobalte/core/toast'
-import { Show } from 'solid-js'
-import { Portal } from 'solid-js/web'
+import { createSignal, For, Show } from 'solid-js'
 import { cn } from '~/lib/cn'
 import { m } from '~/paraglide/messages'
 
 const REGION_ID = 'toasts'
+const DURATION = 5000
+const LIMIT = 3
+
+type ToastVariant = 'default' | 'success' | 'error'
+type ToastData = { id: number; title: string; description?: string; variant?: ToastVariant }
+
+const [toasts, setToasts] = createSignal<ToastData[]>([])
+let nextId = 0
+
+function dismiss(id: number) {
+	setToasts((list) => list.filter((t) => t.id !== id))
+}
 
 /**
  * Mount once (the root layout does). The region is a manual popover, so it
@@ -12,17 +22,41 @@ const REGION_ID = 'toasts'
  */
 export function Toaster() {
 	return (
-		<Portal>
-			<div
-				id={REGION_ID}
-				popover="manual"
-				class="pointer-events-none fixed inset-x-0 top-auto bottom-0 m-0 mx-auto w-full max-w-md overflow-visible border-0 bg-transparent p-0 text-foreground"
-			>
-				<Toast.Region duration={5000} limit={3} swipeDirection="down">
-					<Toast.List class="flex flex-col gap-2 p-4 outline-none" />
-				</Toast.Region>
-			</div>
-		</Portal>
+		<div
+			id={REGION_ID}
+			popover="manual"
+			class="pointer-events-none fixed inset-x-0 top-auto bottom-0 m-0 mx-auto w-full max-w-md overflow-visible border-0 bg-transparent p-0 text-foreground"
+		>
+			<ol class="flex flex-col gap-2 p-4" aria-live="polite">
+				<For each={toasts()}>
+					{(t) => (
+						<li
+							role={t.variant === 'error' ? 'alert' : 'status'}
+							class={cn(
+								'hm-animate-slide pointer-events-auto flex items-start justify-between gap-3 rounded-md border bg-background p-4 shadow-lg',
+								t.variant === 'error' && 'border-destructive text-destructive',
+								t.variant === 'success' && 'border-success',
+							)}
+						>
+							<div class="grid gap-1">
+								<div class="text-sm font-semibold">{t.title}</div>
+								<Show when={t.description}>
+									<div class="text-sm opacity-90">{t.description}</div>
+								</Show>
+							</div>
+							<button
+								type="button"
+								class="opacity-70 hover:opacity-100"
+								aria-label={m.common_close()}
+								onClick={() => dismiss(t.id)}
+							>
+								✕
+							</button>
+						</li>
+					)}
+				</For>
+			</ol>
+		</div>
 	)
 }
 
@@ -37,31 +71,11 @@ function raiseRegion() {
 	}
 }
 
-type ToastVariant = 'default' | 'success' | 'error'
-
 /** Show a toast: `showToast({ title: m.saved(), variant: "success" })`. */
 export function showToast(opts: { title: string; description?: string; variant?: ToastVariant }) {
 	raiseRegion()
-	return toaster.show((props) => (
-		<Toast
-			toastId={props.toastId}
-			class={cn(
-				'hm-animate-slide pointer-events-auto flex items-start justify-between gap-3 rounded-md border bg-background p-4 shadow-lg',
-				opts.variant === 'error' && 'border-destructive text-destructive',
-				opts.variant === 'success' && 'border-success',
-			)}
-		>
-			<div class="grid gap-1">
-				<Toast.Title class="text-sm font-semibold">{opts.title}</Toast.Title>
-				<Show when={opts.description}>
-					<Toast.Description class="text-sm opacity-90">
-						{opts.description}
-					</Toast.Description>
-				</Show>
-			</div>
-			<Toast.CloseButton class="opacity-70 hover:opacity-100" aria-label={m.common_close()}>
-				✕
-			</Toast.CloseButton>
-		</Toast>
-	))
+	const id = nextId++
+	setToasts((list) => [...list, { id, ...opts }].slice(-LIMIT))
+	setTimeout(() => dismiss(id), DURATION)
+	return id
 }

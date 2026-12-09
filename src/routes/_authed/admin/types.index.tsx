@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { For, Show } from 'solid-js'
 import { trackingLabel } from '~/components/item-types/type-editor'
-import { Button } from '~/components/ui/button'
+import { buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
 import { Pill } from '~/components/ui/pill'
 import { guardSection } from '~/lib/admin-sections'
@@ -33,9 +33,9 @@ function TypesPage() {
 					<CardDescription>{m.types_intro()}</CardDescription>
 				</div>
 				<Show when={canCreate()}>
-					<Button as={Link} to="/admin/types/new">
+					<Link to="/admin/types/new" class={buttonVariants()}>
 						+ {m.types_new()}
-					</Button>
+					</Link>
 				</Show>
 			</CardHeader>
 			<CardContent>

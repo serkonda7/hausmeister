@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { createSignal, Match, Show, Switch } from 'solid-js'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -163,9 +163,9 @@ function InvitePage() {
 						</CardHeader>
 						<CardContent class="grid gap-4">
 							<p role="alert">{m.invite_invalid()}</p>
-							<Button as={Link} to="/login" variant="outline">
+							<Link to="/login" class={buttonVariants({ variant: 'outline' })}>
 								{m.invite_to_login()}
-							</Button>
+							</Link>
 						</CardContent>
 					</Match>
 				</Switch>

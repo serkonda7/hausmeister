@@ -1,38 +1,48 @@
-import * as CheckboxPrimitive from '@kobalte/core/checkbox'
-import type { PolymorphicProps } from '@kobalte/core/polymorphic'
-import { type JSX, Show, splitProps, type ValidComponent } from 'solid-js'
+import { type JSX, Show, splitProps } from 'solid-js'
 import { cn } from '~/lib/cn'
 
-type CheckboxProps<T extends ValidComponent = 'div'> = CheckboxPrimitive.CheckboxRootProps<T> & {
+type CheckboxProps = {
+	id?: string
+	name?: string
 	class?: string
 	label?: JSX.Element
+	checked?: boolean
+	disabled?: boolean
+	onChange?: (checked: boolean) => void
 }
 
 /** Checkbox with an optional label; the whole row is the touch target. */
-export function Checkbox<T extends ValidComponent = 'div'>(
-	props: PolymorphicProps<T, CheckboxProps<T>>,
-) {
-	const [local, others] = splitProps(props as CheckboxProps, ['class', 'label'])
+export function Checkbox(props: CheckboxProps) {
+	const [local, others] = splitProps(props, ['class', 'label', 'onChange', 'checked'])
 	return (
-		<CheckboxPrimitive.Root class={cn('flex items-center gap-2', local.class)} {...others}>
-			<CheckboxPrimitive.Input class="peer" />
-			<CheckboxPrimitive.Control class="flex size-5 shrink-0 items-center justify-center rounded-sm border border-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 data-[checked]:border-primary-solid data-[checked]:bg-primary-solid data-[checked]:text-primary-solid-foreground data-[disabled]:opacity-50">
-				<CheckboxPrimitive.Indicator>
-					<svg
-						viewBox="0 0 24 24"
-						class="size-4"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="3"
-						aria-hidden="true"
-					>
-						<path d="M5 12l5 5L20 7" />
-					</svg>
-				</CheckboxPrimitive.Indicator>
-			</CheckboxPrimitive.Control>
+		<label
+			class={cn(
+				'flex items-center gap-2 has-disabled:opacity-50 has-disabled:cursor-not-allowed',
+				local.class,
+			)}
+		>
+			<span class="relative flex size-5 shrink-0">
+				<input
+					type="checkbox"
+					class="peer size-5 appearance-none rounded-sm border border-primary checked:border-primary-solid checked:bg-primary-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+					checked={!!local.checked}
+					onChange={(e) => local.onChange?.(e.currentTarget.checked)}
+					{...others}
+				/>
+				<svg
+					viewBox="0 0 24 24"
+					class="pointer-events-none absolute inset-0.5 hidden size-4 text-primary-solid-foreground peer-checked:block"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="3"
+					aria-hidden="true"
+				>
+					<path d="M5 12l5 5L20 7" />
+				</svg>
+			</span>
 			<Show when={local.label}>
-				<CheckboxPrimitive.Label class="text-sm">{local.label}</CheckboxPrimitive.Label>
+				<span class="text-sm">{local.label}</span>
 			</Show>
-		</CheckboxPrimitive.Root>
+		</label>
 	)
 }

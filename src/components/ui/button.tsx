@@ -1,7 +1,5 @@
-import * as ButtonPrimitive from '@kobalte/core/button'
-import type { PolymorphicProps } from '@kobalte/core/polymorphic'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { type JSX, splitProps, type ValidComponent } from 'solid-js'
+import { type ComponentProps, splitProps } from 'solid-js'
 import { cn } from '~/lib/cn'
 
 export const buttonVariants = cva(
@@ -29,15 +27,14 @@ export const buttonVariants = cva(
 	},
 )
 
-type ButtonProps<T extends ValidComponent = 'button'> = ButtonPrimitive.ButtonRootProps<T> &
-	VariantProps<typeof buttonVariants> & { class?: string; children?: JSX.Element }
+type ButtonProps = ComponentProps<'button'> & VariantProps<typeof buttonVariants>
 
-export function Button<T extends ValidComponent = 'button'>(
-	props: PolymorphicProps<T, ButtonProps<T>>,
-) {
-	const [local, others] = splitProps(props as ButtonProps, ['variant', 'size', 'class'])
+/** Native button; `type` defaults to "button". For links styled as buttons use `buttonVariants`. */
+export function Button(props: ButtonProps) {
+	const [local, others] = splitProps(props, ['variant', 'size', 'class', 'type'])
 	return (
-		<ButtonPrimitive.Root
+		<button
+			type={local.type ?? 'button'}
 			class={cn(buttonVariants({ variant: local.variant, size: local.size }), local.class)}
 			{...others}
 		/>

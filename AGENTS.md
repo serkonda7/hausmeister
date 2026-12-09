@@ -1,6 +1,6 @@
 # Agent briefing
 
-Hausmeister: self-hosted family asset manager. Bun 1.4, TanStack Start (Solid, SPA, Nitro bun preset), SQLite via `bun:sqlite` + Drizzle, Better Auth, Tailwind 4 + `@serkonda7/solid-components` (Kobalte for the rest), Paraglide (German only). Dependencies are pinned exactly: `bun add --exact`, and only on purpose.
+Hausmeister: self-hosted family asset manager. Bun 1.4, TanStack Start (Solid, SPA, Nitro bun preset), SQLite via `bun:sqlite` + Drizzle, Better Auth, Tailwind 4 + `@serkonda7/solid-components` (native elements for the rest: popover API, `<dialog>`), Paraglide (German only). Dependencies are pinned exactly: `bun add --exact`, and only on purpose.
 
 ## Commands
 `bun run dev` · `build` · `lint` (writes fixes) · `check` (lint + typecheck; run before finishing) · `db:generate` (after schema edits) · `gen` (route tree + Paraglide) · `create-admin-invite`. No automated tests.
