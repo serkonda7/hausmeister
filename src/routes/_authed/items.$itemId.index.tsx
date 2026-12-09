@@ -25,8 +25,8 @@ import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { StockControl } from '~/components/items/stock-control'
 import { ItemLoansSection } from '~/components/loans/item-loans'
 import { TransferAction, TransferBanner } from '~/components/transfers/transfer'
-import { Badge } from '~/components/ui/badge'
 import { buttonVariants } from '~/components/ui/button'
+import { Pill } from '~/components/ui/pill'
 import { formatCents, formatDate, formatNumber } from '~/lib/format'
 import { typeIconGlyph } from '~/lib/item-types/icons'
 import { itemTypesQuery } from '~/lib/item-types/queries'
@@ -171,15 +171,15 @@ function ItemView(props: { detail: ItemDetail }) {
 					</Show>
 				</div>
 				<div class="flex flex-wrap items-center gap-2 text-sm">
-					<Badge variant="secondary">
+					<Pill variant="neutral">
 						<span aria-hidden="true">{typeIconGlyph(d().type.icon)}&nbsp;</span>
 						{d().type.name}
-					</Badge>
-					<Badge variant={it().status === 'available' ? 'outline' : 'default'}>
+					</Pill>
+					<Pill variant={it().status === 'available' ? 'neutral' : 'accent'}>
 						{statusLabel(it().status)}
-					</Badge>
+					</Pill>
 					<Show when={it().visibility === 'private'}>
-						<Badge variant="outline">{m.item_visibility_private_short()}</Badge>
+						<Pill variant="neutral">{m.item_visibility_private_short()}</Pill>
 					</Show>
 					<Show when={it().shortCode}>
 						<span class="font-mono text-muted-foreground" data-testid="short-code">

@@ -3,10 +3,24 @@
 // it, a grouped sidebar that collapses to an icon rail (remembered per
 // browser), and the page. Phones get a bottom tab bar instead; its "Menü"
 // opens the full navigation as a drawer. Entries come from src/lib/nav.ts.
-import * as DialogPrimitive from '@kobalte/core/dialog'
+import {
+	NavSidebar,
+	type NavSidebarGroup,
+	type NavSidebarItem,
+	NavSidebarToggle,
+} from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { Link, useLocation, useNavigate } from '@tanstack/solid-router'
-import { createEffect, createSignal, createUniqueId, For, type JSX, on, Show } from 'solid-js'
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	type JSX,
+	on,
+	Show,
+} from 'solid-js'
 import { Button } from '~/components/ui/button'
 import {
 	DropdownMenu,
@@ -16,19 +30,12 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
-import { Icon } from '~/components/ui/icons'
-import { inputClass } from '~/components/ui/input'
+import { Icon, iconOf } from '~/components/ui/icons'
+import { Modal } from '~/components/ui/modal'
+import { SearchBar } from '~/components/ui/search-bar'
 import { cn } from '~/lib/cn'
 import { roleLabel } from '~/lib/labels'
-import {
-	canAdd,
-	isActivePath,
-	NAV_HOME,
-	type NavEntry,
-	type NavGroup,
-	navFor,
-	TAB_BAR,
-} from '~/lib/nav'
+import { canAdd, isActivePath, NAV_HOME, type NavEntry, navFor, TAB_BAR } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
 import { m } from '~/paraglide/messages'
 import type { SessionUser } from '~/server/auth/functions'
@@ -41,6 +48,7 @@ export async function logout() {
 }
 
 const COLLAPSED_KEY = 'hausmeister:sidebar-collapsed'
+const FOLDED_KEY = 'hausmeister:nav-folded'
 
 function readCollapsed(): boolean {
 	try {
@@ -65,129 +73,48 @@ function setCollapsed(next: boolean) {
 const focusRing =
 	'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1'
 
-/** One sidebar row: icon and label, plus the quick-add "+" (hidden on the rail). */
-function NavRow(props: {
-	entry: NavEntry
-	role: SessionUser['role']
-	rail: boolean
-	touch: boolean
-}) {
+/** The grouped main navigation (sidebar and drawer), with quick-add actions. */
+function MainNav(props: { user: SessionUser; collapsed?: boolean; class?: string }) {
 	const location = useLocation()
-	const active = () => isActivePath(location().pathname, props.entry.to)
+	const navigate = useNavigate()
+	const item = (entry: NavEntry): NavSidebarItem => ({
+		href: entry.to,
+		label: entry.label(),
+		icon: iconOf(entry.icon),
+		active: isActivePath(location().pathname, entry.to),
+		actions:
+			entry.add && canAdd(entry, props.user.role)
+				? [{ label: entry.add.label(), icon: iconOf('plus'), href: entry.add.to }]
+				: undefined,
+	})
+	const groups = createMemo((): NavSidebarGroup[] => [
+		{ id: 'home', items: [item(NAV_HOME)] },
+		...navFor(props.user.role).map((group) => ({
+			id: group.id,
+			label: group.label(),
+			items: group.entries.map(item),
+		})),
+	])
 	return (
-		<div
-			class={cn(
-				'group relative flex items-center rounded-md border border-transparent hover:bg-primary-tint',
-				active() && 'border-border bg-primary-tint',
-			)}
-		>
-			<Link
-				to={props.entry.to as '/'}
-				class={cn(
-					'flex min-w-0 flex-1 items-center gap-3 rounded-md px-3 text-sm',
-					props.touch ? 'min-h-11' : 'min-h-9',
-					props.rail && 'justify-center px-0',
-					active() ? 'font-semibold text-foreground' : 'text-foreground/90',
-					focusRing,
-				)}
-				aria-current={active() ? 'page' : undefined}
-				title={props.rail ? props.entry.label() : undefined}
-			>
-				<Icon
-					name={props.entry.icon}
-					class={active() ? 'text-primary' : 'text-muted-foreground'}
-				/>
-				<span class={props.rail ? 'sr-only' : 'truncate'}>{props.entry.label()}</span>
-			</Link>
-			<Show when={!props.rail && props.entry.add && canAdd(props.entry, props.role)}>
-				<Link
-					to={props.entry.add?.to as '/'}
-					class={cn(
-						'mr-1 grid shrink-0 place-items-center rounded border border-transparent text-muted-foreground hover:border-border hover:text-foreground',
-						props.touch
-							? 'size-10'
-							: 'size-7 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100',
-						active() && 'opacity-100',
-						focusRing,
-					)}
-					aria-label={props.entry.add?.label()}
-					title={props.entry.add?.label()}
-				>
-					<Icon name="plus" size={16} />
-				</Link>
-			</Show>
-		</div>
-	)
-}
-
-/** Labeled group; on the rail its heading gives way to a divider. */
-function NavGroupBlock(props: {
-	group: NavGroup
-	role: SessionUser['role']
-	rail: boolean
-	touch: boolean
-}) {
-	const id = createUniqueId()
-	return (
-		<div>
-			<Show when={props.rail}>
-				<hr class="mx-2 my-1.5" />
-			</Show>
-			<div
-				id={id}
-				class={cn(
-					'px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-wider text-muted-foreground',
-					props.rail && 'sr-only',
-				)}
-			>
-				{props.group.label()}
-			</div>
-			<ul aria-labelledby={id} class="grid gap-0.5">
-				<For each={props.group.entries}>
-					{(entry) => (
-						<li>
-							<NavRow
-								entry={entry}
-								role={props.role}
-								rail={props.rail}
-								touch={props.touch}
-							/>
-						</li>
-					)}
-				</For>
-			</ul>
-		</div>
-	)
-}
-
-/** The grouped main navigation (sidebar and drawer). */
-function MainNav(props: { user: SessionUser; rail?: boolean; touch?: boolean }) {
-	const rail = () => props.rail ?? false
-	const touch = () => props.touch ?? false
-	return (
-		<nav
-			aria-label={m.nav_main()}
-			class="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden p-2 [scrollbar-width:thin]"
-		>
-			<NavRow entry={NAV_HOME} role={props.user.role} rail={rail()} touch={touch()} />
-			<For each={navFor(props.user.role)}>
-				{(group) => (
-					<NavGroupBlock
-						group={group}
-						role={props.user.role}
-						rail={rail()}
-						touch={touch()}
-					/>
-				)}
-			</For>
-		</nav>
+		<NavSidebar
+			ariaLabel={m.nav_main()}
+			groups={groups()}
+			collapsed={props.collapsed}
+			storageKey={FOLDED_KEY}
+			class={props.class}
+			onNavigate={(event, href) => {
+				// Modified clicks keep the browser's behaviour (new tab, window).
+				if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return
+				event.preventDefault()
+				void navigate({ to: href as '/' })
+			}}
+		/>
 	)
 }
 
 /**
  * Top-left corner of the top bar, as wide as the sidebar: the brand and the
- * round toggle sitting on the sidebar's edge line (its ring in the bar's
- * colour cuts the line). Collapsed, only the toggle remains.
+ * round toggle sitting on the sidebar's edge line. Collapsed, only the toggle remains.
  */
 function SidebarCorner() {
 	return (
@@ -202,19 +129,13 @@ function SidebarCorner() {
 					{m.app_name()}
 				</Link>
 			</Show>
-			<button
-				type="button"
-				class={cn(
-					'absolute -right-3 top-1/2 z-10 grid size-6 -translate-y-1/2 place-items-center rounded-full border border-input bg-popover text-muted-foreground shadow-[0_0_0_3px_var(--color-card)] hover:bg-accent hover:text-foreground',
-					focusRing,
-				)}
-				aria-expanded={!collapsed()}
-				aria-label={collapsed() ? m.nav_expand() : m.nav_collapse()}
-				title={collapsed() ? m.nav_expand() : m.nav_collapse()}
-				onClick={() => setCollapsed(!collapsed())}
-			>
-				<Icon name={collapsed() ? 'chevrons-right' : 'chevrons-left'} size={14} />
-			</button>
+			<NavSidebarToggle
+				class="absolute -right-3 top-1/2 z-10 -translate-y-1/2"
+				collapsed={collapsed()}
+				onCollapsedChange={setCollapsed}
+				expandLabel={m.nav_expand()}
+				collapseLabel={m.nav_collapse()}
+			/>
 		</div>
 	)
 }
@@ -232,26 +153,14 @@ function QuickSearch() {
 				void navigate({ to: '/items', search: (text ? { q: text } : {}) as never })
 			}}
 		>
-			<label for="shell-q" class="sr-only">
-				{m.nav_search()}
-			</label>
-			<div class="relative w-full">
-				<Icon
-					name="search"
-					size={16}
-					class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-				/>
-				<input
-					id="shell-q"
-					type="search"
-					class={cn(inputClass, 'h-9 border-border bg-background pl-8 text-sm')}
-					placeholder={m.nav_search_placeholder()}
-					enterkeyhint="search"
-					autocomplete="off"
-					value={q()}
-					onInput={(e) => setQ(e.currentTarget.value)}
-				/>
-			</div>
+			<SearchBar
+				class="w-full"
+				value={q()}
+				onInput={setQ}
+				ariaLabel={m.nav_search()}
+				placeholder={m.nav_search_placeholder()}
+				shortcutKey="k"
+			/>
 		</form>
 	)
 }
@@ -393,38 +302,18 @@ function TabBar(props: { menuOpen: boolean; onMenu: () => void; menuId: string }
 }
 
 /** Phones: the full navigation as a drawer from the left. */
-function MenuDrawer(props: {
-	id: string
-	user: SessionUser
-	open: boolean
-	onOpenChange: (open: boolean) => void
-}) {
+function MenuDrawer(props: { id: string; user: SessionUser; open: boolean; onClose: () => void }) {
 	return (
-		<DialogPrimitive.Root open={props.open} onOpenChange={props.onOpenChange}>
-			<DialogPrimitive.Portal>
-				<DialogPrimitive.Overlay class="hm-animate-fade fixed inset-0 z-50 bg-black/60" />
-				<DialogPrimitive.Content
-					id={props.id}
-					class="hm-animate-drawer fixed inset-y-0 left-0 z-50 flex w-[min(20rem,calc(100vw-3rem))] flex-col border-r bg-card pb-[env(safe-area-inset-bottom)] shadow-lg focus-visible:outline-none"
-				>
-					<div class="flex h-(--topbar-height) shrink-0 items-center justify-between border-b pl-4 pr-2">
-						<DialogPrimitive.Title class="text-lg font-bold">
-							{m.nav_menu()}
-						</DialogPrimitive.Title>
-						<DialogPrimitive.CloseButton
-							class={cn(
-								'grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
-								focusRing,
-							)}
-							aria-label={m.common_close()}
-						>
-							<Icon name="x" size={22} />
-						</DialogPrimitive.CloseButton>
-					</div>
-					<MainNav user={props.user} touch />
-				</DialogPrimitive.Content>
-			</DialogPrimitive.Portal>
-		</DialogPrimitive.Root>
+		<Modal
+			id={props.id}
+			placement="start"
+			class="menu-drawer"
+			title={m.nav_menu()}
+			open={props.open}
+			onClose={props.onClose}
+		>
+			<MainNav user={props.user} class="w-full border-0 p-0" />
+		</Modal>
 	)
 }
 
@@ -451,14 +340,11 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 			</a>
 			<TopBar user={props.user} />
 			<div class="flex flex-1">
-				<div
-					class={cn(
-						'sticky top-(--topbar-height) hidden h-[calc(100dvh-var(--topbar-height))] shrink-0 flex-col border-r bg-card md:flex print:hidden',
-						collapsed() ? 'w-(--sidebar-rail-width)' : 'w-(--sidebar-width)',
-					)}
-				>
-					<MainNav user={props.user} rail={collapsed()} />
-				</div>
+				<MainNav
+					user={props.user}
+					collapsed={collapsed()}
+					class="sticky top-(--topbar-height) hidden h-[calc(100dvh-var(--topbar-height))] md:flex print:hidden"
+				/>
 				<main
 					id="main"
 					class="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8 print:max-w-none print:p-0"
@@ -471,7 +357,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 				id={menuId}
 				user={props.user}
 				open={menuOpen()}
-				onOpenChange={setMenuOpen}
+				onClose={() => setMenuOpen(false)}
 			/>
 		</div>
 	)

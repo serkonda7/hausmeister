@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* solid-components sits below the utilities, so `class` overrides win. */
+@import "@serkonda7/solid-components/styles.css" layer(components);
 
 /* Design tokens (shadcn-style names, conex palette: neutral dark surfaces
    with a faint blue-slate tint, green accent). Dark only; WCAG AA contrast.
@@ -36,6 +38,22 @@
 	--topbar-height: 3.5rem;
 	--sidebar-width: 14rem;
 	--sidebar-rail-width: 4rem;
+	/* solid-components theme (src/components/ui/*): its shared fallbacks plus
+	   the few component variables that differ from them. */
+	--surface: var(--background);
+	--surface-hover: var(--accent);
+	--text-secondary: var(--muted-foreground);
+	--combobox-border: var(--input);
+	--combobox-panel-bg: var(--popover);
+	--search-bar-border: var(--input);
+	--color-input-border: var(--input);
+	--modal-backdrop: rgb(0 0 0 / 70%);
+	--nav-sidebar-width: var(--sidebar-width);
+	--nav-sidebar-collapsed-width: var(--sidebar-rail-width);
+	--nav-sidebar-bg: var(--card);
+	--nav-sidebar-hover-bg: var(--primary-tint);
+	--nav-sidebar-active-bg: var(--primary-tint);
+	--segmented-control-selected-bg: var(--background);
 }
 
 @theme inline {
@@ -84,6 +102,44 @@
 	}
 }
 
+@layer components {
+	/* Form controls of solid-components match the app's 44px inputs (touch
+	   targets, 16px text avoids zoom on phones). */
+	.combobox-input:not(.combobox-control *),
+	.combobox-control,
+	.search-bar-input,
+	.color-input-text {
+		min-height: 2.75rem;
+		font-size: 1rem;
+	}
+	.combobox-invalid {
+		--combobox-border: var(--destructive);
+	}
+	.color-input-invalid {
+		--color-input-border: var(--destructive);
+	}
+	.segmented-control-segment {
+		min-height: 2.25rem;
+	}
+	/* Dialog bodies stack their parts like the app's cards do. */
+	.modal-body {
+		display: grid;
+		gap: 1rem;
+	}
+	/* Phone menu drawer (app-shell.tsx): full-height touch rows. */
+	.menu-drawer .nav-sidebar-link {
+		min-height: 2.75rem;
+	}
+	.pill-destructive {
+		--pill-bg: color-mix(in srgb, var(--destructive) 18%, transparent);
+		--pill-color: var(--destructive);
+	}
+	.pill-success {
+		--pill-bg: color-mix(in srgb, var(--success) 16%, transparent);
+		--pill-color: var(--success);
+	}
+}
+
 /* Loading notice of the server-rendered shell, until the app has started. */
 .boot-splash {
 	display: grid;
@@ -104,16 +160,6 @@ html[data-hydrated] .boot-splash {
 		opacity: 1;
 	}
 }
-@keyframes hm-zoom-in {
-	from {
-		opacity: 0;
-		transform: scale(0.96);
-	}
-	to {
-		opacity: 1;
-		transform: scale(1);
-	}
-}
 @keyframes hm-slide-in {
 	from {
 		opacity: 0;
@@ -124,31 +170,15 @@ html[data-hydrated] .boot-splash {
 		transform: translateY(0);
 	}
 }
-@keyframes hm-drawer-in {
-	from {
-		transform: translateX(-100%);
-	}
-	to {
-		transform: translateX(0);
-	}
-}
-.hm-animate-drawer[data-expanded] {
-	animation: hm-drawer-in 180ms ease-out;
-}
 .hm-animate-fade[data-expanded] {
 	animation: hm-fade-in 150ms ease-out;
-}
-.hm-animate-zoom[data-expanded] {
-	animation: hm-zoom-in 150ms ease-out;
 }
 .hm-animate-slide[data-opened] {
 	animation: hm-slide-in 150ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
 	.hm-animate-fade,
-	.hm-animate-zoom,
-	.hm-animate-slide,
-	.hm-animate-drawer {
+	.hm-animate-slide {
 		animation: none;
 	}
 }

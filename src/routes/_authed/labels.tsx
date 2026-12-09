@@ -2,15 +2,18 @@
 // Each QR code is the full /q/<code> URL, so the phone's camera app opens it as well.
 // What to print lives in the URL (?item=…&location=…), so item and location pages link straight here.
 // Page size and layout: src/styles/app.css.
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, useNavigate } from '@tanstack/solid-router'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, For, Show } from 'solid-js'
 import { z } from 'zod'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
-import { LocationSelect } from '~/components/items/location-picker'
+import { locationOptions } from '~/components/items/location-picker'
 import { QrCode } from '~/components/labels/qr-code'
 import { Button } from '~/components/ui/button'
+import { MultiCombobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
+import { locationsQuery } from '~/lib/items/queries'
 import { labelUrl } from '~/lib/qr'
 import { actionErrorText } from '~/lib/run-action'
 import type { LabelEntry } from '~/lib/scan/types'
@@ -45,8 +48,10 @@ const labelsQuery = (itemIds: string[], locationIds: string[]) => ({
 export const Route = createFileRoute('/_authed/labels')({
 	validateSearch: searchSchema,
 	loaderDeps: ({ search }) => ({ item: search.item, location: search.location }),
-	loader: ({ context, deps }) =>
-		context.queryClient.ensureQueryData(labelsQuery(deps.item, deps.location)),
+	loader: ({ context, deps }) => {
+		void context.queryClient.prefetchQuery(locationsQuery())
+		return context.queryClient.ensureQueryData(labelsQuery(deps.item, deps.location))
+	},
 	head: () => ({ meta: [{ title: `${m.labels_title()} · ${m.app_name()}` }] }),
 	component: LabelsPage,
 })
@@ -100,7 +105,7 @@ function LabelsPage() {
 	const q = useQuery(() => labelsQuery(search().item, search().location))
 	const format = () => search().format ?? 'a4'
 	const skip = () => (format() === 'a4' ? (search().skip ?? 0) : 0)
-	const [loc, setLoc] = createSignal<string | null>(null)
+	const locations = useQuery(() => locationsQuery())
 	const names = createMemo(() => new Map((q.data?.labels ?? []).map((l) => [l.id, l.name])))
 
 	const patch = (p: Partial<z.infer<typeof searchSchema>>) =>
@@ -122,29 +127,22 @@ function LabelsPage() {
 			<div class="grid gap-4 print:hidden">
 				<h1 class="text-2xl font-semibold">{m.labels_title()}</h1>
 				<p class="text-sm text-muted-foreground">{m.labels_intro()}</p>
-				<fieldset class="grid gap-1">
-					<legend class="mb-1 text-sm font-medium">{m.labels_format()}</legend>
-					<label class="flex min-h-11 items-center gap-2">
-						<input
-							type="radio"
-							name="label-format"
-							class="size-4 accent-primary"
-							checked={format() === 'a4'}
-							onChange={() => patch({ format: 'a4' })}
-						/>
-						{m.labels_format_a4()}
-					</label>
-					<label class="flex min-h-11 items-center gap-2">
-						<input
-							type="radio"
-							name="label-format"
-							class="size-4 accent-primary"
-							checked={format() === 'thermal'}
-							onChange={() => patch({ format: 'thermal' })}
-						/>
-						{m.labels_format_thermal()}
-					</label>
-				</fieldset>
+				<div class="grid gap-2">
+					<span id="label-format" class="text-sm font-medium">
+						{m.labels_format()}
+					</span>
+					<SegmentedControl
+						name="label-format"
+						labelledBy="label-format"
+						class="justify-self-start"
+						options={[
+							{ value: 'a4', label: m.labels_format_a4() },
+							{ value: 'thermal', label: m.labels_format_thermal() },
+						]}
+						value={format()}
+						onChange={(f) => void patch({ format: f })}
+					/>
+				</div>
 				<Show when={format() === 'a4'}>
 					<div class="grid gap-2 sm:max-w-xs">
 						<label for="label-skip" class="text-sm font-medium">
@@ -196,53 +194,13 @@ function LabelsPage() {
 						<label for="label-location" class="text-sm font-medium">
 							{m.labels_add_location()}
 						</label>
-						<div class="flex gap-2">
-							<LocationSelect
-								id="label-location"
-								value={loc()}
-								onChange={setLoc}
-								noneLabel={m.labels_pick_location()}
-							/>
-							<Button
-								variant="outline"
-								disabled={!loc()}
-								onClick={() => {
-									const id = loc()
-									if (id && !search().location.includes(id))
-										void patch({ location: [...search().location, id] })
-									setLoc(null)
-								}}
-							>
-								{m.labels_add()}
-							</Button>
-						</div>
-						<Show when={search().location.length}>
-							<ul class="flex flex-wrap gap-2">
-								<For each={search().location}>
-									{(id) => (
-										<li class="inline-flex items-center gap-1 rounded-full border bg-secondary py-1 pl-3 pr-1 text-sm">
-											{names().get(id) ?? '…'}
-											<button
-												type="button"
-												class="flex size-8 items-center justify-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-												aria-label={m.labels_remove({
-													name: names().get(id) ?? '',
-												})}
-												onClick={() =>
-													patch({
-														location: search().location.filter(
-															(x) => x !== id,
-														),
-													})
-												}
-											>
-												✕
-											</button>
-										</li>
-									)}
-								</For>
-							</ul>
-						</Show>
+						<MultiCombobox
+							id="label-location"
+							values={search().location}
+							options={locationOptions(locations.data ?? [])}
+							placeholder={m.labels_pick_location()}
+							onChange={(location) => void patch({ location })}
+						/>
 					</div>
 				</div>
 				<div class="flex flex-wrap items-center gap-3">

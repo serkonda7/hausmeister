@@ -2,19 +2,14 @@
 // (admins and members write; members delete only empty locations).
 import { useQueryClient } from '@tanstack/solid-query'
 import { useNavigate } from '@tanstack/solid-router'
-import { createSignal, For, Show } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { LocationSelect } from '~/components/items/location-picker'
 import { Button } from '~/components/ui/button'
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
-import { Input, inputClass } from '~/components/ui/input'
+import { Combobox } from '~/components/ui/combobox'
+import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import { DEFAULT_LOCATION_KIND, LOCATION_KINDS, type LocationKind } from '~/lib/items/constants'
 import { locationKindLabel } from '~/lib/items/labels'
@@ -39,15 +34,12 @@ export function useRefreshLocations() {
 
 function KindSelect(props: { id: string; value: LocationKind; name?: string }) {
 	return (
-		<select id={props.id} name={props.name ?? 'kind'} class={inputClass} value={props.value}>
-			<For each={LOCATION_KINDS}>
-				{(k) => (
-					<option value={k} selected={k === props.value}>
-						{locationKindLabel(k)}
-					</option>
-				)}
-			</For>
-		</select>
+		<Combobox
+			id={props.id}
+			name={props.name ?? 'kind'}
+			defaultValue={props.value}
+			options={LOCATION_KINDS.map((k) => ({ value: k, label: locationKindLabel(k) }))}
+		/>
 	)
 }
 
@@ -124,44 +116,39 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 			<Button variant="outline" onClick={() => setOpen(true)}>
 				{m.locations_edit()}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>{m.locations_edit()}</DialogTitle>
-					</DialogHeader>
-					<form class="grid gap-4" onSubmit={onSubmit}>
-						<div class="grid gap-2">
-							<Label for="loc-edit-name">{m.locations_name()}</Label>
-							<Input
-								id="loc-edit-name"
-								name="name"
-								maxLength={80}
-								required
-								value={props.location.name}
-							/>
-						</div>
-						<div class="grid gap-2">
-							<Label for="loc-edit-kind">{m.locations_kind()}</Label>
-							<KindSelect id="loc-edit-kind" value={props.location.kind} />
-						</div>
-						<div class="grid gap-2">
-							<Label for="loc-edit-notes">{m.locations_notes()}</Label>
-							<Textarea
-								id="loc-edit-notes"
-								name="notes"
-								maxLength={2000}
-								value={props.location.notes ?? ''}
-							/>
-						</div>
-						<DialogFooter>
-							<Button variant="outline" type="button" onClick={() => setOpen(false)}>
-								{m.common_cancel()}
-							</Button>
-							<Button type="submit">{m.common_save()}</Button>
-						</DialogFooter>
-					</form>
-				</DialogContent>
-			</Dialog>
+			<Modal open={open()} onClose={() => setOpen(false)} title={m.locations_edit()}>
+				<form class="grid gap-4" onSubmit={onSubmit}>
+					<div class="grid gap-2">
+						<Label for="loc-edit-name">{m.locations_name()}</Label>
+						<Input
+							id="loc-edit-name"
+							name="name"
+							maxLength={80}
+							required
+							value={props.location.name}
+						/>
+					</div>
+					<div class="grid gap-2">
+						<Label for="loc-edit-kind">{m.locations_kind()}</Label>
+						<KindSelect id="loc-edit-kind" value={props.location.kind} />
+					</div>
+					<div class="grid gap-2">
+						<Label for="loc-edit-notes">{m.locations_notes()}</Label>
+						<Textarea
+							id="loc-edit-notes"
+							name="notes"
+							maxLength={2000}
+							value={props.location.notes ?? ''}
+						/>
+					</div>
+					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+						<Button variant="outline" type="button" onClick={() => setOpen(false)}>
+							{m.common_cancel()}
+						</Button>
+						<Button type="submit">{m.common_save()}</Button>
+					</div>
+				</form>
+			</Modal>
 		</>
 	)
 }
@@ -191,33 +178,32 @@ export function MoveLocationDialog(props: { location: LocationDetail }) {
 			>
 				{m.locations_move()}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>
-							{m.locations_move_title({ name: props.location.name })}
-						</DialogTitle>
-					</DialogHeader>
-					<div class="grid gap-2">
-						<Label for="loc-move-parent">{m.locations_parent()}</Label>
-						<LocationSelect
-							id="loc-move-parent"
-							value={parent()}
-							onChange={setParent}
-							noneLabel={m.locations_top_level()}
-							excludeSubtreeOf={props.location.id}
-						/>
-					</div>
-					<DialogFooter>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.locations_move_title({ name: props.location.name })}
+				footer={
+					<>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
 						<Button disabled={parent() === props.location.parentId} onClick={submit}>
 							{m.locations_move()}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<div class="grid gap-2">
+					<Label for="loc-move-parent">{m.locations_parent()}</Label>
+					<LocationSelect
+						id="loc-move-parent"
+						value={parent()}
+						onChange={setParent}
+						noneLabel={m.locations_top_level()}
+						excludeSubtreeOf={props.location.id}
+					/>
+				</div>
+			</Modal>
 		</>
 	)
 }

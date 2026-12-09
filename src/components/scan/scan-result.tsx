@@ -6,8 +6,8 @@ import { ItemBreadcrumbs } from '~/components/items/breadcrumbs'
 import { ItemRowView } from '~/components/items/item-card'
 import { StockControl } from '~/components/items/stock-control'
 import { useLoanWrite } from '~/components/loans/loan-actions'
-import { Badge } from '~/components/ui/badge'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { Pill } from '~/components/ui/pill'
 import { typeIconGlyph } from '~/lib/item-types/icons'
 import { statusLabel } from '~/lib/items/labels'
 import { itemQuery, locationQuery } from '~/lib/items/queries'
@@ -53,9 +53,9 @@ function ItemResult(props: { id: string }) {
 						}
 					>
 						<div class="flex flex-wrap items-center gap-2 text-sm">
-							<Badge variant={it().status === 'available' ? 'outline' : 'default'}>
+							<Pill variant={it().status === 'available' ? 'neutral' : 'accent'}>
 								{statusLabel(it().status)}
-							</Badge>
+							</Pill>
 							<span class="text-muted-foreground">{detail().owner.name}</span>
 						</div>
 						<Show when={detail().path.length}>

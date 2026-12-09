@@ -6,17 +6,10 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { ItemPicker } from '~/components/item-types/pickers'
 import { useItemWrite } from '~/components/items/use-item-write'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
-import { inputClass } from '~/components/ui/input'
+import { Combobox } from '~/components/ui/combobox'
+import { Modal } from '~/components/ui/modal'
+import { Pill } from '~/components/ui/pill'
 import { formatNumber } from '~/lib/format'
 import { typeIconGlyph } from '~/lib/item-types/icons'
 import { statusLabel } from '~/lib/items/labels'
@@ -70,12 +63,10 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 					</span>
 				</Show>
 				<Show when={o().lowStock}>
-					<Badge variant="destructive">{m.items_low_stock_badge()}</Badge>
+					<Pill tone="destructive">{m.items_low_stock_badge()}</Pill>
 				</Show>
 				<Show when={o().status !== 'available'}>
-					<Badge variant={o().gone ? 'outline' : 'secondary'}>
-						{statusLabel(o().status)}
-					</Badge>
+					<Pill variant="neutral">{statusLabel(o().status)}</Pill>
 				</Show>
 				<Show when={props.row.canRemove}>
 					<ConfirmButton
@@ -143,63 +134,59 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 			>
 				{m.relations_add()}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>{m.relations_add_title({ name: props.itemName })}</DialogTitle>
-						<DialogDescription>{m.relations_add_intro()}</DialogDescription>
-					</DialogHeader>
-					<div class="grid gap-2">
-						<label for="relation-role" class="text-sm font-medium">
-							{m.relations_role()}
-						</label>
-						<select
-							id="relation-role"
-							class={inputClass}
-							value={role()}
-							onChange={(e) => setRole(e.currentTarget.value)}
-						>
-							<For each={RELATION_ROLES}>
-								{(r) => (
-									<option value={roleToken(r)} selected={roleToken(r) === role()}>
-										{relationRoleChoice(r.kind, r.direction)}
-									</option>
-								)}
-							</For>
-						</select>
-					</div>
-					<div class="grid gap-2">
-						<label for="relation-item" class="text-sm font-medium">
-							{m.relations_other()}
-						</label>
-						<ItemPicker
-							id="relation-item"
-							label={m.relations_other()}
-							value={other()}
-							invalid={!!error()}
-							describedBy={error() ? 'relation-item-error' : undefined}
-							onChange={(v) => {
-								setError(undefined)
-								setOther(typeof v === 'string' ? v : undefined)
-							}}
-							search={search}
-						/>
-						<Show when={error()}>
-							<p id="relation-item-error" class="text-sm text-destructive">
-								{error()}
-							</p>
-						</Show>
-					</div>
-					<DialogFooter>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.relations_add_title({ name: props.itemName })}
+				footer={
+					<>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
 						<Button onClick={() => void submit()} disabled={busy()}>
 							{m.relations_add_submit()}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<p class="text-sm text-muted-foreground">{m.relations_add_intro()}</p>
+				<div class="grid gap-2">
+					<label for="relation-role" class="text-sm font-medium">
+						{m.relations_role()}
+					</label>
+					<Combobox
+						id="relation-role"
+						value={role()}
+						options={RELATION_ROLES.map((r) => ({
+							value: roleToken(r),
+							label: relationRoleChoice(r.kind, r.direction),
+						}))}
+						onChange={(v) => v && setRole(v)}
+					/>
+				</div>
+				<div class="grid gap-2">
+					<label for="relation-item" class="text-sm font-medium">
+						{m.relations_other()}
+					</label>
+					<ItemPicker
+						id="relation-item"
+						label={m.relations_other()}
+						value={other()}
+						invalid={!!error()}
+						describedBy={error() ? 'relation-item-error' : undefined}
+						onChange={(v) => {
+							setError(undefined)
+							setOther(typeof v === 'string' ? v : undefined)
+						}}
+						search={search}
+					/>
+					<Show when={error()}>
+						<p id="relation-item-error" class="text-sm text-destructive">
+							{error()}
+						</p>
+					</Show>
+				</div>
+			</Modal>
 		</>
 	)
 }

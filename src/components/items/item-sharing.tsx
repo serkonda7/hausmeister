@@ -1,10 +1,10 @@
 // "Teilen": an item's grants for users and groups (manage only). The server
 // caps guests at `use` (GRANT_ABOVE_CEILING) and validates principals.
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
-import { inputClass } from '~/components/ui/input'
-import { cn } from '~/lib/cn'
+import { Combobox } from '~/components/ui/combobox'
 import { GRANT_LEVELS } from '~/lib/items/constants'
 import { levelLabel } from '~/lib/items/labels'
 import { principalsQuery } from '~/lib/items/queries'
@@ -134,20 +134,15 @@ export function ItemSharing(props: {
 										</span>
 									</Show>
 								</span>
-								<select
-									class={cn(inputClass, 'h-9 w-auto')}
-									aria-label={m.item_share_level_for({ name: g.name })}
+								<SegmentedControl
+									ariaLabel={m.item_share_level_for({ name: g.name })}
+									options={levelsFor(g.isGuest).map((l) => ({
+										value: l,
+										label: levelLabel(l),
+									}))}
 									value={g.level}
-									onChange={(e) => void change(g, e.currentTarget.value as Level)}
-								>
-									<For each={levelsFor(g.isGuest)}>
-										{(l) => (
-											<option value={l} selected={l === g.level}>
-												{levelLabel(l)}
-											</option>
-										)}
-									</For>
-								</select>
+									onChange={(l) => void change(g, l)}
+								/>
 								<Button
 									variant="ghost"
 									size="sm"
@@ -166,60 +161,42 @@ export function ItemSharing(props: {
 					<label for={`share-${props.itemId}-who`} class="text-sm font-medium">
 						{m.item_share_with()}
 					</label>
-					<select
+					<Combobox
 						id={`share-${props.itemId}-who`}
-						class={inputClass}
 						value={target()}
-						onChange={(e) => {
-							const t = e.currentTarget.value
+						options={[
+							...candidates().groups.map((o) => ({
+								value: o.token,
+								label: o.label,
+								detail: m.item_share_groups(),
+							})),
+							...candidates().users.map((o) => ({
+								value: o.token,
+								label: o.label,
+								detail: m.item_share_people(),
+							})),
+						]}
+						placeholder={m.item_share_pick()}
+						onChange={(t) => {
 							setTarget(t)
 							if (isGuestToken(t) && !GUEST_LEVELS.includes(level())) setLevel('use')
 						}}
 						required
-					>
-						<option value="">{m.item_share_pick()}</option>
-						<Show when={candidates().groups.length}>
-							<optgroup label={m.item_share_groups()}>
-								<For each={candidates().groups}>
-									{(o) => (
-										<option value={o.token} selected={o.token === target()}>
-											{o.label}
-										</option>
-									)}
-								</For>
-							</optgroup>
-						</Show>
-						<Show when={candidates().users.length}>
-							<optgroup label={m.item_share_people()}>
-								<For each={candidates().users}>
-									{(o) => (
-										<option value={o.token} selected={o.token === target()}>
-											{o.label}
-										</option>
-									)}
-								</For>
-							</optgroup>
-						</Show>
-					</select>
+					/>
 				</div>
 				<div class="grid gap-2">
-					<label for={`share-${props.itemId}-level`} class="text-sm font-medium">
+					<span id={`share-${props.itemId}-level`} class="text-sm font-medium">
 						{m.item_share_level()}
-					</label>
-					<select
-						id={`share-${props.itemId}-level`}
-						class={inputClass}
+					</span>
+					<SegmentedControl
+						labelledBy={`share-${props.itemId}-level`}
+						options={levelsFor(isGuestToken(target())).map((l) => ({
+							value: l,
+							label: levelLabel(l),
+						}))}
 						value={level()}
-						onChange={(e) => setLevel(e.currentTarget.value as Level)}
-					>
-						<For each={levelsFor(isGuestToken(target()))}>
-							{(l) => (
-								<option value={l} selected={l === level()}>
-									{levelLabel(l)}
-								</option>
-							)}
-						</For>
-					</select>
+						onChange={setLevel}
+					/>
 				</div>
 				<Button type="submit" disabled={busy() || !target()}>
 					{m.item_share_add()}

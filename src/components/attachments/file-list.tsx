@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createMemo, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { inputClass } from '~/components/ui/input'
+import { Combobox } from '~/components/ui/combobox'
 import {
 	ACCEPTED_MIMES,
 	ATTACHMENT_KINDS,
@@ -128,40 +128,24 @@ export function AttachmentFileList(props: {
 									</div>
 									<Show when={editable()}>
 										<div class="flex flex-wrap items-center gap-2">
-											<label class="flex items-center gap-2 text-xs">
-												{m.attachments_kind_label()}
-												<select
-													class={cn(
-														inputClass,
-														'h-9 w-auto py-1 text-sm',
-													)}
-													value={f.kind}
-													onChange={async (e) => {
-														const el = e.currentTarget
-														if (
-															!(await changeKind(
-																f.id,
-																el.value as AttachmentKind,
-															))
-														)
-															el.value = f.kind
-													}}
-												>
-													<For
-														each={ATTACHMENT_KINDS.filter((k) =>
-															ACCEPTED_MIMES[k].includes(
-																f.mime as SniffedMime,
-															),
-														)}
-													>
-														{(k) => (
-															<option value={k}>
-																{KIND_LABEL[k]()}
-															</option>
-														)}
-													</For>
-												</select>
-											</label>
+											<Combobox
+												class="w-40 text-sm"
+												ariaLabel={m.attachments_kind_label()}
+												value={f.kind}
+												options={ATTACHMENT_KINDS.filter((k) =>
+													ACCEPTED_MIMES[k].includes(
+														f.mime as SniffedMime,
+													),
+												).map((k) => ({
+													value: k,
+													label: KIND_LABEL[k](),
+												}))}
+												onChange={(k) =>
+													k &&
+													k !== f.kind &&
+													changeKind(f.id, k as AttachmentKind)
+												}
+											/>
 											<Button
 												size="sm"
 												variant="ghost"

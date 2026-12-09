@@ -3,8 +3,8 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
 import { Match, Show, Switch } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { TypeEditor } from '~/components/item-types/type-editor'
-import { Badge } from '~/components/ui/badge'
 import { buttonVariants } from '~/components/ui/button'
+import { Pill } from '~/components/ui/pill'
 import { showToast } from '~/components/ui/toast'
 import { guardSection } from '~/lib/admin-sections'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
@@ -53,7 +53,7 @@ function EditTypePage() {
 							{t.name}
 						</h2>
 						<Show when={t.archivedAt}>
-							<Badge variant="secondary">{m.types_archived_badge()}</Badge>
+							<Pill variant="neutral">{m.types_archived_badge()}</Pill>
 						</Show>
 						<Link
 							to="/admin/types"

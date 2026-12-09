@@ -4,6 +4,8 @@
 import { createEffect, createSignal, For, type JSX, Match, Show, Switch } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
+import { ColorInput } from '~/components/ui/color-input'
+import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import { cn } from '~/lib/cn'
@@ -35,10 +37,8 @@ export type FieldInputProps = {
 /** Kinds rendered as a group (fieldset + legend) instead of label + single control. */
 export function isGroupInput(f: FieldDefinition): boolean {
 	return (
-		f.kind === 'multiselect' ||
 		f.kind === 'measure' ||
 		f.kind === 'size' ||
-		(f.kind === 'user' && f.multiple === true) ||
 		(isMultiple(f) && (f.kind === 'text' || f.kind === 'url' || f.kind === 'barcode'))
 	)
 }
@@ -158,36 +158,25 @@ function OptionSelect(props: {
 	placeholder?: boolean
 	class?: string
 }) {
+	// A stored value the definition no longer lists stays visible and selectable.
+	const options = () =>
+		props.value && !props.options.some((o) => o.value === props.value)
+			? [{ value: props.value, label: props.value }, ...props.options]
+			: [...props.options]
 	return (
-		<select
+		<Combobox
 			id={props.id}
-			class={cn(inputClass, props.class)}
-			aria-label={props.ariaLabel}
-			aria-describedby={props.describedBy}
-			aria-invalid={props.invalid || undefined}
+			class={props.class}
+			ariaLabel={props.ariaLabel}
+			describedBy={props.describedBy}
+			invalid={props.invalid}
 			disabled={props.disabled}
+			options={options()}
+			emptyLabel={props.placeholder !== false ? m.field_select_placeholder() : undefined}
 			value={props.value}
-			onChange={(e) => props.onChange(e.currentTarget.value || undefined)}
-			onBlur={() => props.onBlur()}
-		>
-			<Show when={props.placeholder !== false}>
-				<option value="" selected={!props.value}>
-					{m.field_select_placeholder()}
-				</option>
-			</Show>
-			<Show when={props.value && !props.options.some((o) => o.value === props.value)}>
-				<option value={props.value} selected>
-					{props.value}
-				</option>
-			</Show>
-			<For each={props.options}>
-				{(o) => (
-					<option value={o.value} selected={o.value === props.value}>
-						{o.label}
-					</option>
-				)}
-			</For>
-		</select>
+			onChange={(v) => props.onChange(v || undefined)}
+			onBlur={props.onBlur}
+		/>
 	)
 }
 
@@ -275,23 +264,36 @@ function SizeInput(props: FieldInputProps & { field: FieldOf<'size'> }) {
 	)
 }
 
-function ColorInput(props: FieldInputProps) {
+/** Hex input with picker; ColorInput has no empty state, so "no colour" is its own state. */
+function ColorField(props: FieldInputProps) {
 	const hex = () => (typeof props.value === 'string' ? props.value : '')
 	return (
-		<div class="flex items-center gap-3">
-			<input
-				id={props.id}
-				type="color"
-				class="h-11 w-16 cursor-pointer rounded-md border border-input bg-background p-1"
-				aria-describedby={props.describedBy}
-				aria-invalid={props.invalid || undefined}
-				disabled={props.disabled}
-				value={hex() || '#000000'}
-				onInput={(e) => props.onChange(e.currentTarget.value)}
-				onBlur={() => props.onBlur()}
-			/>
-			<span class="text-sm text-muted-foreground">{hex() || m.field_color_none()}</span>
-			<Show when={hex()}>
+		<div class="flex flex-wrap items-center gap-3" onFocusOut={() => props.onBlur()}>
+			<Show
+				when={hex()}
+				fallback={
+					<>
+						<span class="text-sm text-muted-foreground">{m.field_color_none()}</span>
+						<Button
+							id={props.id}
+							variant="outline"
+							size="sm"
+							aria-describedby={props.describedBy}
+							disabled={props.disabled}
+							onClick={() => props.onChange(DEFAULT_COLOR)}
+						>
+							{m.common_pick_color()}
+						</Button>
+					</>
+				}
+			>
+				<ColorInput
+					class={props.invalid ? 'color-input-invalid' : undefined}
+					ariaLabel={props.field.label}
+					disabled={props.disabled}
+					value={hex()}
+					onInput={(v) => props.onChange(v)}
+				/>
 				<Button
 					variant="ghost"
 					size="sm"
@@ -304,6 +306,8 @@ function ColorInput(props: FieldInputProps) {
 		</div>
 	)
 }
+
+const DEFAULT_COLOR = '#808080'
 
 /** The control(s) for one field, without label and error text (see AttributeFields). */
 export function FieldInput(props: FieldInputProps): JSX.Element {
@@ -412,32 +416,22 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 				/>
 			</Match>
 			<Match when={f.kind === 'multiselect'}>
-				<div class="grid gap-1 sm:grid-cols-2" id={props.id}>
-					<For each={(f as FieldOf<'multiselect'>).options}>
-						{(o) => {
-							const sel = () =>
-								Array.isArray(props.value) ? (props.value as string[]) : []
-							return (
-								<Checkbox
-									class="min-h-11"
-									label={o}
-									disabled={props.disabled}
-									checked={sel().includes(o)}
-									onChange={(on: boolean) => {
-										const next = on
-											? [...sel(), o]
-											: sel().filter((x) => x !== o)
-										props.onChange(next.length ? next : undefined)
-										props.onBlur()
-									}}
-								/>
-							)
-						}}
-					</For>
-				</div>
+				<MultiCombobox
+					id={props.id}
+					describedBy={props.describedBy}
+					invalid={props.invalid}
+					disabled={props.disabled}
+					options={(f as FieldOf<'multiselect'>).options.map((o) => ({
+						value: o,
+						label: o,
+					}))}
+					values={Array.isArray(props.value) ? (props.value as string[]) : []}
+					onChange={(next) => props.onChange(next.length ? next : undefined)}
+					onBlur={props.onBlur}
+				/>
 			</Match>
 			<Match when={f.kind === 'color'}>
-				<ColorInput {...props} />
+				<ColorField {...props} />
 			</Match>
 			<Match when={f.kind === 'size'}>
 				<SizeInput {...props} field={f as FieldOf<'size'>} />

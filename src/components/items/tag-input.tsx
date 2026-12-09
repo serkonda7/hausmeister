@@ -1,12 +1,13 @@
-// Tag names as removable chips plus a text box with suggestions from the
-// existing tags. Enter or comma adds; unknown names create the tag on save.
+// Tag names as removable chips with suggestions from the existing tags; the
+// "add" entry takes any typed name (unknown names create the tag on save).
 import { useQuery } from '@tanstack/solid-query'
-import { createSignal, For, Show } from 'solid-js'
-import { Button } from '~/components/ui/button'
-import { inputClass } from '~/components/ui/input'
+import { createMemo } from 'solid-js'
+import { MultiCombobox } from '~/components/ui/combobox'
 import { TAG_NAME_MAX } from '~/lib/items/constants'
 import { tagsQuery } from '~/lib/items/queries'
 import { m } from '~/paraglide/messages'
+
+const MAX_TAGS = 30
 
 export function TagInput(props: {
 	id: string
@@ -15,85 +16,41 @@ export function TagInput(props: {
 	disabled?: boolean
 }) {
 	const tags = useQuery(() => tagsQuery())
-	const [text, setText] = createSignal('')
-	const listId = () => `${props.id}-suggestions`
-	const has = (name: string) =>
-		props.value.some((t) => t.toLocaleLowerCase('de') === name.toLocaleLowerCase('de'))
+	const same = (a: string, b: string) => a.toLocaleLowerCase('de') === b.toLocaleLowerCase('de')
+	// Picked names stay in the options so their chips have a label.
+	const options = createMemo(() => {
+		const names = (tags.data ?? []).map((t) => t.name)
+		for (const v of props.value) if (!names.some((n) => same(n, v))) names.push(v)
+		return names.map((name) => ({ value: name, label: name }))
+	})
 
-	function commit() {
-		const names = text()
-			.split(',')
-			.map((s) => s.trim().slice(0, TAG_NAME_MAX))
-			.filter(Boolean)
+	function change(next: string[]) {
+		props.onChange(next.slice(0, MAX_TAGS))
+	}
+
+	function add(text: string) {
 		const next = [...props.value]
-		for (const n of names)
-			if (!next.some((t) => t.toLowerCase() === n.toLowerCase())) next.push(n)
-		if (next.length !== props.value.length) props.onChange(next.slice(0, 30))
-		setText('')
+		for (const raw of text.split(',')) {
+			const name = raw.trim().slice(0, TAG_NAME_MAX)
+			if (!name) continue
+			// An existing tag keeps its spelling.
+			const known = (tags.data ?? []).find((t) => same(t.name, name))?.name ?? name
+			if (!next.some((t) => same(t, known))) next.push(known)
+		}
+		change(next)
 	}
 
 	return (
-		<div class="grid gap-2">
-			<Show when={props.value.length}>
-				<ul class="flex flex-wrap gap-2" aria-label={m.item_field_tags()}>
-					<For each={props.value}>
-						{(t) => (
-							<li class="inline-flex items-center gap-1 rounded-full border bg-secondary py-1 pl-3 pr-1 text-sm">
-								{t}
-								<button
-									type="button"
-									class="flex size-8 items-center justify-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-									aria-label={m.item_tag_remove({ name: t })}
-									disabled={props.disabled}
-									onClick={() =>
-										props.onChange(props.value.filter((x) => x !== t))
-									}
-								>
-									✕
-								</button>
-							</li>
-						)}
-					</For>
-				</ul>
-			</Show>
-			<div class="flex gap-2">
-				<input
-					id={props.id}
-					class={inputClass}
-					list={listId()}
-					autocomplete="off"
-					maxLength={TAG_NAME_MAX * 3}
-					enterkeyhint="done"
-					placeholder={m.item_tag_placeholder()}
-					disabled={props.disabled}
-					value={text()}
-					onInput={(e) => {
-						const v = e.currentTarget.value
-						setText(v)
-						if (v.endsWith(',')) commit()
-					}}
-					onKeyDown={(e) => {
-						if (e.key === 'Enter') {
-							e.preventDefault()
-							commit()
-						}
-					}}
-					onBlur={() => text().trim() && commit()}
-				/>
-				<Button
-					type="button"
-					variant="outline"
-					disabled={props.disabled || !text().trim()}
-					onClick={commit}
-				>
-					{m.item_tag_add()}
-				</Button>
-			</div>
-			<datalist id={listId()}>
-				<For each={(tags.data ?? []).filter((t) => !has(t.name))}>
-					{(t) => <option value={t.name} />}
-				</For>
-			</datalist>
-		</div>
+		<MultiCombobox
+			id={props.id}
+			values={props.value}
+			onChange={change}
+			options={options()}
+			disabled={props.disabled}
+			placeholder={m.item_tag_placeholder()}
+			onAdd={add}
+			addLabel={m.item_tag_add()}
+			removeLabel={(name) => m.item_tag_remove({ name })}
+		/>
 	)
 }

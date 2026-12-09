@@ -4,17 +4,12 @@
 import { createEffect, createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
+import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
-import { cn } from '~/lib/cn'
+import { Modal } from '~/components/ui/modal'
+import { Pill } from '~/components/ui/pill'
 import { formatNumber, parseDecimalDe } from '~/lib/format'
-import { buildTree, flattenTree } from '~/lib/item-types/tree'
+import { buildTree, type TreeNode } from '~/lib/item-types/tree'
 import type { ItemStatus } from '~/lib/items/constants'
 import type { AttributeFilter } from '~/lib/items/inputs'
 import { statusLabel } from '~/lib/items/labels'
@@ -112,15 +107,24 @@ function PriceFilter(props: {
 	)
 }
 
-const countLabel = (label: string, n: number) => `${label} (${formatNumber(n)})`
+/** Depth-first rows of a facet tree, each with its ancestors' names ("Garage › Regal"). */
+function withPaths<T extends { name: string }>(roots: readonly TreeNode<T>[]) {
+	const out: (TreeNode<T> & { path: string })[] = []
+	const walk = (list: readonly TreeNode<T>[], path: string) => {
+		for (const n of list) {
+			out.push({ ...n, path })
+			walk(n.children, path ? `${path} › ${n.name}` : n.name)
+		}
+	}
+	walk(roots, '')
+	return out
+}
 
 export function ItemFilterControls(props: Props) {
 	const s = () => props.search
 	const set = (patch: Partial<ItemsSearch>) => props.onChange(patchSearch(s(), patch))
-	const types = createMemo(() =>
-		flattenTree(buildTree(props.facets?.types ?? [])).map((t) => ({ ...t })),
-	)
-	const locations = createMemo(() => flattenTree(buildTree(props.facets?.locations ?? [])))
+	const types = createMemo(() => withPaths(buildTree(props.facets?.types ?? [])))
+	const locations = createMemo(() => withPaths(buildTree(props.facets?.locations ?? [])))
 	const owners = () => props.facets?.owners ?? []
 	const statuses = () => props.facets?.statuses ?? []
 	const tags = () => props.facets?.tags ?? []
@@ -131,24 +135,17 @@ export function ItemFilterControls(props: Props) {
 				<label for="filter-type" class="text-sm font-semibold">
 					{m.item_field_type()}
 				</label>
-				<select
+				<Combobox
 					id="filter-type"
-					class={inputClass}
 					value={s().type ?? ''}
-					onChange={(e) => set({ type: e.currentTarget.value || undefined })}
-				>
-					<option value="" selected={!s().type}>
-						{m.items_filter_all_types()}
-					</option>
-					<For each={types()}>
-						{(t) => (
-							<option value={t.id} selected={t.id === s().type}>
-								{'  '.repeat(t.depth)}
-								{countLabel(t.name, t.total)}
-							</option>
-						)}
-					</For>
-				</select>
+					options={types().map((t) => ({
+						value: t.id,
+						label: t.name,
+						detail: [t.path, formatNumber(t.total)],
+					}))}
+					emptyLabel={m.items_filter_all_types()}
+					onChange={(v) => set({ type: v || undefined })}
+				/>
 				<p class="text-xs text-muted-foreground">{m.items_filter_type_hint()}</p>
 			</div>
 
@@ -176,20 +173,22 @@ export function ItemFilterControls(props: Props) {
 					onChange={(on: boolean) => set({ mine: on || undefined })}
 				/>
 				<Show when={owners().length}>
-					<Group title={m.item_field_owner()}>
-						<For each={owners()}>
-							{(o) => (
-								<Checkbox
-									class="min-h-11"
-									label={countLabel(o.name, o.count)}
-									checked={(s().owner ?? []).includes(ownerToken(o))}
-									onChange={(on: boolean) =>
-										set({ owner: toggle(s().owner, ownerToken(o), on) })
-									}
-								/>
-							)}
-						</For>
-					</Group>
+					<div class="grid gap-2">
+						<label for="filter-owner" class="text-sm font-semibold">
+							{m.item_field_owner()}
+						</label>
+						<MultiCombobox
+							id="filter-owner"
+							values={s().owner ?? []}
+							options={owners().map((o) => ({
+								value: ownerToken(o),
+								label: o.name,
+								detail: formatNumber(o.count),
+							}))}
+							placeholder={m.items_filter_any()}
+							onChange={(owner) => set({ owner: owner.length ? owner : undefined })}
+						/>
+					</div>
 				</Show>
 			</Show>
 
@@ -198,37 +197,30 @@ export function ItemFilterControls(props: Props) {
 					<label for="filter-location" class="text-sm font-semibold">
 						{m.item_field_location()}
 					</label>
-					<select
+					<Combobox
 						id="filter-location"
-						class={inputClass}
 						value={s().unplaced ? UNPLACED : (s().loc ?? '')}
-						onChange={(e) => {
-							const v = e.currentTarget.value
+						options={[
+							{
+								value: UNPLACED,
+								label: m.items_filter_unplaced(),
+								detail: ['', formatNumber(props.facets?.unplacedCount ?? 0)],
+							},
+							...locations().map((l) => ({
+								value: l.id,
+								label: l.name,
+								detail: [l.path, formatNumber(l.total)],
+							})),
+						]}
+						emptyLabel={m.items_filter_all_locations()}
+						onChange={(v) =>
 							set(
 								v === UNPLACED
 									? { unplaced: true, loc: undefined }
 									: { unplaced: undefined, loc: v || undefined },
 							)
-						}}
-					>
-						<option value="" selected={!s().loc && !s().unplaced}>
-							{m.items_filter_all_locations()}
-						</option>
-						<option value={UNPLACED} selected={!!s().unplaced}>
-							{countLabel(
-								m.items_filter_unplaced(),
-								props.facets?.unplacedCount ?? 0,
-							)}
-						</option>
-						<For each={locations()}>
-							{(l) => (
-								<option value={l.id} selected={!s().unplaced && l.id === s().loc}>
-									{'  '.repeat(l.depth)}
-									{countLabel(l.name, l.total)}
-								</option>
-							)}
-						</For>
-					</select>
+						}
+					/>
 				</div>
 			</Show>
 
@@ -245,18 +237,19 @@ export function ItemFilterControls(props: Props) {
 			</Show>
 
 			<Group title={m.item_field_status()}>
-				<For each={statuses()}>
-					{(st) => (
-						<Checkbox
-							class="min-h-11"
-							label={countLabel(statusLabel(st.status), st.count)}
-							checked={(s().status ?? []).includes(st.status)}
-							onChange={(on: boolean) =>
-								set({ status: toggle<ItemStatus>(s().status, st.status, on) })
-							}
-						/>
-					)}
-				</For>
+				<MultiCombobox
+					ariaLabel={m.item_field_status()}
+					values={s().status ?? []}
+					options={statuses().map((st) => ({
+						value: st.status,
+						label: statusLabel(st.status),
+						detail: formatNumber(st.count),
+					}))}
+					placeholder={m.items_filter_any()}
+					onChange={(status) =>
+						set({ status: status.length ? (status as ItemStatus[]) : undefined })
+					}
+				/>
 				<Show when={!s().status?.length}>
 					<Checkbox
 						class="min-h-11"
@@ -280,31 +273,26 @@ export function ItemFilterControls(props: Props) {
 			</Group>
 
 			<Show when={tags().length}>
-				<Group title={m.item_field_tags()}>
-					<p class="text-xs text-muted-foreground">{m.items_filter_tags_hint()}</p>
-					<div class="flex flex-wrap gap-2">
-						<For each={tags()}>
-							{(t) => {
-								const on = () => (s().tag ?? []).includes(t.id)
-								return (
-									<button
-										type="button"
-										aria-pressed={on()}
-										class={cn(
-											'inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-											on()
-												? 'border-primary-solid bg-primary-solid text-primary-solid-foreground'
-												: 'hover:bg-accent',
-										)}
-										onClick={() => set({ tag: toggle(s().tag, t.id, !on()) })}
-									>
-										{countLabel(t.name, t.count)}
-									</button>
-								)
-							}}
-						</For>
-					</div>
-				</Group>
+				<div class="grid gap-2">
+					<label for="filter-tags" class="text-sm font-semibold">
+						{m.item_field_tags()}
+					</label>
+					<MultiCombobox
+						id="filter-tags"
+						describedBy="filter-tags-hint"
+						values={s().tag ?? []}
+						options={tags().map((t) => ({
+							value: t.id,
+							label: t.name,
+							detail: formatNumber(t.count),
+						}))}
+						placeholder={m.items_filter_any()}
+						onChange={(tag) => set({ tag: tag.length ? tag : undefined })}
+					/>
+					<p id="filter-tags-hint" class="text-xs text-muted-foreground">
+						{m.items_filter_tags_hint()}
+					</p>
+				</div>
 			</Show>
 		</div>
 	)
@@ -335,25 +323,29 @@ function AttributeFilterControl(props: {
 			}
 		>
 			{(vals) => (
-				<fieldset class="grid gap-1" id={id()}>
-					<legend class="mb-1 text-sm font-medium">{f().label}</legend>
-					<For each={vals()}>
-						{(v) => (
-							<Checkbox
-								class="min-h-11"
-								label={countLabel(v.label, v.count)}
-								checked={values().some((x) => x === v.value)}
-								onChange={(on: boolean) => {
-									const rest = values().filter((x) => x !== v.value)
-									props.onChange({
-										key: f().key,
-										values: on ? [...rest, v.value] : rest,
-									})
-								}}
-							/>
-						)}
-					</For>
-				</fieldset>
+				<div class="grid gap-2">
+					<label for={id()} class="text-sm font-medium">
+						{f().label}
+					</label>
+					<MultiCombobox
+						id={id()}
+						values={values().map(String)}
+						options={vals().map((v) => ({
+							value: String(v.value),
+							label: v.label,
+							detail: formatNumber(v.count),
+						}))}
+						placeholder={m.items_filter_any()}
+						onChange={(picked) =>
+							props.onChange({
+								key: f().key,
+								values: vals()
+									.filter((v) => picked.includes(String(v.value)))
+									.map((v) => v.value),
+							})
+						}
+					/>
+				</div>
 			)}
 		</Show>
 	)
@@ -435,13 +427,13 @@ export function ItemFilterSheet(props: Props & { total?: number }) {
 			<Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog">
 				{n() ? m.items_filter_button_count({ count: n() }) : m.items_filter_button()}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent class="sm:max-w-xl">
-					<DialogHeader>
-						<DialogTitle>{m.items_filter_title()}</DialogTitle>
-					</DialogHeader>
-					<ItemFilterControls {...props} />
-					<DialogFooter class="sticky bottom-0 z-10 -mx-5 -mb-5 border-t bg-background p-4">
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.items_filter_title()}
+				class="[--modal-width:36rem]"
+				footer={
+					<>
 						<Show when={n()}>
 							<Button
 								variant="outline"
@@ -461,9 +453,11 @@ export function ItemFilterSheet(props: Props & { total?: number }) {
 								? m.common_close()
 								: m.items_filter_show({ count: formatNumber(props.total) })}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<ItemFilterControls {...props} />
+			</Modal>
 		</>
 	)
 }
@@ -561,16 +555,14 @@ export function ActiveFilterChips(props: Props) {
 			<ul class="flex flex-wrap gap-2" aria-label={m.items_filter_active()}>
 				<For each={chips()}>
 					{(c) => (
-						<li>
-							<button
-								type="button"
-								class="inline-flex min-h-9 max-w-full items-center gap-1 rounded-full border bg-secondary px-3 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-								aria-label={m.items_filter_remove({ name: c.label })}
-								onClick={() => props.onChange(c.remove())}
+						<li class="max-w-full">
+							<Pill
+								variant="neutral"
+								title={c.label}
+								onRemove={() => props.onChange(c.remove())}
 							>
-								<span class="truncate">{c.label}</span>
-								<span aria-hidden="true">✕</span>
-							</button>
+								{c.label}
+							</Pill>
 						</li>
 					)}
 				</For>

@@ -1,7 +1,7 @@
 // Outline icons from Tabler Icons (MIT, https://tabler.io/icons), inlined as
 // path data so they render without a dependency or extra requests.
 // Add an icon by copying the `d` attributes of its outline SVG.
-import { For, splitProps } from 'solid-js'
+import { type Component, For, splitProps } from 'solid-js'
 
 const PATHS = {
 	'address-book': [
@@ -31,6 +31,13 @@ const PATHS = {
 		'M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7',
 		'M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6',
 	],
+	'layout-grid': [
+		'M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4',
+		'M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4',
+		'M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4',
+		'M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4',
+	],
+	list: ['M9 6l11 0', 'M9 12l11 0', 'M9 18l11 0', 'M5 6l0 .01', 'M5 12l0 .01', 'M5 18l0 .01'],
 	logout: [
 		'M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2',
 		'M9 12h12l-3 -3',
@@ -123,4 +130,16 @@ export function Icon(props: { name: IconName; size?: number; class?: string }) {
 			<For each={PATHS[local.name]}>{(d) => <path d={d} />}</For>
 		</svg>
 	)
+}
+
+const components = new Map<IconName, Component<{ size?: number }>>()
+
+/** `Icon` as a component taking only `size`, for the `icon` props of solid-components. */
+export function iconOf(name: IconName): Component<{ size?: number }> {
+	let component = components.get(name)
+	if (!component) {
+		component = (props) => <Icon name={name} size={props.size} />
+		components.set(name, component)
+	}
+	return component
 }

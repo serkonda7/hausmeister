@@ -6,7 +6,7 @@ import { ItemResults } from '~/components/items/item-card'
 import { LoanListCard } from '~/components/loans/loan-actions'
 import { TransferCard } from '~/components/transfers/transfer'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { inputClass } from '~/components/ui/input'
+import { SearchBar } from '~/components/ui/search-bar'
 import type { SearchItemsInput } from '~/lib/items/inputs'
 import { itemListQuery } from '~/lib/items/queries'
 import { loanOverviewQuery } from '~/lib/loans/queries'
@@ -143,20 +143,16 @@ function Home() {
 					void navigate({ to: '/items', search: (text ? { q: text } : {}) as never })
 				}}
 			>
-				<label for="home-q" class="text-sm font-medium">
+				<span aria-hidden="true" class="text-sm font-medium">
 					{m.home_search_label()}
-				</label>
+				</span>
 				<div class="flex gap-2">
-					<input
-						id="home-q"
-						name="q"
-						type="search"
-						class={`${inputClass} h-12 text-lg`}
+					<SearchBar
+						class="min-w-0 flex-1 text-lg"
+						ariaLabel={m.home_search_label()}
 						placeholder={m.items_search_placeholder()}
-						enterkeyhint="search"
-						autocomplete="off"
 						value={q()}
-						onInput={(e) => setQ(e.currentTarget.value)}
+						onInput={setQ}
 					/>
 					<Button type="submit" size="lg">
 						{m.items_search_submit()}

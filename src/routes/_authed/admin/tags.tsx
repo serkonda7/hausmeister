@@ -4,16 +4,10 @@ import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
-import { Input, inputClass } from '~/components/ui/input'
+import { Combobox } from '~/components/ui/combobox'
+import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { Modal } from '~/components/ui/modal'
 import { showToast } from '~/components/ui/toast'
 import { adminTagsQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
@@ -252,42 +246,35 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 						</div>
 					</Show>
 
-					<Dialog open={mergeOpen()} onOpenChange={setMergeOpen}>
-						<DialogContent>
-							<DialogHeader>
-								<DialogTitle>
-									{m.admin_tags_merge_title({ name: tag().name })}
-								</DialogTitle>
-								<DialogDescription>
-									{m.admin_tags_merge_explain()}
-								</DialogDescription>
-							</DialogHeader>
-							<div class="grid gap-2">
-								<Label for={`merge-target-${tag().id}`}>
-									{m.admin_tags_merge_target()}
-								</Label>
-								<select
-									id={`merge-target-${tag().id}`}
-									class={inputClass}
-									value={target()}
-									onChange={(e) => setTarget(e.currentTarget.value)}
-								>
-									<option value="">{m.admin_tags_merge_placeholder()}</option>
-									<For each={targets()}>
-										{(t) => <option value={t.id}>{t.name}</option>}
-									</For>
-								</select>
-							</div>
-							<DialogFooter>
+					<Modal
+						open={mergeOpen()}
+						onClose={() => setMergeOpen(false)}
+						title={m.admin_tags_merge_title({ name: tag().name })}
+						footer={
+							<>
 								<Button variant="outline" onClick={() => setMergeOpen(false)}>
 									{m.common_cancel()}
 								</Button>
 								<Button disabled={!target()} onClick={onMerge}>
 									{m.admin_tags_merge()}
 								</Button>
-							</DialogFooter>
-						</DialogContent>
-					</Dialog>
+							</>
+						}
+					>
+						<p class="text-sm text-muted-foreground">{m.admin_tags_merge_explain()}</p>
+						<div class="grid gap-2">
+							<Label for={`merge-target-${tag().id}`}>
+								{m.admin_tags_merge_target()}
+							</Label>
+							<Combobox
+								id={`merge-target-${tag().id}`}
+								value={target()}
+								options={targets().map((t) => ({ value: t.id, label: t.name }))}
+								placeholder={m.admin_tags_merge_placeholder()}
+								onChange={setTarget}
+							/>
+						</div>
+					</Modal>
 				</CardContent>
 			</Card>
 		</li>

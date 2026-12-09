@@ -46,7 +46,8 @@ export default defineConfig({
 			strategy: ['baseLocale'],
 		}),
 		tailwindcss(),
-		tanstackStart(),
+		// CSRF is checked for every request in src/server.ts (server/http/csrf.ts).
+		tanstackStart({ serverFns: { disableCsrfMiddlewareWarning: true } }),
 		nitro({
 			preset: 'bun',
 			plugins: ['./src/nitro/startup.ts'],

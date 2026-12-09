@@ -2,10 +2,12 @@
 // Used by the item form (create) and the move action on the item page.
 //
 //   <LocationPicker id="place" value={place()} onChange={setPlace} excludeItemId={item.id} />
+
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, createUniqueId, For, Show } from 'solid-js'
+import { createMemo, createUniqueId, Show } from 'solid-js'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
-import { inputClass } from '~/components/ui/input'
+import { Combobox, type ComboboxOption } from '~/components/ui/combobox'
 import { flattenTree } from '~/lib/item-types/tree'
 import { locationsQuery } from '~/lib/items/queries'
 import type { LocationNode } from '~/lib/items/types'
@@ -35,7 +37,22 @@ export function locationLabels(roots: readonly LocationNode[]): Map<string, stri
 	return out
 }
 
-/** Native select over the location tree (indented), for forms and filters. */
+/** Combobox options for the location tree, labelled with their path; optionally without a subtree. */
+export function locationOptions(
+	roots: readonly LocationNode[],
+	excludeSubtreeOf?: string,
+): ComboboxOption[] {
+	const labels = locationLabels(roots)
+	let flat = flattenTree(roots)
+	if (excludeSubtreeOf) {
+		const skip = new Set<string>([excludeSubtreeOf])
+		for (const n of flat) if (n.parentId && skip.has(n.parentId)) skip.add(n.id)
+		flat = flat.filter((n) => !skip.has(n.id))
+	}
+	return flat.map((n) => ({ value: n.id, label: labels.get(n.id) ?? n.name }))
+}
+
+/** Searchable choice over the location tree (labels show the path), for forms and filters. */
 export function LocationSelect(props: {
 	id: string
 	value: string | null
@@ -48,34 +65,18 @@ export function LocationSelect(props: {
 	class?: string
 }) {
 	const q = useQuery(() => locationsQuery())
-	const options = createMemo(() => {
-		const flat = flattenTree(q.data ?? [])
-		if (!props.excludeSubtreeOf) return flat
-		const skip = new Set<string>([props.excludeSubtreeOf])
-		for (const n of flat) if (n.parentId && skip.has(n.parentId)) skip.add(n.id)
-		return flat.filter((n) => !skip.has(n.id))
-	})
+	const options = createMemo(() => locationOptions(q.data ?? [], props.excludeSubtreeOf))
 	return (
-		<select
+		<Combobox
 			id={props.id}
-			class={props.class ?? inputClass}
+			class={props.class}
 			value={props.value ?? ''}
-			aria-describedby={props.describedBy}
+			options={options()}
+			emptyLabel={props.noneLabel}
+			describedBy={props.describedBy}
 			disabled={props.disabled}
-			onChange={(e) => props.onChange(e.currentTarget.value || null)}
-		>
-			<option value="" selected={!props.value}>
-				{props.noneLabel}
-			</option>
-			<For each={options()}>
-				{(n) => (
-					<option value={n.id} selected={n.id === props.value}>
-						{'  '.repeat(n.depth)}
-						{n.name}
-					</option>
-				)}
-			</For>
-		</select>
+			onChange={(v) => props.onChange(v || null)}
+		/>
 	)
 }
 
@@ -98,30 +99,23 @@ export function LocationPicker(props: {
 	return (
 		<fieldset class="grid gap-3">
 			<legend class="mb-1 text-sm font-medium">{m.item_place_legend()}</legend>
-			<div class="flex flex-wrap gap-x-4 gap-y-2">
-				<label class="flex min-h-11 items-center gap-2">
-					<input
-						type="radio"
-						name={`${base}-mode`}
-						class="size-4 accent-primary"
-						checked={mode() === 'location'}
-						disabled={props.disabled}
-						onChange={() => props.onChange({ locationId: null, containerItemId: null })}
-					/>
-					{m.item_place_in_location()}
-				</label>
-				<label class="flex min-h-11 items-center gap-2">
-					<input
-						type="radio"
-						name={`${base}-mode`}
-						class="size-4 accent-primary"
-						checked={mode() === 'container'}
-						disabled={props.disabled}
-						onChange={() => props.onChange({ locationId: null, containerItemId: '' })}
-					/>
-					{m.item_place_in_container()}
-				</label>
-			</div>
+			<SegmentedControl
+				name={`${base}-mode`}
+				ariaLabel={m.item_place_legend()}
+				class="justify-self-start"
+				options={[
+					{ value: 'location', label: m.item_place_in_location() },
+					{ value: 'container', label: m.item_place_in_container() },
+				]}
+				value={mode()}
+				disabled={props.disabled}
+				onChange={(next) =>
+					props.onChange({
+						locationId: null,
+						containerItemId: next === 'container' ? '' : null,
+					})
+				}
+			/>
 			<Show
 				when={props.value.containerItemId !== null}
 				fallback={

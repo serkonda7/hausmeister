@@ -1,17 +1,12 @@
 // Stock on the item page and in scan results: the quantity, the minimum, quick −1 / +1 and a dialog for amounts and counts.
 // Needs `use` (ItemDetail.permissions.canUse).
 // Stock changes need no version.
-import { createSignal, For, Show } from 'solid-js'
-import { Badge } from '~/components/ui/badge'
+import { SegmentedControl } from '@serkonda7/solid-components'
+import { createSignal, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
 import { inputClass } from '~/components/ui/input'
+import { Modal } from '~/components/ui/modal'
+import { Pill } from '~/components/ui/pill'
 import { formatNumber, parseDecimalDe } from '~/lib/format'
 import { STOCK_ADJUST_REASONS } from '~/lib/items/constants'
 import { stockReasonLabel } from '~/lib/items/labels'
@@ -67,7 +62,7 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 					</span>
 				</Show>
 				<Show when={low()}>
-					<Badge variant="destructive">{m.items_low_stock_badge()}</Badge>
+					<Pill tone="destructive">{m.items_low_stock_badge()}</Pill>
 				</Show>
 			</div>
 			<Show when={props.canUse}>
@@ -155,84 +150,82 @@ function StockDialog(props: { item: StockItem }) {
 			>
 				{m.stock_adjust()}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>{m.stock_adjust_title({ name: props.item.name })}</DialogTitle>
-					</DialogHeader>
-					<form id="stock-form" class="grid gap-4" noValidate onSubmit={submit}>
-						<fieldset class="grid gap-1">
-							<legend class="mb-1 text-sm font-medium">{m.stock_reason()}</legend>
-							<For each={STOCK_ADJUST_REASONS}>
-								{(r) => (
-									<label class="flex min-h-11 items-center gap-2">
-										<input
-											type="radio"
-											name="stock-reason"
-											class="size-4 accent-primary"
-											checked={reason() === r}
-											onChange={() => setReason(r)}
-										/>
-										{stockReasonLabel(r)}
-									</label>
-								)}
-							</For>
-						</fieldset>
-						<div class="grid gap-2">
-							<label for="stock-amount" class="text-sm font-medium">
-								{amountLabel()}
-								<Show when={props.item.unit}> ({props.item.unit})</Show>
-							</label>
-							<input
-								id="stock-amount"
-								class={inputClass}
-								inputmode="decimal"
-								autocomplete="off"
-								value={amount()}
-								onInput={(e) => setAmount(e.currentTarget.value)}
-								aria-invalid={error() ? true : undefined}
-								aria-describedby={
-									error() ? 'stock-amount-error' : 'stock-amount-hint'
-								}
-							/>
-							<Show
-								when={error()}
-								fallback={
-									<p id="stock-amount-hint" class="text-sm text-muted-foreground">
-										{m.stock_now({
-											quantity: qty(props.item.quantity, props.item.unit),
-										})}
-									</p>
-								}
-							>
-								<p id="stock-amount-error" class="text-sm text-destructive">
-									{error()}
-								</p>
-							</Show>
-						</div>
-						<div class="grid gap-2">
-							<label for="stock-note" class="text-sm font-medium">
-								{m.stock_note()}
-							</label>
-							<input
-								id="stock-note"
-								class={inputClass}
-								maxLength={200}
-								value={note()}
-								onInput={(e) => setNote(e.currentTarget.value)}
-							/>
-						</div>
-					</form>
-					<DialogFooter>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.stock_adjust_title({ name: props.item.name })}
+				footer={
+					<>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
 						<Button type="submit" form="stock-form" disabled={busy()}>
 							{m.common_save()}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<form id="stock-form" class="grid gap-4" noValidate onSubmit={submit}>
+					<div class="grid gap-2">
+						<span id="stock-reason" class="text-sm font-medium">
+							{m.stock_reason()}
+						</span>
+						<SegmentedControl
+							labelledBy="stock-reason"
+							name="stock-reason"
+							layout="grid"
+							options={STOCK_ADJUST_REASONS.map((r) => ({
+								value: r,
+								label: stockReasonLabel(r),
+							}))}
+							value={reason()}
+							onChange={setReason}
+						/>
+					</div>
+					<div class="grid gap-2">
+						<label for="stock-amount" class="text-sm font-medium">
+							{amountLabel()}
+							<Show when={props.item.unit}> ({props.item.unit})</Show>
+						</label>
+						<input
+							id="stock-amount"
+							class={inputClass}
+							inputmode="decimal"
+							autocomplete="off"
+							value={amount()}
+							onInput={(e) => setAmount(e.currentTarget.value)}
+							aria-invalid={error() ? true : undefined}
+							aria-describedby={error() ? 'stock-amount-error' : 'stock-amount-hint'}
+						/>
+						<Show
+							when={error()}
+							fallback={
+								<p id="stock-amount-hint" class="text-sm text-muted-foreground">
+									{m.stock_now({
+										quantity: qty(props.item.quantity, props.item.unit),
+									})}
+								</p>
+							}
+						>
+							<p id="stock-amount-error" class="text-sm text-destructive">
+								{error()}
+							</p>
+						</Show>
+					</div>
+					<div class="grid gap-2">
+						<label for="stock-note" class="text-sm font-medium">
+							{m.stock_note()}
+						</label>
+						<input
+							id="stock-note"
+							class={inputClass}
+							maxLength={200}
+							value={note()}
+							onInput={(e) => setNote(e.currentTarget.value)}
+						/>
+					</div>
+				</form>
+			</Modal>
 		</>
 	)
 }

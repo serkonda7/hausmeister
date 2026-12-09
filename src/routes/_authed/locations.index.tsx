@@ -6,6 +6,7 @@ import { Show } from 'solid-js'
 import { CreateLocationForm } from '~/components/locations/location-forms'
 import { LocationTree } from '~/components/locations/location-tree'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
+import { Pill } from '~/components/ui/pill'
 import { formatNumber } from '~/lib/format'
 import { itemFacetsQuery, locationsQuery } from '~/lib/items/queries'
 import { m } from '~/paraglide/messages'
@@ -42,9 +43,7 @@ function LocationsPage() {
 								{m.locations_unplaced_hint()}
 							</span>
 						</span>
-						<span class="rounded-full bg-secondary px-2 text-sm">
-							{formatNumber(n())}
-						</span>
+						<Pill variant="neutral">{formatNumber(n())}</Pill>
 					</Link>
 				)}
 			</Show>

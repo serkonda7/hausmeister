@@ -5,16 +5,10 @@ import { Link } from '@tanstack/solid-router'
 import { createSignal, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { useItemWrite } from '~/components/items/use-item-write'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
 import { inputClass } from '~/components/ui/input'
+import { Modal } from '~/components/ui/modal'
+import { Pill } from '~/components/ui/pill'
 import { formatIsoDay, isoDayInBerlin } from '~/lib/format'
 import { typeIconGlyph } from '~/lib/item-types/icons'
 import { loanStatusLabel, loanSummary } from '~/lib/loans/labels'
@@ -94,22 +88,23 @@ function DueDialog(props: { loan: LoanRow }) {
 			>
 				{m.loans_action_due()}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>{m.loans_action_due()}</DialogTitle>
-					</DialogHeader>
-					<DueField id={`due-${props.loan.id}`} value={due()} onInput={setDue} />
-					<DialogFooter>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.loans_action_due()}
+				footer={
+					<>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
 						<Button disabled={busy()} onClick={save}>
 							{m.common_save()}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<DueField id={`due-${props.loan.id}`} value={due()} onInput={setDue} />
+			</Modal>
 		</>
 	)
 }
@@ -218,13 +213,12 @@ export function LoanCard(props: {
 				<span class="min-w-0 flex-1 break-words">
 					{loanSummary(l(), { stock: props.stock, unit: props.unit })}
 				</span>
-				<Badge
-					variant={
-						l().overdue ? 'destructive' : l().status === 'out' ? 'default' : 'outline'
-					}
+				<Pill
+					variant={l().status === 'out' || l().overdue ? 'accent' : 'neutral'}
+					tone={l().overdue ? 'destructive' : undefined}
 				>
 					{l().overdue ? m.loans_overdue() : loanStatusLabel(l().status)}
-				</Badge>
+				</Pill>
 			</div>
 			<Show when={l().note}>
 				<p class="whitespace-pre-line break-words text-sm text-muted-foreground">

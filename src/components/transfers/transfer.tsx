@@ -2,19 +2,12 @@
 // The server checks every rule again.
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
-import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
+import { createMemo, createSignal, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
-import { inputClass } from '~/components/ui/input'
+import { Combobox } from '~/components/ui/combobox'
+import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import { formatDate } from '~/lib/format'
 import { typeIconGlyph } from '~/lib/item-types/icons'
@@ -102,65 +95,54 @@ export function TransferAction(props: { detail: ItemDetail; user: SessionUser })
 			>
 				{m.transfers_action_start()}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>
-							{m.transfers_start_title({ name: props.detail.item.name })}
-						</DialogTitle>
-						<DialogDescription>{m.transfers_start_intro()}</DialogDescription>
-					</DialogHeader>
-					<div class="grid gap-2">
-						<label for="transfer-to" class="text-sm font-medium">
-							{m.transfers_to()}
-						</label>
-						<select
-							id="transfer-to"
-							class={inputClass}
-							value={target()}
-							aria-invalid={error() ? true : undefined}
-							aria-describedby={error() ? 'transfer-to-error' : undefined}
-							onChange={(e) => setTarget(e.currentTarget.value)}
-						>
-							<option value="" selected={!target()}>
-								{m.transfers_pick()}
-							</option>
-							<For each={options()}>
-								{(o) => (
-									<option value={o.token} selected={o.token === target()}>
-										{o.label}
-									</option>
-								)}
-							</For>
-						</select>
-						<Show when={error()}>
-							<p id="transfer-to-error" class="text-sm text-destructive">
-								{error()}
-							</p>
-						</Show>
-					</div>
-					<div class="grid gap-2">
-						<label for="transfer-note" class="text-sm font-medium">
-							{m.transfers_note()}
-						</label>
-						<Textarea
-							id="transfer-note"
-							rows={2}
-							maxLength={500}
-							value={note()}
-							onInput={(e) => setNote(e.currentTarget.value)}
-						/>
-					</div>
-					<DialogFooter>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.transfers_start_title({ name: props.detail.item.name })}
+				footer={
+					<>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
 						<Button disabled={busy()} onClick={submit}>
 							{m.transfers_action_start_confirm()}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<p class="text-sm text-muted-foreground">{m.transfers_start_intro()}</p>
+				<div class="grid gap-2">
+					<label for="transfer-to" class="text-sm font-medium">
+						{m.transfers_to()}
+					</label>
+					<Combobox
+						id="transfer-to"
+						value={target()}
+						invalid={!!error()}
+						describedBy={error() ? 'transfer-to-error' : undefined}
+						options={options().map((o) => ({ value: o.token, label: o.label }))}
+						placeholder={m.transfers_pick()}
+						onChange={setTarget}
+					/>
+					<Show when={error()}>
+						<p id="transfer-to-error" class="text-sm text-destructive">
+							{error()}
+						</p>
+					</Show>
+				</div>
+				<div class="grid gap-2">
+					<label for="transfer-note" class="text-sm font-medium">
+						{m.transfers_note()}
+					</label>
+					<Textarea
+						id="transfer-note"
+						rows={2}
+						maxLength={500}
+						value={note()}
+						onInput={(e) => setNote(e.currentTarget.value)}
+					/>
+				</div>
+			</Modal>
 		</Show>
 	)
 }

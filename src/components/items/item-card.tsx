@@ -6,8 +6,8 @@
 import { useInfiniteQuery } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
 import { createEffect, createMemo, For, type JSX, onCleanup, Show } from 'solid-js'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { Pill } from '~/components/ui/pill'
 import { fileUrl } from '~/lib/attachments/rules'
 import { cn } from '~/lib/cn'
 import { formatCents, formatNumber } from '~/lib/format'
@@ -54,16 +54,14 @@ const price = (r: ItemListRow) =>
 		? formatCents(r.priceCents, r.currency ?? 'EUR')
 		: null
 
-function StatusBadges(props: { row: ItemListRow }) {
+function StatusPills(props: { row: ItemListRow }) {
 	return (
 		<>
 			<Show when={props.row.status !== 'available'}>
-				<Badge variant={props.row.gone ? 'outline' : 'secondary'}>
-					{statusLabel(props.row.status)}
-				</Badge>
+				<Pill variant="neutral">{statusLabel(props.row.status)}</Pill>
 			</Show>
 			<Show when={props.row.lowStock}>
-				<Badge variant="destructive">{m.items_low_stock_badge()}</Badge>
+				<Pill tone="destructive">{m.items_low_stock_badge()}</Pill>
 			</Show>
 		</>
 	)
@@ -87,7 +85,7 @@ export function ItemCard(props: { row: ItemListRow }) {
 				</span>
 				<span class="truncate text-xs text-muted-foreground">{meta(r())}</span>
 				<div class="flex flex-wrap items-center gap-1">
-					<StatusBadges row={r()} />
+					<StatusPills row={r()} />
 					<Show when={price(r())}>
 						{(p) => <span class="ml-auto text-xs font-medium">{p()}</span>}
 					</Show>
@@ -113,7 +111,7 @@ export function ItemRowView(props: { row: ItemListRow }) {
 					{[r().typeName, meta(r())].filter(Boolean).join(' · ')}
 				</span>
 				<div class="flex flex-wrap gap-1 empty:hidden">
-					<StatusBadges row={r()} />
+					<StatusPills row={r()} />
 					<Show when={r().quantity !== 1 || r().unit}>
 						<span class="text-xs text-muted-foreground">
 							{formatNumber(r().quantity)} {r().unit ?? ''}

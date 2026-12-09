@@ -4,11 +4,12 @@ import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
-import { Input, inputClass } from '~/components/ui/input'
+import { Combobox } from '~/components/ui/combobox'
+import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { Pill } from '~/components/ui/pill'
 import { adminGroupsQuery, adminUserOptionsQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
-import { cn } from '~/lib/cn'
 import { runAction } from '~/lib/run-action'
 import { m } from '~/paraglide/messages'
 import {
@@ -88,6 +89,7 @@ function GroupsPage() {
 function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }) {
 	const users = useQuery(() => adminUserOptionsQuery())
 	const [renaming, setRenaming] = createSignal(false)
+	const [pick, setPick] = createSignal('')
 	const g = () => props.group
 	const candidates = () =>
 		(users.data ?? []).filter((u) => !g().members.some((mem) => mem.id === u.id))
@@ -106,9 +108,10 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 
 	async function onAdd(e: SubmitEvent) {
 		e.preventDefault()
-		const userId = String(new FormData(e.currentTarget as HTMLFormElement).get('userId') ?? '')
+		const userId = pick()
 		if (!userId) return
 		await runAction(() => adminAddGroupMember({ data: { groupId: g().id, userId } }))
+		setPick('')
 		await props.refresh()
 	}
 
@@ -181,16 +184,10 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 							<ul class="flex flex-wrap gap-2">
 								<For each={g().members}>
 									{(mem) => (
-										<li class="inline-flex items-center gap-1 rounded-full border py-1 pl-3 pr-1 text-sm">
-											{mem.displayName}
-											<button
-												type="button"
-												class="flex size-7 items-center justify-center rounded-full hover:bg-accent"
-												aria-label={m.admin_groups_remove_member({
-													name: mem.displayName,
-													group: g().name,
-												})}
-												onClick={async () => {
+										<li>
+											<Pill
+												variant="neutral"
+												onRemove={async () => {
 													await runAction(() =>
 														adminRemoveGroupMember({
 															data: {
@@ -202,8 +199,8 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 													await props.refresh()
 												}}
 											>
-												✕
-											</button>
+												{mem.displayName}
+											</Pill>
 										</li>
 									)}
 								</For>
@@ -211,21 +208,19 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 						</Show>
 						<Show when={candidates().length > 0}>
 							<form class="flex flex-wrap gap-2" onSubmit={onAdd}>
-								<select
-									name="userId"
-									class={cn(inputClass, 'h-9 flex-1')}
-									aria-label={m.admin_groups_pick_user({ group: g().name })}
+								<Combobox
+									class="min-w-48 flex-1"
+									value={pick()}
+									options={candidates().map((u) => ({
+										value: u.id,
+										label: u.displayName,
+										detail: `@${u.username}`,
+									}))}
+									ariaLabel={m.admin_groups_pick_user({ group: g().name })}
+									placeholder={m.admin_groups_pick_placeholder()}
+									onChange={setPick}
 									required
-								>
-									<option value="">{m.admin_groups_pick_placeholder()}</option>
-									<For each={candidates()}>
-										{(u) => (
-											<option value={u.id}>
-												{u.displayName} (@{u.username})
-											</option>
-										)}
-									</For>
-								</select>
+								/>
 								<Button type="submit" size="sm" variant="outline">
 									{m.admin_groups_add_member()}
 								</Button>

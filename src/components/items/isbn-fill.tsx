@@ -5,8 +5,8 @@ import { Link } from '@tanstack/solid-router'
 import { createEffect, createSignal, Show } from 'solid-js'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { Button } from '~/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '~/components/ui/dialog'
 import { inputClass } from '~/components/ui/input'
+import { Modal } from '~/components/ui/modal'
 import { toIsbn13 } from '~/lib/isbn'
 import { type BookLookupResult, SOURCE_LABEL } from '~/lib/isbn-types'
 import { isValidIsbn, normalizeIsbn } from '~/lib/item-types/fields'
@@ -135,25 +135,20 @@ export function IsbnFill(props: {
 					{m.shelf_link_many()}
 				</Link>
 			</p>
-			<Dialog open={scanning()} onOpenChange={setScanning}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>{m.isbn_scan()}</DialogTitle>
-					</DialogHeader>
-					<Show when={scanning()}>
-						<CameraScanner
-							paused={false}
-							onCode={(raw) => {
-								const v = normalizeIsbn(raw)
-								if (!isValidIsbn(v)) return
-								setIsbn(v)
-								setScanning(false)
-								void run(v)
-							}}
-						/>
-					</Show>
-				</DialogContent>
-			</Dialog>
+			<Modal open={scanning()} onClose={() => setScanning(false)} title={m.isbn_scan()}>
+				<Show when={scanning()}>
+					<CameraScanner
+						paused={false}
+						onCode={(raw) => {
+							const v = normalizeIsbn(raw)
+							if (!isValidIsbn(v)) return
+							setIsbn(v)
+							setScanning(false)
+							void run(v)
+						}}
+					/>
+				</Show>
+			</Modal>
 		</section>
 	)
 }

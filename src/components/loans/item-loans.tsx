@@ -1,18 +1,13 @@
 // The loan section of the item page: who has it, open requests, and "Ausleihen" (use: hand it out now) or "Ausleihe anfragen" (view: ask the owner).
 // Reads itemLoansQuery; the loader warms it.
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createSignal, For, Show } from 'solid-js'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
+import { Combobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
+import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import { formatNumber, parseDecimalDe } from '~/lib/format'
 import { principalsQuery } from '~/lib/items/queries'
@@ -208,171 +203,130 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 			>
 				{m.loans_action_checkout()}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>
-							{m.loans_checkout_title({ name: props.detail.item.name })}
-						</DialogTitle>
-					</DialogHeader>
-					<form id="checkout-form" class="grid gap-4" noValidate onSubmit={submit}>
-						<Show when={others()}>
-							<fieldset class="grid gap-1">
-								<legend class="mb-1 text-sm font-medium">
-									{m.loans_borrower()}
-								</legend>
-								<label class="flex min-h-11 items-center gap-2">
-									<input
-										type="radio"
-										name="checkout-who"
-										class="size-4 accent-primary"
-										checked={who() === 'me'}
-										onChange={() => setWho('me')}
-									/>
-									{m.loans_borrower_me()}
-								</label>
-								<label class="flex min-h-11 items-center gap-2">
-									<input
-										type="radio"
-										name="checkout-who"
-										class="size-4 accent-primary"
-										checked={who() === 'user'}
-										onChange={() => setWho('user')}
-									/>
-									{m.loans_borrower_user()}
-								</label>
-								<label class="flex min-h-11 items-center gap-2">
-									<input
-										type="radio"
-										name="checkout-who"
-										class="size-4 accent-primary"
-										checked={who() === 'contact'}
-										onChange={() => setWho('contact')}
-									/>
-									{m.loans_borrower_contact()}
-								</label>
-							</fieldset>
-							<Show when={who() === 'user'}>
-								<div class="grid gap-2">
-									<label for="checkout-user" class="text-sm font-medium">
-										{m.loans_which_person()}
-									</label>
-									<select
-										id="checkout-user"
-										class={inputClass}
-										value={userId()}
-										onChange={(e) => setUserId(e.currentTarget.value)}
-									>
-										<option value="" selected={!userId()}>
-											{m.loans_pick_person()}
-										</option>
-										<For
-											each={(people.data?.users ?? []).filter(
-												(u) => u.id !== props.user.id,
-											)}
-										>
-											{(u) => (
-												<option value={u.id} selected={u.id === userId()}>
-													{u.displayName}
-												</option>
-											)}
-										</For>
-									</select>
-								</div>
-							</Show>
-							<Show when={who() === 'contact'}>
-								<div class="grid gap-2">
-									<label for="checkout-contact" class="text-sm font-medium">
-										{m.loans_which_contact()}
-									</label>
-									<select
-										id="checkout-contact"
-										class={inputClass}
-										value={contactId()}
-										onChange={(e) => setContactId(e.currentTarget.value)}
-									>
-										<option value="" selected={!contactId()}>
-											{m.loans_pick_contact()}
-										</option>
-										<For each={contacts.data ?? []}>
-											{(c) => (
-												<option
-													value={c.id}
-													selected={c.id === contactId()}
-												>
-													{c.name}
-												</option>
-											)}
-										</For>
-										<option value="new" selected={contactId() === 'new'}>
-											{m.loans_new_contact()}
-										</option>
-									</select>
-									<Show
-										when={
-											contactId() === 'new' ||
-											(contacts.data?.length ?? 0) === 0
-										}
-									>
-										<label
-											for="checkout-new-contact"
-											class="text-sm font-medium"
-										>
-											{m.contacts_field_name()}
-										</label>
-										<input
-											id="checkout-new-contact"
-											class={inputClass}
-											maxLength={100}
-											autocomplete="off"
-											value={newContact()}
-											onInput={(e) => {
-												setNewContact(e.currentTarget.value)
-												setContactId('new')
-											}}
-										/>
-									</Show>
-								</div>
-							</Show>
-						</Show>
-						<Show when={stock()}>
-							<QuantityField
-								id="checkout-qty"
-								value={qty()}
-								onInput={setQty}
-								max={props.loans.available}
-								unit={props.detail.item.unit}
-							/>
-						</Show>
-						<DueField id="checkout-due" value={due()} onInput={setDue} />
-						<div class="grid gap-2">
-							<label for="checkout-note" class="text-sm font-medium">
-								{m.loans_note()}
-							</label>
-							<Textarea
-								id="checkout-note"
-								rows={2}
-								maxLength={500}
-								value={note()}
-								onInput={(e) => setNote(e.currentTarget.value)}
-							/>
-						</div>
-						<Show when={error()}>
-							<p role="alert" class="text-sm text-destructive">
-								{error()}
-							</p>
-						</Show>
-					</form>
-					<DialogFooter>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.loans_checkout_title({ name: props.detail.item.name })}
+				footer={
+					<>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
 						<Button type="submit" form="checkout-form" disabled={busy()}>
 							{m.loans_action_checkout_confirm()}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<form id="checkout-form" class="grid gap-4" noValidate onSubmit={submit}>
+					<Show when={others()}>
+						<div class="grid gap-2">
+							<span id="checkout-who" class="text-sm font-medium">
+								{m.loans_borrower()}
+							</span>
+							<SegmentedControl
+								labelledBy="checkout-who"
+								layout="grid"
+								options={[
+									{ value: 'me', label: m.loans_borrower_me() },
+									{ value: 'user', label: m.loans_borrower_user() },
+									{ value: 'contact', label: m.loans_borrower_contact() },
+								]}
+								value={who()}
+								onChange={setWho}
+							/>
+						</div>
+						<Show when={who() === 'user'}>
+							<div class="grid gap-2">
+								<label for="checkout-user" class="text-sm font-medium">
+									{m.loans_which_person()}
+								</label>
+								<Combobox
+									id="checkout-user"
+									value={userId()}
+									options={(people.data?.users ?? [])
+										.filter((u) => u.id !== props.user.id)
+										.map((u) => ({ value: u.id, label: u.displayName }))}
+									placeholder={m.loans_pick_person()}
+									onChange={setUserId}
+								/>
+							</div>
+						</Show>
+						<Show when={who() === 'contact'}>
+							<div class="grid gap-2">
+								<label for="checkout-contact" class="text-sm font-medium">
+									{m.loans_which_contact()}
+								</label>
+								<Combobox
+									id="checkout-contact"
+									value={contactId()}
+									options={[
+										...(contacts.data ?? []).map((c) => ({
+											value: c.id,
+											label: c.name,
+										})),
+										{ value: 'new', label: m.loans_new_contact() },
+									]}
+									placeholder={m.loans_pick_contact()}
+									onChange={setContactId}
+									onAdd={(name) => {
+										setContactId('new')
+										setNewContact(name)
+									}}
+									addLabel={m.loans_new_contact()}
+								/>
+								<Show
+									when={
+										contactId() === 'new' || (contacts.data?.length ?? 0) === 0
+									}
+								>
+									<label for="checkout-new-contact" class="text-sm font-medium">
+										{m.contacts_field_name()}
+									</label>
+									<input
+										id="checkout-new-contact"
+										class={inputClass}
+										maxLength={100}
+										autocomplete="off"
+										value={newContact()}
+										onInput={(e) => {
+											setNewContact(e.currentTarget.value)
+											setContactId('new')
+										}}
+									/>
+								</Show>
+							</div>
+						</Show>
+					</Show>
+					<Show when={stock()}>
+						<QuantityField
+							id="checkout-qty"
+							value={qty()}
+							onInput={setQty}
+							max={props.loans.available}
+							unit={props.detail.item.unit}
+						/>
+					</Show>
+					<DueField id="checkout-due" value={due()} onInput={setDue} />
+					<div class="grid gap-2">
+						<label for="checkout-note" class="text-sm font-medium">
+							{m.loans_note()}
+						</label>
+						<Textarea
+							id="checkout-note"
+							rows={2}
+							maxLength={500}
+							value={note()}
+							onInput={(e) => setNote(e.currentTarget.value)}
+						/>
+					</div>
+					<Show when={error()}>
+						<p role="alert" class="text-sm text-destructive">
+							{error()}
+						</p>
+					</Show>
+				</form>
+			</Modal>
 		</>
 	)
 }
@@ -422,56 +376,55 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 			>
 				{m.loans_action_request()}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>
-							{m.loans_request_title({ name: props.detail.item.name })}
-						</DialogTitle>
-						<DialogDescription>
-							{m.loans_request_intro({ owner: props.detail.owner.name })}
-						</DialogDescription>
-					</DialogHeader>
-					<form id="request-form" class="grid gap-4" noValidate onSubmit={submit}>
-						<Show when={stock()}>
-							<QuantityField
-								id="request-qty"
-								value={qty()}
-								onInput={setQty}
-								max={props.detail.item.quantity}
-								unit={props.detail.item.unit}
-								error={error()}
-							/>
-						</Show>
-						<DueField
-							id="request-due"
-							value={due()}
-							onInput={setDue}
-							label={m.loans_due_until()}
-						/>
-						<div class="grid gap-2">
-							<label for="request-note" class="text-sm font-medium">
-								{m.loans_request_note()}
-							</label>
-							<Textarea
-								id="request-note"
-								rows={2}
-								maxLength={500}
-								value={note()}
-								onInput={(e) => setNote(e.currentTarget.value)}
-							/>
-						</div>
-					</form>
-					<DialogFooter>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.loans_request_title({ name: props.detail.item.name })}
+				footer={
+					<>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
 						<Button type="submit" form="request-form" disabled={busy()}>
 							{m.loans_action_request_confirm()}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<p class="text-sm text-muted-foreground">
+					{m.loans_request_intro({ owner: props.detail.owner.name })}
+				</p>
+				<form id="request-form" class="grid gap-4" noValidate onSubmit={submit}>
+					<Show when={stock()}>
+						<QuantityField
+							id="request-qty"
+							value={qty()}
+							onInput={setQty}
+							max={props.detail.item.quantity}
+							unit={props.detail.item.unit}
+							error={error()}
+						/>
+					</Show>
+					<DueField
+						id="request-due"
+						value={due()}
+						onInput={setDue}
+						label={m.loans_due_until()}
+					/>
+					<div class="grid gap-2">
+						<label for="request-note" class="text-sm font-medium">
+							{m.loans_request_note()}
+						</label>
+						<Textarea
+							id="request-note"
+							rows={2}
+							maxLength={500}
+							value={note()}
+							onInput={(e) => setNote(e.currentTarget.value)}
+						/>
+					</div>
+				</form>
+			</Modal>
 		</>
 	)
 }

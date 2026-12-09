@@ -5,11 +5,11 @@
 //
 //   <AttachmentUploader itemId={id} level={level} />                       // kind picker
 //   <AttachmentUploader itemId={id} level={level} kinds={["photo"]} />     // photos only
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQueryClient } from '@tanstack/solid-query'
-import { createSignal, For, type JSX, Show } from 'solid-js'
+import { createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { Button } from '~/components/ui/button'
-import { inputClass } from '~/components/ui/input'
 import {
 	ACCEPT_ATTR,
 	ATTACHMENT_KINDS,
@@ -51,6 +51,7 @@ export function AttachmentUploader(props: {
 }) {
 	const qc = useQueryClient()
 	const kinds = () => props.kinds ?? ATTACHMENT_KINDS
+	const idBase = createUniqueId()
 	const [kind, setKind] = createSignal<AttachmentKind>(props.defaultKind ?? kinds()[0] ?? 'photo')
 	const [entries, setEntries] = createStore<Entry[]>([])
 	const [dragging, setDragging] = createSignal(false)
@@ -151,18 +152,18 @@ export function AttachmentUploader(props: {
 		<Show when={canEditAttachments(props.level)}>
 			<div class={cn('grid gap-3', props.class)} data-testid="attachment-uploader">
 				<Show when={kinds().length > 1}>
-					<label class="grid gap-1 text-sm font-medium">
-						{m.attachments_upload_as()}
-						<select
-							class={inputClass}
+					<div class="grid gap-1">
+						<span id={`${idBase}-kind`} class="text-sm font-medium">
+							{m.attachments_upload_as()}
+						</span>
+						<SegmentedControl
+							labelledBy={`${idBase}-kind`}
+							layout="grid"
+							options={kinds().map((k) => ({ value: k, label: KIND_LABEL[k]() }))}
 							value={kind()}
-							onChange={(e) => setKind(e.currentTarget.value as AttachmentKind)}
-						>
-							<For each={kinds()}>
-								{(k) => <option value={k}>{KIND_LABEL[k]()}</option>}
-							</For>
-						</select>
-					</label>
+							onChange={setKind}
+						/>
+					</div>
 				</Show>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: drop target only; the buttons inside are the accessible way in */}
 				<div

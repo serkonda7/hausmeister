@@ -1,13 +1,6 @@
-import { createSignal, type JSX } from 'solid-js'
+import { createSignal, createUniqueId, type JSX } from 'solid-js'
 import { Button } from '~/components/ui/button'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
+import { Modal } from '~/components/ui/modal'
 import { m } from '~/paraglide/messages'
 
 /**
@@ -27,6 +20,7 @@ export function ConfirmButton(props: {
 }) {
 	const [open, setOpen] = createSignal(false)
 	const [busy, setBusy] = createSignal(false)
+	const questionId = createUniqueId()
 	async function confirm() {
 		setBusy(true)
 		try {
@@ -46,13 +40,13 @@ export function ConfirmButton(props: {
 			>
 				{props.children ?? props.label}
 			</Button>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent role="alertdialog">
-					<DialogHeader>
-						<DialogTitle>{props.label}</DialogTitle>
-						<DialogDescription>{props.question}</DialogDescription>
-					</DialogHeader>
-					<DialogFooter>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={props.label}
+				describedBy={questionId}
+				footer={
+					<>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
@@ -63,9 +57,13 @@ export function ConfirmButton(props: {
 						>
 							{props.confirmLabel ?? props.label}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<p id={questionId} class="text-sm text-muted-foreground">
+					{props.question}
+				</p>
+			</Modal>
 		</>
 	)
 }

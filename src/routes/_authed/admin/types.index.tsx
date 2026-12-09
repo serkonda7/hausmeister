@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { For, Show } from 'solid-js'
 import { trackingLabel } from '~/components/item-types/type-editor'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
+import { Pill } from '~/components/ui/pill'
 import { guardSection } from '~/lib/admin-sections'
 import { typeIconGlyph } from '~/lib/item-types/icons'
 import { itemTypesQuery } from '~/lib/item-types/queries'
@@ -67,10 +67,10 @@ function TypeTree(props: { nodes: TreeNode<ItemTypeSummary>[] }) {
 							<span class="font-medium">{n.name}</span>
 							<span class="flex flex-wrap gap-1 text-xs">
 								<Show when={n.archivedAt}>
-									<Badge variant="secondary">{m.types_archived_badge()}</Badge>
+									<Pill variant="neutral">{m.types_archived_badge()}</Pill>
 								</Show>
 								<Show when={n.tracking === 'stock'}>
-									<Badge variant="outline">{trackingLabel(n.tracking)}</Badge>
+									<Pill variant="neutral">{trackingLabel(n.tracking)}</Pill>
 								</Show>
 							</span>
 							<span class="ml-auto text-sm text-muted-foreground">

@@ -1,8 +1,9 @@
 // Pickers for `user` and `item` fields.
 import { useQuery } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
-import { Checkbox } from '~/components/ui/checkbox'
+import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
+import { Pill } from '~/components/ui/pill'
 import { cn } from '~/lib/cn'
 import { pickerUsersQuery } from '~/lib/item-types/queries'
 import { m } from '~/paraglide/messages'
@@ -30,7 +31,7 @@ type BaseProps = {
 	onBlur?: () => void
 }
 
-/** Single user: native select. Multiple: a checkbox per user inside a fieldset (caller renders the legend). */
+/** Single user: a combobox with a "nobody" entry. Multiple: a multi-select with chips. */
 export function UserPicker(
 	props: BaseProps & {
 		multiple?: boolean
@@ -46,7 +47,12 @@ export function UserPicker(
 				? [props.value]
 				: []
 	// Keep ids of users that are no longer listed (e.g. disabled) visible and selectable.
-	const unknown = () => selected().filter((id) => !users().some((u) => u.id === id))
+	const options = () => [
+		...selected()
+			.filter((id) => !users().some((u) => u.id === id))
+			.map((id) => ({ value: id, label: m.field_unknown_user() })),
+		...users().map((u) => ({ value: u.id, label: u.displayName })),
+	]
 	return (
 		<>
 			<Show when={query.isError}>
@@ -55,50 +61,29 @@ export function UserPicker(
 			<Show
 				when={props.multiple}
 				fallback={
-					<select
+					<Combobox
 						id={props.id}
-						class={inputClass}
-						aria-describedby={props.describedBy}
-						aria-invalid={props.invalid || undefined}
+						describedBy={props.describedBy}
+						invalid={props.invalid}
 						disabled={props.disabled}
+						options={options()}
+						emptyLabel={m.field_user_none()}
 						value={selected()[0] ?? ''}
-						onChange={(e) => props.onChange(e.currentTarget.value || undefined)}
-						onBlur={() => props.onBlur?.()}
-					>
-						<option value="">{m.field_user_none()}</option>
-						<For each={unknown()}>
-							{(id) => <option value={id}>{m.field_unknown_user()}</option>}
-						</For>
-						<For each={users()}>
-							{(u) => <option value={u.id}>{u.displayName}</option>}
-						</For>
-					</select>
+						onChange={(v) => props.onChange(v || undefined)}
+						onBlur={props.onBlur}
+					/>
 				}
 			>
-				<div class="grid gap-1" id={props.id}>
-					<For
-						each={[
-							...unknown().map((id) => ({ id, displayName: m.field_unknown_user() })),
-							...users(),
-						]}
-					>
-						{(u) => (
-							<Checkbox
-								class="min-h-11"
-								label={u.displayName}
-								disabled={props.disabled}
-								checked={selected().includes(u.id)}
-								onChange={(on: boolean) => {
-									const next = on
-										? [...selected(), u.id]
-										: selected().filter((x) => x !== u.id)
-									props.onChange(next.length ? next : undefined)
-									props.onBlur?.()
-								}}
-							/>
-						)}
-					</For>
-				</div>
+				<MultiCombobox
+					id={props.id}
+					describedBy={props.describedBy}
+					invalid={props.invalid}
+					disabled={props.disabled}
+					options={options()}
+					values={selected()}
+					onChange={(next) => props.onChange(next.length ? next : undefined)}
+					onBlur={props.onBlur}
+				/>
 			</Show>
 		</>
 	)
@@ -180,17 +165,14 @@ export function ItemPicker(
 				<ul class="flex flex-wrap gap-2">
 					<For each={selected()}>
 						{(id) => (
-							<li class="inline-flex items-center gap-1 rounded-full border bg-secondary py-1 pl-3 pr-1 text-sm">
-								{nameOf(id)}
-								<button
-									type="button"
-									class="flex size-8 items-center justify-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-									aria-label={m.field_item_remove({ name: nameOf(id) })}
+							<li>
+								<Pill
+									variant="neutral"
 									disabled={props.disabled}
-									onClick={() => remove(id)}
+									onRemove={() => remove(id)}
 								>
-									✕
-								</button>
+									{nameOf(id)}
+								</Pill>
 							</li>
 						)}
 					</For>

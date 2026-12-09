@@ -1,5 +1,6 @@
 // Household / private choice with a plain-language explanation.
 // Household-owned items cannot be private (HOUSEHOLD_PRIVATE).
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { Show } from 'solid-js'
 import { m } from '~/paraglide/messages'
 
@@ -10,28 +11,35 @@ export function VisibilityChoice(props: {
 	householdOwned: boolean
 	disabled?: boolean
 }) {
-	const opt = (v: 'household' | 'private', label: string) => (
-		<label class="flex min-h-11 items-start gap-2 py-1">
-			<input
-				type="radio"
-				name={props.name}
-				value={v}
-				class="mt-1 size-4 shrink-0 accent-primary"
-				checked={props.value === v}
-				disabled={props.disabled || (v === 'private' && props.householdOwned)}
-				onChange={() => props.onChange(v)}
-			/>
-			<span class="text-sm">{label}</span>
-		</label>
-	)
 	return (
-		<fieldset class="grid content-start gap-1">
-			<legend class="mb-1 text-sm font-medium">{m.item_field_visibility()}</legend>
-			{opt('household', m.items_visibility_household())}
-			{opt('private', m.items_visibility_private())}
+		<div class="grid content-start gap-2">
+			<span id={`${props.name}-label`} class="text-sm font-medium">
+				{m.item_field_visibility()}
+			</span>
+			<SegmentedControl
+				name={props.name}
+				labelledBy={`${props.name}-label`}
+				class="justify-self-start"
+				options={[
+					{ value: 'household', label: m.item_visibility_household_short() },
+					{
+						value: 'private',
+						label: m.item_visibility_private_short(),
+						disabled: props.householdOwned,
+					},
+				]}
+				value={props.value}
+				disabled={props.disabled}
+				onChange={props.onChange}
+			/>
+			<p class="text-sm text-muted-foreground">
+				{props.value === 'private'
+					? m.items_visibility_private()
+					: m.items_visibility_household()}
+			</p>
 			<Show when={props.householdOwned}>
 				<p class="text-sm text-muted-foreground">{m.item_visibility_household_hint()}</p>
 			</Show>
-		</fieldset>
+		</div>
 	)
 }

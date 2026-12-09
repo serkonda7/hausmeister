@@ -1,9 +1,10 @@
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
-import { For } from 'solid-js'
+import { createSignal } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
-import { Input, inputClass } from '~/components/ui/input'
+import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { settingsQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
@@ -25,6 +26,8 @@ const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP'] as const
 function SettingsPage() {
 	const qc = useQueryClient()
 	const settings = useQuery(() => settingsQuery())
+	const [picked, setCurrency] = createSignal<string>()
+	const currency = () => picked() ?? settings.data?.currency ?? 'EUR'
 
 	async function onSave(e: SubmitEvent) {
 		e.preventDefault()
@@ -63,17 +66,17 @@ function SettingsPage() {
 						/>
 					</div>
 					<div class="grid gap-2">
-						<Label for="settings-currency">{m.admin_settings_currency()}</Label>
-						<select
-							id="settings-currency"
+						<span id="settings-currency" class="text-sm font-medium">
+							{m.admin_settings_currency()}
+						</span>
+						<SegmentedControl
 							name="currency"
-							class={inputClass}
-							value={settings.data?.currency ?? 'EUR'}
-						>
-							<For each={CURRENCIES}>
-								{(code) => <option value={code}>{code}</option>}
-							</For>
-						</select>
+							labelledBy="settings-currency"
+							class="justify-self-start"
+							options={CURRENCIES.map((code) => ({ value: code, label: code }))}
+							value={currency()}
+							onChange={setCurrency}
+						/>
 					</div>
 					<div>
 						<Button type="submit">{m.common_save()}</Button>

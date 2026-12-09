@@ -1,7 +1,7 @@
 // Read-only display of an item's attributes, with legacy values under "Alte Felder".
 // A warranty field (src/lib/warranty.ts) says when the warranty is about to end or has ended.
 import { For, Show } from 'solid-js'
-import { Badge } from '~/components/ui/badge'
+import { Pill } from '~/components/ui/pill'
 import { isoDayInBerlin } from '~/lib/format'
 import { formatAttributeValue, formatUnknown, splitAttributes } from '~/lib/item-types/display'
 import { type FieldDefinition, isMultiple } from '~/lib/item-types/fields'
@@ -93,12 +93,9 @@ export function AttributeList(props: {
 							</Show>
 							<Show when={warranty(e)}>
 								{(w) => (
-									<Badge
-										variant={w().urgent ? 'default' : 'outline'}
-										data-testid="warranty-state"
-									>
+									<Pill variant={w().urgent ? 'accent' : 'neutral'}>
 										{w().text}
-									</Badge>
+									</Pill>
 								)}
 							</Show>
 						</dd>

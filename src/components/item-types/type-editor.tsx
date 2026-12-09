@@ -2,23 +2,18 @@
 // hide/unhide, per-kind options), inherited fields read-only, and a live preview
 // of the resulting form. Saving an edit that would change stored values opens
 // the migration preview dialog first.
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createMemo, createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
 import { createStore, produce, unwrap } from 'solid-js/store'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Checkbox } from '~/components/ui/checkbox'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
-import { Input, inputClass } from '~/components/ui/input'
+import { Combobox } from '~/components/ui/combobox'
+import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { Modal } from '~/components/ui/modal'
+import { Pill } from '~/components/ui/pill'
 import { Textarea } from '~/components/ui/textarea'
 import { showToast } from '~/components/ui/toast'
 import { cn } from '~/lib/cn'
@@ -51,6 +46,7 @@ import { m } from '~/paraglide/messages'
 import { createItemTypeFn, updateItemTypeFn } from '~/server/item-types/functions'
 import type { ItemTypeSummary, MigrationPreview } from '~/server/item-types/service'
 import { AttributesPreviewForm } from './attribute-fields'
+import { typeOptions } from './type-options'
 
 export type TypeDraft = {
 	key: string
@@ -123,16 +119,14 @@ export function TypeEditor(props: {
 
 	// Possible parents: every type except this one and its descendants.
 	const parentOptions = createMemo(() => {
-		const flat = flattenTree(props.tree)
-		if (!props.typeId) return flat
 		const banned = new Set<string>()
 		const mark = (n: TreeNode<ItemTypeSummary>) => {
 			banned.add(n.id)
 			for (const c of n.children) mark(c)
 		}
-		const self = flat.find((n) => n.id === props.typeId)
+		const self = flattenTree(props.tree).find((n) => n.id === props.typeId)
 		if (self) mark(self)
-		return flat.filter((n) => !banned.has(n.id))
+		return typeOptions(props.tree, (n) => !banned.has(n.id))
 	})
 
 	const typeNames = createMemo(() => new Map(flattenTree(props.tree).map((n) => [n.id, n.name])))
@@ -319,41 +313,28 @@ export function TypeEditor(props: {
 							<div class="grid gap-4 sm:grid-cols-2">
 								<div class="grid gap-2">
 									<Label for="type-parent">{m.types_parent()}</Label>
-									<select
+									<Combobox
 										id="type-parent"
-										class={inputClass}
 										value={draft.parentId ?? ''}
-										onChange={(e) =>
-											setDraft('parentId', e.currentTarget.value || null)
-										}
-									>
-										<option value="">{m.types_parent_none()}</option>
-										<For each={parentOptions()}>
-											{(n) => (
-												<option value={n.id}>
-													{`${'  '.repeat(n.depth)}${typeIconGlyph(n.icon)} ${n.name}`}
-												</option>
-											)}
-										</For>
-									</select>
+										options={parentOptions()}
+										emptyLabel={m.types_parent_none()}
+										onChange={(v) => setDraft('parentId', v || null)}
+									/>
 								</div>
-								<div class="grid gap-2">
-									<Label for="type-tracking">{m.types_tracking()}</Label>
-									<select
-										id="type-tracking"
-										class={inputClass}
+								<div class="grid content-start gap-2">
+									<span id="type-tracking" class="text-sm font-medium">
+										{m.types_tracking()}
+									</span>
+									<SegmentedControl
+										labelledBy="type-tracking"
+										class="justify-self-start"
+										options={TRACKING_MODES.map((t) => ({
+											value: t,
+											label: trackingLabel(t),
+										}))}
 										value={draft.tracking}
-										onChange={(e) =>
-											setDraft(
-												'tracking',
-												e.currentTarget.value as TrackingMode,
-											)
-										}
-									>
-										<For each={TRACKING_MODES}>
-											{(t) => <option value={t}>{trackingLabel(t)}</option>}
-										</For>
-									</select>
+										onChange={(t) => setDraft('tracking', t)}
+									/>
 								</div>
 							</div>
 							<IconPicker value={draft.icon} onChange={(i) => setDraft('icon', i)} />
@@ -379,11 +360,11 @@ export function TypeEditor(props: {
 														<code>{f.key}</code>
 													</span>
 												</span>
-												<Badge variant="outline">
+												<Pill variant="neutral">
 													{m.types_inherited_from({
 														name: typeNames().get(f.sourceTypeId) ?? '',
 													})}
-												</Badge>
+												</Pill>
 											</li>
 										)}
 									</For>
@@ -867,16 +848,12 @@ function FieldEditor(props: {
 				</div>
 				<div class="grid gap-1">
 					<Label for={id('kind')}>{m.types_field_kind()}</Label>
-					<select
+					<Combobox
 						id={id('kind')}
-						class={inputClass}
 						value={def().kind}
-						onChange={(e) => changeKind(e.currentTarget.value as FieldKind)}
-					>
-						<For each={FIELD_KINDS}>
-							{(k) => <option value={k}>{fieldKindLabel(k)}</option>}
-						</For>
-					</select>
+						options={FIELD_KINDS.map((k) => ({ value: k, label: fieldKindLabel(k) }))}
+						onChange={(k) => k && changeKind(k as FieldKind)}
+					/>
 				</div>
 				<div class="grid gap-1">
 					<Label for={id('key')}>{m.types_field_key()}</Label>
@@ -944,62 +921,63 @@ function MigrationDialog(props: {
 	onConfirm: () => void
 }) {
 	return (
-		<Dialog open={!!props.preview} onOpenChange={(o) => !o && props.onCancel()}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>{m.types_migration_title()}</DialogTitle>
-					<DialogDescription>
-						{m.types_migration_body({
-							count: String(props.preview?.affectedItems ?? 0),
-						})}
-					</DialogDescription>
-				</DialogHeader>
-				<Show when={props.changed}>
-					<p role="alert" class="text-sm font-medium text-destructive">
-						{m.types_migration_changed()}
-					</p>
-				</Show>
-				<ul class="grid list-disc gap-1 pl-5 text-sm">
-					<For each={props.preview?.byKey ?? []}>
-						{(k) => (
-							<>
-								<Show when={k.removed}>
-									<li>
-										{k.removed === 1
-											? m.types_migration_lose_one({
-													label: k.label,
-													key: k.key,
-												})
-											: m.types_migration_lose_other({
-													count: String(k.removed),
-													label: k.label,
-													key: k.key,
-												})}
-									</li>
-								</Show>
-								<Show when={k.converted}>
-									<li>
-										{k.converted === 1
-											? m.types_migration_convert_one({ label: k.label })
-											: m.types_migration_convert_other({
-													count: String(k.converted),
-													label: k.label,
-												})}
-									</li>
-								</Show>
-							</>
-						)}
-					</For>
-				</ul>
-				<DialogFooter>
+		<Modal
+			open={!!props.preview}
+			onClose={() => props.onCancel()}
+			title={m.types_migration_title()}
+			footer={
+				<>
 					<Button variant="outline" onClick={props.onCancel}>
 						{m.common_cancel()}
 					</Button>
 					<Button variant="destructive" disabled={props.busy} onClick={props.onConfirm}>
 						{m.types_migration_confirm()}
 					</Button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+				</>
+			}
+		>
+			<p class="text-sm text-muted-foreground">
+				{m.types_migration_body({
+					count: String(props.preview?.affectedItems ?? 0),
+				})}
+			</p>
+			<Show when={props.changed}>
+				<p role="alert" class="text-sm font-medium text-destructive">
+					{m.types_migration_changed()}
+				</p>
+			</Show>
+			<ul class="grid list-disc gap-1 pl-5 text-sm">
+				<For each={props.preview?.byKey ?? []}>
+					{(k) => (
+						<>
+							<Show when={k.removed}>
+								<li>
+									{k.removed === 1
+										? m.types_migration_lose_one({
+												label: k.label,
+												key: k.key,
+											})
+										: m.types_migration_lose_other({
+												count: String(k.removed),
+												label: k.label,
+												key: k.key,
+											})}
+								</li>
+							</Show>
+							<Show when={k.converted}>
+								<li>
+									{k.converted === 1
+										? m.types_migration_convert_one({ label: k.label })
+										: m.types_migration_convert_other({
+												count: String(k.converted),
+												label: k.label,
+											})}
+								</li>
+							</Show>
+						</>
+					)}
+				</For>
+			</ul>
+		</Modal>
 	)
 }

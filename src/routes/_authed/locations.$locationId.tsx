@@ -13,8 +13,8 @@ import {
 	MoveLocationDialog,
 } from '~/components/locations/location-forms'
 import { LocationTree } from '~/components/locations/location-tree'
-import { Badge } from '~/components/ui/badge'
 import { buttonVariants } from '~/components/ui/button'
+import { Pill } from '~/components/ui/pill'
 import { formatNumber } from '~/lib/format'
 import type { SearchItemsInput } from '~/lib/items/inputs'
 import { locationKindLabel } from '~/lib/items/labels'
@@ -111,7 +111,7 @@ function LocationView(props: { loc: LocationDetail }) {
 				<h1 class="break-words text-2xl font-semibold">{l().name}</h1>
 				<div class="flex flex-wrap items-center gap-2 text-sm">
 					<Show when={l().kind}>
-						{(k) => <Badge variant="secondary">{locationKindLabel(k())}</Badge>}
+						{(k) => <Pill variant="neutral">{locationKindLabel(k())}</Pill>}
 					</Show>
 					<Show when={l().shortCode}>
 						<span

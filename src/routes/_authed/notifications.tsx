@@ -3,8 +3,8 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { createEffect, For, Show } from 'solid-js'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { Pill } from '~/components/ui/pill'
 import { formatDateTime } from '~/lib/format'
 import { notificationsQuery } from '~/lib/notification-queries'
 import { notificationText } from '~/lib/notifications'
@@ -55,7 +55,7 @@ function NotificationsPage() {
 							<div class="flex flex-wrap items-start gap-2">
 								<p class="min-w-0 flex-1 break-words">{notificationText(n)}</p>
 								<Show when={!n.read}>
-									<Badge>{m.notifications_new()}</Badge>
+									<Pill>{m.notifications_new()}</Pill>
 								</Show>
 							</div>
 							<div class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">

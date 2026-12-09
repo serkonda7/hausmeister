@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '~/components/ui/dialog'
+import { Modal } from '~/components/ui/modal'
 import { fileUrl } from '~/lib/attachments/rules'
 import { m } from '~/paraglide/messages'
 import {
@@ -146,85 +146,80 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 				</Show>
 			</Show>
 
-			<Dialog open={open() !== null} onOpenChange={(o) => !o && setOpen(null)}>
-				<DialogContent class="sm:max-w-3xl">
-					<DialogHeader>
-						<DialogTitle>{title()}</DialogTitle>
-					</DialogHeader>
-					<Show when={current()}>
-						{(p) => (
-							<div class="grid gap-3">
-								<a
-									href={fileUrl(p().id)}
-									target="_blank"
-									rel="noopener"
-									class="block"
+			<Modal
+				open={open() !== null}
+				onClose={() => setOpen(null)}
+				title={title()}
+				class="[--modal-width:48rem]"
+			>
+				<Show when={current()}>
+					{(p) => (
+						<div class="grid gap-3">
+							<a href={fileUrl(p().id)} target="_blank" rel="noopener" class="block">
+								<img
+									src={fileUrl(p().id)}
+									alt={title()}
+									class="mx-auto max-h-[65dvh] w-auto max-w-full rounded object-contain"
+								/>
+							</a>
+							<div class="flex items-center justify-between gap-2">
+								<Button
+									variant="outline"
+									size="icon"
+									aria-label={m.attachments_previous()}
+									disabled={(open() ?? 0) === 0}
+									onClick={() => setOpen((open() ?? 0) - 1)}
 								>
-									<img
-										src={fileUrl(p().id)}
-										alt={title()}
-										class="mx-auto max-h-[65dvh] w-auto max-w-full rounded object-contain"
-									/>
-								</a>
-								<div class="flex items-center justify-between gap-2">
-									<Button
-										variant="outline"
-										size="icon"
-										aria-label={m.attachments_previous()}
-										disabled={(open() ?? 0) === 0}
-										onClick={() => setOpen((open() ?? 0) - 1)}
-									>
-										‹
-									</Button>
-									<Button
-										variant="outline"
-										size="icon"
-										aria-label={m.attachments_next()}
-										disabled={(open() ?? 0) >= photos().length - 1}
-										onClick={() => setOpen((open() ?? 0) + 1)}
-									>
-										›
-									</Button>
-								</div>
-								<Show when={editable()}>
-									<div class="flex flex-wrap gap-2">
-										<Show when={(open() ?? 0) > 0}>
-											<Button size="sm" variant="outline" onClick={cover}>
-												{m.attachments_set_cover()}
-											</Button>
-										</Show>
-										<Button
-											size="sm"
-											variant="outline"
-											disabled={(open() ?? 0) === 0}
-											onClick={() => move(-1)}
-										>
-											{m.attachments_move_earlier()}
-										</Button>
-										<Button
-											size="sm"
-											variant="outline"
-											disabled={(open() ?? 0) >= photos().length - 1}
-											onClick={() => move(1)}
-										>
-											{m.attachments_move_later()}
-										</Button>
-										<ConfirmButton
-											label={m.attachments_delete()}
-											question={m.attachments_delete_question({
-												name: p().originalName ?? title(),
-											})}
-											destructive
-											variant="destructive"
-											onConfirm={remove}
-										/>
-									</div>
-								</Show>
+									‹
+								</Button>
+								<Button
+									variant="outline"
+									size="icon"
+									aria-label={m.attachments_next()}
+									disabled={(open() ?? 0) >= photos().length - 1}
+									onClick={() => setOpen((open() ?? 0) + 1)}
+								>
+									›
+								</Button>
 							</div>
-						)}
-					</Show>
-				</DialogContent>
-			</Dialog>
+							<Show when={editable()}>
+								<div class="flex flex-wrap gap-2">
+									<Show when={(open() ?? 0) > 0}>
+										<Button size="sm" variant="outline" onClick={cover}>
+											{m.attachments_set_cover()}
+										</Button>
+									</Show>
+									<Button
+										size="sm"
+										variant="outline"
+										disabled={(open() ?? 0) === 0}
+										onClick={() => move(-1)}
+									>
+										{m.attachments_move_earlier()}
+									</Button>
+									<Button
+										size="sm"
+										variant="outline"
+										disabled={(open() ?? 0) >= photos().length - 1}
+										onClick={() => move(1)}
+									>
+										{m.attachments_move_later()}
+									</Button>
+									<ConfirmButton
+										label={m.attachments_delete()}
+										question={m.attachments_delete_question({
+											name: p().originalName ?? title(),
+										})}
+										destructive
+										variant="destructive"
+										onConfirm={remove}
+									/>
+								</div>
+							</Show>
+						</div>
+					)}
+				</Show>
+			</Modal>
 		</div>
 	)
 }

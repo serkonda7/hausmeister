@@ -1,10 +1,11 @@
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
 import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
-import { Input, inputClass } from '~/components/ui/input'
+import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { showToast } from '~/components/ui/toast'
 import { adminInvitesQuery } from '~/lib/admin-queries'
@@ -30,6 +31,8 @@ function InvitesPage() {
 	const pending = useQuery(() => adminInvitesQuery())
 	const [link, setLink] = createSignal<string | null>(null)
 	const [busy, setBusy] = createSignal(false)
+	const [role, setRole] = createSignal<Role>('member')
+	const [days, setDays] = createSignal('7')
 	const refresh = () => qc.invalidateQueries({ queryKey: adminInvitesQuery().queryKey })
 
 	async function onCreate(e: SubmitEvent) {
@@ -78,28 +81,37 @@ function InvitesPage() {
 						onSubmit={onCreate}
 					>
 						<div class="grid gap-2">
-							<Label for="invite-role">{m.invite_role()}</Label>
-							<select id="invite-role" name="role" class={inputClass}>
-								<option value="member" selected>
-									{roleLabel('member')}
-								</option>
-								<option value="guest">{roleLabel('guest')}</option>
-								<option value="admin">{roleLabel('admin')}</option>
-							</select>
+							<span id="invite-role" class="text-sm font-medium">
+								{m.invite_role()}
+							</span>
+							<SegmentedControl
+								name="role"
+								labelledBy="invite-role"
+								options={(['member', 'guest', 'admin'] as const).map((r) => ({
+									value: r,
+									label: roleLabel(r),
+								}))}
+								value={role()}
+								onChange={setRole}
+							/>
 						</div>
 						<div class="grid gap-2">
-							<Label for="invite-days">{m.invite_expiry()}</Label>
-							<select id="invite-days" name="days" class={inputClass}>
-								<For each={EXPIRY_DAYS}>
-									{(d) => (
-										<option value={d} selected={d === 7}>
-											{d === 1
-												? m.invite_expiry_one()
-												: m.invite_expiry_days({ days: d })}
-										</option>
-									)}
-								</For>
-							</select>
+							<span id="invite-days" class="text-sm font-medium">
+								{m.invite_expiry()}
+							</span>
+							<SegmentedControl
+								name="days"
+								labelledBy="invite-days"
+								options={EXPIRY_DAYS.map((d) => ({
+									value: String(d),
+									label:
+										d === 1
+											? m.invite_expiry_one()
+											: m.invite_expiry_days({ days: d }),
+								}))}
+								value={days()}
+								onChange={setDays}
+							/>
 						</div>
 						<Button type="submit" disabled={busy()}>
 							{m.invite_create()}

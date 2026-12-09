@@ -1,24 +1,18 @@
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
 import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent } from '~/components/ui/card'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
-import { Input, inputClass } from '~/components/ui/input'
+import { Combobox } from '~/components/ui/combobox'
+import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { Modal } from '~/components/ui/modal'
+import { Pill } from '~/components/ui/pill'
 import { showToast } from '~/components/ui/toast'
 import { adminUsersQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
-import { cn } from '~/lib/cn'
 import { goToLogin, isSignedOutError } from '~/lib/error-text'
 import { formatDate } from '~/lib/format'
 import { itemsErrorText } from '~/lib/items/errors'
@@ -48,15 +42,15 @@ function UsersPage() {
 	const [resetFor, setResetFor] = createSignal<AdminUserRow | null>(null)
 	const [reassignFor, setReassignFor] = createSignal<AdminUserRow | null>(null)
 
-	async function changeRole(u: AdminUserRow, role: Role, select: HTMLSelectElement) {
-		const ok = await runAction(
+	/** The control keeps showing `u.role` until the refresh, so a refusal needs no undo. */
+	async function changeRole(u: AdminUserRow, role: Role) {
+		await runAction(
 			async () => {
 				await adminChangeRole({ data: { userId: u.id, role } })
 				return true
 			},
 			{ success: m.admin_users_role_changed({ name: u.displayName }) },
 		)
-		if (!ok) select.value = u.role // refused: show the real role again
 		await refresh()
 	}
 
@@ -86,17 +80,16 @@ function UsersPage() {
 												@{u.username}
 											</span>
 											<Show when={self()}>
-												<Badge variant="outline">
-													{m.admin_users_you()}
-												</Badge>
+												<Pill variant="neutral">{m.admin_users_you()}</Pill>
 											</Show>
-											<Badge
-												variant={u.disabled ? 'destructive' : 'secondary'}
+											<Pill
+												variant="neutral"
+												tone={u.disabled ? 'destructive' : undefined}
 											>
 												{u.disabled
 													? m.admin_users_disabled_badge()
 													: m.admin_users_active()}
-											</Badge>
+											</Pill>
 										</div>
 										<div class="grid gap-1 text-sm text-muted-foreground">
 											<span>
@@ -115,28 +108,17 @@ function UsersPage() {
 											</Show>
 										</div>
 										<div class="flex flex-wrap items-center gap-2">
-											<select
-												class={cn(inputClass, 'h-9 w-auto')}
-												aria-label={m.admin_users_role_label({
+											<SegmentedControl
+												ariaLabel={m.admin_users_role_label({
 													name: u.displayName,
 												})}
+												options={ROLES.map((r) => ({
+													value: r,
+													label: roleLabel(r),
+												}))}
 												value={u.role}
-												onChange={(e) =>
-													changeRole(
-														u,
-														e.currentTarget.value as Role,
-														e.currentTarget,
-													)
-												}
-											>
-												<For each={ROLES}>
-													{(r) => (
-														<option value={r} selected={r === u.role}>
-															{roleLabel(r)}
-														</option>
-													)}
-												</For>
-											</select>
+												onChange={(r) => changeRole(u, r)}
+											/>
 											<Button
 												variant="outline"
 												size="sm"
@@ -212,38 +194,35 @@ function ResetPasswordDialog(props: { user: AdminUserRow | null; onClose: () => 
 		if (ok) props.onClose()
 	}
 	return (
-		<Dialog open={props.user !== null} onOpenChange={(open) => !open && props.onClose()}>
-			<DialogContent>
-				<form class="grid gap-4" onSubmit={onSubmit}>
-					<DialogHeader>
-						<DialogTitle>
-							{m.admin_users_reset_title({ name: props.user?.displayName ?? '' })}
-						</DialogTitle>
-						<DialogDescription>
-							{m.admin_users_reset_hint({ name: props.user?.displayName ?? '' })}
-						</DialogDescription>
-					</DialogHeader>
-					<div class="grid gap-2">
-						<Label for="reset-password">{m.account_new_password()}</Label>
-						<Input
-							id="reset-password"
-							name="password"
-							type="text"
-							autocomplete="off"
-							required
-						/>
-					</div>
-					<DialogFooter>
-						<Button variant="outline" type="button" onClick={props.onClose}>
-							{m.common_cancel()}
-						</Button>
-						<Button type="submit" disabled={pending()}>
-							{m.admin_users_reset_password()}
-						</Button>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+		<Modal
+			open={props.user !== null}
+			onClose={() => props.onClose()}
+			title={m.admin_users_reset_title({ name: props.user?.displayName ?? '' })}
+		>
+			<form class="grid gap-4" onSubmit={onSubmit}>
+				<p class="text-sm text-muted-foreground">
+					{m.admin_users_reset_hint({ name: props.user?.displayName ?? '' })}
+				</p>
+				<div class="grid gap-2">
+					<Label for="reset-password">{m.account_new_password()}</Label>
+					<Input
+						id="reset-password"
+						name="password"
+						type="text"
+						autocomplete="off"
+						required
+					/>
+				</div>
+				<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+					<Button variant="outline" type="button" onClick={props.onClose}>
+						{m.common_cancel()}
+					</Button>
+					<Button type="submit" disabled={pending()}>
+						{m.admin_users_reset_password()}
+					</Button>
+				</div>
+			</form>
+		</Modal>
 	)
 }
 
@@ -290,38 +269,33 @@ function ReassignDialog(props: {
 	}
 
 	return (
-		<Dialog open={props.user !== null} onOpenChange={(open) => !open && close()}>
-			<DialogContent>
-				<form class="grid gap-4" onSubmit={onSubmit}>
-					<DialogHeader>
-						<DialogTitle>
-							{m.admin_users_reassign_title({ name: props.user?.displayName ?? '' })}
-						</DialogTitle>
-					</DialogHeader>
-					<div class="grid gap-2">
-						<Label for="reassign-target">{m.admin_users_reassign_target()}</Label>
-						<select
-							id="reassign-target"
-							class={inputClass}
-							value={target()}
-							onChange={(e) => setTarget(e.currentTarget.value)}
-						>
-							<option value="household">{m.admin_users_reassign_household()}</option>
-							<For each={candidates()}>
-								{(u) => <option value={u.id}>{u.displayName}</option>}
-							</For>
-						</select>
-					</div>
-					<DialogFooter>
-						<Button variant="outline" type="button" onClick={close}>
-							{m.common_cancel()}
-						</Button>
-						<Button type="submit" disabled={pending()}>
-							{m.admin_users_reassign_confirm()}
-						</Button>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+		<Modal
+			open={props.user !== null}
+			onClose={() => close()}
+			title={m.admin_users_reassign_title({ name: props.user?.displayName ?? '' })}
+		>
+			<form class="grid gap-4" onSubmit={onSubmit}>
+				<div class="grid gap-2">
+					<Label for="reassign-target">{m.admin_users_reassign_target()}</Label>
+					<Combobox
+						id="reassign-target"
+						value={target()}
+						options={[
+							{ value: 'household', label: m.admin_users_reassign_household() },
+							...candidates().map((u) => ({ value: u.id, label: u.displayName })),
+						]}
+						onChange={(v) => v && setTarget(v)}
+					/>
+				</div>
+				<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+					<Button variant="outline" type="button" onClick={close}>
+						{m.common_cancel()}
+					</Button>
+					<Button type="submit" disabled={pending()}>
+						{m.admin_users_reassign_confirm()}
+					</Button>
+				</div>
+			</form>
+		</Modal>
 	)
 }

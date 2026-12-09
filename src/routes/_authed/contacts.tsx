@@ -5,14 +5,8 @@ import { createFileRoute, notFound } from '@tanstack/solid-router'
 import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
 import { inputClass } from '~/components/ui/input'
+import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import type { ContactInput } from '~/lib/loans/inputs'
 import { contactsQuery } from '~/lib/loans/queries'
@@ -207,25 +201,26 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 			<Show when={c().notes}>
 				<p class="whitespace-pre-line break-words text-sm">{c().notes}</p>
 			</Show>
-			<Dialog open={open()} onOpenChange={setOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>{m.contacts_edit_title({ name: c().name })}</DialogTitle>
-					</DialogHeader>
-					<ContactFields
-						prefix={`contact-${c().id}`}
-						values={values()}
-						set={(k, v) => setValues((x) => ({ ...x, [k]: v }))}
-						error={error()}
-					/>
-					<DialogFooter>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.contacts_edit_title({ name: c().name })}
+				footer={
+					<>
 						<Button variant="outline" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
 						<Button onClick={save}>{m.common_save()}</Button>
-					</DialogFooter>
-				</DialogContent>
-			</Dialog>
+					</>
+				}
+			>
+				<ContactFields
+					prefix={`contact-${c().id}`}
+					values={values()}
+					set={(k, v) => setValues((x) => ({ ...x, [k]: v }))}
+					error={error()}
+				/>
+			</Modal>
 		</li>
 	)
 }

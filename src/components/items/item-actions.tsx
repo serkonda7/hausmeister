@@ -8,19 +8,11 @@ import { useNavigate } from '@tanstack/solid-router'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
+import { typeOptions } from '~/components/item-types/type-options'
 import { Button } from '~/components/ui/button'
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from '~/components/ui/dialog'
-import { inputClass } from '~/components/ui/input'
-import { typeIconGlyph } from '~/lib/item-types/icons'
+import { Combobox } from '~/components/ui/combobox'
+import { Modal } from '~/components/ui/modal'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
-import { flattenTree } from '~/lib/item-types/tree'
 import { ITEM_STATUSES, type ItemStatus, isGoneStatus } from '~/lib/items/constants'
 import { parseItemsError } from '~/lib/items/errors'
 import { statusLabel } from '~/lib/items/labels'
@@ -56,18 +48,17 @@ function ActionDialog(props: {
 			<Button variant="outline" onClick={() => props.onOpenChange(true)}>
 				{props.label}
 			</Button>
-			<Dialog open={props.open} onOpenChange={props.onOpenChange}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>{props.title ?? props.label}</DialogTitle>
-						<Show when={props.description}>
-							<DialogDescription>{props.description}</DialogDescription>
-						</Show>
-					</DialogHeader>
-					{props.children}
-					<DialogFooter>{props.footer}</DialogFooter>
-				</DialogContent>
-			</Dialog>
+			<Modal
+				open={props.open}
+				onClose={() => props.onOpenChange(false)}
+				title={props.title ?? props.label}
+				footer={props.footer}
+			>
+				<Show when={props.description}>
+					<p class="text-sm text-muted-foreground">{props.description}</p>
+				</Show>
+				{props.children}
+			</Modal>
 		</>
 	)
 }
@@ -163,31 +154,16 @@ export function StatusAction(props: { detail: ItemDetail }) {
 				</>
 			}
 		>
-			<fieldset class="grid gap-1">
-				<legend class="sr-only">{m.item_field_status()}</legend>
-				<For each={ITEM_STATUSES}>
-					{(s) => (
-						<label class="flex min-h-11 items-center gap-2">
-							<input
-								type="radio"
-								name="item-status"
-								class="size-4 accent-primary"
-								checked={status() === s}
-								disabled={!allowed(s)}
-								onChange={() => setStatus(s)}
-							/>
-							<span class={allowed(s) ? '' : 'text-muted-foreground'}>
-								{statusLabel(s)}
-							</span>
-							<Show when={isGoneStatus(s)}>
-								<span class="text-xs text-muted-foreground">
-									· {m.item_status_gone_hint()}
-								</span>
-							</Show>
-						</label>
-					)}
-				</For>
-			</fieldset>
+			<Combobox
+				ariaLabel={m.item_field_status()}
+				value={status()}
+				options={ITEM_STATUSES.filter((s) => allowed(s) || s === status()).map((s) => ({
+					value: s,
+					label: statusLabel(s),
+					detail: isGoneStatus(s) ? m.item_status_gone_hint() : '',
+				}))}
+				onChange={(s) => s && setStatus(s as ItemStatus)}
+			/>
 			<Show when={!props.detail.permissions.canManage}>
 				<p class="text-sm text-muted-foreground">{m.item_status_manage_hint()}</p>
 			</Show>
@@ -203,9 +179,6 @@ export function TypeAction(props: { detail: ItemDetail }) {
 	const [preview, setPreview] = createSignal<Extract<TypeChangeResult, { status: 'preview' }>>()
 	const [busy, setBusy] = createSignal(false)
 	const target = useQuery(() => ({ ...itemTypeQuery(to()), enabled: !!to() }))
-	const options = createMemo(() =>
-		flattenTree(types.data ?? []).filter((t) => t.id !== props.detail.type.id),
-	)
 	const form = createForm(() => ({
 		defaultValues: { attributes: {} as Record<string, unknown> },
 		onSubmit: ({ value }) => confirm(value.attributes),
@@ -320,27 +293,16 @@ export function TypeAction(props: { detail: ItemDetail }) {
 				<label for="type-change-to" class="text-sm font-medium">
 					{m.item_type_new()}
 				</label>
-				<select
+				<Combobox
 					id="type-change-to"
-					class={inputClass}
 					value={to()}
-					onChange={(e) => {
-						setTo(e.currentTarget.value)
+					options={typeOptions(types.data ?? [], (t) => t.id !== props.detail.type.id)}
+					emptyLabel={m.item_type_pick()}
+					onChange={(v) => {
+						setTo(v)
 						setPreview(undefined)
 					}}
-				>
-					<option value="" selected={!to()}>
-						{m.item_type_pick()}
-					</option>
-					<For each={options()}>
-						{(t) => (
-							<option value={t.id} selected={t.id === to()}>
-								{'  '.repeat(t.depth)}
-								{typeIconGlyph(t.icon)} {t.name}
-							</option>
-						)}
-					</For>
-				</select>
+				/>
 			</div>
 			<Show when={preview()}>
 				{(p) => (

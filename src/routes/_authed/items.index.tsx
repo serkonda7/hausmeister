@@ -1,13 +1,15 @@
 // The items list: search, filters, sort, grid/list, keyset paging. All of it
 // lives in the URL (src/lib/items/list-search.ts) so views can be bookmarked.
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
-import { createEffect, createSignal, For, on, onCleanup, Show } from 'solid-js'
+import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
 import { ActiveFilterChips, ItemFilterSheet } from '~/components/items/item-filters'
 import { buttonVariants } from '~/components/ui/button'
-import { inputClass } from '~/components/ui/input'
-import { cn } from '~/lib/cn'
+import { Combobox } from '~/components/ui/combobox'
+import { iconOf } from '~/components/ui/icons'
+import { SearchBar } from '~/components/ui/search-bar'
 import { ITEM_SORTS, type ItemSort } from '~/lib/items/constants'
 import {
 	activeFilterCount,
@@ -113,19 +115,13 @@ function ItemsPage() {
 					applyText(false)
 				}}
 			>
-				<label for="items-q" class="sr-only">
-					{m.items_search_label()}
-				</label>
-				<input
-					id="items-q"
-					type="search"
-					class={inputClass}
+				<SearchBar
+					class="min-w-0 flex-1"
+					ariaLabel={m.items_search_label()}
 					placeholder={m.items_search_placeholder()}
-					enterkeyhint="search"
-					autocomplete="off"
 					value={text()}
-					onInput={(e) => {
-						setText(e.currentTarget.value)
+					onInput={(v) => {
+						setText(v)
 						clearTimeout(timer)
 						timer = setTimeout(() => applyText(true), 350)
 					}}
@@ -143,55 +139,36 @@ function ItemsPage() {
 					showOwnership={!isGuest()}
 					total={total()}
 				/>
-				<label for="items-sort" class="sr-only">
-					{m.items_sort_label()}
-				</label>
-				<select
+				<Combobox
 					id="items-sort"
-					class={cn(inputClass, 'w-auto min-w-0 flex-1 sm:max-w-[14rem] sm:flex-none')}
+					class="min-w-0 flex-1 sm:max-w-[14rem] sm:flex-none"
+					ariaLabel={m.items_sort_label()}
 					value={sort()}
-					onChange={(e) =>
-						void go(
-							patchSearch(search(), { sort: e.currentTarget.value as ItemSort }),
-							true,
-						)
+					options={sorts().map((s) => ({ value: s, label: SORT_LABEL[s]() }))}
+					onChange={(v) =>
+						v && void go(patchSearch(search(), { sort: v as ItemSort }), true)
 					}
-				>
-					<For each={sorts()}>
-						{(s) => (
-							<option value={s} selected={s === sort()}>
-								{SORT_LABEL[s]()}
-							</option>
-						)}
-					</For>
-				</select>
-				{/* biome-ignore lint/a11y/useSemanticElements: a button group, not a form fieldset */}
-				<div
-					class="ml-auto flex shrink-0 rounded-md border"
-					role="group"
-					aria-label={m.items_view_label()}
-				>
-					<For each={['grid', 'list'] as const}>
-						{(v) => (
-							<button
-								type="button"
-								class={cn(
-									'flex h-11 min-w-11 items-center justify-center px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring first:rounded-l-md last:rounded-r-md',
-									view() === v
-										? 'bg-primary-solid text-primary-solid-foreground'
-										: 'hover:bg-accent',
-								)}
-								aria-pressed={view() === v}
-								onClick={() => void go(patchSearch(search(), { view: v }), true)}
-							>
-								<span aria-hidden="true">{v === 'grid' ? '▦' : '☰'}</span>
-								<span class="sr-only">
-									{v === 'grid' ? m.items_view_grid() : m.items_view_list()}
-								</span>
-							</button>
-						)}
-					</For>
-				</div>
+				/>
+				<SegmentedControl
+					class="ml-auto shrink-0"
+					ariaLabel={m.items_view_label()}
+					options={[
+						{
+							value: 'grid',
+							label: m.items_view_grid(),
+							icon: iconOf('layout-grid'),
+							iconOnly: true,
+						},
+						{
+							value: 'list',
+							label: m.items_view_list(),
+							icon: iconOf('list'),
+							iconOnly: true,
+						},
+					]}
+					value={view()}
+					onChange={(v) => void go(patchSearch(search(), { view: v }), true)}
+				/>
 			</div>
 
 			<ActiveFilterChips

@@ -2,8 +2,8 @@
 // pick the household, themselves and their own groups; admins any active
 // non-guest user and any group (the server checks again: OWNER_NOT_ALLOWED).
 import { useQuery } from '@tanstack/solid-query'
-import { createMemo, For } from 'solid-js'
-import { inputClass } from '~/components/ui/input'
+import { createMemo } from 'solid-js'
+import { Combobox } from '~/components/ui/combobox'
 import { principalsQuery } from '~/lib/items/queries'
 import type { OwnerKind } from '~/lib/items/types'
 import { m } from '~/paraglide/messages'
@@ -62,21 +62,13 @@ export function OwnerSelect(props: {
 		return out
 	})
 	return (
-		<select
+		<Combobox
 			id={props.id}
-			class={inputClass}
 			value={ownerValueToken(props.value)}
-			aria-describedby={props.describedBy}
+			options={options().map((o) => ({ value: o.token, label: o.label }))}
+			describedBy={props.describedBy}
 			disabled={props.disabled}
-			onChange={(e) => props.onChange(tokenToOwner(e.currentTarget.value))}
-		>
-			<For each={options()}>
-				{(o) => (
-					<option value={o.token} selected={o.token === ownerValueToken(props.value)}>
-						{o.label}
-					</option>
-				)}
-			</For>
-		</select>
+			onChange={(t) => t && props.onChange(tokenToOwner(t))}
+		/>
 	)
 }

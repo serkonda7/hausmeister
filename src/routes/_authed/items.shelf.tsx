@@ -4,15 +4,17 @@
 // Items are created one after the other, in scan order.
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { z } from 'zod'
+import { typeOptions } from '~/components/item-types/type-options'
 import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
+import { Combobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
+import { Pill } from '~/components/ui/pill'
 import { toIsbn13 } from '~/lib/isbn'
 import { activeFields, type FieldDefinition, normalizeIsbn } from '~/lib/item-types/fields'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
@@ -61,7 +63,6 @@ function ShelfPage() {
 	const qc = useQueryClient()
 	const support = useScanSupport()
 	const types = useQuery(() => itemTypesQuery(false))
-	const flat = createMemo(() => flattenTree(types.data ?? []))
 	const [typeId, setTypeId] = createSignal(
 		search().type ?? flattenTree(types.data ?? []).find((t) => t.key === 'book')?.id ?? '',
 	)
@@ -170,21 +171,12 @@ function ShelfPage() {
 						<label for="shelf-type" class="text-sm font-medium">
 							{m.item_field_type()}
 						</label>
-						<select
+						<Combobox
 							id="shelf-type"
-							class={inputClass}
 							value={typeId()}
-							onChange={(e) => setTypeId(e.currentTarget.value)}
-						>
-							<For each={flat()}>
-								{(t) => (
-									<option value={t.id} selected={t.id === typeId()}>
-										{'  '.repeat(t.depth)}
-										{t.name}
-									</option>
-								)}
-							</For>
-						</select>
+							options={typeOptions(types.data ?? [])}
+							onChange={(v) => v && setTypeId(v)}
+						/>
 						<Show when={type.data && !hasIsbn()}>
 							<p class="text-sm text-destructive">{m.shelf_type_no_isbn()}</p>
 						</Show>
@@ -270,13 +262,14 @@ function ShelfPage() {
 												</Link>
 											</Show>
 										</span>
-										<Badge
-											variant={
-												e.state === 'created'
-													? 'default'
-													: e.state === 'working' || e.state === 'undone'
-														? 'outline'
-														: 'destructive'
+										<Pill
+											variant={e.state === 'created' ? 'accent' : 'neutral'}
+											tone={
+												e.state === 'created' ||
+												e.state === 'working' ||
+												e.state === 'undone'
+													? undefined
+													: 'destructive'
 											}
 										>
 											{{
@@ -287,7 +280,7 @@ function ShelfPage() {
 												error: m.shelf_state_error,
 												undone: m.shelf_state_undone,
 											}[e.state]()}
-										</Badge>
+										</Pill>
 									</div>
 									<span class="font-mono text-xs text-muted-foreground">
 										{e.isbn}
