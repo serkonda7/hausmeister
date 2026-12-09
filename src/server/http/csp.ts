@@ -10,7 +10,6 @@
 //   uploader previews               img-src blob: (URL.createObjectURL)
 //   camera capture                  <input capture>, no directive needed
 //   passkeys                        WebAuthn is not governed by CSP
-//   export download                 a same-origin navigation
 // Only production sends it: Vite's dev server injects unnonced scripts and
 // styles for HMR.
 import { AsyncLocalStorage } from 'node:async_hooks'

@@ -24,7 +24,6 @@ The repo is indexed by CodeGraph (`.codegraph/`). Before grepping or reading fil
 - Writing items outside their modules: call `reindexItems(tx, ids)` and keep `items.name_sort` in sync. Quantity changes go through `recordStockChange`. Notifications via `notify(tx, …)` inside the writer's transaction; new kinds in `src/lib/notifications.ts`.
 - Never delete attachment files yourself (`enqueueBlobGc` or the nightly sweep). Job handlers must be idempotent.
 - Schema: edit `src/server/db/schema.ts`, `bun run db:generate`, commit `drizzle/*`. Ids `$defaultFn(Bun.randomUUIDv7)`, timestamps `timestamp_ms`. `bun:sqlite` is synchronous: `.all()/.get()/.run()`, `db.transaction` takes a sync callback.
-- New table or column: decide whether the export includes it (`src/server/export/build.ts`); secrets never. Bump `EXPORT_FORMAT_VERSION` (`src/lib/export/types.ts`) when the archive changes meaning.
 - Users come only from invites; admin changes go through `src/server/admin/users.ts` (guards: last admin, self-disable).
 
 ## Gotchas

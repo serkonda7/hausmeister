@@ -1,12 +1,5 @@
 // Authorization: the one module every item feature goes through.
-export {
-	APP_ACTIONS,
-	type AppAction,
-	can,
-	type ExportScope,
-	exportItemsWhere,
-	exportScope,
-} from './actions'
+export { APP_ACTIONS, type AppAction, can } from './actions'
 export type { AuthCtx, Role } from './ctx'
 export {
 	atLeast,

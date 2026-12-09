@@ -23,12 +23,6 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
 	{ to: '/admin/types', label: m.admin_nav_types, icon: 'category', roles: ['admin', 'member'] },
 	{ to: '/admin/tags', label: m.admin_nav_tags, icon: 'tags', roles: ADMIN },
 	{ to: '/admin/settings', label: m.admin_nav_settings, icon: 'settings', roles: ADMIN },
-	{
-		to: '/admin/export',
-		label: m.admin_nav_export,
-		icon: 'download',
-		roles: ['admin', 'member'],
-	},
 ]
 
 /** Roles that may open /admin at all (guests may not). */

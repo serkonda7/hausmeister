@@ -25,7 +25,6 @@ const PATHS = {
 	],
 	'chevrons-left': ['M11 7l-5 5l5 5', 'M17 7l-5 5l5 5'],
 	'chevrons-right': ['M7 7l5 5l-5 5', 'M13 7l5 5l-5 5'],
-	download: ['M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2', 'M7 11l5 5l5 -5', 'M12 4l0 12'],
 	home: [
 		'M5 12l-2 0l9 -9l9 9l-2 0',
 		'M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7',

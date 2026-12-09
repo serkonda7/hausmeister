@@ -1,5 +1,5 @@
 // SQL predicates over `items` that mirror `itemLevel` (./levels.ts) exactly.
-// Every list, search and export query ANDs one of these in;
+// Every list and search query ANDs one of these in;
 // nothing filters items in JS.
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
@@ -72,7 +72,7 @@ export function itemsAtLeastWhere(
 	return sql`(${or(...parts)})`
 }
 
-/** Items ctx can see (level >= view). AND it into every list, search and export query. */
+/** Items ctx can see (level >= view). AND it into every list and search query. */
 export function visibleItemsWhere(ctx: AuthCtx, table: ItemsTableLike = items): SQL {
 	return itemsAtLeastWhere(ctx, 'view', table)
 }

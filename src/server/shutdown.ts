@@ -5,7 +5,7 @@
 //
 // Order: srvx (Nitro's HTTP server) traps the signals itself, closes the port
 // and waits up to SERVER_SHUTDOWN_TIMEOUT seconds (default 5) for open
-// requests, then force-closes them (open exports end as ExportAborted). Its
+// requests, then force-closes them. Its
 // close triggers Nitro's "close" hook, where `runShutdown` does the rest.
 // srvx skips trapping signals when CI or TEST is set; then our own listener
 // does the cleanup directly. A deadline makes sure the process never hangs.
