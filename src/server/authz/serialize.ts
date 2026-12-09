@@ -1,5 +1,5 @@
 // The one place an item turns into what leaves the server.
-// Below `edit`, `priceCents` and `currency` are ABSENT
+// Below `edit`, `priceCents` is ABSENT
 // from the output (not null) and receipt attachments are dropped.
 import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
@@ -8,7 +8,7 @@ import type { AuthCtx } from './ctx'
 import { canSeeMoney, type ItemAuthFields, type Level, type VisibleLevel } from './levels'
 import { type LeveledItem, loadItemForCtx, withLevels } from './load'
 
-type MoneyKey = 'priceCents' | 'currency'
+type MoneyKey = 'priceCents'
 type Reserved = 'level' | 'attachments'
 
 /** Attachment metadata as sent to the client. */
@@ -16,7 +16,7 @@ export type SerializedAttachment = Attachment
 
 /**
  * An item as sent to the client. Discriminated by `level`: only the `edit` and
- * `manage` variants carry `priceCents` / `currency`. A raw row has no `level`,
+ * `manage` variants carry `priceCents`. A raw row has no `level`,
  * so it does not type-check where a SerializedItem is expected.
  * `attachments` is present only when attachments were passed to serializeItem.
  */
@@ -24,7 +24,6 @@ export type SerializedItem<T extends { id: string } = Item> = (
 	| (Omit<T, MoneyKey | Reserved> & {
 			level: 'view' | 'use'
 			priceCents?: never
-			currency?: never
 	  })
 	| (Omit<T, Reserved> & { level: 'edit' | 'manage' })
 ) & { attachments?: SerializedAttachment[] }
@@ -57,20 +56,17 @@ export function serializeItem<T extends { id: string }>(
 	if (level === 'none') throw new Error('serializeItem: item is not visible to the caller')
 	const {
 		priceCents,
-		currency,
 		level: _l,
 		attachments: _a,
 		...rest
 	} = item as T & {
 		priceCents?: unknown
-		currency?: unknown
 		level?: unknown
 		attachments?: unknown
 	}
 	const out: Record<string, unknown> = { ...rest, level }
 	if (canSeeMoney(level)) {
 		if ('priceCents' in item) out.priceCents = priceCents
-		if ('currency' in item) out.currency = currency
 	}
 	if (opts.attachments) {
 		out.attachments = filterAttachments(

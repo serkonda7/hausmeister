@@ -49,7 +49,6 @@ export type ListRowSource = Pick<
 	| 'unit'
 	| 'minQuantity'
 	| 'priceCents'
-	| 'currency'
 	| 'createdAt'
 	| 'updatedAt'
 	| 'version'
@@ -70,7 +69,7 @@ export type ListRowExtras = {
 
 /**
  * A row of searchItems. containerItemId is null when the container is not
- * visible to the caller. priceCents/currency only when level is edit|manage.
+ * visible to the caller. priceCents only when level is edit|manage.
  */
 export type ItemListRow = SerializedItem<ListRowSource> & ListRowExtras
 

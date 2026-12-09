@@ -88,7 +88,7 @@ export function itemLevel(ctx: AuthCtx, item: ItemAuthFields, grants: readonly G
 	return minLevel(lvl, ROLE_CEILING[ctx.role])
 }
 
-/** Price, currency and receipts are visible from `edit` up. */
+/** Price and receipts are visible from `edit` up. */
 export const canSeeMoney = (lvl: Level): boolean => atLeast(lvl, 'edit')
 
 /**

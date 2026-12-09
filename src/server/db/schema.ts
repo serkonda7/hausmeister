@@ -75,17 +75,6 @@ export const boots = sqliteTable('boots', {
 })
 
 // --- Identity ---------------------------------------------------------------
-export const settings = sqliteTable(
-	'settings',
-	{
-		id: integer('id').primaryKey().default(1),
-		householdName: text('household_name').notNull().default('Unser Haushalt'),
-		currency: text('currency').notNull().default('EUR'),
-		locale: text('locale').notNull().default('de-DE'),
-	},
-	() => [check('settings_singleton', sql`id = 1`)],
-)
-
 /**
  * Users. Shared with Better Auth (model "user", plural "users"):
  *  - Better Auth's required `email` is mapped to `auth_email`, an internal,
@@ -298,7 +287,6 @@ export const items = sqliteTable(
 		/** 'YYYY-MM-DD' */
 		acquiredOn: text('acquired_on'),
 		priceCents: integer('price_cents'),
-		currency: text('currency'),
 		barcode: text('barcode'),
 		shortCode: text('short_code').unique(),
 		attributes: text('attributes', { mode: 'json' })
@@ -587,7 +575,6 @@ export const jobs = sqliteTable(
 )
 
 // --- Row types --------------------------------------------------------------
-export type Settings = typeof settings.$inferSelect
 export type User = typeof users.$inferSelect
 export type Account = typeof accounts.$inferSelect
 export type Passkey = typeof passkeys.$inferSelect

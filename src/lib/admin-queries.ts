@@ -5,7 +5,6 @@ import {
 	adminListUserOptions,
 	adminListUsers,
 } from '~/server/admin/functions'
-import { getSettingsFn } from '~/server/settings/functions'
 import { listTagsFn } from '~/server/tags/functions'
 
 export const adminUsersQuery = () =>
@@ -19,9 +18,6 @@ export const adminInvitesQuery = () =>
 
 export const adminGroupsQuery = () =>
 	queryOptions({ queryKey: ['admin', 'groups'], queryFn: () => adminListGroups() })
-
-export const settingsQuery = () =>
-	queryOptions({ queryKey: ['admin', 'settings'], queryFn: () => getSettingsFn() })
 
 export const adminTagsQuery = () =>
 	queryOptions({ queryKey: ['admin', 'tags'], queryFn: () => listTagsFn() })

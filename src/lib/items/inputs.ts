@@ -54,12 +54,8 @@ const itemFields = {
 	minQuantity: z.number().finite().min(0).max(1e9).nullable(),
 	condition: optText(200),
 	acquiredOn: isoDate.nullable(),
-	/** Integer cents, >= 0. Set without currency: the household currency is used. */
+	/** Integer cents (euro), >= 0. */
 	priceCents: z.number().int().min(0).max(1e12).nullable(),
-	currency: z
-		.string()
-		.regex(/^[A-Z]{3}$/)
-		.nullable(),
 	barcode: optText(64),
 	/**
 	 * The complete set of active attribute values (stored shape, see
@@ -89,7 +85,6 @@ export const createItemInput = z.object({
 	condition: itemFields.condition,
 	acquiredOn: itemFields.acquiredOn.optional(),
 	priceCents: itemFields.priceCents.optional(),
-	currency: itemFields.currency.optional(),
 	barcode: itemFields.barcode,
 	attributes: itemFields.attributes.optional(),
 	tags: itemFields.tags.optional(),
@@ -108,7 +103,6 @@ export const updateItemInput = z.object({
 	condition: itemFields.condition,
 	acquiredOn: itemFields.acquiredOn.optional(),
 	priceCents: itemFields.priceCents.optional(),
-	currency: itemFields.currency.optional(),
 	barcode: itemFields.barcode,
 	attributes: itemFields.attributes.optional(),
 	tags: itemFields.tags.optional(),

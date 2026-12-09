@@ -325,10 +325,6 @@ function EditForm(props: { initial: ItemDetail }) {
 					errors={errors()}
 					withPrice
 					stock={props.initial.type.tracking === 'stock'}
-					currency={
-						('currency' in props.initial.item ? props.initial.item.currency : null) ??
-						undefined
-					}
 				/>
 				<Show when={active.length}>
 					<section class="grid gap-3" aria-labelledby="edit-attrs-h">

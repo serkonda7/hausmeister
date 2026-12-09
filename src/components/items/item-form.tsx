@@ -107,7 +107,6 @@ export function ItemBaseFields(props: {
 	errors: BaseErrors
 	withPrice: boolean
 	stock: boolean
-	currency?: string
 	disabled?: boolean
 }) {
 	const id = (k: string) => `${props.idPrefix}-${k}`
@@ -184,7 +183,7 @@ export function ItemBaseFields(props: {
 				<Show when={props.withPrice}>
 					<FormRow
 						id={id('price')}
-						label={m.item_field_price_in({ currency: props.currency ?? 'EUR' })}
+						label={m.item_field_price_eur()}
 						hint={m.item_price_hint()}
 						error={props.errors.price}
 					>

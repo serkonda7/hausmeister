@@ -69,7 +69,6 @@ import {
 	itemTags,
 	itemTypes,
 	locations,
-	settings,
 	tags,
 	users,
 } from '../db/schema'
@@ -398,17 +397,9 @@ export const listColumns = {
 	unit: items.unit,
 	minQuantity: items.minQuantity,
 	priceCents: items.priceCents,
-	currency: items.currency,
 	createdAt: items.createdAt,
 	updatedAt: items.updatedAt,
 	version: items.version,
-}
-
-export function householdName(db: DbOrTx): string {
-	return (
-		db.select({ n: settings.householdName }).from(settings).get()?.n ??
-		m.items_owner_household()
-	)
 }
 
 /** Display names for owners (users, groups, the household). */
@@ -442,7 +433,7 @@ export function ownerRefs(
 					.map((r) => [r.id, r.n])
 			: [],
 	)
-	const hh = owners.some((o) => o.ownerKind === 'household') ? householdName(db) : ''
+	const hh = owners.some((o) => o.ownerKind === 'household') ? m.items_owner_household() : ''
 	return (o) => ({
 		kind: o.ownerKind,
 		id: o.ownerId,

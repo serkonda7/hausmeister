@@ -50,9 +50,7 @@ function Thumb(props: { row: ItemListRow; class?: string }) {
 }
 
 const price = (r: ItemListRow) =>
-	'priceCents' in r && r.priceCents != null
-		? formatCents(r.priceCents, r.currency ?? 'EUR')
-		: null
+	'priceCents' in r && r.priceCents != null ? formatCents(r.priceCents) : null
 
 function StatusPills(props: { row: ItemListRow }) {
 	return (

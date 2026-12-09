@@ -72,7 +72,6 @@ import {
 	items,
 	itemTypes,
 	locations,
-	settings,
 	users,
 } from '../db/schema'
 import { ATTRIBUTE_PREFIX, recordItemEvent } from '../history/record'
@@ -100,10 +99,6 @@ function requireType(db: DbOrTx, typeId: string, allowArchived = false) {
 	if (!t) throw new ItemsError(422, 'TYPE_NOT_FOUND')
 	if (t.archivedAt && !allowArchived) throw new ItemsError(422, 'TYPE_ARCHIVED')
 	return t
-}
-
-function householdCurrency(db: DbOrTx): string {
-	return db.select({ c: settings.currency }).from(settings).get()?.c ?? 'EUR'
 }
 
 /**
@@ -239,7 +234,6 @@ export function createItem(
 		const attributes = validateAttributes(tx, ctx, input.typeId, input.attributes ?? {}, {})
 		const tagRefs = findOrCreateTags(tx, ctx, input.tags ?? [])
 		const priceCents = input.priceCents ?? null
-		const currency = input.currency ?? (priceCents !== null ? householdCurrency(tx) : null)
 		const shortCode = uniqueShortCode(tx)
 		const row = tx
 			.insert(items)
@@ -260,7 +254,6 @@ export function createItem(
 				condition: input.condition ?? null,
 				acquiredOn: input.acquiredOn ?? null,
 				priceCents,
-				currency,
 				barcode: input.barcode ?? null,
 				shortCode,
 				attributes,
@@ -306,7 +299,6 @@ const DIFF_KEYS = [
 	'condition',
 	'acquiredOn',
 	'priceCents',
-	'currency',
 	'barcode',
 	'shortCode',
 ] as const satisfies readonly (keyof Item)[]
@@ -434,7 +426,6 @@ const EDIT_KEYS = [
 	'condition',
 	'acquiredOn',
 	'priceCents',
-	'currency',
 	'barcode',
 ] as const
 
@@ -445,10 +436,6 @@ export function updateItem(db: AppDb, ctx: AuthCtx, raw: UpdateItemInput): { ver
 		assertVersion(item, input.version)
 		const next: Record<string, unknown> = {}
 		for (const k of EDIT_KEYS) if (input[k] !== undefined) next[k] = input[k]
-		if (input.priceCents !== undefined && input.currency === undefined) {
-			if (input.priceCents === null) next.currency = null
-			else if (!item.currency) next.currency = householdCurrency(tx)
-		}
 		const before = pick(item, EDIT_KEYS)
 		const after = { ...before, ...next }
 		const previous = item.attributes ?? {}

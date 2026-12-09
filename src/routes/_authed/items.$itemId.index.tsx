@@ -140,10 +140,7 @@ function ItemView(props: { detail: ItemDetail }) {
 	const perms = () => d().permissions
 	const price = () =>
 		'priceCents' in it() && it().priceCents != null
-			? formatCents(
-					it().priceCents as number,
-					(it() as { currency?: string | null }).currency ?? 'EUR',
-				)
+			? formatCents(it().priceCents as number)
 			: null
 	const hasFiles = createMemo(() => d().attachments.some((a) => a.kind !== 'photo'))
 	const isStock = () => d().type.tracking === 'stock'

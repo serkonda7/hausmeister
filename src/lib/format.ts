@@ -48,8 +48,10 @@ export function formatNumber(n: number, maximumFractionDigits = 2): string {
 	return new Intl.NumberFormat('de-DE', { maximumFractionDigits }).format(n)
 }
 
-export function formatCents(cents: number, currency = 'EUR'): string {
-	return new Intl.NumberFormat('de-DE', { style: 'currency', currency }).format(cents / 100)
+export function formatCents(cents: number): string {
+	return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(
+		cents / 100,
+	)
 }
 
 const DECIMAL_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/
