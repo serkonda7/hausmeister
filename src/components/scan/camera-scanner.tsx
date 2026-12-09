@@ -126,25 +126,13 @@ export function CameraScanner(props: {
 	}
 
 	return (
-		<div class="grid gap-3">
-			<div
-				class="relative overflow-hidden rounded-lg border bg-black"
-				classList={{ hidden: state() !== 'on' && state() !== 'starting' }}
-			>
-				<video
-					ref={video}
-					class="aspect-[3/4] w-full object-cover sm:aspect-video"
-					muted
-					playsinline
-					aria-label={m.scan_camera_label()}
-				/>
-				<div
-					class="pointer-events-none absolute inset-[18%] rounded-lg border-2 border-white/80"
-					aria-hidden="true"
-				/>
+		<div class="stack gap-3">
+			<div class="camera" hidden={state() !== 'on' && state() !== 'starting'}>
+				<video ref={video} muted playsinline aria-label={m.scan_camera_label()} />
+				<div class="camera-frame" aria-hidden="true" />
 			</div>
 			<Show when={state() === 'on' || state() === 'starting'}>
-				<p class="text-sm text-muted-foreground" role="status">
+				<p class="hint" role="status">
 					{state() === 'starting'
 						? m.scan_camera_starting()
 						: props.paused
@@ -158,17 +146,17 @@ export function CameraScanner(props: {
 				</div>
 			</Show>
 			<Show when={state() === 'off' || state() === 'denied' || state() === 'error'}>
-				<Button size="lg" class="w-full sm:w-auto" onClick={() => void start()}>
+				<Button size="lg" class="full-width-mobile" onClick={() => void start()}>
 					{m.scan_camera_start()}
 				</Button>
 			</Show>
 			<Show when={state() === 'denied'}>
-				<p role="alert" class="text-sm text-destructive">
+				<p role="alert" class="error-text">
 					{m.scan_camera_denied()}
 				</p>
 			</Show>
 			<Show when={state() === 'error'}>
-				<p role="alert" class="text-sm text-destructive">
+				<p role="alert" class="error-text">
 					{m.scan_camera_error()}
 				</p>
 			</Show>

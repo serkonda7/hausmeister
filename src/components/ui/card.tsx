@@ -6,9 +6,9 @@ const make = (base: string) => (props: ComponentProps<'div'>) => {
 	return <div class={cn(base, local.class)} {...others} />
 }
 
-export const Card = make('rounded-lg border bg-card text-card-foreground shadow-sm')
-export const CardHeader = make('flex flex-col gap-1.5 p-4')
-export const CardTitle = make('text-base font-semibold leading-tight')
-export const CardDescription = make('text-sm text-muted-foreground')
-export const CardContent = make('p-4 pt-0')
-export const CardFooter = make('flex items-center p-4 pt-0')
+export const Card = make('card')
+export const CardHeader = make('card-header')
+export const CardTitle = make('card-title')
+export const CardDescription = make('card-description')
+export const CardContent = make('card-content')
+export const CardFooter = make('card-footer')

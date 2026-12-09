@@ -72,27 +72,27 @@ export function AttachmentFileList(props: {
 	}
 
 	return (
-		<div class={cn('grid gap-2', props.class)} data-testid={`attachment-list-${props.kind}`}>
+		<div class={cn('stack', props.class)} data-testid={`attachment-list-${props.kind}`}>
 			<Show
 				when={files().length > 0}
 				fallback={
 					<Show when={q.isSuccess && !props.hideEmpty}>
-						<p class="text-sm text-muted-foreground">{m.attachments_files_empty()}</p>
+						<p class="hint">{m.attachments_files_empty()}</p>
 					</Show>
 				}
 			>
-				<ul class="grid gap-2">
+				<ul class="stack">
 					<For each={files()}>
 						{(f, i) => {
 							const name = () => f.originalName ?? m.attachments_unnamed()
 							return (
-								<li class="grid gap-2 rounded-md border p-2 text-sm">
-									<div class="flex items-center gap-3">
+								<li class="file-entry">
+									<div class="row gap-3">
 										<Show
 											when={isImageMime(f.mime)}
 											fallback={
 												<span
-													class="flex size-12 shrink-0 items-center justify-center rounded bg-muted text-xs font-semibold"
+													class="file-thumb file-thumb-badge"
 													aria-hidden="true"
 												>
 													PDF
@@ -103,33 +103,33 @@ export function AttachmentFileList(props: {
 												src={fileUrl(f.id, 'thumb')}
 												alt=""
 												loading="lazy"
-												class="size-12 shrink-0 rounded object-cover"
+												class="file-thumb"
 											/>
 										</Show>
-										<div class="grid min-w-0 flex-1">
+										<div class="stack gap-0 grow">
 											<a
 												href={fileUrl(f.id)}
 												target="_blank"
 												rel="noopener"
-												class="truncate font-medium text-primary underline-offset-4 hover:underline"
+												class="truncate medium link"
 											>
 												{name()}
 											</a>
-											<span class="text-xs text-muted-foreground">
+											<span class="fine-print">
 												{formatBytes(f.bytes)} · {formatDate(f.createdAt)}
 											</span>
 										</div>
 										<a
 											href={`${fileUrl(f.id)}?download=1`}
-											class="shrink-0 text-xs text-muted-foreground underline-offset-4 hover:underline"
+											class="no-shrink fine-print hover-link"
 										>
 											{m.attachments_download()}
 										</a>
 									</div>
 									<Show when={editable()}>
-										<div class="flex flex-wrap items-center gap-2">
+										<div class="cluster">
 											<Combobox
-												class="w-40 text-sm"
+												class="file-kind"
 												ariaLabel={m.attachments_kind_label()}
 												value={f.kind}
 												options={ATTACHMENT_KINDS.filter((k) =>

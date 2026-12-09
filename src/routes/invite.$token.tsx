@@ -76,7 +76,7 @@ function InvitePage() {
 	}
 
 	return (
-		<main class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-4">
+		<main class="auth-page">
 			<Card>
 				<Switch>
 					<Match when={valid()}>
@@ -86,13 +86,13 @@ function InvitePage() {
 									<CardTitle>
 										<h1>{m.invite_title()}</h1>
 									</CardTitle>
-									<p class="text-sm text-muted-foreground">
+									<p class="hint">
 										{m.invite_intro({ role: roleLabel(inv().role) })}
 									</p>
 								</CardHeader>
 								<CardContent>
-									<form class="grid gap-4" onSubmit={onSubmit}>
-										<div class="grid gap-2">
+									<form class="stack gap-4" onSubmit={onSubmit}>
+										<div class="stack">
 											<Label for="displayName">{m.auth_display_name()}</Label>
 											<Input
 												id="displayName"
@@ -102,7 +102,7 @@ function InvitePage() {
 												required
 											/>
 										</div>
-										<div class="grid gap-2">
+										<div class="stack">
 											<Label for="username">{m.login_username()}</Label>
 											<Input
 												id="username"
@@ -113,14 +113,11 @@ function InvitePage() {
 												aria-describedby="username-hint"
 												required
 											/>
-											<p
-												id="username-hint"
-												class="text-xs text-muted-foreground"
-											>
+											<p id="username-hint" class="fine-print">
 												{m.auth_username_hint()}
 											</p>
 										</div>
-										<div class="grid gap-2">
+										<div class="stack">
 											<Label for="password">{m.login_password()}</Label>
 											<Input
 												id="password"
@@ -130,7 +127,7 @@ function InvitePage() {
 												required
 											/>
 										</div>
-										<div class="grid gap-2">
+										<div class="stack">
 											<Label for="password2">
 												{m.auth_password_repeat()}
 											</Label>
@@ -143,7 +140,7 @@ function InvitePage() {
 											/>
 										</div>
 										<Show when={error()}>
-											<p role="alert" class="text-sm text-destructive">
+											<p role="alert" class="error-text">
 												{error()}
 											</p>
 										</Show>
@@ -161,7 +158,7 @@ function InvitePage() {
 								<h1>{m.invite_invalid_title()}</h1>
 							</CardTitle>
 						</CardHeader>
-						<CardContent class="grid gap-4">
+						<CardContent class="stack gap-4">
 							<p role="alert">{m.invite_invalid()}</p>
 							<Link to="/login" class={buttonVariants({ variant: 'outline' })}>
 								{m.invite_to_login()}

@@ -34,31 +34,31 @@ function NotificationsPage() {
 	})
 
 	return (
-		<div class="grid gap-4">
-			<h1 class="text-xl font-semibold">{m.notifications_title()}</h1>
+		<div class="stack gap-4">
+			<h1 class="page-title">{m.notifications_title()}</h1>
 			<Show when={q.isError}>
-				<p role="alert" class="text-sm text-destructive">
+				<p role="alert" class="error-text">
 					{actionErrorText(q.error)}
 				</p>
 			</Show>
 			<Show when={q.isSuccess && entries().length === 0}>
-				<p class="text-muted-foreground">{m.notifications_empty()}</p>
+				<p class="muted">{m.notifications_empty()}</p>
 			</Show>
-			<ul class="grid gap-2" aria-label={m.notifications_title()}>
+			<ul class="stack" aria-label={m.notifications_title()}>
 				<For each={entries()}>
 					{(n) => (
 						<li
-							class="grid gap-1 rounded-lg border bg-card p-3"
-							classList={{ 'border-primary': !n.read }}
+							class="panel panel-tight gap-1"
+							classList={{ 'panel-highlight': !n.read }}
 							data-testid="notification"
 						>
-							<div class="flex flex-wrap items-start gap-2">
-								<p class="min-w-0 flex-1 break-words">{notificationText(n)}</p>
+							<div class="cluster align-start">
+								<p class="grow break">{notificationText(n)}</p>
 								<Show when={!n.read}>
 									<Pill>{m.notifications_new()}</Pill>
 								</Show>
 							</div>
-							<div class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+							<div class="cluster gap-3 hint">
 								<time datetime={new Date(n.at).toISOString()}>
 									{formatDateTime(n.at)}
 								</time>
@@ -67,7 +67,7 @@ function NotificationsPage() {
 										<Link
 											to="/items/$itemId"
 											params={{ itemId: it().id }}
-											class="text-primary underline-offset-4 hover:underline"
+											class="link"
 										>
 											{m.notifications_open_item()}
 										</Link>
@@ -78,10 +78,7 @@ function NotificationsPage() {
 										n.kind.startsWith('loan.') || n.kind.startsWith('transfer.')
 									}
 								>
-									<Link
-										to="/loans"
-										class="text-primary underline-offset-4 hover:underline"
-									>
+									<Link to="/loans" class="link">
 										{m.notifications_open_requests()}
 									</Link>
 								</Show>

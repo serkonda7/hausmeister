@@ -70,12 +70,12 @@ function EditItemPage() {
 				<Show
 					when={d().permissions.canEdit}
 					fallback={
-						<div class="grid gap-3">
+						<div class="stack gap-3">
 							<p role="alert">{m.items_error_forbidden()}</p>
 							<Link
 								to="/items/$itemId"
 								params={{ itemId: d().item.id }}
-								class="text-primary underline"
+								class="link-underlined"
 							>
 								{m.item_back_to({ name: d().item.name })}
 							</Link>
@@ -246,16 +246,12 @@ function EditForm(props: { initial: ItemDetail }) {
 	}
 
 	return (
-		<div class="grid gap-4">
-			<div class="flex flex-wrap items-center gap-2">
-				<h1 class="min-w-0 flex-1 break-words text-xl font-semibold">
+		<div class="stack gap-4">
+			<div class="cluster">
+				<h1 class="grow break page-title">
 					{m.item_edit_title({ name: snapshot().base.name })}
 				</h1>
-				<Link
-					to="/items/$itemId"
-					params={{ itemId: id }}
-					class="text-sm text-primary underline-offset-4 hover:underline"
-				>
+				<Link to="/items/$itemId" params={{ itemId: id }} class="link small">
 					{m.common_cancel()}
 				</Link>
 			</div>
@@ -266,18 +262,18 @@ function EditForm(props: { initial: ItemDetail }) {
 						id="edit-conflict"
 						role="alert"
 						tabIndex={-1}
-						class="grid gap-3 rounded-md border-2 border-destructive p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						class="conflict-box focus-ring"
 						data-testid="edit-conflict"
 					>
-						<p class="font-medium">{m.item_conflict_title()}</p>
-						<p class="text-sm">{m.item_conflict_body()}</p>
+						<p class="medium">{m.item_conflict_title()}</p>
+						<p class="small">{m.item_conflict_body()}</p>
 						<Show when={c().theirs.base.length + c().theirs.attributes.length > 0}>
-							<div class="grid gap-1 text-sm">
-								<p class="font-medium">{m.item_conflict_their_changes()}</p>
-								<ul class="list-disc pl-5">
+							<div class="stack gap-1 small">
+								<p class="medium">{m.item_conflict_their_changes()}</p>
+								<ul class="bullets">
 									<For each={[...c().theirs.base, ...c().theirs.attributes]}>
 										{(k) => (
-											<li class="break-words">
+											<li class="break">
 												{k in BASE_LABEL
 													? BASE_LABEL[k as keyof ItemBaseValues]()
 													: (fields.find((f) => f.key === k)?.label ?? k)}
@@ -288,7 +284,7 @@ function EditForm(props: { initial: ItemDetail }) {
 														mine().attributes.includes(k)
 													}
 												>
-													<span class="text-destructive">
+													<span class="danger">
 														{' '}
 														· {m.item_conflict_both()}
 													</span>
@@ -299,7 +295,7 @@ function EditForm(props: { initial: ItemDetail }) {
 								</ul>
 							</div>
 						</Show>
-						<div class="flex flex-wrap gap-2">
+						<div class="cluster">
 							<Button onClick={() => void reapply()} disabled={busy()}>
 								{m.item_conflict_reapply()}
 							</Button>
@@ -311,7 +307,7 @@ function EditForm(props: { initial: ItemDetail }) {
 				)}
 			</Show>
 
-			<form class="grid gap-5" noValidate onSubmit={onSubmit}>
+			<form class="stack gap-5" noValidate onSubmit={onSubmit}>
 				<NameField
 					id="edit-name"
 					value={base.name}
@@ -327,8 +323,8 @@ function EditForm(props: { initial: ItemDetail }) {
 					stock={props.initial.type.tracking === 'stock'}
 				/>
 				<Show when={active.length}>
-					<section class="grid gap-3" aria-labelledby="edit-attrs-h">
-						<h2 id="edit-attrs-h" class="font-medium">
+					<section class="stack gap-3" aria-labelledby="edit-attrs-h">
+						<h2 id="edit-attrs-h" class="medium">
 							{m.item_type_fields({ type: props.initial.type.name })}
 						</h2>
 						<AttributeFields
@@ -340,7 +336,7 @@ function EditForm(props: { initial: ItemDetail }) {
 						/>
 					</section>
 				</Show>
-				<div class="sticky bottom-20 z-10 -mx-4 flex flex-wrap gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+				<div class="save-bar cluster">
 					<Button type="submit" size="lg" disabled={busy() || !!conflict()}>
 						{busy() ? m.item_saving() : m.common_save()}
 					</Button>
@@ -352,7 +348,7 @@ function EditForm(props: { initial: ItemDetail }) {
 						{m.common_cancel()}
 					</Link>
 					<Show when={dirty()}>
-						<span class="self-center text-sm text-muted-foreground" role="status">
+						<span class="hint" role="status">
 							{m.item_unsaved()}
 						</span>
 					</Show>

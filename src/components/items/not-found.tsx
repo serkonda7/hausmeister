@@ -20,7 +20,7 @@ export function NotFoundCard(props: { kind: 'item' | 'location' }) {
 					{props.kind === 'item' ? m.item_not_found_body() : m.locations_not_found_body()}
 				</CardDescription>
 			</CardHeader>
-			<CardContent class="flex flex-wrap gap-2">
+			<CardContent class="cluster">
 				<Link
 					to={props.kind === 'item' ? '/items' : '/locations'}
 					class={buttonVariants({ variant: 'default' })}

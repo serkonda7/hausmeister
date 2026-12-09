@@ -5,7 +5,6 @@ import { Link } from '@tanstack/solid-router'
 import { createEffect, createSignal, Show } from 'solid-js'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { Button } from '~/components/ui/button'
-import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { toIsbn13 } from '~/lib/isbn'
 import { type BookLookupResult, SOURCE_LABEL } from '~/lib/isbn-types'
@@ -73,17 +72,17 @@ export function IsbnFill(props: {
 	})
 
 	return (
-		<section class="grid gap-2 rounded-md border bg-muted/40 p-3" aria-labelledby="isbn-fill-h">
-			<h2 id="isbn-fill-h" class="text-sm font-medium">
+		<section class="soft-box" aria-labelledby="isbn-fill-h">
+			<h2 id="isbn-fill-h" class="label-text">
 				{m.isbn_fill_title()}
 			</h2>
-			<div class="flex flex-wrap gap-2">
+			<div class="cluster">
 				<label for="isbn-fill" class="sr-only">
 					{m.isbn_label()}
 				</label>
 				<input
 					id="isbn-fill"
-					class={`${inputClass} min-w-0 flex-1 font-mono`}
+					class="input grow mono"
 					inputmode="numeric"
 					autocomplete="off"
 					placeholder={m.isbn_placeholder()}
@@ -117,21 +116,11 @@ export function IsbnFill(props: {
 					</Button>
 				</Show>
 			</div>
-			<p
-				id="isbn-fill-status"
-				role="status"
-				class={
-					status()?.error ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'
-				}
-			>
+			<p id="isbn-fill-status" role="status" class={status()?.error ? 'error-text' : 'hint'}>
 				{status()?.text ?? m.isbn_fill_hint()}
 			</p>
-			<p class="text-sm">
-				<Link
-					to="/items/shelf"
-					search={{ type: props.typeId }}
-					class="text-primary underline-offset-4 hover:underline"
-				>
+			<p class="small">
+				<Link to="/items/shelf" search={{ type: props.typeId }} class="link">
 					{m.shelf_link_many()}
 				</Link>
 			</p>

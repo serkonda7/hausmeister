@@ -6,7 +6,6 @@ import { createSignal, Show } from 'solid-js'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { ScanResult } from '~/components/scan/scan-result'
 import { Button } from '~/components/ui/button'
-import { inputClass } from '~/components/ui/input'
 import { isValidIsbn, normalizeIsbn } from '~/lib/item-types/fields'
 import { actionErrorText } from '~/lib/run-action'
 import type { CodeLookup } from '~/lib/scan/types'
@@ -59,14 +58,11 @@ function ScanPage() {
 	}
 
 	return (
-		<div class="grid gap-4">
-			<div class="flex flex-wrap items-center gap-2">
-				<h1 class="mr-auto text-xl font-semibold">{m.scan_title()}</h1>
+		<div class="stack gap-4">
+			<div class="cluster">
+				<h1 class="push-left page-title">{m.scan_title()}</h1>
 				<Show when={canAdd()}>
-					<Link
-						to="/items/shelf"
-						class="text-sm text-primary underline-offset-4 hover:underline"
-					>
+					<Link to="/items/shelf" class="link small">
 						{m.shelf_link()}
 					</Link>
 				</Show>
@@ -76,11 +72,11 @@ function ScanPage() {
 				<CameraScanner paused={!!result() || busy()} onCode={(raw) => void lookup(raw)} />
 			</Show>
 			<Show when={support() === 'no'}>
-				<p class="rounded-md border bg-muted p-3 text-sm">{m.scan_unsupported()}</p>
+				<p class="note">{m.scan_unsupported()}</p>
 			</Show>
 
 			<Show when={error()}>
-				<p role="alert" class="text-sm text-destructive">
+				<p role="alert" class="error-text">
 					{error()}
 				</p>
 			</Show>
@@ -104,14 +100,14 @@ function ScanPage() {
 				)}
 			</Show>
 
-			<form class="grid gap-2" noValidate onSubmit={onTyped}>
-				<label for="scan-code" class="text-sm font-medium">
+			<form class="stack" noValidate onSubmit={onTyped}>
+				<label for="scan-code" class="label-text">
 					{m.scan_code_label()}
 				</label>
-				<div class="flex gap-2">
+				<div class="row">
 					<input
 						id="scan-code"
-						class={`${inputClass} h-12 font-mono text-lg uppercase`}
+						class="input mono code-input"
 						autocomplete="off"
 						autocapitalize="characters"
 						enterkeyhint="search"
@@ -123,7 +119,7 @@ function ScanPage() {
 						{m.scan_code_submit()}
 					</Button>
 				</div>
-				<p id="scan-code-hint" class="text-sm text-muted-foreground">
+				<p id="scan-code-hint" class="hint">
 					{m.scan_code_hint()}
 				</p>
 			</form>

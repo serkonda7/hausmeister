@@ -15,17 +15,17 @@ import { m } from '~/paraglide/messages'
 
 function HistoryLines(props: { e: HistoryEntry; lines: HistoryLine[] }) {
 	return (
-		<ul class="grid gap-0.5 text-sm">
+		<ul class="stack gap-half small">
 			<For each={props.lines}>
 				{(l) => (
-					<li class="break-words">
-						<span class="text-muted-foreground">{l.label}: </span>
+					<li class="break">
+						<span class="muted">{l.label}: </span>
 						<Show when={props.e.action !== 'item.created' && l.from !== ''}>
 							<span>{l.from}</span>
 							<span aria-hidden="true"> → </span>
 							<span class="sr-only"> {m.item_history_to()} </span>
 						</Show>
-						<span class="font-medium">{l.to}</span>
+						<span class="medium">{l.to}</span>
 					</li>
 				)}
 			</For>
@@ -58,26 +58,26 @@ export function ItemHistory(props: { itemId: string; fields: readonly FieldDefin
 		return groupFileRuns(list)
 	})
 	return (
-		<div class="grid gap-3">
+		<div class="stack gap-3">
 			<Show when={q.isError}>
-				<p role="alert" class="text-sm text-destructive">
+				<p role="alert" class="error-text">
 					{actionErrorText(q.error)}
 				</p>
 			</Show>
 			<Show when={q.isSuccess && entries().length === 0}>
-				<p class="text-sm text-muted-foreground">{m.item_history_empty()}</p>
+				<p class="hint">{m.item_history_empty()}</p>
 			</Show>
-			<ol class="grid gap-3" aria-label={m.item_history()}>
+			<ol class="stack gap-3" aria-label={m.item_history()}>
 				<For each={entries()}>
 					{({ e, f }) => (
-						<li class="grid gap-1 border-l-2 pl-3">
-							<div class="flex flex-wrap items-baseline gap-x-2 text-sm">
-								<span class="font-medium">{historyActionLabel(e.action)}</span>
+						<li class="history-entry">
+							<div class="cluster align-baseline small">
+								<span class="medium">{historyActionLabel(e.action)}</span>
 								<Show when={f.summary}>
 									<span class="break-all">{f.summary}</span>
 								</Show>
 							</div>
-							<div class="text-xs text-muted-foreground">
+							<div class="fine-print">
 								<time datetime={new Date(e.at).toISOString()}>
 									{formatDateTime(e.at)}
 								</time>
@@ -89,8 +89,8 @@ export function ItemHistory(props: { itemId: string; fields: readonly FieldDefin
 									when={f.collapsed}
 									fallback={<HistoryLines e={e} lines={f.lines} />}
 								>
-									<details class="text-sm">
-										<summary class="min-h-8 cursor-pointer text-muted-foreground">
+									<details class="small">
+										<summary class="history-summary">
 											{f.detailsLabel ??
 												m.item_history_initial_values({
 													count: f.lines.length,
@@ -107,7 +107,7 @@ export function ItemHistory(props: { itemId: string; fields: readonly FieldDefin
 			<Show when={q.hasNextPage}>
 				<Button
 					variant="outline"
-					class="justify-self-start"
+					class="self-start"
 					disabled={q.isFetchingNextPage}
 					onClick={() => void q.fetchNextPage()}
 				>

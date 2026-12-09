@@ -27,11 +27,11 @@ export function FormRow(props: {
 		[props.hint ? hintId() : '', props.error ? errId() : ''].filter(Boolean).join(' ') ||
 		undefined
 	return (
-		<div class={cn('grid content-start gap-2', props.class)}>
-			<label for={props.id} class="text-sm font-medium">
+		<div class={cn('stack', props.class)}>
+			<label for={props.id} class="label-text">
 				{props.label}
 				<Show when={props.required}>
-					<span aria-hidden="true" class="text-destructive">
+					<span aria-hidden="true" class="danger">
 						{' '}
 						*
 					</span>
@@ -40,12 +40,12 @@ export function FormRow(props: {
 			</label>
 			{props.children({ describedBy: describedBy(), invalid: !!props.error })}
 			<Show when={props.hint}>
-				<p id={hintId()} class="text-sm text-muted-foreground">
+				<p id={hintId()} class="hint">
 					{props.hint}
 				</p>
 			</Show>
 			<Show when={props.error}>
-				<p id={errId()} class="text-sm font-medium text-destructive">
+				<p id={errId()} class="error-text medium">
 					{props.error}
 				</p>
 			</Show>
@@ -118,7 +118,7 @@ export function ItemBaseFields(props: {
 			props.set(k, e.currentTarget.value),
 	})
 	return (
-		<div class="grid gap-4">
+		<div class="stack gap-4">
 			<FormRow id={id('description')} label={m.item_field_description()}>
 				{(a) => (
 					<Textarea
@@ -131,7 +131,7 @@ export function ItemBaseFields(props: {
 					/>
 				)}
 			</FormRow>
-			<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+			<div class="grid-2 columns-3 gap-4">
 				<FormRow
 					id={id('quantity')}
 					label={m.item_field_quantity()}
@@ -169,7 +169,7 @@ export function ItemBaseFields(props: {
 					</FormRow>
 				</Show>
 			</div>
-			<div class="grid gap-4 sm:grid-cols-2">
+			<div class="columns">
 				<FormRow id={id('condition')} label={m.item_field_condition()}>
 					{(a) => <TextInput {...text('condition')} maxLength={200} {...a} />}
 				</FormRow>
@@ -209,8 +209,8 @@ export function ItemBaseFields(props: {
 					)}
 				</FormRow>
 			</div>
-			<div class="grid gap-2">
-				<label for={id('tags')} class="text-sm font-medium">
+			<div class="stack">
+				<label for={id('tags')} class="label-text">
 					{m.item_field_tags()}
 				</label>
 				<TagInput

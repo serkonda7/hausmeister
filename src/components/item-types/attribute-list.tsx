@@ -65,15 +65,15 @@ export function AttributeList(props: {
 	}
 
 	const Entries = (p: { entries: ReturnType<typeof parts>['active'] }) => (
-		<dl class="grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(8rem,auto)_1fr]">
+		<dl class="pairs">
 			<For each={p.entries}>
 				{(e) => (
 					<>
-						<dt class="text-sm text-muted-foreground">{e.label}</dt>
-						<dd class="flex items-center gap-2 break-words">
+						<dt class="hint">{e.label}</dt>
+						<dd class="row break">
 							<Show when={swatch(e)}>
 								<span
-									class="inline-block size-4 rounded-sm border border-foreground/40"
+									class="swatch"
 									style={{ 'background-color': swatch(e) }}
 									aria-hidden="true"
 								/>
@@ -83,7 +83,7 @@ export function AttributeList(props: {
 								fallback={text(e)}
 							>
 								<a
-									class="text-primary underline"
+									class="link-underlined"
 									href={e.value as string}
 									rel="noopener noreferrer"
 									target="_blank"
@@ -106,22 +106,16 @@ export function AttributeList(props: {
 	)
 
 	return (
-		<div class="grid gap-4">
-			<Show
-				when={parts().active.length}
-				fallback={<p class="text-sm text-muted-foreground">{m.field_none()}</p>}
-			>
+		<div class="stack gap-4">
+			<Show when={parts().active.length} fallback={<p class="hint">{m.field_none()}</p>}>
 				<Entries entries={parts().active} />
 			</Show>
 			<Show when={!props.hideLegacy && parts().legacy.length}>
-				<section
-					class="grid gap-2 rounded-md border border-dashed p-3"
-					aria-labelledby="legacy-heading"
-				>
-					<h3 id="legacy-heading" class="text-sm font-semibold">
+				<section class="dashed-box" aria-labelledby="legacy-heading">
+					<h3 id="legacy-heading" class="subheading">
 						{m.field_legacy()}
 					</h3>
-					<p class="text-sm text-muted-foreground">{m.field_legacy_hint()}</p>
+					<p class="hint">{m.field_legacy_hint()}</p>
 					<Entries entries={parts().legacy} />
 				</section>
 			</Show>

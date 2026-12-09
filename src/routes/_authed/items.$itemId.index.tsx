@@ -89,8 +89,8 @@ export const Route = createFileRoute('/_authed/items/$itemId/')({
 function Fact(props: { label: string; children: JSX.Element; testId?: string }) {
 	return (
 		<>
-			<dt class="text-sm text-muted-foreground">{props.label}</dt>
-			<dd class="min-w-0 break-words" data-testid={props.testId}>
+			<dt class="hint">{props.label}</dt>
+			<dd class="break" data-testid={props.testId}>
 				{props.children}
 			</dd>
 		</>
@@ -104,9 +104,9 @@ function Section(props: {
 	actions?: JSX.Element
 }) {
 	return (
-		<section class="grid gap-3 rounded-lg border bg-card p-4" aria-labelledby={props.id}>
-			<div class="flex flex-wrap items-center gap-2">
-				<h2 id={props.id} class="mr-auto text-base font-semibold">
+		<section class="panel" aria-labelledby={props.id}>
+			<div class="cluster">
+				<h2 id={props.id} class="push-left section-title">
 					{props.title}
 				</h2>
 				{props.actions}
@@ -146,15 +146,15 @@ function ItemView(props: { detail: ItemDetail }) {
 	const isStock = () => d().type.tracking === 'stock'
 
 	return (
-		<article class="grid gap-4" aria-labelledby="item-title">
-			<header class="grid gap-2">
+		<article class="stack gap-4" aria-labelledby="item-title">
+			<header class="stack">
 				<Show when={d().path.length}>
-					<div class="text-sm">
+					<div class="small">
 						<ItemBreadcrumbs path={d().path} />
 					</div>
 				</Show>
-				<div class="flex flex-wrap items-start gap-2">
-					<h1 id="item-title" class="min-w-0 flex-1 break-words text-xl font-semibold">
+				<div class="cluster align-start">
+					<h1 id="item-title" class="grow break page-title">
 						{it().name}
 					</h1>
 					<Show when={perms().canEdit}>
@@ -167,7 +167,7 @@ function ItemView(props: { detail: ItemDetail }) {
 						</Link>
 					</Show>
 				</div>
-				<div class="flex flex-wrap items-center gap-2 text-sm">
+				<div class="cluster small">
 					<Pill variant="neutral">
 						<span aria-hidden="true">{typeIconGlyph(d().type.icon)}&nbsp;</span>
 						{d().type.name}
@@ -179,15 +179,11 @@ function ItemView(props: { detail: ItemDetail }) {
 						<Pill variant="neutral">{m.item_visibility_private_short()}</Pill>
 					</Show>
 					<Show when={it().shortCode}>
-						<span class="font-mono text-muted-foreground" data-testid="short-code">
+						<span class="mono muted" data-testid="short-code">
 							<span class="sr-only">{m.item_short_code()}: </span>
 							{it().shortCode}
 						</span>
-						<Link
-							to="/labels"
-							search={{ item: [it().id] }}
-							class="text-primary underline-offset-4 hover:underline"
-						>
+						<Link to="/labels" search={{ item: [it().id] }} class="link">
 							{m.labels_print_one()}
 						</Link>
 					</Show>
@@ -196,7 +192,7 @@ function ItemView(props: { detail: ItemDetail }) {
 
 			<Show when={perms().canUse}>
 				{/* biome-ignore lint/a11y/useSemanticElements: a button group, not a form fieldset */}
-				<div class="flex flex-wrap gap-2" role="group" aria-label={m.item_actions()}>
+				<div class="cluster" role="group" aria-label={m.item_actions()}>
 					<MoveAction detail={d()} />
 					<StatusAction detail={d()} />
 					<Show when={perms().canEdit}>
@@ -231,7 +227,7 @@ function ItemView(props: { detail: ItemDetail }) {
 			</Section>
 
 			<Section title={m.item_details()} id="item-details">
-				<dl class="grid gap-x-4 gap-y-2 sm:grid-cols-[minmax(8rem,auto)_1fr]">
+				<dl class="pairs">
 					<Fact label={m.item_field_owner()} testId="item-owner">
 						{d().owner.name}
 					</Fact>
@@ -256,7 +252,7 @@ function ItemView(props: { detail: ItemDetail }) {
 						<Fact label={m.item_field_quantity()}>
 							{formatNumber(it().quantity, 3)} {it().unit ?? ''}
 							<Show when={it().minQuantity != null}>
-								<span class="text-sm text-muted-foreground">
+								<span class="hint">
 									{' '}
 									(
 									{m.item_min_quantity_short({
@@ -286,23 +282,23 @@ function ItemView(props: { detail: ItemDetail }) {
 					</Show>
 					<Show when={it().barcode}>
 						<Fact label={m.item_field_barcode()}>
-							<span class="font-mono">{it().barcode}</span>
+							<span class="mono">{it().barcode}</span>
 						</Fact>
 					</Show>
 					<Show when={d().tags.length}>
 						<Fact label={m.item_field_tags()}>
-							<ul class="flex flex-wrap gap-1">
+							<ul class="cluster gap-1">
 								<For each={d().tags}>
 									{(t) => (
 										<li>
 											<Link
 												to="/items"
 												search={{ tag: [t.id] }}
-												class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-sm hover:bg-accent"
+												class="tag-chip"
 											>
 												<Show when={t.color}>
 													<span
-														class="inline-block size-2.5 rounded-full border border-foreground/40"
+														class="swatch swatch-round swatch-sm"
 														style={{
 															'background-color':
 																t.color ?? undefined,
@@ -320,7 +316,7 @@ function ItemView(props: { detail: ItemDetail }) {
 					</Show>
 				</dl>
 				<Show when={it().description}>
-					<p class="whitespace-pre-line break-words">{it().description}</p>
+					<p class="pre-line">{it().description}</p>
 				</Show>
 			</Section>
 
@@ -360,19 +356,13 @@ function ItemView(props: { detail: ItemDetail }) {
 						input={contentsInput(it().id)}
 						view="list"
 						label={m.item_contents_label({ name: it().name })}
-						empty={
-							<p class="text-sm text-muted-foreground">{m.item_contents_empty()}</p>
-						}
+						empty={<p class="hint">{m.item_contents_empty()}</p>}
 					/>
 				</Section>
 			</Show>
 			<Show when={d().contentsCount === 0 && ctx().user.role !== 'guest'}>
-				<p class="text-sm">
-					<Link
-						to="/items/new"
-						search={{ container: it().id }}
-						class="text-primary underline-offset-4 hover:underline"
-					>
+				<p class="small">
+					<Link to="/items/new" search={{ container: it().id }} class="link">
 						{m.item_add_inside()}
 					</Link>
 				</p>
@@ -383,11 +373,9 @@ function ItemView(props: { detail: ItemDetail }) {
 			<Show when={perms().canEdit || hasFiles()}>
 				<Section title={m.item_files()} id="item-files">
 					<Show when={perms().canEdit}>
-						<div class="grid gap-2">
-							<h3 class="font-medium">{m.attachments_receipts()}</h3>
-							<p class="text-xs text-muted-foreground">
-								{m.attachments_receipts_hint()}
-							</p>
+						<div class="stack">
+							<h3 class="medium">{m.attachments_receipts()}</h3>
+							<p class="fine-print">{m.attachments_receipts_hint()}</p>
 							<AttachmentFileList
 								itemId={it().id}
 								level={it().level}
@@ -398,14 +386,14 @@ function ItemView(props: { detail: ItemDetail }) {
 					<Show
 						when={perms().canEdit || d().attachments.some((a) => a.kind === 'manual')}
 					>
-						<div class="grid gap-2">
-							<h3 class="font-medium">{m.attachments_manuals()}</h3>
+						<div class="stack">
+							<h3 class="medium">{m.attachments_manuals()}</h3>
 							<AttachmentFileList itemId={it().id} level={it().level} kind="manual" />
 						</div>
 					</Show>
 					<Show when={d().attachments.some((a) => a.kind === 'other')}>
-						<div class="grid gap-2">
-							<h3 class="font-medium">{m.attachments_others()}</h3>
+						<div class="stack">
+							<h3 class="medium">{m.attachments_others()}</h3>
 							<AttachmentFileList itemId={it().id} level={it().level} kind="other" />
 						</div>
 					</Show>

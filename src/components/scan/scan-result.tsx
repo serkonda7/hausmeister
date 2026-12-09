@@ -19,12 +19,8 @@ import { checkoutItemFn, returnLoanFn } from '~/server/loans/functions'
 
 function Frame(props: { title: JSX.Element; children: JSX.Element }) {
 	return (
-		<section
-			class="grid gap-3 rounded-lg border border-primary bg-card p-4"
-			aria-live="polite"
-			data-testid="scan-result"
-		>
-			<h2 class="break-words text-base font-semibold">{props.title}</h2>
+		<section class="panel panel-highlight" aria-live="polite" data-testid="scan-result">
+			<h2 class="break section-title">{props.title}</h2>
 			{props.children}
 		</section>
 	)
@@ -45,21 +41,21 @@ function ItemResult(props: { id: string }) {
 							<Link
 								to="/items/$itemId"
 								params={{ itemId: it().id }}
-								class="underline-offset-4 hover:underline"
+								class="hover-link"
 							>
 								<span aria-hidden="true">{typeIconGlyph(detail().type.icon)} </span>
 								{it().name}
 							</Link>
 						}
 					>
-						<div class="flex flex-wrap items-center gap-2 text-sm">
+						<div class="cluster small">
 							<Pill variant={it().status === 'available' ? 'neutral' : 'accent'}>
 								{statusLabel(it().status)}
 							</Pill>
-							<span class="text-muted-foreground">{detail().owner.name}</span>
+							<span class="muted">{detail().owner.name}</span>
 						</div>
 						<Show when={detail().path.length}>
-							<div class="text-sm">
+							<div class="small">
 								<ItemBreadcrumbs path={detail().path} />
 							</div>
 						</Show>
@@ -72,11 +68,11 @@ function ItemResult(props: { id: string }) {
 						</Show>
 						<Show when={l.data}>
 							{(loans) => (
-								<div class="grid gap-2">
+								<div class="stack">
 									<For each={loans().open.filter((x) => x.status === 'out')}>
 										{(loan) => (
-											<div class="flex flex-wrap items-center gap-2">
-												<span class="text-sm">
+											<div class="cluster">
+												<span class="small">
 													{m.scan_lent_to({
 														summary: loanSummary(loan, {
 															stock: stock(),
@@ -103,7 +99,7 @@ function ItemResult(props: { id: string }) {
 											</div>
 										)}
 									</For>
-									<div class="flex flex-wrap gap-2">
+									<div class="cluster">
 										<Show when={loans().canCheckout && loans().available >= 1}>
 											<Button
 												onClick={() =>
@@ -146,14 +142,14 @@ function LocationResult(props: { id: string; canAdd: boolean }) {
 			{(l) => (
 				<Frame title={l().name}>
 					<Show when={l().path.length}>
-						<p class="text-sm text-muted-foreground">
+						<p class="hint">
 							{l()
 								.path.map((p) => p.name)
 								.join(' › ')}
 						</p>
 					</Show>
-					<p class="text-sm">{m.scan_location_count({ count: l().totalCount })}</p>
-					<div class="flex flex-wrap gap-2">
+					<p class="small">{m.scan_location_count({ count: l().totalCount })}</p>
+					<div class="cluster">
 						<Link
 							to="/locations/$locationId"
 							params={{ locationId: l().id }}
@@ -203,7 +199,7 @@ export function ScanResult(props: { result: CodeLookup; canAdd: boolean }) {
 						}
 					>
 						<Show when={x().items.length}>
-							<ul class="grid divide-y" aria-label={m.scan_matches_label()}>
+							<ul class="divided" aria-label={m.scan_matches_label()}>
 								<For each={x().items}>
 									{(row) => (
 										<li>

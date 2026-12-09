@@ -71,53 +71,47 @@ function LocationView(props: { loc: LocationDetail }) {
 	const ctx = Route.useRouteContext()
 	const l = () => props.loc
 	return (
-		<div class="grid gap-4">
-			<nav aria-label={m.item_breadcrumbs()} class="text-sm">
-				<ol class="flex flex-wrap items-center gap-1">
+		<div class="stack gap-4">
+			<nav aria-label={m.item_breadcrumbs()} class="small">
+				<ol class="cluster gap-1">
 					<li>
-						<Link
-							to="/locations"
-							class="text-primary underline-offset-4 hover:underline"
-						>
+						<Link to="/locations" class="link">
 							{m.nav_locations()}
 						</Link>
 					</li>
 					<For each={l().path}>
 						{(p) => (
-							<li class="flex items-center gap-1">
-								<span aria-hidden="true" class="text-muted-foreground">
+							<li class="row gap-1">
+								<span aria-hidden="true" class="muted">
 									›
 								</span>
 								<Link
 									to="/locations/$locationId"
 									params={{ locationId: p.id }}
-									class="break-words text-primary underline-offset-4 hover:underline"
+									class="break link"
 								>
 									{p.name}
 								</Link>
 							</li>
 						)}
 					</For>
-					<li class="flex items-center gap-1" aria-current="page">
-						<span aria-hidden="true" class="text-muted-foreground">
+					<li class="row gap-1" aria-current="page">
+						<span aria-hidden="true" class="muted">
 							›
 						</span>
-						<span class="break-words">{l().name}</span>
+						<span class="break">{l().name}</span>
 					</li>
 				</ol>
 			</nav>
 
-			<header class="grid gap-2">
-				<h1 class="break-words text-xl font-semibold">{l().name}</h1>
-				<div class="flex flex-wrap items-center gap-2 text-sm">
+			<header class="stack">
+				<h1 class="break page-title">{l().name}</h1>
+				<div class="cluster small">
 					<Show when={l().kind}>
 						{(k) => <Pill variant="neutral">{locationKindLabel(k())}</Pill>}
 					</Show>
 					<Show when={l().shortCode}>
-						<span
-							class="font-mono text-muted-foreground"
-							data-testid="location-short-code"
-						>
+						<span class="mono muted" data-testid="location-short-code">
 							<span class="sr-only">{m.item_short_code()}: </span>
 							{l().shortCode}
 						</span>
@@ -131,14 +125,14 @@ function LocationView(props: { loc: LocationDetail }) {
 										.map((c) => c.id),
 								],
 							}}
-							class="text-primary underline-offset-4 hover:underline"
+							class="link"
 						>
 							{l().children.length
 								? m.labels_print_location_tree()
 								: m.labels_print_one()}
 						</Link>
 					</Show>
-					<span class="text-muted-foreground">
+					<span class="muted">
 						{m.locations_counts({
 							here: formatNumber(l().itemCount),
 							total: formatNumber(l().totalCount),
@@ -146,11 +140,11 @@ function LocationView(props: { loc: LocationDetail }) {
 					</span>
 				</div>
 				<Show when={l().notes}>
-					<p class="whitespace-pre-line break-words">{l().notes}</p>
+					<p class="pre-line">{l().notes}</p>
 				</Show>
 			</header>
 
-			<div class="flex flex-wrap gap-2">
+			<div class="cluster">
 				<Show when={ctx().user.role !== 'guest'}>
 					<Link
 						to="/items/new"
@@ -167,18 +161,13 @@ function LocationView(props: { loc: LocationDetail }) {
 				<DeleteLocationButton location={l()} isAdmin={ctx().user.role === 'admin'} />
 			</div>
 
-			<section
-				class="grid gap-3 rounded-lg border bg-card p-4"
-				aria-labelledby="loc-children"
-			>
-				<h2 id="loc-children" class="text-base font-semibold">
+			<section class="panel" aria-labelledby="loc-children">
+				<h2 id="loc-children" class="section-title">
 					{m.locations_children()}
 				</h2>
 				<Show
 					when={l().children.length}
-					fallback={
-						<p class="text-sm text-muted-foreground">{m.locations_no_children()}</p>
-					}
+					fallback={<p class="hint">{m.locations_no_children()}</p>}
 				>
 					<LocationTree nodes={l().children} label={m.locations_children()} />
 				</Show>
@@ -187,17 +176,13 @@ function LocationView(props: { loc: LocationDetail }) {
 				</Show>
 			</section>
 
-			<section class="grid gap-3" aria-labelledby="loc-items">
-				<div class="flex flex-wrap items-center gap-2">
-					<h2 id="loc-items" class="mr-auto text-base font-semibold">
+			<section class="stack gap-3" aria-labelledby="loc-items">
+				<div class="cluster">
+					<h2 id="loc-items" class="push-left section-title">
 						{m.locations_items_here()}
 					</h2>
 					<Show when={l().totalCount > l().itemCount || l().children.length}>
-						<Link
-							to="/items"
-							search={{ loc: l().id }}
-							class="text-sm text-primary underline-offset-4 hover:underline"
-						>
+						<Link to="/items" search={{ loc: l().id }} class="link small">
 							{m.locations_items_all({ count: formatNumber(l().totalCount) })}
 						</Link>
 					</Show>
@@ -206,7 +191,7 @@ function LocationView(props: { loc: LocationDetail }) {
 					input={contentsInput(l().id)}
 					view="list"
 					label={m.locations_items_in({ name: l().name })}
-					empty={<p class="text-sm text-muted-foreground">{m.locations_items_empty()}</p>}
+					empty={<p class="hint">{m.locations_items_empty()}</p>}
 				/>
 			</section>
 		</div>

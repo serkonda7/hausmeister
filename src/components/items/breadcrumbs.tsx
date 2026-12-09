@@ -9,17 +9,15 @@ export function ItemBreadcrumbs(props: { path: Crumb[]; label?: string; empty?: 
 	return (
 		<Show
 			when={props.path.length}
-			fallback={
-				<span class="text-muted-foreground">{props.empty ?? m.item_no_location()}</span>
-			}
+			fallback={<span class="muted">{props.empty ?? m.item_no_location()}</span>}
 		>
 			<nav aria-label={props.label ?? m.item_breadcrumbs()}>
-				<ol class="flex flex-wrap items-center gap-x-1 gap-y-1">
+				<ol class="cluster gap-1">
 					<For each={props.path}>
 						{(c, i) => (
-							<li class="flex min-w-0 items-center gap-1">
+							<li class="row gap-1 breadcrumb">
 								<Show when={i() > 0}>
-									<span aria-hidden="true" class="text-muted-foreground">
+									<span aria-hidden="true" class="muted">
 										›
 									</span>
 								</Show>
@@ -29,7 +27,7 @@ export function ItemBreadcrumbs(props: { path: Crumb[]; label?: string; empty?: 
 											<Link
 												to="/locations/$locationId"
 												params={{ locationId: l().id }}
-												class="break-words text-primary underline-offset-4 hover:underline"
+												class="break link"
 											>
 												{l().name}
 											</Link>
@@ -40,7 +38,7 @@ export function ItemBreadcrumbs(props: { path: Crumb[]; label?: string; empty?: 
 											<Link
 												to="/items/$itemId"
 												params={{ itemId: it().id }}
-												class="break-words text-primary underline-offset-4 hover:underline"
+												class="break link"
 											>
 												<span aria-hidden="true">📦 </span>
 												{it().name}
@@ -48,7 +46,7 @@ export function ItemBreadcrumbs(props: { path: Crumb[]; label?: string; empty?: 
 										)}
 									</Match>
 									<Match when={c.kind === 'hidden'}>
-										<span class="italic text-muted-foreground">
+										<span class="muted italic">
 											{m.items_hidden_container()}
 										</span>
 									</Match>

@@ -57,7 +57,7 @@ export function AttributeFields(props: AttributeFieldsProps) {
 	const base = () => props.name ?? 'attributes'
 	const idOf = (key: string) => `${props.idPrefix ?? 'attr'}-${key}`
 	return (
-		<div class="grid gap-4">
+		<div class="stack gap-4">
 			<For each={activeFields(props.fields)}>
 				{(field) => (
 					<props.form.Field
@@ -120,7 +120,7 @@ function FieldRow(props: {
 		<>
 			{props.field.label}
 			<Show when={required()}>
-				<span aria-hidden="true" class="text-destructive">
+				<span aria-hidden="true" class="danger">
 					{' '}
 					*
 				</span>
@@ -145,21 +145,17 @@ function FieldRow(props: {
 	const footer = () => (
 		<>
 			<Show when={hiddenText()}>
-				<p
-					id={hiddenId()}
-					class="text-sm text-muted-foreground"
-					data-testid="hidden-reference"
-				>
+				<p id={hiddenId()} class="hint" data-testid="hidden-reference">
 					{hiddenText()}
 				</p>
 			</Show>
 			<Show when={props.field.help}>
-				<p id={helpId()} class="text-sm text-muted-foreground">
+				<p id={helpId()} class="hint">
 					{props.field.help}
 				</p>
 			</Show>
 			<Show when={error()}>
-				<p id={errorId()} class="text-sm font-medium text-destructive">
+				<p id={errorId()} class="error-text medium">
 					{error()}
 				</p>
 			</Show>
@@ -169,9 +165,9 @@ function FieldRow(props: {
 		<Show
 			when={isGroupInput(props.field)}
 			fallback={
-				<div class="grid gap-2">
+				<div class="stack">
 					<Show when={props.field.kind !== 'boolean'}>
-						<label for={props.id} class="text-sm font-medium">
+						<label for={props.id} class="label-text">
 							{labelText()}
 						</label>
 					</Show>
@@ -180,8 +176,8 @@ function FieldRow(props: {
 				</div>
 			}
 		>
-			<fieldset class="grid gap-2" aria-describedby={describedBy()}>
-				<legend class="mb-2 text-sm font-medium">{labelText()}</legend>
+			<fieldset class="stack" aria-describedby={describedBy()}>
+				<legend class="label-text">{labelText()}</legend>
 				{input()}
 				{footer()}
 			</fieldset>
@@ -205,7 +201,7 @@ export function AttributesPreviewForm(props: {
 	}))
 	return (
 		<form
-			class="grid gap-4"
+			class="stack gap-4"
 			noValidate
 			onSubmit={(e) => {
 				e.preventDefault()
@@ -219,12 +215,12 @@ export function AttributesPreviewForm(props: {
 				idPrefix={props.idPrefix ?? 'preview'}
 				searchItems={props.searchItems}
 			/>
-			<div class="flex flex-wrap items-center gap-3">
+			<div class="cluster gap-3">
 				<Button type="submit" variant="secondary">
 					{m.types_preview_check()}
 				</Button>
 				<Show when={ok()}>
-					<p role="status" class="text-sm text-success">
+					<p role="status" class="success-text">
 						{m.types_preview_ok()}
 					</p>
 				</Show>

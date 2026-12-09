@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
-import tailwindcss from '@tailwindcss/vite'
+
 import { tanstackStart } from '@tanstack/solid-start/plugin/vite'
 import { nitro } from 'nitro/vite'
 import { defineConfig } from 'vite'
@@ -45,7 +45,7 @@ export default defineConfig({
 			outdir: './src/paraglide',
 			strategy: ['baseLocale'],
 		}),
-		tailwindcss(),
+
 		// CSRF is checked for every request in src/server.ts (server/http/csrf.ts).
 		tanstackStart({ serverFns: { disableCsrfMiddlewareWarning: true } }),
 		nitro({

@@ -101,10 +101,10 @@ function TextList(props: FieldInputProps & { type: 'text' | 'url' }) {
 		props.onChange(next)
 	}
 	return (
-		<div class="grid gap-2">
+		<div class="stack">
 			<For each={list()}>
 				{(v, i) => (
-					<div class="flex gap-2">
+					<div class="row">
 						<input
 							id={i() === 0 ? props.id : `${props.id}-${i()}`}
 							type={props.type}
@@ -186,7 +186,7 @@ function MeasureInput(props: FieldInputProps & { field: FieldOf<'measure'> }) {
 	const emit = (value: unknown, u: string | undefined) =>
 		props.onChange(value === undefined ? undefined : { value, unit: u })
 	return (
-		<div class="flex gap-2">
+		<div class="row">
 			<NumberInput
 				id={props.id}
 				value={cur().value}
@@ -196,20 +196,16 @@ function MeasureInput(props: FieldInputProps & { field: FieldOf<'measure'> }) {
 				describedBy={props.describedBy}
 				disabled={props.disabled}
 				ariaLabel={props.field.label}
-				class="flex-1"
+				class="grow"
 			/>
 			<Show
 				when={props.field.units.length > 1}
-				fallback={
-					<span class="flex h-(--control-height) items-center px-2 text-muted-foreground">
-						{unit()}
-					</span>
-				}
+				fallback={<span class="unit-suffix">{unit()}</span>}
 			>
 				<OptionSelect
 					id={`${props.id}-unit`}
 					ariaLabel={m.field_unit()}
-					class="w-28"
+					class="unit-select"
 					placeholder={false}
 					options={props.field.units.map((u) => ({ value: u, label: u }))}
 					value={unit() ?? ''}
@@ -226,12 +222,12 @@ function SizeInput(props: FieldInputProps & { field: FieldOf<'size'> }) {
 	const cur = () => (props.value ?? {}) as { system?: SizeSystem; value?: string }
 	const system = () => cur().system ?? props.field.systems[0]!
 	return (
-		<div class="flex flex-wrap gap-2">
+		<div class="cluster">
 			<Show when={props.field.systems.length > 1}>
 				<OptionSelect
 					id={`${props.id}-system`}
 					ariaLabel={m.field_size_system()}
-					class="min-w-0 flex-1 basis-48"
+					class="size-system"
 					placeholder={false}
 					options={props.field.systems.map((s) => ({
 						value: s,
@@ -248,7 +244,7 @@ function SizeInput(props: FieldInputProps & { field: FieldOf<'size'> }) {
 			<OptionSelect
 				id={props.id}
 				ariaLabel={m.field_size_value()}
-				class="min-w-0 flex-1 basis-28"
+				class="size-value"
 				options={(SIZE_VALUES[system()] ?? []).map((v) => ({
 					value: v,
 					label: formatSizeValue(v),
@@ -268,12 +264,12 @@ function SizeInput(props: FieldInputProps & { field: FieldOf<'size'> }) {
 function ColorField(props: FieldInputProps) {
 	const hex = () => (typeof props.value === 'string' ? props.value : '')
 	return (
-		<div class="flex flex-wrap items-center gap-3" onFocusOut={() => props.onBlur()}>
+		<div class="cluster gap-3" onFocusOut={() => props.onBlur()}>
 			<Show
 				when={hex()}
 				fallback={
 					<>
-						<span class="text-sm text-muted-foreground">{m.field_color_none()}</span>
+						<span class="hint">{m.field_color_none()}</span>
 						<Button
 							id={props.id}
 							variant="outline"
@@ -356,7 +352,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 				/>
 			</Match>
 			<Match when={f.kind === 'integer' || f.kind === 'decimal'}>
-				<div class="flex items-center gap-2">
+				<div class="row">
 					<NumberInput
 						id={props.id}
 						value={props.value}
@@ -368,7 +364,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 						disabled={props.disabled}
 					/>
 					<Show when={(f as FieldOf<'decimal'>).unit}>
-						<span class="text-muted-foreground">{(f as FieldOf<'decimal'>).unit}</span>
+						<span class="muted">{(f as FieldOf<'decimal'>).unit}</span>
 					</Show>
 				</div>
 			</Match>
@@ -378,7 +374,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 			<Match when={f.kind === 'boolean'}>
 				<Checkbox
 					id={props.id}
-					class="min-h-(--control-height)"
+					class="control-row"
 					label={f.label}
 					disabled={props.disabled}
 					checked={props.value === true}

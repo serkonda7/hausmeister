@@ -72,8 +72,8 @@ export function CreateLocationForm(props: { parentId: string | null; idPrefix: s
 		}
 	}
 	return (
-		<form class="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end" onSubmit={onSubmit}>
-			<div class="grid gap-2">
+		<form class="inline-form location-form" onSubmit={onSubmit}>
+			<div class="stack">
 				<Label for={`${props.idPrefix}-name`}>{m.locations_name()}</Label>
 				<Input
 					id={`${props.idPrefix}-name`}
@@ -83,7 +83,7 @@ export function CreateLocationForm(props: { parentId: string | null; idPrefix: s
 					autocomplete="off"
 				/>
 			</div>
-			<div class="grid gap-2">
+			<div class="stack">
 				<Label for={`${props.idPrefix}-kind`}>{m.locations_kind()}</Label>
 				<KindSelect id={`${props.idPrefix}-kind`} value={DEFAULT_LOCATION_KIND} />
 			</div>
@@ -117,8 +117,8 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 				{m.locations_edit()}
 			</Button>
 			<Modal open={open()} onClose={() => setOpen(false)} title={m.locations_edit()}>
-				<form class="grid gap-4" onSubmit={onSubmit}>
-					<div class="grid gap-2">
+				<form class="stack gap-4" onSubmit={onSubmit}>
+					<div class="stack">
 						<Label for="loc-edit-name">{m.locations_name()}</Label>
 						<Input
 							id="loc-edit-name"
@@ -128,11 +128,11 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 							value={props.location.name}
 						/>
 					</div>
-					<div class="grid gap-2">
+					<div class="stack">
 						<Label for="loc-edit-kind">{m.locations_kind()}</Label>
 						<KindSelect id="loc-edit-kind" value={props.location.kind} />
 					</div>
-					<div class="grid gap-2">
+					<div class="stack">
 						<Label for="loc-edit-notes">{m.locations_notes()}</Label>
 						<Textarea
 							id="loc-edit-notes"
@@ -141,7 +141,7 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 							value={props.location.notes ?? ''}
 						/>
 					</div>
-					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+					<div class="actions">
 						<Button variant="outline" type="button" onClick={() => setOpen(false)}>
 							{m.common_cancel()}
 						</Button>
@@ -193,7 +193,7 @@ export function MoveLocationDialog(props: { location: LocationDetail }) {
 					</>
 				}
 			>
-				<div class="grid gap-2">
+				<div class="stack">
 					<Label for="loc-move-parent">{m.locations_parent()}</Label>
 					<LocationSelect
 						id="loc-move-parent"
@@ -218,9 +218,7 @@ export function DeleteLocationButton(props: { location: LocationDetail; isAdmin:
 			when={props.location.canDelete}
 			fallback={
 				<Show when={props.location.canEdit && notEmpty()}>
-					<p class="basis-full text-sm text-muted-foreground">
-						{m.locations_delete_member_hint()}
-					</p>
+					<p class="hint full-row">{m.locations_delete_member_hint()}</p>
 				</Show>
 			}
 		>

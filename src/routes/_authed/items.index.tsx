@@ -92,11 +92,11 @@ function ItemsPage() {
 	const filtered = () => !!search().q || activeFilterCount(search()) > 0
 
 	return (
-		// grid-cols-1 caps the track at the viewport: the sort select's intrinsic
+		// `stack` caps its column at the viewport: the sort select's intrinsic
 		// width would otherwise widen the whole page on a phone.
-		<div class="grid grid-cols-1 gap-4">
-			<div class="flex flex-wrap items-center gap-2">
-				<h1 class="mr-auto text-xl font-semibold">{m.nav_items()}</h1>
+		<div class="stack gap-4">
+			<div class="cluster">
+				<h1 class="push-left page-title">{m.nav_items()}</h1>
 				<Show when={!isGuest()}>
 					<Link
 						to="/items/new"
@@ -109,14 +109,14 @@ function ItemsPage() {
 			</div>
 
 			<form
-				class="flex gap-2"
+				class="row"
 				onSubmit={(e) => {
 					e.preventDefault()
 					applyText(false)
 				}}
 			>
 				<SearchBar
-					class="min-w-0 flex-1"
+					class="grow"
 					ariaLabel={m.items_search_label()}
 					placeholder={m.items_search_placeholder()}
 					value={text()}
@@ -131,7 +131,7 @@ function ItemsPage() {
 				</button>
 			</form>
 
-			<div class="flex items-center gap-2">
+			<div class="row">
 				<ItemFilterSheet
 					search={search()}
 					facets={facets.data}
@@ -141,7 +141,7 @@ function ItemsPage() {
 				/>
 				<Combobox
 					id="items-sort"
-					class="min-w-0 flex-1 sm:max-w-[14rem] sm:flex-none"
+					class="items-sort"
 					ariaLabel={m.items_sort_label()}
 					value={sort()}
 					options={sorts().map((s) => ({ value: s, label: SORT_LABEL[s]() }))}
@@ -150,7 +150,7 @@ function ItemsPage() {
 					}
 				/>
 				<SegmentedControl
-					class="ml-auto shrink-0"
+					class="push-right no-shrink"
 					ariaLabel={m.items_view_label()}
 					options={[
 						{
@@ -185,12 +185,12 @@ function ItemsPage() {
 				showCount
 				onTotal={setTotal}
 				empty={
-					<div class="grid justify-items-start gap-2 rounded-lg border border-dashed p-6">
+					<div class="empty-state stack">
 						<Show
 							when={filtered()}
 							fallback={
 								<>
-									<p class="font-medium">
+									<p class="medium">
 										{isGuest() ? m.items_empty_guest() : m.items_empty()}
 									</p>
 									<Show when={!isGuest()}>
@@ -204,8 +204,8 @@ function ItemsPage() {
 								</>
 							}
 						>
-							<p class="font-medium">{m.items_no_results()}</p>
-							<p class="text-sm text-muted-foreground">{m.items_no_results_hint()}</p>
+							<p class="medium">{m.items_no_results()}</p>
+							<p class="hint">{m.items_no_results_hint()}</p>
 							<Show when={activeFilterCount(search()) > 0}>
 								<button
 									type="button"

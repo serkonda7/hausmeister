@@ -25,8 +25,8 @@ function TypesPage() {
 	const canCreate = () => ctx().user.role !== 'guest'
 	return (
 		<Card>
-			<CardHeader class="flex-row flex-wrap items-start justify-between gap-3">
-				<div class="grid gap-1.5">
+			<CardHeader class="split align-start gap-3">
+				<div class="stack gap-1">
 					<CardTitle>
 						<h2>{m.types_title()}</h2>
 					</CardTitle>
@@ -39,10 +39,7 @@ function TypesPage() {
 				</Show>
 			</CardHeader>
 			<CardContent>
-				<Show
-					when={types.data?.length}
-					fallback={<p class="text-sm text-muted-foreground">{m.types_empty()}</p>}
-				>
+				<Show when={types.data?.length} fallback={<p class="hint">{m.types_empty()}</p>}>
 					<TypeTree nodes={types.data ?? []} />
 				</Show>
 			</CardContent>
@@ -52,20 +49,20 @@ function TypesPage() {
 
 function TypeTree(props: { nodes: TreeNode<ItemTypeSummary>[] }) {
 	return (
-		<ul class="grid gap-2">
+		<ul class="stack">
 			<For each={props.nodes}>
 				{(n) => (
-					<li class="grid gap-2">
+					<li class="stack">
 						<Link
 							to="/admin/types/$typeId"
 							params={{ typeId: n.id }}
-							class="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							class="type-row focus-ring"
 						>
 							<span aria-hidden="true" class="text-2xl">
 								{typeIconGlyph(n.icon)}
 							</span>
-							<span class="font-medium">{n.name}</span>
-							<span class="flex flex-wrap gap-1 text-xs">
+							<span class="medium">{n.name}</span>
+							<span class="cluster gap-1">
 								<Show when={n.archivedAt}>
 									<Pill variant="neutral">{m.types_archived_badge()}</Pill>
 								</Show>
@@ -73,7 +70,7 @@ function TypeTree(props: { nodes: TreeNode<ItemTypeSummary>[] }) {
 									<Pill variant="neutral">{trackingLabel(n.tracking)}</Pill>
 								</Show>
 							</span>
-							<span class="ml-auto text-sm text-muted-foreground">
+							<span class="push-right hint">
 								{m.types_fields_count({ count: String(n.fieldCount) })}
 								<Show when={n.itemCount !== null}>
 									{' · '}
@@ -82,7 +79,7 @@ function TypeTree(props: { nodes: TreeNode<ItemTypeSummary>[] }) {
 							</span>
 						</Link>
 						<Show when={n.children.length}>
-							<div class="border-l-2 pl-3 sm:pl-5">
+							<div class="type-children">
 								<TypeTree nodes={n.children} />
 							</div>
 						</Show>

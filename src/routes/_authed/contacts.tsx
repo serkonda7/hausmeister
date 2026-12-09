@@ -40,8 +40,8 @@ function ContactFields(props: {
 	error?: string
 }) {
 	const field = (k: Exclude<keyof Values, 'notes'>, label: string, type = 'text') => (
-		<div class="grid gap-2">
-			<label for={`${props.prefix}-${k}`} class="text-sm font-medium">
+		<div class="stack">
+			<label for={`${props.prefix}-${k}`} class="label-text">
 				{label}
 			</label>
 			<input
@@ -57,19 +57,19 @@ function ContactFields(props: {
 		</div>
 	)
 	return (
-		<div class="grid gap-4">
+		<div class="stack gap-4">
 			{field('name', m.contacts_field_name())}
 			<Show when={props.error}>
-				<p id={`${props.prefix}-error`} class="text-sm text-destructive">
+				<p id={`${props.prefix}-error`} class="error-text">
 					{props.error}
 				</p>
 			</Show>
-			<div class="grid gap-3 sm:grid-cols-2">
+			<div class="columns gap-3">
 				{field('email', m.contacts_field_email(), 'email')}
 				{field('phone', m.contacts_field_phone(), 'tel')}
 			</div>
-			<div class="grid gap-2">
-				<label for={`${props.prefix}-notes`} class="text-sm font-medium">
+			<div class="stack">
+				<label for={`${props.prefix}-notes`} class="label-text">
 					{m.contacts_field_notes()}
 				</label>
 				<Textarea
@@ -107,13 +107,13 @@ function ContactsPage() {
 	}
 
 	return (
-		<div class="grid gap-6">
-			<div class="grid gap-1">
-				<h1 class="text-xl font-semibold">{m.contacts_title()}</h1>
-				<p class="text-sm text-muted-foreground">{m.contacts_intro()}</p>
+		<div class="stack gap-6">
+			<div class="stack gap-1">
+				<h1 class="page-title">{m.contacts_title()}</h1>
+				<p class="hint">{m.contacts_intro()}</p>
 			</div>
-			<form class="grid gap-3 rounded-lg border bg-card p-4" noValidate onSubmit={add}>
-				<h2 class="text-base font-semibold">{m.contacts_add()}</h2>
+			<form class="panel" noValidate onSubmit={add}>
+				<h2 class="section-title">{m.contacts_add()}</h2>
 				<ContactFields
 					prefix="new-contact"
 					values={values()}
@@ -124,11 +124,8 @@ function ContactsPage() {
 					<Button type="submit">{m.contacts_add()}</Button>
 				</div>
 			</form>
-			<Show
-				when={(q.data ?? []).length}
-				fallback={<p class="text-muted-foreground">{m.contacts_empty()}</p>}
-			>
-				<ul class="grid gap-2" aria-label={m.contacts_title()}>
+			<Show when={(q.data ?? []).length} fallback={<p class="muted">{m.contacts_empty()}</p>}>
+				<ul class="stack" aria-label={m.contacts_title()}>
 					<For each={q.data}>{(c) => <ContactItem contact={c} onChange={refresh} />}</For>
 				</ul>
 			</Show>
@@ -152,9 +149,9 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 		await props.onChange()
 	}
 	return (
-		<li class="grid gap-1 rounded-lg border bg-card p-3" data-testid="contact">
-			<div class="flex flex-wrap items-center gap-2">
-				<p class="min-w-0 flex-1 break-words font-medium">{c().name}</p>
+		<li class="panel panel-tight gap-1" data-testid="contact">
+			<div class="cluster">
+				<p class="grow break medium">{c().name}</p>
 				<Button
 					size="sm"
 					variant="outline"
@@ -183,14 +180,14 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 					}}
 				/>
 			</div>
-			<p class="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+			<p class="cluster contact-links hint">
 				<Show when={c().email}>
-					<a href={`mailto:${c().email}`} class="underline-offset-4 hover:underline">
+					<a href={`mailto:${c().email}`} class="hover-link">
 						{c().email}
 					</a>
 				</Show>
 				<Show when={c().phone}>
-					<a href={`tel:${c().phone}`} class="underline-offset-4 hover:underline">
+					<a href={`tel:${c().phone}`} class="hover-link">
 						{c().phone}
 					</a>
 				</Show>
@@ -199,7 +196,7 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 				</Show>
 			</p>
 			<Show when={c().notes}>
-				<p class="whitespace-pre-line break-words text-sm">{c().notes}</p>
+				<p class="pre-line small">{c().notes}</p>
 			</Show>
 			<Modal
 				open={open()}

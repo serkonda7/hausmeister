@@ -58,7 +58,7 @@ function LoginPage() {
 	}
 
 	return (
-		<main class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center p-4">
+		<main class="auth-page">
 			<Card>
 				<CardHeader>
 					<CardTitle>
@@ -66,8 +66,8 @@ function LoginPage() {
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
-					<form class="grid gap-4" onSubmit={onSubmit}>
-						<div class="grid gap-2">
+					<form class="stack gap-4" onSubmit={onSubmit}>
+						<div class="stack">
 							<Label for="username">{m.login_username()}</Label>
 							<Input
 								id="username"
@@ -77,7 +77,7 @@ function LoginPage() {
 								required
 							/>
 						</div>
-						<div class="grid gap-2">
+						<div class="stack">
 							<Label for="password">{m.login_password()}</Label>
 							<Input
 								id="password"
@@ -88,7 +88,7 @@ function LoginPage() {
 							/>
 						</div>
 						<Show when={error()}>
-							<p role="alert" class="text-sm text-destructive">
+							<p role="alert" class="error-text">
 								{error()}
 							</p>
 						</Show>
@@ -96,12 +96,8 @@ function LoginPage() {
 							{m.login_submit()}
 						</Button>
 					</form>
-					<div class="my-4 flex items-center gap-3 text-sm text-muted-foreground">
-						<span class="h-px flex-1 bg-border" />
-						{m.login_or()}
-						<span class="h-px flex-1 bg-border" />
-					</div>
-					<Button variant="outline" class="w-full" onClick={onPasskey}>
+					<div class="divider">{m.login_or()}</div>
+					<Button variant="outline" class="full-width" onClick={onPasskey}>
 						{m.login_passkey()}
 					</Button>
 				</CardContent>

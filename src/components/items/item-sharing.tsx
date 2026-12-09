@@ -113,25 +113,19 @@ export function ItemSharing(props: {
 	}
 
 	return (
-		<div class="grid gap-4">
-			<p class="text-sm text-muted-foreground">{m.item_share_intro()}</p>
-			<Show
-				when={props.grants.length}
-				fallback={<p class="text-sm text-muted-foreground">{m.item_share_none()}</p>}
-			>
-				<ul class="grid gap-2" aria-label={m.item_share_list()}>
+		<div class="stack gap-4">
+			<p class="hint">{m.item_share_intro()}</p>
+			<Show when={props.grants.length} fallback={<p class="hint">{m.item_share_none()}</p>}>
+				<ul class="stack" aria-label={m.item_share_list()}>
 					<For each={props.grants}>
 						{(g) => (
-							<li class="flex flex-wrap items-center gap-2 rounded-md border p-2">
-								<span class="min-w-0 flex-1 break-words">
+							<li class="cluster box-row">
+								<span class="grow break">
 									{g.principalKind === 'group'
 										? m.item_owner_group({ name: g.name })
 										: g.name}
 									<Show when={g.isGuest}>
-										<span class="text-xs text-muted-foreground">
-											{' '}
-											· {m.role_guest()}
-										</span>
+										<span class="fine-print"> · {m.role_guest()}</span>
 									</Show>
 								</span>
 								<SegmentedControl
@@ -156,9 +150,9 @@ export function ItemSharing(props: {
 					</For>
 				</ul>
 			</Show>
-			<form class="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end" onSubmit={add}>
-				<div class="grid gap-2">
-					<label for={`share-${props.itemId}-who`} class="text-sm font-medium">
+			<form class="inline-form inline-form-2" onSubmit={add}>
+				<div class="stack">
+					<label for={`share-${props.itemId}-who`} class="label-text">
 						{m.item_share_with()}
 					</label>
 					<Combobox
@@ -184,8 +178,8 @@ export function ItemSharing(props: {
 						required
 					/>
 				</div>
-				<div class="grid gap-2">
-					<span id={`share-${props.itemId}-level`} class="text-sm font-medium">
+				<div class="stack">
+					<span id={`share-${props.itemId}-level`} class="label-text">
 						{m.item_share_level()}
 					</span>
 					<SegmentedControl
@@ -203,7 +197,7 @@ export function ItemSharing(props: {
 				</Button>
 			</form>
 			<Show when={isGuestToken(target())}>
-				<p class="text-sm text-muted-foreground">{m.items_error_grant_above_ceiling()}</p>
+				<p class="hint">{m.items_error_grant_above_ceiling()}</p>
 			</Show>
 		</div>
 	)

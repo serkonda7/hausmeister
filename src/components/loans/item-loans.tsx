@@ -30,12 +30,9 @@ export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser 
 		<Show when={q.data}>
 			{(l) => (
 				<Show when={l().open.length || l().canCheckout || l().canRequest}>
-					<section
-						class="grid gap-3 rounded-lg border bg-card p-4"
-						aria-labelledby="item-loans"
-					>
-						<div class="flex flex-wrap items-center gap-2">
-							<h2 id="item-loans" class="mr-auto text-base font-semibold">
+					<section class="panel" aria-labelledby="item-loans">
+						<div class="cluster">
+							<h2 id="item-loans" class="push-left section-title">
 								{m.loans_section()}
 							</h2>
 							<Show when={l().canCheckout && l().available > 0}>
@@ -50,7 +47,7 @@ export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser 
 							</Show>
 						</div>
 						<Show when={stock()}>
-							<p class="text-sm text-muted-foreground" data-testid="loan-available">
+							<p class="hint" data-testid="loan-available">
 								{m.loans_available({
 									n: formatNumber(l().available, 3),
 									unit: it().unit ?? '',
@@ -59,11 +56,9 @@ export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser 
 						</Show>
 						<Show
 							when={l().open.length}
-							fallback={
-								<p class="text-sm text-muted-foreground">{m.loans_none_open()}</p>
-							}
+							fallback={<p class="hint">{m.loans_none_open()}</p>}
 						>
-							<ul class="grid gap-2">
+							<ul class="stack">
 								<For each={l().open}>
 									{(loan) => (
 										<LoanCard
@@ -92,8 +87,8 @@ function QuantityField(props: {
 	error?: string
 }) {
 	return (
-		<div class="grid gap-2">
-			<label for={props.id} class="text-sm font-medium">
+		<div class="stack">
+			<label for={props.id} class="label-text">
 				{m.loans_quantity()}
 				<Show when={props.unit}> ({props.unit})</Show>
 			</label>
@@ -107,10 +102,7 @@ function QuantityField(props: {
 				aria-invalid={props.error ? true : undefined}
 				aria-describedby={`${props.id}-hint`}
 			/>
-			<p
-				id={`${props.id}-hint`}
-				class={props.error ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
-			>
+			<p id={`${props.id}-hint`} class={props.error ? 'error-text' : 'hint'}>
 				{props.error ?? m.loans_quantity_max({ n: formatNumber(props.max, 3) })}
 			</p>
 		</div>
@@ -218,10 +210,10 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 					</>
 				}
 			>
-				<form id="checkout-form" class="grid gap-4" noValidate onSubmit={submit}>
+				<form id="checkout-form" class="stack gap-4" noValidate onSubmit={submit}>
 					<Show when={others()}>
-						<div class="grid gap-2">
-							<span id="checkout-who" class="text-sm font-medium">
+						<div class="stack">
+							<span id="checkout-who" class="label-text">
 								{m.loans_borrower()}
 							</span>
 							<SegmentedControl
@@ -237,8 +229,8 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 							/>
 						</div>
 						<Show when={who() === 'user'}>
-							<div class="grid gap-2">
-								<label for="checkout-user" class="text-sm font-medium">
+							<div class="stack">
+								<label for="checkout-user" class="label-text">
 									{m.loans_which_person()}
 								</label>
 								<Combobox
@@ -253,8 +245,8 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 							</div>
 						</Show>
 						<Show when={who() === 'contact'}>
-							<div class="grid gap-2">
-								<label for="checkout-contact" class="text-sm font-medium">
+							<div class="stack">
+								<label for="checkout-contact" class="label-text">
 									{m.loans_which_contact()}
 								</label>
 								<Combobox
@@ -280,7 +272,7 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 										contactId() === 'new' || (contacts.data?.length ?? 0) === 0
 									}
 								>
-									<label for="checkout-new-contact" class="text-sm font-medium">
+									<label for="checkout-new-contact" class="label-text">
 										{m.contacts_field_name()}
 									</label>
 									<input
@@ -308,8 +300,8 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 						/>
 					</Show>
 					<DueField id="checkout-due" value={due()} onInput={setDue} />
-					<div class="grid gap-2">
-						<label for="checkout-note" class="text-sm font-medium">
+					<div class="stack">
+						<label for="checkout-note" class="label-text">
 							{m.loans_note()}
 						</label>
 						<Textarea
@@ -321,7 +313,7 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 						/>
 					</div>
 					<Show when={error()}>
-						<p role="alert" class="text-sm text-destructive">
+						<p role="alert" class="error-text">
 							{error()}
 						</p>
 					</Show>
@@ -391,10 +383,8 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 					</>
 				}
 			>
-				<p class="text-sm text-muted-foreground">
-					{m.loans_request_intro({ owner: props.detail.owner.name })}
-				</p>
-				<form id="request-form" class="grid gap-4" noValidate onSubmit={submit}>
+				<p class="hint">{m.loans_request_intro({ owner: props.detail.owner.name })}</p>
+				<form id="request-form" class="stack gap-4" noValidate onSubmit={submit}>
 					<Show when={stock()}>
 						<QuantityField
 							id="request-qty"
@@ -411,8 +401,8 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 						onInput={setDue}
 						label={m.loans_due_until()}
 					/>
-					<div class="grid gap-2">
-						<label for="request-note" class="text-sm font-medium">
+					<div class="stack">
+						<label for="request-note" class="label-text">
 							{m.loans_request_note()}
 						</label>
 						<Textarea

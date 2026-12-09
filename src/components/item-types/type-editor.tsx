@@ -261,19 +261,19 @@ export function TypeEditor(props: {
 	const indexOf = (uid: string) => draft.fields.findIndex((f) => f.uid === uid)
 
 	return (
-		<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:items-start">
+		<div class="type-editor">
 			<form
-				class="grid gap-4"
+				class="stack gap-4"
 				noValidate
 				onSubmit={(e) => {
 					e.preventDefault()
 					void save()
 				}}
 			>
-				<fieldset disabled={props.readOnly} class="grid gap-4">
+				<fieldset disabled={props.readOnly} class="stack gap-4">
 					<Card>
-						<CardContent class="grid gap-4 pt-4">
-							<div class="grid gap-2">
+						<CardContent class="stack gap-4 pad-top">
+							<div class="stack">
 								<Label for="type-name">{m.types_name()}</Label>
 								<Input
 									id="type-name"
@@ -290,13 +290,12 @@ export function TypeEditor(props: {
 								/>
 								<ErrorText id="type-name-error" text={errors().meta.name} />
 							</div>
-							<div class="grid gap-2">
+							<div class="stack">
 								<Label for="type-key">{m.types_key()}</Label>
 								<Input
 									id="type-key"
 									value={draft.key}
 									readOnly={props.mode === 'edit'}
-									class={cn(props.mode === 'edit' && 'bg-muted')}
 									autocapitalize="none"
 									spellcheck={false}
 									aria-invalid={!!errors().meta.key || undefined}
@@ -305,13 +304,13 @@ export function TypeEditor(props: {
 										setDraft({ key: e.currentTarget.value, keyTouched: true })
 									}}
 								/>
-								<p id="type-key-help" class="text-sm text-muted-foreground">
+								<p id="type-key-help" class="hint">
 									{m.types_key_help()}
 								</p>
 								<ErrorText text={errors().meta.key} />
 							</div>
-							<div class="grid gap-4 sm:grid-cols-2">
-								<div class="grid gap-2">
+							<div class="columns">
+								<div class="stack">
 									<Label for="type-parent">{m.types_parent()}</Label>
 									<Combobox
 										id="type-parent"
@@ -321,13 +320,13 @@ export function TypeEditor(props: {
 										onChange={(v) => setDraft('parentId', v || null)}
 									/>
 								</div>
-								<div class="grid content-start gap-2">
-									<span id="type-tracking" class="text-sm font-medium">
+								<div class="stack">
+									<span id="type-tracking" class="label-text">
 										{m.types_tracking()}
 									</span>
 									<SegmentedControl
 										labelledBy="type-tracking"
-										class="justify-self-start"
+										class="self-start"
 										options={TRACKING_MODES.map((t) => ({
 											value: t,
 											label: trackingLabel(t),
@@ -347,15 +346,15 @@ export function TypeEditor(props: {
 								<h2>{m.types_fields()}</h2>
 							</CardTitle>
 						</CardHeader>
-						<CardContent class="grid gap-3">
+						<CardContent class="stack gap-3">
 							<Show when={inherited().length}>
-								<ul class="grid gap-2">
+								<ul class="stack">
 									<For each={activeFields(inherited())}>
 										{(f) => (
-											<li class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-3 py-2 text-sm">
+											<li class="field-summary field-summary-inherited">
 												<span>
-													<span class="font-medium">{f.label}</span>{' '}
-													<span class="text-muted-foreground">
+													<span class="medium">{f.label}</span>{' '}
+													<span class="muted">
 														· {fieldKindLabel(f.kind)} ·{' '}
 														<code>{f.key}</code>
 													</span>
@@ -371,9 +370,9 @@ export function TypeEditor(props: {
 								</ul>
 							</Show>
 							<Show when={!visible().length}>
-								<p class="text-sm text-muted-foreground">{m.types_no_fields()}</p>
+								<p class="hint">{m.types_no_fields()}</p>
 							</Show>
-							<ol class="grid gap-3">
+							<ol class="stack gap-3">
 								<For each={visible()}>
 									{(f, i) => (
 										<li>
@@ -441,24 +440,20 @@ export function TypeEditor(props: {
 							</div>
 							<Show when={hidden().length}>
 								<section
-									class="grid gap-2 border-t pt-3"
+									class="stack divided-top"
 									aria-labelledby="hidden-fields-heading"
 								>
-									<h3 id="hidden-fields-heading" class="text-sm font-semibold">
+									<h3 id="hidden-fields-heading" class="subheading">
 										{m.types_hidden_section()}
 									</h3>
-									<p class="text-sm text-muted-foreground">
-										{m.types_hidden_hint()}
-									</p>
-									<ul class="grid gap-2">
+									<p class="hint">{m.types_hidden_hint()}</p>
+									<ul class="stack">
 										<For each={hidden()}>
 											{(f) => (
-												<li class="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+												<li class="field-summary field-summary-hidden">
 													<span>
-														<span class="font-medium">
-															{f.def.label}
-														</span>{' '}
-														<span class="text-muted-foreground">
+														<span class="medium">{f.def.label}</span>{' '}
+														<span class="muted">
 															· {fieldKindLabel(f.def.kind)} ·{' '}
 															<code>{f.def.key}</code>
 														</span>
@@ -486,20 +481,20 @@ export function TypeEditor(props: {
 				</fieldset>
 
 				<Show when={formError()}>
-					<p role="alert" class="text-sm font-medium text-destructive">
+					<p role="alert" class="error-text medium">
 						{formError()}
 					</p>
 				</Show>
 				<Show when={!props.readOnly}>
-					<div class="sticky bottom-16 z-10 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur md:bottom-0">
-						<Button type="submit" class="w-full sm:w-auto" disabled={saving()}>
+					<div class="save-bar save-bar-sticky">
+						<Button type="submit" class="full-width-mobile" disabled={saving()}>
 							{m.common_save()}
 						</Button>
 					</div>
 				</Show>
 			</form>
 
-			<aside class="lg:sticky lg:top-18" aria-labelledby="type-preview-heading">
+			<aside class="type-editor-preview" aria-labelledby="type-preview-heading">
 				<Card>
 					<CardHeader>
 						<CardTitle>
@@ -507,7 +502,7 @@ export function TypeEditor(props: {
 								{typeIconGlyph(draft.icon)} {m.types_preview()}: {draft.name}
 							</h2>
 						</CardTitle>
-						<p class="text-sm text-muted-foreground">{m.types_preview_hint()}</p>
+						<p class="hint">{m.types_preview_hint()}</p>
 					</CardHeader>
 					<CardContent>
 						<AttributesPreviewForm fields={effective()} />
@@ -529,7 +524,7 @@ export function TypeEditor(props: {
 function ErrorText(props: { id?: string; text?: string }) {
 	return (
 		<Show when={props.text}>
-			<p id={props.id} class="text-sm font-medium text-destructive">
+			<p id={props.id} class="error-text medium">
 				{props.text}
 			</p>
 		</Show>
@@ -538,9 +533,9 @@ function ErrorText(props: { id?: string; text?: string }) {
 
 function IconPicker(props: { value: string | null; onChange: (v: string) => void }) {
 	return (
-		<fieldset class="grid gap-2">
-			<legend class="mb-2 text-sm font-medium">{m.types_icon()}</legend>
-			<div class="flex flex-wrap gap-1">
+		<fieldset class="stack">
+			<legend class="label-text">{m.types_icon()}</legend>
+			<div class="cluster gap-1">
 				<For each={TYPE_ICON_KEYS}>
 					{(k) => (
 						<label class="relative" title={k}>
@@ -548,20 +543,12 @@ function IconPicker(props: { value: string | null; onChange: (v: string) => void
 								type="radio"
 								name="type-icon"
 								value={k}
-								class="peer sr-only"
+								class="sr-only icon-choice-input"
 								aria-label={k}
 								checked={props.value === k}
 								onChange={() => props.onChange(k)}
 							/>
-							<span
-								aria-hidden="true"
-								class={cn(
-									'flex size-11 cursor-pointer items-center justify-center rounded-md border text-xl peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
-									props.value === k
-										? 'border-primary bg-accent ring-1 ring-primary'
-										: 'border-transparent hover:bg-accent',
-								)}
-							>
+							<span aria-hidden="true" class="icon-choice">
 								{TYPE_ICONS[k]}
 							</span>
 						</label>
@@ -580,7 +567,7 @@ function NumberOption(props: {
 	onChange: (v: number | undefined) => void
 }) {
 	return (
-		<div class="grid gap-1">
+		<div class="stack gap-1">
 			<Label for={props.id}>{props.label}</Label>
 			<Input
 				id={props.id}
@@ -646,7 +633,7 @@ function FieldEditor(props: {
 			case 'decimal':
 			case 'measure':
 				return (
-					<div class="grid gap-3 sm:grid-cols-3">
+					<div class="columns columns-3 gap-3">
 						<NumberOption
 							id={id('min')}
 							label={m.types_field_min()}
@@ -664,7 +651,7 @@ function FieldEditor(props: {
 						<Show
 							when={d.kind === 'measure'}
 							fallback={
-								<div class="grid gap-1">
+								<div class="stack gap-1">
 									<Label for={id('unit')}>{m.types_field_unit()}</Label>
 									<Input
 										id={id('unit')}
@@ -678,7 +665,7 @@ function FieldEditor(props: {
 								</div>
 							}
 						>
-							<div class="grid gap-1">
+							<div class="stack gap-1">
 								<Label for={id('units')}>{m.types_field_units()}</Label>
 								<Input
 									id={id('units')}
@@ -698,8 +685,8 @@ function FieldEditor(props: {
 				)
 			case 'date':
 				return (
-					<div class="grid gap-3 sm:grid-cols-2">
-						<div class="grid gap-1">
+					<div class="columns gap-3">
+						<div class="stack gap-1">
 							<Label for={id('dmin')}>{m.types_field_min()}</Label>
 							<Input
 								id={id('dmin')}
@@ -708,7 +695,7 @@ function FieldEditor(props: {
 								onChange={(e) => patch({ min: e.currentTarget.value || undefined })}
 							/>
 						</div>
-						<div class="grid gap-1">
+						<div class="stack gap-1">
 							<Label for={id('dmax')}>{m.types_field_max()}</Label>
 							<Input
 								id={id('dmax')}
@@ -717,14 +704,14 @@ function FieldEditor(props: {
 								onChange={(e) => patch({ max: e.currentTarget.value || undefined })}
 							/>
 						</div>
-						<div class="grid gap-1 sm:col-span-2">
+						<div class="stack gap-1 span-2">
 							<Checkbox
-								class="min-h-(--control-height)"
+								class="control-row"
 								label={m.types_field_warranty()}
 								checked={d.warranty === true}
 								onChange={(on: boolean) => patch({ warranty: on || undefined })}
 							/>
-							<p class="text-xs text-muted-foreground">
+							<p class="fine-print">
 								{m.types_field_warranty_hint({
 									days: String(WARRANTY_NOTICE_DAYS),
 								})}
@@ -735,7 +722,7 @@ function FieldEditor(props: {
 			case 'select':
 			case 'multiselect':
 				return (
-					<div class="grid gap-1">
+					<div class="stack gap-1">
 						<Label for={id('options')}>{m.types_field_options()}</Label>
 						<Textarea
 							id={id('options')}
@@ -753,12 +740,12 @@ function FieldEditor(props: {
 				)
 			case 'isbn':
 				return (
-					<fieldset class="grid gap-1">
-						<legend class="mb-1 text-sm font-medium">{m.types_field_lookup()}</legend>
+					<fieldset class="stack gap-1">
+						<legend class="label-text">{m.types_field_lookup()}</legend>
 						<For each={ISBN_LOOKUPS}>
 							{(l) => (
 								<Checkbox
-									class="min-h-(--control-height)"
+									class="control-row"
 									label={lookupLabel(l)}
 									checked={(d.lookup ?? []).includes(l)}
 									onChange={(on: boolean) => {
@@ -775,12 +762,12 @@ function FieldEditor(props: {
 				)
 			case 'size':
 				return (
-					<fieldset class="grid gap-1">
-						<legend class="mb-1 text-sm font-medium">{m.types_field_systems()}</legend>
+					<fieldset class="stack gap-1">
+						<legend class="label-text">{m.types_field_systems()}</legend>
 						<For each={SIZE_SYSTEMS}>
 							{(s: SizeSystem) => (
 								<Checkbox
-									class="min-h-(--control-height)"
+									class="control-row"
 									label={sizeSystemLabel(s)}
 									checked={d.systems.includes(s)}
 									onChange={(on: boolean) =>
@@ -804,17 +791,14 @@ function FieldEditor(props: {
 
 	return (
 		<section
-			class={cn(
-				'grid gap-3 rounded-lg border p-3',
-				props.errors?.length && 'border-destructive',
-			)}
+			class={cn('field-editor', !!props.errors?.length && 'field-editor-invalid')}
 			aria-labelledby={headingId}
 		>
-			<div class="flex items-start justify-between gap-2">
-				<h3 id={headingId} class="pt-2 text-sm font-semibold">
+			<div class="split align-start">
+				<h3 id={headingId} class="subheading pad-top-sm">
 					{m.types_field_number({ n: String(props.position), label: def().label })}
 				</h3>
-				<div class="flex gap-1">
+				<div class="row gap-1">
 					<Button
 						id={id('up')}
 						variant="ghost"
@@ -837,8 +821,8 @@ function FieldEditor(props: {
 					</Button>
 				</div>
 			</div>
-			<div class="grid gap-3 sm:grid-cols-2">
-				<div class="grid gap-1">
+			<div class="columns gap-3">
+				<div class="stack gap-1">
 					<Label for={id('label')}>{m.types_field_label()}</Label>
 					<Input
 						id={id('label')}
@@ -846,7 +830,7 @@ function FieldEditor(props: {
 						onInput={(e) => props.onLabel(e.currentTarget.value)}
 					/>
 				</div>
-				<div class="grid gap-1">
+				<div class="stack gap-1">
 					<Label for={id('kind')}>{m.types_field_kind()}</Label>
 					<Combobox
 						id={id('kind')}
@@ -855,25 +839,24 @@ function FieldEditor(props: {
 						onChange={(k) => k && changeKind(k as FieldKind)}
 					/>
 				</div>
-				<div class="grid gap-1">
+				<div class="stack gap-1">
 					<Label for={id('key')}>{m.types_field_key()}</Label>
 					<Input
 						id={id('key')}
 						value={def().key}
 						readOnly={props.field.saved}
-						class={cn(props.field.saved && 'bg-muted')}
 						autocapitalize="none"
 						spellcheck={false}
 						aria-describedby={props.field.saved ? id('key-help') : undefined}
 						onInput={(e) => props.onKey(e.currentTarget.value)}
 					/>
 					<Show when={props.field.saved}>
-						<p id={id('key-help')} class="text-xs text-muted-foreground">
+						<p id={id('key-help')} class="fine-print">
 							{m.types_field_key_locked()}
 						</p>
 					</Show>
 				</div>
-				<div class="grid gap-1">
+				<div class="stack gap-1">
 					<Label for={id('help')}>{m.types_field_help()}</Label>
 					<Input
 						id={id('help')}
@@ -883,10 +866,10 @@ function FieldEditor(props: {
 				</div>
 			</div>
 			{optionsBlock()}
-			<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+			<div class="cluster field-flags">
 				<Show when={def().kind !== 'boolean'}>
 					<Checkbox
-						class="min-h-(--control-height)"
+						class="control-row"
 						label={m.types_field_required()}
 						checked={def().required === true}
 						onChange={(on: boolean) => patch({ required: on || undefined })}
@@ -894,18 +877,18 @@ function FieldEditor(props: {
 				</Show>
 				<Show when={MULTIPLE_KINDS.includes(def().kind)}>
 					<Checkbox
-						class="min-h-(--control-height)"
+						class="control-row"
 						label={m.types_field_multiple()}
 						checked={any().multiple === true}
 						onChange={(on: boolean) => patch({ multiple: on || undefined })}
 					/>
 				</Show>
-				<Button variant="ghost" size="sm" class="ml-auto" onClick={() => props.onHide()}>
+				<Button variant="ghost" size="sm" class="push-right" onClick={() => props.onHide()}>
 					{props.field.saved ? m.types_hide() : m.types_remove_field()}
 				</Button>
 			</div>
 			<Show when={props.errors?.length}>
-				<ul class="grid gap-1 text-sm font-medium text-destructive">
+				<ul class="stack gap-1 error-text medium">
 					<For each={props.errors}>{(e) => <li>{e}</li>}</For>
 				</ul>
 			</Show>
@@ -936,17 +919,17 @@ function MigrationDialog(props: {
 				</>
 			}
 		>
-			<p class="text-sm text-muted-foreground">
+			<p class="hint">
 				{m.types_migration_body({
 					count: String(props.preview?.affectedItems ?? 0),
 				})}
 			</p>
 			<Show when={props.changed}>
-				<p role="alert" class="text-sm font-medium text-destructive">
+				<p role="alert" class="error-text medium">
 					{m.types_migration_changed()}
 				</p>
 			</Show>
-			<ul class="grid list-disc gap-1 pl-5 text-sm">
+			<ul class="stack gap-1 bullets small">
 				<For each={props.preview?.byKey ?? []}>
 					{(k) => (
 						<>

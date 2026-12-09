@@ -23,13 +23,10 @@ function NewTypePage() {
 	const navigate = useNavigate()
 	const types = useQuery(() => itemTypesQuery())
 	return (
-		<div class="grid gap-4">
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<h2 class="text-base font-semibold">{m.types_new_title()}</h2>
-				<Link
-					to="/admin/types"
-					class="text-sm text-primary underline-offset-4 hover:underline"
-				>
+		<div class="stack gap-4">
+			<div class="split">
+				<h2 class="section-title">{m.types_new_title()}</h2>
+				<Link to="/admin/types" class="link small">
 					{m.types_back()}
 				</Link>
 			</div>

@@ -44,18 +44,14 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 	}
 
 	return (
-		<div class="grid gap-2" data-testid="stock-control">
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-				<p
-					class="text-2xl font-semibold tabular-nums"
-					aria-live="polite"
-					data-testid="stock-qty"
-				>
+		<div class="stack" data-testid="stock-control">
+			<div class="cluster stock-line">
+				<p class="stat-value" aria-live="polite" data-testid="stock-qty">
 					<span class="sr-only">{m.stock_current()}: </span>
 					{qty(props.item.quantity, props.item.unit)}
 				</p>
 				<Show when={props.item.minQuantity !== null}>
-					<span class="text-sm text-muted-foreground">
+					<span class="hint">
 						{m.item_min_quantity_short({
 							n: formatNumber(props.item.minQuantity ?? 0, 3),
 						})}
@@ -66,7 +62,7 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 				</Show>
 			</div>
 			<Show when={props.canUse}>
-				<div class="flex flex-wrap gap-2">
+				<div class="cluster">
 					<Button
 						variant="outline"
 						size={props.compact ? 'default' : 'lg'}
@@ -165,9 +161,9 @@ function StockDialog(props: { item: StockItem }) {
 					</>
 				}
 			>
-				<form id="stock-form" class="grid gap-4" noValidate onSubmit={submit}>
-					<div class="grid gap-2">
-						<span id="stock-reason" class="text-sm font-medium">
+				<form id="stock-form" class="stack gap-4" noValidate onSubmit={submit}>
+					<div class="stack">
+						<span id="stock-reason" class="label-text">
 							{m.stock_reason()}
 						</span>
 						<SegmentedControl
@@ -182,8 +178,8 @@ function StockDialog(props: { item: StockItem }) {
 							onChange={setReason}
 						/>
 					</div>
-					<div class="grid gap-2">
-						<label for="stock-amount" class="text-sm font-medium">
+					<div class="stack">
+						<label for="stock-amount" class="label-text">
 							{amountLabel()}
 							<Show when={props.item.unit}> ({props.item.unit})</Show>
 						</label>
@@ -200,20 +196,20 @@ function StockDialog(props: { item: StockItem }) {
 						<Show
 							when={error()}
 							fallback={
-								<p id="stock-amount-hint" class="text-sm text-muted-foreground">
+								<p id="stock-amount-hint" class="hint">
 									{m.stock_now({
 										quantity: qty(props.item.quantity, props.item.unit),
 									})}
 								</p>
 							}
 						>
-							<p id="stock-amount-error" class="text-sm text-destructive">
+							<p id="stock-amount-error" class="error-text">
 								{error()}
 							</p>
 						</Show>
 					</div>
-					<div class="grid gap-2">
-						<label for="stock-note" class="text-sm font-medium">
+					<div class="stack">
+						<label for="stock-note" class="label-text">
 							{m.stock_note()}
 						</label>
 						<input

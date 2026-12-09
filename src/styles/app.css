@@ -1,6 +1,21 @@
-@import "tailwindcss";
-/* solid-components sits below the utilities, so `class` overrides win. */
-@import "@serkonda7/solid-components/styles.css" layer(components);
+/* Stylesheet entry (linked from src/routes/__root.tsx). Plain CSS, organised in
+   cascade layers: later layers win regardless of selector specificity, so a
+   utility class always beats a block style and the app beats solid-components.
+   Keep the imports in the same order as the layer list: the production build
+   drops the `@layer` statement, and then the first appearance sets the order. */
+@layer reset, lib, ui, layout, app, utilities;
+
+@import "./reset.css" layer(reset);
+@import "@serkonda7/solid-components/styles.css" layer(lib);
+@import "./ui.css" layer(ui);
+@import "./layout.css" layer(layout);
+@import "./shell.css" layer(app);
+@import "./pages.css" layer(app);
+@import "./items.css" layer(app);
+@import "./item-types.css" layer(app);
+@import "./attachments.css" layer(app);
+@import "./labels.css" layer(app);
+@import "./utilities.css" layer(utilities);
 
 /* Design tokens (shadcn-style names, conex palette: neutral dark surfaces
    with a faint blue-slate tint, green accent). Dark only; WCAG AA contrast.
@@ -34,6 +49,32 @@
 	--input: #74777e;
 	--ring: #08bf08;
 	--radius: 0.4rem;
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 10%), 0 1px 2px -1px rgb(0 0 0 / 10%);
+	--shadow-md: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
+	--shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
+	/* Spacing steps (0.25rem grid) and type scale. */
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.25rem;
+	--space-6: 1.5rem;
+	--text-xs: 0.75rem;
+	--leading-xs: 1rem;
+	--text-sm: 0.875rem;
+	--leading-sm: 1.25rem;
+	--text-base: 1rem;
+	--leading-base: 1.5rem;
+	--text-xl: 1.25rem;
+	--leading-xl: 1.75rem;
+	--text-2xl: 1.5rem;
+	--leading-2xl: 2rem;
+	--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	--font-mono:
+		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 	/* One size scale for every control (buttons, inputs, comboboxes, menu rows):
 	   44px touch targets with 16px input text (no zoom on phones) by default,
 	   conex's denser 36px / 14px where a mouse is the main pointer.
@@ -72,141 +113,7 @@
 	}
 }
 
-@theme inline {
-	--color-background: var(--background);
-	--color-foreground: var(--foreground);
-	--color-muted: var(--muted);
-	--color-muted-foreground: var(--muted-foreground);
-	--color-card: var(--card);
-	--color-card-foreground: var(--card-foreground);
-	--color-popover: var(--popover);
-	--color-popover-foreground: var(--popover-foreground);
-	--color-primary: var(--primary);
-	--color-primary-foreground: var(--primary-foreground);
-	--color-primary-solid: var(--primary-solid);
-	--color-primary-solid-hover: var(--primary-solid-hover);
-	--color-primary-solid-foreground: var(--primary-solid-foreground);
-	--color-primary-tint: var(--primary-tint);
-	--color-secondary: var(--secondary);
-	--color-secondary-foreground: var(--secondary-foreground);
-	--color-accent: var(--accent);
-	--color-accent-foreground: var(--accent-foreground);
-	--color-destructive: var(--destructive);
-	--color-destructive-foreground: var(--destructive-foreground);
-	--color-success: var(--success);
-	--color-border: var(--border);
-	--color-input: var(--input);
-	--color-ring: var(--ring);
-	--radius-sm: calc(var(--radius) - 4px);
-	--radius-md: calc(var(--radius) - 2px);
-	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) + 4px);
-}
-
-@layer base {
-	* {
-		border-color: var(--color-border);
-		/* Tailwind's ring offset defaults to white; match the dark page instead. */
-		--tw-ring-offset-color: var(--color-background);
-	}
-	body {
-		background: var(--color-background);
-		color: var(--color-foreground);
-		/* 14px body like conex; solid-components inherit it, so the navigation,
-		   segmented controls and the app's own text share one size. */
-		font-size: var(--text-sm);
-		line-height: var(--text-sm--line-height);
-		font-family:
-			system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-		-webkit-tap-highlight-color: transparent;
-	}
-}
-
-@layer components {
-	/* Form controls of solid-components follow the app's control scale. */
-	.combobox-input:not(.combobox-control *),
-	.combobox-control,
-	.search-bar-input,
-	.color-input-text {
-		min-height: var(--control-height);
-		font-size: var(--control-font-size);
-	}
-	.combobox-invalid {
-		--combobox-border: var(--destructive);
-	}
-	.color-input-invalid {
-		--color-input-border: var(--destructive);
-	}
-	/* Inside the 1px border the whole control is one control height. */
-	.segmented-control-segment {
-		min-height: calc(var(--control-height) - 2px);
-	}
-	/* Dialog bodies stack their parts like the app's cards do. */
-	.modal-body {
-		display: grid;
-		gap: 1rem;
-	}
-	/* Phone menu drawer (app-shell.tsx): full-height touch rows. */
-	.menu-drawer .nav-sidebar-link {
-		min-height: var(--control-height);
-	}
-	.pill-destructive {
-		--pill-bg: color-mix(in srgb, var(--destructive) 18%, transparent);
-		--pill-color: var(--destructive);
-	}
-	.pill-success {
-		--pill-bg: color-mix(in srgb, var(--success) 16%, transparent);
-		--pill-color: var(--success);
-	}
-}
-
-/* Loading notice of the server-rendered shell, until the app has started. */
-.boot-splash {
-	display: grid;
-	place-items: center;
-	min-height: 100dvh;
-	color: var(--color-muted-foreground);
-}
-html[data-hydrated] .boot-splash {
-	display: none;
-}
-
-/* Entry animations for menus and toasts; keep them subtle. */
-@keyframes hm-fade-in {
-	from {
-		opacity: 0;
-	}
-	to {
-		opacity: 1;
-	}
-}
-@keyframes hm-slide-in {
-	from {
-		opacity: 0;
-		transform: translateY(0.5rem);
-	}
-	to {
-		opacity: 1;
-		transform: translateY(0);
-	}
-}
-.hm-animate-fade:popover-open {
-	animation: hm-fade-in 150ms ease-out;
-}
-.hm-animate-slide {
-	animation: hm-slide-in 150ms ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-	.hm-animate-fade,
-	.hm-animate-slide {
-		animation: none;
-	}
-}
-
-/* Label sheets (src/routes/_authed/labels.tsx). Named pages give each format
-   its paper size: Avery Zweckform L4732 on A4 (5 × 16 labels of
-   35.6 × 16.9 mm, 13.3 mm top and 11 mm side margins) and 62 × 29 mm
-   thermal labels (one label per page). */
+/* Named pages for the label sheets (labels.css). */
 @page labels-a4 {
 	size: A4 portrait;
 	margin: 0;
@@ -214,24 +121,6 @@ html[data-hydrated] .boot-splash {
 @page labels-thermal {
 	size: 62mm 29mm;
 	margin: 0;
-}
-.label-sheet-a4 {
-	page: labels-a4;
-	width: 210mm;
-	height: 297mm;
-	padding: 13.3mm 11mm 0;
-	display: grid;
-	grid-template-columns: repeat(5, 35.6mm);
-	grid-auto-rows: 16.9mm;
-	column-gap: 2.5mm;
-	align-content: start;
-	break-after: page;
-}
-.label-sheet-thermal {
-	page: labels-thermal;
-	width: 62mm;
-	height: 29mm;
-	break-after: page;
 }
 @media print {
 	/* Paper is white: the dark tokens flip for printing. */

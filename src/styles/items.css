@@ -1,0 +1,223 @@
+/* Items: cards, lists, forms and the panels of the item page (src/components/items). */
+
+.breadcrumb {
+	min-width: 0;
+}
+
+/* Photo or type glyph of an item. */
+.item-thumb {
+	background: var(--muted);
+	object-fit: cover;
+}
+.item-thumb-glyph {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 1.875rem;
+	line-height: 2.25rem;
+}
+
+/* Grid view: cards. */
+.item-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-3);
+	@media (min-width: 40rem) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	@media (min-width: 64rem) {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+.item-card {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	box-shadow: var(--shadow-sm);
+	&:hover {
+		border-color: var(--primary);
+	}
+}
+.item-card-thumb {
+	aspect-ratio: 1;
+	width: 100%;
+}
+.item-card-body {
+	display: grid;
+	gap: var(--space-1);
+	min-width: 0;
+	padding: var(--space-2);
+}
+.item-card-name {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	overflow: hidden;
+	overflow-wrap: break-word;
+	font-weight: 500;
+	line-height: 1.375;
+	.item-card:hover & {
+		text-decoration: underline;
+	}
+}
+
+/* List view: rows. */
+.item-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-height: 4rem;
+	border-radius: var(--radius-md);
+	padding: var(--space-2);
+	&:hover {
+		background: var(--accent);
+	}
+}
+.item-row-thumb {
+	flex-shrink: 0;
+	width: 3rem;
+	height: 3rem;
+	border-radius: var(--radius-md);
+	font-size: var(--text-2xl);
+}
+
+.result-count {
+	min-height: 1.25rem;
+}
+.load-more {
+	display: flex;
+	justify-content: center;
+	padding-block: var(--space-2);
+}
+
+.filters-modal {
+	--modal-width: 36rem;
+}
+/* Active filter chips may shrink to the row width. */
+.chip-item {
+	max-width: 100%;
+}
+
+.type-choice {
+	--segmented-control-min-width: 9rem;
+}
+
+.stock-line {
+	gap: var(--space-1) var(--space-3);
+}
+
+/* Item history (src/components/items/item-history.tsx). */
+.history-entry {
+	display: grid;
+	gap: var(--space-1);
+	border-left: 2px solid var(--border);
+	padding-left: var(--space-3);
+}
+.history-entry > .cluster {
+	column-gap: var(--space-2);
+	row-gap: 0;
+}
+.history-summary {
+	min-height: 2rem;
+	cursor: pointer;
+	color: var(--muted-foreground);
+}
+
+/* Related items (src/components/items/item-relations.tsx). */
+.relation-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 3.5rem;
+	border-radius: var(--radius-md);
+	padding: var(--space-1) var(--space-2);
+}
+.relation-link {
+	border-radius: var(--radius-sm);
+	&:hover {
+		text-decoration: underline;
+	}
+}
+.relation-tools {
+	justify-content: flex-end;
+}
+
+/* Tag link on the item page. */
+.tag-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	border: 1px solid var(--border);
+	border-radius: 9999px;
+	padding: 0.125rem 0.625rem;
+	font-size: var(--text-sm);
+	&:hover {
+		background: var(--accent);
+	}
+}
+
+/* Sort select of the item list: fills the row on phones, fixed from 40rem. */
+.items-sort {
+	flex: 1;
+	min-width: 0;
+	@media (min-width: 40rem) {
+		flex: none;
+		max-width: 14rem;
+	}
+}
+
+/* New item (src/routes/_authed/items.new.tsx): chosen photos before upload. */
+.photo-picks {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: var(--space-2);
+	@media (min-width: 40rem) {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+	> li {
+		position: relative;
+	}
+	img {
+		aspect-ratio: 1;
+		width: 100%;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		object-fit: cover;
+	}
+}
+.photo-remove {
+	position: absolute;
+	top: var(--space-1);
+	right: var(--space-1);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 9999px;
+	background: color-mix(in srgb, var(--background) 90%, transparent);
+	font-size: var(--text-sm);
+	box-shadow: var(--shadow-sm);
+	cursor: pointer;
+}
+/* "More fields" disclosure. */
+.more-fields {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	> summary {
+		display: flex;
+		align-items: center;
+		min-height: var(--control-height);
+		padding-inline: var(--space-3);
+		font-weight: 500;
+		cursor: pointer;
+	}
+}
+.more-fields-body {
+	border-top: 1px solid var(--border);
+	padding: var(--space-3);
+}

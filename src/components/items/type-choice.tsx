@@ -18,10 +18,10 @@ export function TypeChoice(props: {
 }) {
 	const flat = createMemo(() => flattenTree(props.types))
 	return (
-		<div class="grid gap-2">
-			<span id={`${props.name}-label`} class="text-sm font-medium">
+		<div class="stack">
+			<span id={`${props.name}-label`} class="label-text">
 				{m.item_field_type()}
-				<span aria-hidden="true" class="text-destructive">
+				<span aria-hidden="true" class="danger">
 					{' '}
 					*
 				</span>
@@ -31,7 +31,7 @@ export function TypeChoice(props: {
 				name={props.name}
 				labelledBy={`${props.name}-label`}
 				layout="grid"
-				class="[--segmented-control-min-width:9rem]"
+				class="type-choice"
 				options={flat().map((t) => ({
 					value: t.id,
 					label: `${typeIconGlyph(t.icon)} ${t.name}`,
@@ -40,7 +40,7 @@ export function TypeChoice(props: {
 				disabled={props.disabled}
 				onChange={props.onChange}
 			/>
-			<p id={`${props.name}-error`} class="text-sm font-medium text-destructive empty:hidden">
+			<p id={`${props.name}-error`} class="error-text medium">
 				{props.error ?? ''}
 			</p>
 		</div>

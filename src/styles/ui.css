@@ -1,0 +1,494 @@
+/* Primitives in src/components/ui. */
+
+/* Focus ring shared by every control. */
+:where(.btn, .input, .textarea, .checkbox-box, .focus-ring):focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	height: var(--control-height);
+	padding-inline: var(--space-4);
+	white-space: nowrap;
+	border-radius: var(--radius-md);
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	font-weight: 500;
+	background: var(--primary-solid);
+	color: var(--primary-solid-foreground);
+	cursor: pointer;
+	transition:
+		color 150ms,
+		background-color 150ms,
+		border-color 150ms;
+	&:hover {
+		background: var(--primary-solid-hover);
+	}
+	&:disabled {
+		pointer-events: none;
+		opacity: 0.5;
+	}
+}
+.btn-destructive {
+	background: var(--destructive);
+	color: var(--destructive-foreground);
+	&:hover {
+		background: color-mix(in srgb, var(--destructive) 90%, transparent);
+	}
+}
+.btn-outline {
+	border: 1px solid var(--input);
+	background: var(--background);
+	color: inherit;
+}
+.btn-secondary {
+	background: var(--secondary);
+	color: var(--secondary-foreground);
+	&:hover {
+		background: color-mix(in srgb, var(--secondary) 80%, transparent);
+	}
+}
+.btn-ghost {
+	background: transparent;
+	color: inherit;
+}
+:is(.btn-outline, .btn-ghost):hover {
+	background: var(--accent);
+	color: var(--accent-foreground);
+}
+.btn-link {
+	background: transparent;
+	color: var(--primary);
+	text-underline-offset: 4px;
+	&:hover {
+		background: transparent;
+		text-decoration: underline;
+	}
+}
+.btn-sm {
+	height: var(--control-height-sm);
+	padding-inline: var(--space-3);
+}
+.btn-lg {
+	padding-inline: var(--space-5);
+}
+.btn-icon {
+	width: var(--control-height);
+	padding: 0;
+}
+
+.input,
+.textarea {
+	display: flex;
+	width: 100%;
+	border: 1px solid var(--input);
+	border-radius: var(--radius-md);
+	background: var(--background);
+	padding-inline: var(--space-3);
+	font-size: var(--control-font-size);
+	&:disabled {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+	&[aria-invalid="true"] {
+		border-color: var(--destructive);
+	}
+}
+.input {
+	height: var(--control-height);
+	padding-block: 0.375rem;
+}
+.textarea {
+	min-height: 6rem;
+	padding-block: var(--space-2);
+}
+
+.label {
+	font-size: var(--text-sm);
+	font-weight: 500;
+	line-height: 1;
+}
+
+.card {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	color: var(--card-foreground);
+	box-shadow: var(--shadow-sm);
+}
+.card-header {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	padding: var(--space-4);
+}
+.card-title {
+	font-size: var(--text-base);
+	line-height: 1.25;
+	font-weight: 600;
+}
+.card-description {
+	font-size: var(--text-sm);
+	color: var(--muted-foreground);
+}
+.card-content {
+	padding: 0 var(--space-4) var(--space-4);
+}
+.card-footer {
+	display: flex;
+	align-items: center;
+	padding: 0 var(--space-4) var(--space-4);
+}
+
+/* Plain bordered box (no shadow): grouped content inside a page or card. */
+.panel {
+	display: grid;
+	gap: var(--gap, var(--space-3));
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	padding: var(--space-4);
+}
+.panel-tight {
+	border-radius: var(--radius-md);
+	padding: var(--space-3);
+}
+/* Grey box for notes and read-only text. */
+.note {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--muted);
+	padding: var(--space-3);
+	font-size: var(--text-sm);
+}
+.note-danger {
+	border-color: var(--destructive);
+	background: transparent;
+	color: var(--destructive);
+}
+/* Placeholder for an empty list. */
+.empty-state {
+	border: 1px dashed var(--border);
+	border-radius: var(--radius-lg);
+	padding: var(--space-6);
+	color: var(--muted-foreground);
+}
+
+.checkbox {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	&:has(:disabled) {
+		opacity: 0.5;
+		cursor: not-allowed;
+	}
+}
+.checkbox-control {
+	position: relative;
+	display: flex;
+	flex-shrink: 0;
+	width: 1.25rem;
+	height: 1.25rem;
+}
+.checkbox-box {
+	width: 1.25rem;
+	height: 1.25rem;
+	appearance: none;
+	border: 1px solid var(--primary);
+	border-radius: var(--radius-sm);
+	&:checked {
+		border-color: var(--primary-solid);
+		background: var(--primary-solid);
+	}
+}
+.checkbox-mark {
+	position: absolute;
+	inset: 0.125rem;
+	display: none;
+	width: 1rem;
+	height: 1rem;
+	pointer-events: none;
+	color: var(--primary-solid-foreground);
+	.checkbox-box:checked + & {
+		display: block;
+	}
+}
+
+.menu {
+	position: fixed;
+	inset: auto;
+	z-index: 50;
+	margin: 0;
+	min-width: 10rem;
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--popover);
+	color: var(--popover-foreground);
+	padding: var(--space-1);
+	box-shadow: var(--shadow-md);
+}
+.menu-item {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	width: 100%;
+	min-height: var(--control-height);
+	padding: 0.375rem var(--space-2);
+	border-radius: var(--radius-sm);
+	text-align: left;
+	font-size: var(--text-sm);
+	cursor: default;
+	user-select: none;
+	outline: none;
+	&:hover,
+	&:focus {
+		background: var(--accent);
+		color: var(--accent-foreground);
+	}
+	&:disabled {
+		pointer-events: none;
+		opacity: 0.5;
+	}
+}
+.menu-label {
+	padding: 0.375rem var(--space-2);
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+.menu-separator {
+	height: 1px;
+	margin: var(--space-1) calc(-1 * var(--space-1));
+	border: none;
+	background: var(--muted);
+}
+
+/* Toast region: a manual popover at the bottom (src/components/ui/toast.tsx). */
+.toast-region {
+	position: fixed;
+	inset: auto 0 0;
+	width: 100%;
+	max-width: 28rem;
+	margin: 0 auto;
+	overflow: visible;
+	border: 0;
+	background: transparent;
+	padding: 0;
+	color: var(--foreground);
+	pointer-events: none;
+}
+.toast-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	padding: var(--space-4);
+}
+.toast {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--background);
+	padding: var(--space-4);
+	box-shadow: var(--shadow-lg);
+	pointer-events: auto;
+}
+.toast-error {
+	border-color: var(--destructive);
+	color: var(--destructive);
+}
+.toast-success {
+	border-color: var(--success);
+}
+.toast-description {
+	font-size: var(--text-sm);
+	opacity: 0.9;
+}
+.toast-close {
+	cursor: pointer;
+	opacity: 0.7;
+	&:hover {
+		opacity: 1;
+	}
+}
+
+/* Form controls of solid-components follow the app's control scale. */
+.combobox-input:not(.combobox-control *),
+.combobox-control,
+.search-bar-input,
+.color-input-text {
+	min-height: var(--control-height);
+	font-size: var(--control-font-size);
+}
+.combobox-invalid {
+	--combobox-border: var(--destructive);
+}
+.color-input-invalid {
+	--color-input-border: var(--destructive);
+}
+/* Inside the 1px border the whole control is one control height. */
+.segmented-control-segment {
+	min-height: calc(var(--control-height) - 2px);
+}
+/* Dialog bodies stack their parts like the app's cards do. */
+.modal-body {
+	display: grid;
+	gap: var(--space-4);
+}
+.pill-destructive {
+	--pill-bg: color-mix(in srgb, var(--destructive) 18%, transparent);
+	--pill-color: var(--destructive);
+}
+.pill-success {
+	--pill-bg: color-mix(in srgb, var(--success) 16%, transparent);
+	--pill-color: var(--success);
+}
+
+/* Entry animations for menus and toasts; keep them subtle. */
+@keyframes hm-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes hm-slide-in {
+	from {
+		opacity: 0;
+		transform: translateY(0.5rem);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+.menu:popover-open {
+	animation: hm-fade-in 150ms ease-out;
+}
+.toast {
+	animation: hm-slide-in 150ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+	.menu:popover-open,
+	.toast {
+		animation: none;
+	}
+}
+
+/* Wrapper that only listens for focus leaving (src/components/ui/combobox.tsx). */
+.focus-scope {
+	display: contents;
+}
+
+.icon {
+	flex-shrink: 0;
+}
+
+/* Read-only inputs (keys that can no longer change) look settled. */
+.input[readonly] {
+	background: var(--muted);
+}
+
+/* Colour sample next to a value (tag and attribute colours). */
+.swatch {
+	display: inline-block;
+	flex-shrink: 0;
+	width: 1rem;
+	height: 1rem;
+	border: 1px solid color-mix(in srgb, var(--foreground) 40%, transparent);
+	border-radius: var(--radius-sm);
+}
+.swatch-round {
+	border-radius: 9999px;
+}
+.swatch-sm {
+	width: 0.625rem;
+	height: 0.625rem;
+}
+
+/* Box with a dashed border for secondary groups (legacy data, drafts). */
+.dashed-box {
+	display: grid;
+	gap: var(--gap, var(--space-2));
+	border: 1px dashed var(--border);
+	border-radius: var(--radius-md);
+	padding: var(--space-3);
+}
+
+/* Faint box for previews and helper panels inside a form. */
+.soft-box {
+	display: grid;
+	gap: var(--gap, var(--space-2));
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: color-mix(in srgb, var(--muted) 40%, transparent);
+	padding: var(--space-3);
+}
+
+/* One bordered list entry (shares, invites). */
+.box-row {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	padding: var(--space-2);
+}
+
+/* Link button inside running text. */
+.inline-link-button {
+	height: auto;
+	padding: 0;
+}
+/* Result that just appeared (scan, pending transfer). */
+.panel-highlight {
+	border-color: var(--primary);
+}
+
+/* Full-width link row in a navigation list (locations). */
+.nav-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: var(--control-height);
+	border-radius: var(--radius-md);
+	padding: var(--space-1) var(--space-2);
+	&:hover {
+		background: var(--accent);
+	}
+}
+.swatch-empty {
+	border-style: dashed;
+}
+
+/* Colour button of a palette (admin tags). The chosen one gets a ring. */
+.color-choice {
+	border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
+	border-radius: 9999px;
+	&[aria-pressed="true"] {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+}
+
+.soft-box-primary {
+	border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+	background: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.empty-state.stack {
+	justify-items: start;
+}
+
+/* Problem that needs an action (failed upload after save). */
+.danger-box {
+	display: grid;
+	gap: var(--space-3);
+	border: 1px solid var(--destructive);
+	border-radius: var(--radius-md);
+	padding: var(--space-3);
+}

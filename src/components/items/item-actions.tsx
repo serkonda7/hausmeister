@@ -55,7 +55,7 @@ function ActionDialog(props: {
 				footer={props.footer}
 			>
 				<Show when={props.description}>
-					<p class="text-sm text-muted-foreground">{props.description}</p>
+					<p class="hint">{props.description}</p>
 				</Show>
 				{props.children}
 			</Modal>
@@ -165,7 +165,7 @@ export function StatusAction(props: { detail: ItemDetail }) {
 				onChange={(s) => s && setStatus(s as ItemStatus)}
 			/>
 			<Show when={!props.detail.permissions.canManage}>
-				<p class="text-sm text-muted-foreground">{m.item_status_manage_hint()}</p>
+				<p class="hint">{m.item_status_manage_hint()}</p>
 			</Show>
 		</ActionDialog>
 	)
@@ -251,9 +251,9 @@ export function TypeAction(props: { detail: ItemDetail }) {
 		testId: string
 	}) => (
 		<Show when={p.keys.length}>
-			<div class="grid gap-1" data-testid={p.testId}>
-				<h3 class="text-sm font-medium">{p.title}</h3>
-				<ul class="list-disc pl-5 text-sm">
+			<div class="stack gap-1" data-testid={p.testId}>
+				<h3 class="label-text">{p.title}</h3>
+				<ul class="bullets small">
 					<For each={p.keys}>{(k) => <li>{p.label(k)}</li>}</For>
 				</ul>
 			</div>
@@ -289,8 +289,8 @@ export function TypeAction(props: { detail: ItemDetail }) {
 				</>
 			}
 		>
-			<div class="grid gap-2">
-				<label for="type-change-to" class="text-sm font-medium">
+			<div class="stack">
+				<label for="type-change-to" class="label-text">
 					{m.item_type_new()}
 				</label>
 				<Combobox
@@ -306,12 +306,8 @@ export function TypeAction(props: { detail: ItemDetail }) {
 			</div>
 			<Show when={preview()}>
 				{(p) => (
-					<div
-						class="grid gap-3 rounded-md border bg-muted/40 p-3"
-						data-testid="type-preview"
-						aria-live="polite"
-					>
-						<p class="text-sm">
+					<div class="soft-box gap-3" data-testid="type-preview" aria-live="polite">
+						<p class="small">
 							{m.item_type_preview_intro({ type: target.data?.name ?? '' })}
 						</p>
 						<List
@@ -346,13 +342,11 @@ export function TypeAction(props: { detail: ItemDetail }) {
 								!p().plan.removed.length
 							}
 						>
-							<p class="text-sm text-muted-foreground">
-								{m.item_type_nothing_to_move()}
-							</p>
+							<p class="hint">{m.item_type_nothing_to_move()}</p>
 						</Show>
 						<Show when={missingFields().length}>
-							<div class="grid gap-2">
-								<h3 class="text-sm font-medium">{m.item_type_missing()}</h3>
+							<div class="stack">
+								<h3 class="label-text">{m.item_type_missing()}</h3>
 								<AttributeFields
 									form={form}
 									fields={missingFields()}
@@ -400,8 +394,8 @@ export function OwnerAction(props: { detail: ItemDetail; user: SessionUser }) {
 				</>
 			}
 		>
-			<div class="grid gap-2">
-				<label for="owner-change" class="text-sm font-medium">
+			<div class="stack">
+				<label for="owner-change" class="label-text">
 					{m.item_field_owner()}
 				</label>
 				<OwnerSelect
@@ -412,7 +406,7 @@ export function OwnerAction(props: { detail: ItemDetail; user: SessionUser }) {
 					currentName={props.detail.owner.name}
 					describedBy="owner-change-hint"
 				/>
-				<p id="owner-change-hint" class="text-sm text-muted-foreground">
+				<p id="owner-change-hint" class="hint">
 					{owner().ownerKind === 'household' && props.detail.item.visibility === 'private'
 						? m.item_owner_household_visibility()
 						: m.item_owner_hint()}

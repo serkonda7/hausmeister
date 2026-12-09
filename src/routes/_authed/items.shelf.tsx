@@ -13,7 +13,6 @@ import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
-import { inputClass } from '~/components/ui/input'
 import { Pill } from '~/components/ui/pill'
 import { toIsbn13 } from '~/lib/isbn'
 import { activeFields, type FieldDefinition, normalizeIsbn } from '~/lib/item-types/fields'
@@ -159,16 +158,16 @@ function ShelfPage() {
 	const ready = () => !!typeId() && hasIsbn()
 
 	return (
-		<div class="grid gap-4">
-			<div class="grid gap-1">
-				<h1 class="text-xl font-semibold">{m.shelf_title()}</h1>
-				<p class="text-sm text-muted-foreground">{m.shelf_intro()}</p>
+		<div class="stack gap-4">
+			<div class="stack gap-1">
+				<h1 class="page-title">{m.shelf_title()}</h1>
+				<p class="hint">{m.shelf_intro()}</p>
 			</div>
 
-			<div class="grid gap-4 rounded-lg border bg-card p-4">
-				<div class="grid gap-4 sm:grid-cols-2">
-					<div class="grid content-start gap-2">
-						<label for="shelf-type" class="text-sm font-medium">
+			<div class="panel gap-4">
+				<div class="columns">
+					<div class="stack">
+						<label for="shelf-type" class="label-text">
 							{m.item_field_type()}
 						</label>
 						<Combobox
@@ -178,11 +177,11 @@ function ShelfPage() {
 							onChange={(v) => v && setTypeId(v)}
 						/>
 						<Show when={type.data && !hasIsbn()}>
-							<p class="text-sm text-destructive">{m.shelf_type_no_isbn()}</p>
+							<p class="error-text">{m.shelf_type_no_isbn()}</p>
 						</Show>
 					</div>
-					<div class="grid content-start gap-2">
-						<label for="shelf-owner" class="text-sm font-medium">
+					<div class="stack">
+						<label for="shelf-owner" class="label-text">
 							{m.item_field_owner()}
 						</label>
 						<OwnerSelect
@@ -200,7 +199,7 @@ function ShelfPage() {
 				<CameraScanner paused={false} onCode={add} />
 			</Show>
 			<form
-				class="grid gap-2"
+				class="stack"
 				noValidate
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -208,13 +207,13 @@ function ShelfPage() {
 					setTyped('')
 				}}
 			>
-				<label for="shelf-isbn" class="text-sm font-medium">
+				<label for="shelf-isbn" class="label-text">
 					{m.shelf_typed_label()}
 				</label>
-				<div class="flex gap-2">
+				<div class="row">
 					<input
 						id="shelf-isbn"
-						class={`${inputClass} font-mono`}
+						class="input mono"
 						inputmode="numeric"
 						autocomplete="off"
 						value={typed()}
@@ -227,28 +226,22 @@ function ShelfPage() {
 				</div>
 			</form>
 			<Show when={notice()}>
-				<p role="status" class="text-sm text-destructive">
+				<p role="status" class="error-text">
 					{notice()}
 				</p>
 			</Show>
 
-			<section class="grid gap-2" aria-labelledby="shelf-list-h">
-				<h2 id="shelf-list-h" class="text-base font-semibold">
+			<section class="stack" aria-labelledby="shelf-list-h">
+				<h2 id="shelf-list-h" class="section-title">
 					{m.shelf_list({ count: created() })}
 				</h2>
-				<Show
-					when={entries.length}
-					fallback={<p class="text-sm text-muted-foreground">{m.shelf_list_empty()}</p>}
-				>
-					<ul class="grid gap-2" aria-live="polite">
+				<Show when={entries.length} fallback={<p class="hint">{m.shelf_list_empty()}</p>}>
+					<ul class="stack" aria-live="polite">
 						<For each={entries}>
 							{(e) => (
-								<li
-									class="grid gap-1 rounded-md border p-3"
-									data-testid="shelf-entry"
-								>
-									<div class="flex flex-wrap items-center gap-2">
-										<span class="min-w-0 flex-1 break-words">
+								<li class="panel panel-tight gap-1" data-testid="shelf-entry">
+									<div class="cluster">
+										<span class="grow break">
 											<Show
 												when={e.itemId && e.state === 'created'}
 												fallback={<span>{e.title ?? e.isbn}</span>}
@@ -256,7 +249,7 @@ function ShelfPage() {
 												<Link
 													to="/items/$itemId"
 													params={{ itemId: e.itemId ?? '' }}
-													class="font-medium underline-offset-4 hover:underline"
+													class="medium hover-link"
 												>
 													{e.title}
 												</Link>
@@ -282,14 +275,12 @@ function ShelfPage() {
 											}[e.state]()}
 										</Pill>
 									</div>
-									<span class="font-mono text-xs text-muted-foreground">
-										{e.isbn}
-									</span>
+									<span class="mono fine-print">{e.isbn}</span>
 									<Show when={e.message}>
-										<p class="text-sm text-muted-foreground">{e.message}</p>
+										<p class="hint">{e.message}</p>
 									</Show>
 									<Show when={e.state === 'exists'}>
-										<p class="text-sm">
+										<p class="small">
 											{m.shelf_exists_as()}{' '}
 											<For each={e.existing}>
 												{(x, i) => (
@@ -298,7 +289,7 @@ function ShelfPage() {
 														<Link
 															to="/items/$itemId"
 															params={{ itemId: x.id }}
-															class="text-primary underline-offset-4 hover:underline"
+															class="link"
 														>
 															{x.name}
 														</Link>
@@ -307,7 +298,7 @@ function ShelfPage() {
 											</For>
 										</p>
 									</Show>
-									<div class="flex flex-wrap gap-2">
+									<div class="cluster">
 										<Show when={e.state === 'exists'}>
 											<Button
 												size="sm"
@@ -331,7 +322,7 @@ function ShelfPage() {
 														? { loc: place().locationId ?? undefined }
 														: {}),
 												}}
-												class="text-sm text-primary underline-offset-4 hover:underline"
+												class="link small"
 											>
 												{m.shelf_open_quick_add()}
 											</Link>

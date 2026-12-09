@@ -36,9 +36,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 		links: [{ rel: 'stylesheet', href: appCss }],
 	}),
 	notFoundComponent: () => (
-		<main class="mx-auto grid max-w-3xl justify-items-start gap-3 p-4">
+		<main class="error-page">
 			<p>{m.error_not_found()}</p>
-			<a href="/" class="text-primary underline underline-offset-4">
+			<a href="/" class="link-underlined">
 				{m.error_back_home()}
 			</a>
 		</main>
@@ -55,7 +55,7 @@ function RootDocument(props: { children: JSX.Element }) {
 				<HydrationScript />
 				<HeadContent />
 			</head>
-			<body class="min-h-dvh antialiased">
+			<body>
 				{/* Shown until the app has started (styles hide it via html[data-hydrated]). */}
 				<div class="boot-splash" aria-hidden="true">
 					{m.common_loading()}

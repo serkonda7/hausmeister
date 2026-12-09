@@ -56,7 +56,7 @@ function GroupsPage() {
 	}
 
 	return (
-		<div class="grid gap-4">
+		<div class="stack gap-4">
 			<Card>
 				<CardHeader>
 					<CardTitle>
@@ -65,8 +65,8 @@ function GroupsPage() {
 					<CardDescription>{m.admin_groups_intro()}</CardDescription>
 				</CardHeader>
 				<CardContent>
-					<form class="flex flex-wrap items-end gap-2" onSubmit={onCreate}>
-						<div class="grid flex-1 gap-2">
+					<form class="cluster align-end" onSubmit={onCreate}>
+						<div class="stack grow">
 							<Label for="group-name">{m.admin_groups_new_name()}</Label>
 							<Input id="group-name" name="name" maxLength={60} required />
 						</div>
@@ -76,9 +76,9 @@ function GroupsPage() {
 			</Card>
 			<Show
 				when={(groups.data ?? []).length > 0}
-				fallback={<p class="text-sm text-muted-foreground">{m.admin_groups_empty()}</p>}
+				fallback={<p class="hint">{m.admin_groups_empty()}</p>}
 			>
-				<ul class="grid gap-3" aria-label={m.admin_nav_groups()}>
+				<ul class="stack gap-3" aria-label={m.admin_nav_groups()}>
 					<For each={groups.data}>{(g) => <GroupCard group={g} refresh={refresh} />}</For>
 				</ul>
 			</Show>
@@ -118,12 +118,12 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 	return (
 		<li>
 			<Card aria-label={g().name}>
-				<CardContent class="grid gap-3 pt-4">
+				<CardContent class="stack gap-3 pad-top">
 					<Show
 						when={renaming()}
 						fallback={
-							<div class="flex flex-wrap items-center gap-2">
-								<h3 class="mr-auto text-base font-semibold">{g().name}</h3>
+							<div class="cluster">
+								<h3 class="push-left section-title">{g().name}</h3>
 								<Button
 									variant="outline"
 									size="sm"
@@ -149,13 +149,13 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 							</div>
 						}
 					>
-						<form class="flex flex-wrap gap-2" onSubmit={onRename}>
+						<form class="cluster" onSubmit={onRename}>
 							<Input
 								name="name"
 								value={g().name}
 								aria-label={m.admin_groups_name()}
 								maxLength={60}
-								class="flex-1"
+								class="grow"
 								required
 							/>
 							<Button type="submit">{m.common_save()}</Button>
@@ -165,21 +165,15 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 						</form>
 					</Show>
 					<Show when={g().ownedItems > 0}>
-						<p class="text-sm text-muted-foreground">
-							{m.admin_groups_owned_items({ count: g().ownedItems })}
-						</p>
+						<p class="hint">{m.admin_groups_owned_items({ count: g().ownedItems })}</p>
 					</Show>
-					<div class="grid gap-2">
-						<h4 class="text-sm font-medium">{m.admin_groups_members()}</h4>
+					<div class="stack">
+						<h4 class="label-text">{m.admin_groups_members()}</h4>
 						<Show
 							when={g().members.length > 0}
-							fallback={
-								<p class="text-sm text-muted-foreground">
-									{m.admin_groups_no_members()}
-								</p>
-							}
+							fallback={<p class="hint">{m.admin_groups_no_members()}</p>}
 						>
-							<ul class="flex flex-wrap gap-2">
+							<ul class="cluster">
 								<For each={g().members}>
 									{(mem) => (
 										<li>
@@ -205,9 +199,9 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 							</ul>
 						</Show>
 						<Show when={candidates().length > 0}>
-							<form class="flex flex-wrap gap-2" onSubmit={onAdd}>
+							<form class="cluster" onSubmit={onAdd}>
 								<Combobox
-									class="min-w-48 flex-1"
+									class="grow member-pick"
 									value={pick()}
 									options={candidates().map((u) => ({
 										value: u.id,

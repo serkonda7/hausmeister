@@ -4,7 +4,6 @@ import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
 import { Pill } from '~/components/ui/pill'
-import { cn } from '~/lib/cn'
 import { pickerUsersQuery } from '~/lib/item-types/queries'
 import { m } from '~/paraglide/messages'
 import { pickItemsFn } from '~/server/search/functions'
@@ -56,7 +55,7 @@ export function UserPicker(
 	return (
 		<>
 			<Show when={query.isError}>
-				<p class="text-sm text-destructive">{m.field_user_load_failed()}</p>
+				<p class="error-text">{m.field_user_load_failed()}</p>
 			</Show>
 			<Show
 				when={props.multiple}
@@ -160,9 +159,9 @@ export function ItemPicker(
 	}
 
 	return (
-		<div class="grid gap-2">
+		<div class="stack">
 			<Show when={selected().length}>
-				<ul class="flex flex-wrap gap-2">
+				<ul class="cluster">
 					<For each={selected()}>
 						{(id) => (
 							<li>
@@ -225,15 +224,11 @@ export function ItemPicker(
 							id={listId()}
 							role="listbox"
 							aria-label={props.label}
-							class="absolute inset-x-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 shadow-md"
+							class="suggest-list"
 						>
 							<Show
 								when={results().length}
-								fallback={
-									<p class="px-2 py-2 text-sm text-muted-foreground">
-										{m.field_item_no_results()}
-									</p>
-								}
+								fallback={<p class="suggest-empty">{m.field_item_no_results()}</p>}
 							>
 								<For each={results()}>
 									{(it, i) => (
@@ -244,10 +239,7 @@ export function ItemPicker(
 											role="option"
 											tabIndex={-1}
 											aria-selected={i() === active()}
-											class={cn(
-												'flex min-h-(--control-height) cursor-pointer items-center rounded-sm px-2',
-												i() === active() && 'bg-accent',
-											)}
+											class="suggest-option"
 											onMouseDown={(e) => e.preventDefault()}
 											onClick={() => pick(it)}
 										>
@@ -259,7 +251,7 @@ export function ItemPicker(
 						</div>
 					</Show>
 				</div>
-				<p class="text-xs text-muted-foreground">{m.field_item_search_hint()}</p>
+				<p class="fine-print">{m.field_item_search_hint()}</p>
 			</Show>
 		</div>
 	)

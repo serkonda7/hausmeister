@@ -25,12 +25,12 @@ export const Route = createFileRoute('/_authed/loans')({
 function LoanGroup(props: { id: string; title: string; rows: LoanListRow[]; empty?: JSX.Element }) {
 	return (
 		<Show when={props.rows.length || props.empty}>
-			<section class="grid gap-3" aria-labelledby={props.id}>
-				<h2 id={props.id} class="text-base font-semibold">
+			<section class="stack gap-3" aria-labelledby={props.id}>
+				<h2 id={props.id} class="section-title">
 					{props.title}
 				</h2>
 				<Show when={props.rows.length} fallback={props.empty}>
-					<ul class="grid gap-2">
+					<ul class="stack">
 						<For each={props.rows}>{(l) => <LoanListCard loan={l} />}</For>
 					</ul>
 				</Show>
@@ -42,11 +42,11 @@ function LoanGroup(props: { id: string; title: string; rows: LoanListRow[]; empt
 function TransferGroup(props: { id: string; title: string; rows: TransferListRow[] }) {
 	return (
 		<Show when={props.rows.length}>
-			<section class="grid gap-3" aria-labelledby={props.id}>
-				<h2 id={props.id} class="text-base font-semibold">
+			<section class="stack gap-3" aria-labelledby={props.id}>
+				<h2 id={props.id} class="section-title">
 					{props.title}
 				</h2>
-				<ul class="grid gap-2">
+				<ul class="stack">
 					<For each={props.rows}>{(t) => <TransferCard t={t} />}</For>
 				</ul>
 			</section>
@@ -67,25 +67,22 @@ function LoansPage() {
 		!tq.data.incoming.length &&
 		!tq.data.outgoing.length
 	return (
-		<div class="grid gap-6">
-			<div class="flex flex-wrap items-center gap-2">
-				<h1 class="mr-auto text-xl font-semibold">{m.loans_title()}</h1>
+		<div class="stack gap-6">
+			<div class="cluster">
+				<h1 class="push-left page-title">{m.loans_title()}</h1>
 				<Show when={ctx().user.role !== 'guest'}>
-					<Link
-						to="/contacts"
-						class="text-sm text-primary underline-offset-4 hover:underline"
-					>
+					<Link to="/contacts" class="link small">
 						{m.contacts_title()}
 					</Link>
 				</Show>
 			</div>
 			<Show when={q.isError}>
-				<p role="alert" class="text-sm text-destructive">
+				<p role="alert" class="error-text">
 					{actionErrorText(q.error)}
 				</p>
 			</Show>
 			<Show when={empty()}>
-				<p class="text-muted-foreground">{m.loans_empty()}</p>
+				<p class="muted">{m.loans_empty()}</p>
 			</Show>
 			<TransferGroup
 				id="transfers-incoming"

@@ -23,8 +23,8 @@ export const Route = createFileRoute('/_authed/account')({
 
 function AccountPage() {
 	return (
-		<div class="grid gap-4">
-			<h1 class="text-xl font-semibold">{m.account_title()}</h1>
+		<div class="stack gap-4">
+			<h1 class="page-title">{m.account_title()}</h1>
 			<ProfileCard />
 			<PasswordCard />
 			<PasskeysCard />
@@ -78,8 +78,8 @@ function ProfileCard() {
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<form class="grid gap-3" onSubmit={onSubmit}>
-					<div class="grid gap-2">
+				<form class="stack gap-3" onSubmit={onSubmit}>
+					<div class="stack">
 						<Label for="displayName">{m.auth_display_name()}</Label>
 						<Input
 							id="displayName"
@@ -90,7 +90,7 @@ function ProfileCard() {
 							required
 						/>
 					</div>
-					<Button type="submit" class="justify-self-start" disabled={pending()}>
+					<Button type="submit" class="self-start" disabled={pending()}>
 						{m.common_save()}
 					</Button>
 				</form>
@@ -149,7 +149,7 @@ function PasswordCard() {
 				</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<form class="grid gap-3" onSubmit={onSubmit}>
+				<form class="stack gap-3" onSubmit={onSubmit}>
 					{/* Lets password managers attach the new password to the right account. */}
 					<input
 						type="text"
@@ -159,7 +159,7 @@ function PasswordCard() {
 						hidden
 						readOnly
 					/>
-					<div class="grid gap-2">
+					<div class="stack">
 						<Label for="currentPassword">{m.account_current_password()}</Label>
 						<Input
 							id="currentPassword"
@@ -169,7 +169,7 @@ function PasswordCard() {
 							required
 						/>
 					</div>
-					<div class="grid gap-2">
+					<div class="stack">
 						<Label for="newPassword">{m.account_new_password()}</Label>
 						<Input
 							id="newPassword"
@@ -179,7 +179,7 @@ function PasswordCard() {
 							required
 						/>
 					</div>
-					<div class="grid gap-2">
+					<div class="stack">
 						<Label for="newPassword2">{m.auth_password_repeat()}</Label>
 						<Input
 							id="newPassword2"
@@ -190,11 +190,11 @@ function PasswordCard() {
 						/>
 					</div>
 					<Show when={error()}>
-						<p role="alert" class="text-sm text-destructive">
+						<p role="alert" class="error-text">
 							{error()}
 						</p>
 					</Show>
-					<Button type="submit" class="justify-self-start" disabled={pending()}>
+					<Button type="submit" class="self-start" disabled={pending()}>
 						{m.account_password_submit()}
 					</Button>
 				</form>
@@ -258,28 +258,26 @@ function PasskeysCard() {
 				</CardTitle>
 				<CardDescription>{m.account_passkeys_intro()}</CardDescription>
 			</CardHeader>
-			<CardContent class="grid gap-4">
+			<CardContent class="stack gap-4">
 				<Show
 					when={(list.data ?? []).length > 0}
-					fallback={
-						<p class="text-sm text-muted-foreground">{m.account_passkeys_empty()}</p>
-					}
+					fallback={<p class="hint">{m.account_passkeys_empty()}</p>}
 				>
-					<ul class="grid gap-2" aria-label={m.account_passkeys_title()}>
+					<ul class="stack" aria-label={m.account_passkeys_title()}>
 						<For each={list.data}>
 							{(pk) => {
 								const label = () => pk.name || m.account_passkey_unnamed()
 								return (
-									<li class="grid gap-2 rounded-md border p-3">
+									<li class="panel panel-tight gap-2">
 										<Show
 											when={renaming() === pk.id}
 											fallback={
-												<div class="flex flex-wrap items-center gap-2">
-													<div class="mr-auto">
-														<p class="font-medium">{label()}</p>
+												<div class="cluster">
+													<div class="push-left">
+														<p class="medium">{label()}</p>
 														<Show when={pk.createdAt}>
 															{(d) => (
-																<p class="text-xs text-muted-foreground">
+																<p class="fine-print">
 																	{m.account_passkey_created({
 																		date: formatDate(d()),
 																	})}
@@ -306,7 +304,7 @@ function PasskeysCard() {
 											}
 										>
 											<form
-												class="flex flex-wrap gap-2"
+												class="cluster"
 												onSubmit={(e) => onRename(e, pk.id)}
 											>
 												<Input
@@ -314,7 +312,7 @@ function PasskeysCard() {
 													value={pk.name ?? ''}
 													aria-label={m.account_passkey_name()}
 													maxLength={60}
-													class="flex-1"
+													class="grow"
 													required
 												/>
 												<Button type="submit">{m.common_save()}</Button>
@@ -332,15 +330,15 @@ function PasskeysCard() {
 						</For>
 					</ul>
 				</Show>
-				<form class="grid gap-2" onSubmit={onAdd}>
+				<form class="stack" onSubmit={onAdd}>
 					<Label for="passkeyName">{m.account_passkey_name()}</Label>
-					<div class="flex flex-wrap gap-2">
+					<div class="cluster">
 						<Input
 							id="passkeyName"
 							name="passkeyName"
 							placeholder={m.account_passkey_name_placeholder()}
 							maxLength={60}
-							class="flex-1"
+							class="grow"
 						/>
 						<Button type="submit" disabled={adding()}>
 							{m.account_passkey_add()}

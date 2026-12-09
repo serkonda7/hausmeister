@@ -22,31 +22,27 @@ function dismiss(id: number) {
  */
 export function Toaster() {
 	return (
-		<div
-			id={REGION_ID}
-			popover="manual"
-			class="pointer-events-none fixed inset-x-0 top-auto bottom-0 m-0 mx-auto w-full max-w-md overflow-visible border-0 bg-transparent p-0 text-foreground"
-		>
-			<ol class="flex flex-col gap-2 p-4" aria-live="polite">
+		<div id={REGION_ID} popover="manual" class="toast-region">
+			<ol class="toast-list" aria-live="polite">
 				<For each={toasts()}>
 					{(t) => (
 						<li
 							role={t.variant === 'error' ? 'alert' : 'status'}
 							class={cn(
-								'hm-animate-slide pointer-events-auto flex items-start justify-between gap-3 rounded-md border bg-background p-4 shadow-lg',
-								t.variant === 'error' && 'border-destructive text-destructive',
-								t.variant === 'success' && 'border-success',
+								'toast',
+								t.variant === 'error' && 'toast-error',
+								t.variant === 'success' && 'toast-success',
 							)}
 						>
-							<div class="grid gap-1">
-								<div class="text-sm font-semibold">{t.title}</div>
+							<div class="stack gap-1">
+								<div class="subheading">{t.title}</div>
 								<Show when={t.description}>
-									<div class="text-sm opacity-90">{t.description}</div>
+									<div class="toast-description">{t.description}</div>
 								</Show>
 							</div>
 							<button
 								type="button"
-								class="opacity-70 hover:opacity-100"
+								class="toast-close"
 								aria-label={m.common_close()}
 								onClick={() => dismiss(t.id)}
 							>

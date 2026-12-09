@@ -60,7 +60,7 @@ export function ConfirmButton(props: {
 					</>
 				}
 			>
-				<p id={questionId} class="text-sm text-muted-foreground">
+				<p id={questionId} class="hint">
 					{props.question}
 				</p>
 			</Modal>

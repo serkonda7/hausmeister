@@ -38,8 +38,8 @@ const toggle = <T,>(list: T[] | undefined, v: T, on: boolean): T[] => {
 
 function Group(props: { title: string; children: JSX.Element }) {
 	return (
-		<fieldset class="grid gap-1">
-			<legend class="mb-1 text-sm font-semibold">{props.title}</legend>
+		<fieldset class="stack gap-1">
+			<legend class="subheading">{props.title}</legend>
 			{props.children}
 		</fieldset>
 	)
@@ -71,10 +71,10 @@ function PriceFilter(props: {
 		return v === null || v < 0 ? undefined : v
 	}
 	return (
-		<fieldset class="grid gap-2">
-			<legend class="mb-1 text-sm font-semibold">{m.items_filter_price()}</legend>
-			<div class="grid grid-cols-2 gap-2">
-				<label class="grid gap-1 text-sm">
+		<fieldset class="stack">
+			<legend class="subheading">{m.items_filter_price()}</legend>
+			<div class="grid-2">
+				<label class="stack gap-1 small">
 					{m.items_filter_min()}
 					<input
 						id="filter-price-min"
@@ -88,7 +88,7 @@ function PriceFilter(props: {
 						}}
 					/>
 				</label>
-				<label class="grid gap-1 text-sm">
+				<label class="stack gap-1 small">
 					{m.items_filter_max()}
 					<input
 						id="filter-price-max"
@@ -130,9 +130,9 @@ export function ItemFilterControls(props: Props) {
 	const tags = () => props.facets?.tags ?? []
 
 	return (
-		<div class="grid gap-5">
-			<div class="grid gap-2">
-				<label for="filter-type" class="text-sm font-semibold">
+		<div class="stack gap-5">
+			<div class="stack">
+				<label for="filter-type" class="subheading">
 					{m.item_field_type()}
 				</label>
 				<Combobox
@@ -146,12 +146,12 @@ export function ItemFilterControls(props: Props) {
 					emptyLabel={m.items_filter_all_types()}
 					onChange={(v) => set({ type: v || undefined })}
 				/>
-				<p class="text-xs text-muted-foreground">{m.items_filter_type_hint()}</p>
+				<p class="fine-print">{m.items_filter_type_hint()}</p>
 			</div>
 
 			<Show when={props.facets?.attributes?.length}>
 				<Group title={m.items_filter_attributes()}>
-					<div class="grid gap-4">
+					<div class="stack gap-4">
 						<For each={props.facets?.attributes ?? []}>
 							{(f) => (
 								<AttributeFilterControl
@@ -167,14 +167,14 @@ export function ItemFilterControls(props: Props) {
 
 			<Show when={props.showOwnership}>
 				<Checkbox
-					class="min-h-(--control-height)"
+					class="control-row"
 					label={m.items_filter_mine()}
 					checked={!!s().mine}
 					onChange={(on: boolean) => set({ mine: on || undefined })}
 				/>
 				<Show when={owners().length}>
-					<div class="grid gap-2">
-						<label for="filter-owner" class="text-sm font-semibold">
+					<div class="stack">
+						<label for="filter-owner" class="subheading">
 							{m.item_field_owner()}
 						</label>
 						<MultiCombobox
@@ -193,8 +193,8 @@ export function ItemFilterControls(props: Props) {
 			</Show>
 
 			<Show when={locations().length || props.facets?.unplacedCount || s().unplaced}>
-				<div class="grid gap-2">
-					<label for="filter-location" class="text-sm font-semibold">
+				<div class="stack">
+					<label for="filter-location" class="subheading">
 						{m.item_field_location()}
 					</label>
 					<Combobox
@@ -252,20 +252,20 @@ export function ItemFilterControls(props: Props) {
 				/>
 				<Show when={!s().status?.length}>
 					<Checkbox
-						class="min-h-(--control-height)"
+						class="control-row"
 						label={m.items_filter_include_gone()}
 						checked={!!s().gone}
 						onChange={(on: boolean) => set({ gone: on || undefined })}
 					/>
 				</Show>
 				<Checkbox
-					class="min-h-(--control-height)"
+					class="control-row"
 					label={m.items_filter_low_stock()}
 					checked={!!s().low}
 					onChange={(on: boolean) => set({ low: on || undefined })}
 				/>
 				<Checkbox
-					class="min-h-(--control-height)"
+					class="control-row"
 					label={m.items_filter_warranty()}
 					checked={!!s().warranty}
 					onChange={(on: boolean) => set({ warranty: on || undefined })}
@@ -273,8 +273,8 @@ export function ItemFilterControls(props: Props) {
 			</Group>
 
 			<Show when={tags().length}>
-				<div class="grid gap-2">
-					<label for="filter-tags" class="text-sm font-semibold">
+				<div class="stack">
+					<label for="filter-tags" class="subheading">
 						{m.item_field_tags()}
 					</label>
 					<MultiCombobox
@@ -289,7 +289,7 @@ export function ItemFilterControls(props: Props) {
 						placeholder={m.items_filter_any()}
 						onChange={(tag) => set({ tag: tag.length ? tag : undefined })}
 					/>
-					<p id="filter-tags-hint" class="text-xs text-muted-foreground">
+					<p id="filter-tags-hint" class="fine-print">
 						{m.items_filter_tags_hint()}
 					</p>
 				</div>
@@ -323,8 +323,8 @@ function AttributeFilterControl(props: {
 			}
 		>
 			{(vals) => (
-				<div class="grid gap-2">
-					<label for={id()} class="text-sm font-medium">
+				<div class="stack">
+					<label for={id()} class="label-text">
 						{f().label}
 					</label>
 					<MultiCombobox
@@ -382,13 +382,13 @@ function RangeFilter(props: {
 			: ''
 	const base = () => `filter-attr-${props.facet.key}`
 	return (
-		<fieldset class="grid gap-2">
-			<legend class="mb-1 text-sm font-medium">
+		<fieldset class="stack">
+			<legend class="label-text">
 				{props.facet.label}
 				<Show when={props.facet.unit}> ({props.facet.unit})</Show>
 			</legend>
-			<div class="grid grid-cols-2 gap-2">
-				<label class="grid gap-1 text-sm">
+			<div class="grid-2">
+				<label class="stack gap-1 small">
 					{m.items_filter_min()}
 					<input
 						id={`${base()}-min`}
@@ -399,7 +399,7 @@ function RangeFilter(props: {
 						onChange={(e) => apply('min', e.currentTarget.value)}
 					/>
 				</label>
-				<label class="grid gap-1 text-sm">
+				<label class="stack gap-1 small">
 					{m.items_filter_max()}
 					<input
 						id={`${base()}-max`}
@@ -412,7 +412,7 @@ function RangeFilter(props: {
 				</label>
 			</div>
 			<Show when={hint()}>
-				<p class="text-xs text-muted-foreground">{hint()}</p>
+				<p class="fine-print">{hint()}</p>
 			</Show>
 		</fieldset>
 	)
@@ -431,7 +431,7 @@ export function ItemFilterSheet(props: Props & { total?: number }) {
 				open={open()}
 				onClose={() => setOpen(false)}
 				title={m.items_filter_title()}
-				class="[--modal-width:36rem]"
+				class="filters-modal"
 				footer={
 					<>
 						<Show when={n()}>
@@ -552,10 +552,10 @@ export function ActiveFilterChips(props: Props) {
 	})
 	return (
 		<Show when={chips().length}>
-			<ul class="flex flex-wrap gap-2" aria-label={m.items_filter_active()}>
+			<ul class="cluster" aria-label={m.items_filter_active()}>
 				<For each={chips()}>
 					{(c) => (
-						<li class="max-w-full">
+						<li class="chip-item">
 							<Pill
 								variant="neutral"
 								title={c.label}

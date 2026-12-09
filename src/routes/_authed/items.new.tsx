@@ -269,27 +269,24 @@ function NewItemPage() {
 	let picker!: HTMLInputElement
 
 	return (
-		<div class="grid gap-4">
-			<div class="flex items-center gap-2">
-				<h1 class="text-xl font-semibold">{m.item_new_title()}</h1>
-				<Link
-					to="/items"
-					class="ml-auto text-sm text-primary underline-offset-4 hover:underline"
-				>
+		<div class="stack gap-4">
+			<div class="row">
+				<h1 class="page-title">{m.item_new_title()}</h1>
+				<Link to="/items" class="push-right link small">
 					{m.common_cancel()}
 				</Link>
 			</div>
 
 			<Show when={created()}>
 				{(c) => (
-					<div role="alert" class="grid gap-3 rounded-md border border-destructive p-3">
+					<div role="alert" class="danger-box">
 						<Show
 							when={uploadError()}
-							fallback={<p class="text-sm">{uploadStatus() || m.item_new_saved()}</p>}
+							fallback={<p class="small">{uploadStatus() || m.item_new_saved()}</p>}
 						>
-							<p class="text-sm font-medium">{m.item_new_upload_failed()}</p>
-							<p class="text-sm text-destructive">{uploadError()}</p>
-							<div class="flex flex-wrap gap-2">
+							<p class="label-text">{m.item_new_upload_failed()}</p>
+							<p class="error-text">{uploadError()}</p>
+							<div class="cluster">
 								<Button onClick={() => void uploadAll()} disabled={busy()}>
 									{m.attachments_retry()}
 								</Button>
@@ -307,7 +304,7 @@ function NewItemPage() {
 			</Show>
 
 			<form
-				class="grid gap-5"
+				class="stack gap-5"
 				noValidate
 				onSubmit={onSubmit}
 				onInput={() => setTouched(true)}
@@ -315,9 +312,9 @@ function NewItemPage() {
 				<Show
 					when={(types.data ?? []).length > 0}
 					fallback={
-						<p class="rounded-md border bg-muted p-3 text-sm">
+						<p class="note">
 							{m.item_new_no_types()}{' '}
-							<Link to="/admin/types/new" class="text-primary underline">
+							<Link to="/admin/types/new" class="link-underlined">
 								{m.item_new_create_type()}
 							</Link>
 						</p>
@@ -337,15 +334,12 @@ function NewItemPage() {
 					/>
 				</Show>
 
-				<section class="grid gap-2" aria-labelledby="new-photos-h">
-					<h2 id="new-photos-h" class="text-sm font-medium">
+				<section class="stack" aria-labelledby="new-photos-h">
+					<h2 id="new-photos-h" class="label-text">
 						{m.attachments_photos()}
 					</h2>
 					<Show when={photos().length}>
-						<ul
-							class="grid grid-cols-4 gap-2 sm:grid-cols-6"
-							aria-label={m.item_new_selected_photos()}
-						>
+						<ul class="photo-picks" aria-label={m.item_new_selected_photos()}>
 							<For each={photos()}>
 								{(p, i) => (
 									<li class="relative">
@@ -355,11 +349,10 @@ function NewItemPage() {
 												n: i() + 1,
 												total: photos().length,
 											})}
-											class="aspect-square w-full rounded-md border object-cover"
 										/>
 										<button
 											type="button"
-											class="absolute right-1 top-1 flex size-8 items-center justify-center rounded-full bg-background/90 text-sm shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+											class="photo-remove focus-ring"
 											aria-label={m.item_new_remove_photo({ n: i() + 1 })}
 											disabled={busy()}
 											onClick={() => removePhoto(i())}
@@ -371,7 +364,7 @@ function NewItemPage() {
 							</For>
 						</ul>
 					</Show>
-					<div class="flex flex-wrap gap-2">
+					<div class="cluster">
 						<Button
 							type="button"
 							variant="secondary"
@@ -455,17 +448,15 @@ function NewItemPage() {
 				</Show>
 
 				<details
-					class="group rounded-md border"
+					class="more-fields"
 					open={moreOpen()}
 					onToggle={(e) => setMoreOpen(e.currentTarget.open)}
 				>
-					<summary class="flex min-h-(--control-height) cursor-pointer items-center px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-						{m.item_new_more()}
-					</summary>
-					<div class="grid gap-5 border-t p-3">
-						<div class="grid gap-4 sm:grid-cols-2">
-							<div class="grid content-start gap-2">
-								<label for="new-owner" class="text-sm font-medium">
+					<summary class="focus-ring">{m.item_new_more()}</summary>
+					<div class="stack gap-5 more-fields-body">
+						<div class="columns">
+							<div class="stack">
+								<label for="new-owner" class="label-text">
 									{m.item_field_owner()}
 								</label>
 								<OwnerSelect
@@ -507,8 +498,8 @@ function NewItemPage() {
 							}
 						>
 							{(t) => (
-								<section class="grid gap-3" aria-labelledby="new-attrs-h">
-									<h2 id="new-attrs-h" class="font-medium">
+								<section class="stack gap-3" aria-labelledby="new-attrs-h">
+									<h2 id="new-attrs-h" class="medium">
 										{m.item_type_fields({ type: t().name })}
 									</h2>
 									<AttributeFields
@@ -523,8 +514,8 @@ function NewItemPage() {
 					</div>
 				</details>
 
-				<div class="sticky bottom-20 z-10 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
-					<Button type="submit" size="lg" class="w-full sm:w-auto" disabled={busy()}>
+				<div class="save-bar">
+					<Button type="submit" size="lg" class="full-width-mobile" disabled={busy()}>
 						{busy()
 							? m.item_saving()
 							: created()
@@ -532,7 +523,7 @@ function NewItemPage() {
 								: m.common_save()}
 					</Button>
 					<Show when={uploadStatus()}>
-						<p role="status" class="mt-2 text-sm text-muted-foreground">
+						<p role="status" class="hint pad-top-sm">
 							{uploadStatus()}
 						</p>
 					</Show>

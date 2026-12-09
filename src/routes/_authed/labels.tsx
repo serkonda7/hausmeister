@@ -60,40 +60,20 @@ function Label(props: { entry: LabelEntry; origin: string; thermal: boolean }) {
 	const url = () => labelUrl(props.origin, props.entry.shortCode)
 	return (
 		<div
-			class={
-				props.thermal
-					? 'label-sheet-thermal flex items-center gap-[2mm] overflow-hidden bg-white p-[2mm] text-black shadow print:shadow-none'
-					: 'flex items-center gap-[1mm] overflow-hidden bg-white p-[0.8mm] text-black'
-			}
+			class={props.thermal ? 'print-label label-sheet-thermal' : 'print-label'}
 			data-testid="label"
 		>
 			<QrCode
 				value={url()}
 				label={m.labels_qr_alt({ code: props.entry.shortCode })}
-				class={props.thermal ? 'size-[25mm] shrink-0' : 'size-[15mm] shrink-0'}
+				class="print-label-qr"
 			/>
-			<div class="grid min-w-0 gap-[0.5mm] leading-tight">
-				<span
-					class={
-						props.thermal
-							? 'line-clamp-3 hyphens-auto break-words text-[10pt] font-semibold'
-							: 'line-clamp-2 hyphens-auto break-words text-[6.5pt] font-semibold'
-					}
-				>
-					{props.entry.name}
-				</span>
+			<div class="print-label-text">
+				<span class="print-label-name">{props.entry.name}</span>
 				<Show when={props.thermal && props.entry.context}>
-					<span class="truncate text-[7pt]">{props.entry.context}</span>
+					<span class="print-label-context">{props.entry.context}</span>
 				</Show>
-				<span
-					class={
-						props.thermal
-							? 'font-mono text-[11pt] font-bold tracking-wider'
-							: 'font-mono text-[7pt] font-bold tracking-wide'
-					}
-				>
-					{props.entry.shortCode}
-				</span>
+				<span class="print-label-code">{props.entry.shortCode}</span>
 			</div>
 		</div>
 	)
@@ -123,18 +103,18 @@ function LabelsPage() {
 	})
 
 	return (
-		<div class="grid gap-4">
-			<div class="grid gap-4 print:hidden">
-				<h1 class="text-xl font-semibold">{m.labels_title()}</h1>
-				<p class="text-sm text-muted-foreground">{m.labels_intro()}</p>
-				<div class="grid gap-2">
-					<span id="label-format" class="text-sm font-medium">
+		<div class="stack gap-4">
+			<div class="stack gap-4 no-print">
+				<h1 class="page-title">{m.labels_title()}</h1>
+				<p class="hint">{m.labels_intro()}</p>
+				<div class="stack">
+					<span id="label-format" class="label-text">
 						{m.labels_format()}
 					</span>
 					<SegmentedControl
 						name="label-format"
 						labelledBy="label-format"
-						class="justify-self-start"
+						class="self-start"
 						options={[
 							{ value: 'a4', label: m.labels_format_a4() },
 							{ value: 'thermal', label: m.labels_format_thermal() },
@@ -144,8 +124,8 @@ function LabelsPage() {
 					/>
 				</div>
 				<Show when={format() === 'a4'}>
-					<div class="grid gap-2 sm:max-w-xs">
-						<label for="label-skip" class="text-sm font-medium">
+					<div class="stack label-skip">
+						<label for="label-skip" class="label-text">
 							{m.labels_skip()}
 						</label>
 						<input
@@ -166,14 +146,14 @@ function LabelsPage() {
 							}}
 							aria-describedby="label-skip-hint"
 						/>
-						<p id="label-skip-hint" class="text-sm text-muted-foreground">
+						<p id="label-skip-hint" class="hint">
 							{m.labels_skip_hint()}
 						</p>
 					</div>
 				</Show>
-				<div class="grid gap-4 sm:grid-cols-2">
-					<div class="grid content-start gap-2">
-						<label for="label-items" class="text-sm font-medium">
+				<div class="columns">
+					<div class="stack">
+						<label for="label-items" class="label-text">
 							{m.labels_items()}
 						</label>
 						<ItemPicker
@@ -190,8 +170,8 @@ function LabelsPage() {
 							itemName={(id) => names().get(id)}
 						/>
 					</div>
-					<div class="grid content-start gap-2">
-						<label for="label-location" class="text-sm font-medium">
+					<div class="stack">
+						<label for="label-location" class="label-text">
 							{m.labels_add_location()}
 						</label>
 						<MultiCombobox
@@ -203,7 +183,7 @@ function LabelsPage() {
 						/>
 					</div>
 				</div>
-				<div class="flex flex-wrap items-center gap-3">
+				<div class="cluster gap-3">
 					<Button
 						size="lg"
 						disabled={!(q.data?.labels.length ?? 0)}
@@ -211,27 +191,24 @@ function LabelsPage() {
 					>
 						{m.labels_print({ count: q.data?.labels.length ?? 0 })}
 					</Button>
-					<p class="text-sm text-muted-foreground">{m.labels_print_hint()}</p>
+					<p class="hint">{m.labels_print_hint()}</p>
 				</div>
 				<Show when={q.isError}>
-					<p role="alert" class="text-sm text-destructive">
+					<p role="alert" class="error-text">
 						{actionErrorText(q.error)}
 					</p>
 				</Show>
 				<Show when={q.isSuccess && !q.data.labels.length}>
-					<p class="text-muted-foreground">{m.labels_empty()}</p>
+					<p class="muted">{m.labels_empty()}</p>
 				</Show>
 			</div>
 
 			<Show when={q.data?.labels.length}>
-				<section
-					class="overflow-x-auto print:overflow-visible"
-					aria-label={m.labels_preview()}
-				>
+				<section class="label-preview" aria-label={m.labels_preview()}>
 					<Show
 						when={format() === 'a4'}
 						fallback={
-							<div class="grid justify-start gap-3 print:block">
+							<div class="label-pages gap-3">
 								<For each={q.data?.labels}>
 									{(l) => (
 										<Label entry={l} origin={q.data?.origin ?? ''} thermal />
@@ -240,10 +217,10 @@ function LabelsPage() {
 							</div>
 						}
 					>
-						<div class="grid justify-start gap-4 print:block">
+						<div class="label-pages gap-4">
 							<For each={sheets()}>
 								{(sheet) => (
-									<div class="label-sheet-a4 bg-white shadow print:shadow-none">
+									<div class="label-sheet-a4 paper">
 										<For each={sheet}>
 											{(l) =>
 												l ? (

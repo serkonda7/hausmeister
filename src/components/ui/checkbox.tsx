@@ -15,23 +15,18 @@ type CheckboxProps = {
 export function Checkbox(props: CheckboxProps) {
 	const [local, others] = splitProps(props, ['class', 'label', 'onChange', 'checked'])
 	return (
-		<label
-			class={cn(
-				'flex items-center gap-2 has-disabled:opacity-50 has-disabled:cursor-not-allowed',
-				local.class,
-			)}
-		>
-			<span class="relative flex size-5 shrink-0">
+		<label class={cn('checkbox', local.class)}>
+			<span class="checkbox-control">
 				<input
 					type="checkbox"
-					class="peer size-5 appearance-none rounded-sm border border-primary checked:border-primary-solid checked:bg-primary-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+					class="checkbox-box"
 					checked={!!local.checked}
 					onChange={(e) => local.onChange?.(e.currentTarget.checked)}
 					{...others}
 				/>
 				<svg
 					viewBox="0 0 24 24"
-					class="pointer-events-none absolute inset-0.5 hidden size-4 text-primary-solid-foreground peer-checked:block"
+					class="checkbox-mark"
 					fill="none"
 					stroke="currentColor"
 					stroke-width="3"
@@ -41,7 +36,7 @@ export function Checkbox(props: CheckboxProps) {
 				</svg>
 			</span>
 			<Show when={local.label}>
-				<span class="text-sm">{local.label}</span>
+				<span class="small">{local.label}</span>
 			</Show>
 		</label>
 	)

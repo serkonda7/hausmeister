@@ -46,12 +46,12 @@ function Teaser(props: {
 	const [total, setTotal] = createSignal<number>()
 	return (
 		<section
-			class="grid gap-3"
+			class="stack gap-3"
 			aria-labelledby={props.id}
 			hidden={props.hideWhenEmpty && total() === 0}
 		>
-			<div class="flex flex-wrap items-baseline gap-2">
-				<h2 id={props.id} class="mr-auto text-base font-semibold">
+			<div class="cluster align-baseline">
+				<h2 id={props.id} class="push-left section-title">
 					{props.title}
 				</h2>
 				<Show when={(total() ?? 0) > 0}>{props.more}</Show>
@@ -73,21 +73,18 @@ const LOANS_SHOWN = 3
 function LoanTeaser(props: { id: string; title: string; rows: LoanListRow[] }) {
 	return (
 		<Show when={props.rows.length}>
-			<section class="grid gap-3" aria-labelledby={props.id}>
-				<div class="flex flex-wrap items-baseline gap-2">
-					<h2 id={props.id} class="mr-auto text-base font-semibold">
+			<section class="stack gap-3" aria-labelledby={props.id}>
+				<div class="cluster align-baseline">
+					<h2 id={props.id} class="push-left section-title">
 						{props.title} ({props.rows.length})
 					</h2>
 					<Show when={props.rows.length > LOANS_SHOWN}>
-						<Link
-							to="/loans"
-							class="text-sm text-primary underline-offset-4 hover:underline"
-						>
+						<Link to="/loans" class="link small">
 							{m.home_show_all()}
 						</Link>
 					</Show>
 				</div>
-				<ul class="grid gap-2">
+				<ul class="stack">
 					<For each={props.rows.slice(0, LOANS_SHOWN)}>
 						{(l) => <LoanListCard loan={l} />}
 					</For>
@@ -98,11 +95,7 @@ function LoanTeaser(props: { id: string; title: string; rows: LoanListRow[] }) {
 }
 
 const moreLink = (search: Record<string, unknown>, label: string) => (
-	<Link
-		to="/items"
-		search={search as never}
-		class="text-sm text-primary underline-offset-4 hover:underline"
-	>
+	<Link to="/items" search={search as never} class="link small">
 		{label}
 	</Link>
 )
@@ -117,14 +110,12 @@ function Home() {
 	const [q, setQ] = createSignal('')
 
 	return (
-		<div class="grid gap-6">
-			<div class="grid gap-1">
-				<h1 class="text-xl font-semibold">
-					{m.home_greeting({ name: ctx().user.displayName })}
-				</h1>
+		<div class="stack gap-6">
+			<div class="stack gap-1">
+				<h1 class="page-title">{m.home_greeting({ name: ctx().user.displayName })}</h1>
 				<Show when={profile.data}>
 					{(p) => (
-						<div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+						<div class="cluster hint">
 							<span>
 								{p().groups.length
 									? m.home_groups({ groups: p().groups.join(', ') })
@@ -136,19 +127,19 @@ function Home() {
 			</div>
 
 			<form
-				class="grid gap-2"
+				class="stack"
 				onSubmit={(e) => {
 					e.preventDefault()
 					const text = q().trim()
 					void navigate({ to: '/items', search: (text ? { q: text } : {}) as never })
 				}}
 			>
-				<span aria-hidden="true" class="text-sm font-medium">
+				<span aria-hidden="true" class="label-text">
 					{m.home_search_label()}
 				</span>
-				<div class="flex gap-2">
+				<div class="row">
 					<SearchBar
-						class="min-w-0 flex-1"
+						class="grow"
 						ariaLabel={m.home_search_label()}
 						placeholder={m.items_search_placeholder()}
 						value={q()}
@@ -160,30 +151,23 @@ function Home() {
 				</div>
 			</form>
 
-			<div class="grid grid-cols-2 gap-2 sm:flex">
+			<div class="quick-actions">
 				<Show when={!isGuest()}>
 					<Link to="/items/new" class={buttonVariants({ size: 'lg' })}>
 						+ {m.home_quick_add()}
 					</Link>
 				</Show>
-				<Link
-					to="/scan"
-					class={buttonVariants({
-						size: 'lg',
-						variant: 'secondary',
-						class: isGuest() ? 'col-span-2' : '',
-					})}
-				>
+				<Link to="/scan" class={buttonVariants({ size: 'lg', variant: 'secondary' })}>
 					{m.home_scan()}
 				</Link>
 			</div>
 
 			<Show when={transfers.data?.incoming.length}>
-				<section class="grid gap-3" aria-labelledby="home-transfers">
-					<h2 id="home-transfers" class="text-base font-semibold">
+				<section class="stack gap-3" aria-labelledby="home-transfers">
+					<h2 id="home-transfers" class="section-title">
 						{m.transfers_group_incoming()}
 					</h2>
-					<ul class="grid gap-2">
+					<ul class="stack">
 						<For each={transfers.data?.incoming}>{(t) => <TransferCard t={t} />}</For>
 					</ul>
 				</section>
@@ -230,7 +214,7 @@ function Home() {
 					title={m.home_my_items()}
 					input={MINE}
 					more={moreLink({ mine: true, sort: 'updated_desc' }, m.home_show_all())}
-					empty={<p class="text-sm text-muted-foreground">{m.home_my_items_empty()}</p>}
+					empty={<p class="hint">{m.home_my_items_empty()}</p>}
 				/>
 			</Show>
 
@@ -240,9 +224,7 @@ function Home() {
 				input={RECENT}
 				more={moreLink({ sort: 'updated_desc' }, m.home_show_all())}
 				empty={
-					<p class="text-sm text-muted-foreground">
-						{isGuest() ? m.home_shared_empty() : m.home_recent_empty()}
-					</p>
+					<p class="hint">{isGuest() ? m.home_shared_empty() : m.home_recent_empty()}</p>
 				}
 			/>
 		</div>

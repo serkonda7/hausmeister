@@ -28,7 +28,7 @@ type Extra = {
 function FocusScope(props: { onBlur?: () => void; children: JSX.Element }) {
 	return (
 		<div
-			class="contents"
+			class="focus-scope"
 			onFocusOut={(e) => {
 				if (!e.currentTarget.contains(e.relatedTarget as Node | null)) props.onBlur?.()
 			}}

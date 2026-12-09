@@ -28,10 +28,7 @@ function Thumb(props: { row: ItemListRow; class?: string }) {
 		<Show
 			when={props.row.photoId}
 			fallback={
-				<span
-					class={cn('flex items-center justify-center bg-muted text-3xl', props.class)}
-					aria-hidden="true"
-				>
+				<span class={cn('item-thumb item-thumb-glyph', props.class)} aria-hidden="true">
 					{typeIconGlyph(props.row.typeIcon)}
 				</span>
 			}
@@ -42,7 +39,7 @@ function Thumb(props: { row: ItemListRow; class?: string }) {
 					alt=""
 					loading="lazy"
 					decoding="async"
-					class={cn('bg-muted object-cover', props.class)}
+					class={cn('item-thumb', props.class)}
 				/>
 			)}
 		</Show>
@@ -73,19 +70,17 @@ export function ItemCard(props: { row: ItemListRow }) {
 		<Link
 			to="/items/$itemId"
 			params={{ itemId: r().id }}
-			class="group flex h-full flex-col overflow-hidden rounded-lg border bg-card shadow-sm hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			class="item-card focus-ring"
 			data-testid="item-card"
 		>
-			<Thumb row={r()} class="aspect-square w-full" />
-			<div class="grid min-w-0 gap-1 p-2">
-				<span class="line-clamp-2 break-words font-medium leading-snug group-hover:underline">
-					{r().name}
-				</span>
-				<span class="truncate text-xs text-muted-foreground">{meta(r())}</span>
-				<div class="flex flex-wrap items-center gap-1">
+			<Thumb row={r()} class="item-card-thumb" />
+			<div class="item-card-body">
+				<span class="item-card-name">{r().name}</span>
+				<span class="truncate fine-print">{meta(r())}</span>
+				<div class="cluster gap-1">
 					<StatusPills row={r()} />
 					<Show when={price(r())}>
-						{(p) => <span class="ml-auto text-xs font-medium">{p()}</span>}
+						{(p) => <span class="push-right fine-print medium">{p()}</span>}
 					</Show>
 				</div>
 			</div>
@@ -99,27 +94,25 @@ export function ItemRowView(props: { row: ItemListRow }) {
 		<Link
 			to="/items/$itemId"
 			params={{ itemId: r().id }}
-			class="flex min-h-16 items-center gap-3 rounded-md px-2 py-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+			class="item-row focus-ring"
 			data-testid="item-row"
 		>
-			<Thumb row={r()} class="size-12 shrink-0 rounded-md text-2xl" />
-			<div class="grid min-w-0 flex-1 gap-0.5">
-				<span class="truncate font-medium">{r().name}</span>
-				<span class="truncate text-xs text-muted-foreground">
+			<Thumb row={r()} class="item-row-thumb" />
+			<div class="stack gap-half grow">
+				<span class="truncate medium">{r().name}</span>
+				<span class="truncate fine-print">
 					{[r().typeName, meta(r())].filter(Boolean).join(' · ')}
 				</span>
-				<div class="flex flex-wrap gap-1 empty:hidden">
+				<div class="cluster gap-1 hide-empty">
 					<StatusPills row={r()} />
 					<Show when={r().quantity !== 1 || r().unit}>
-						<span class="text-xs text-muted-foreground">
+						<span class="fine-print">
 							{formatNumber(r().quantity)} {r().unit ?? ''}
 						</span>
 					</Show>
 				</div>
 			</div>
-			<Show when={price(r())}>
-				{(p) => <span class="shrink-0 text-sm font-medium">{p()}</span>}
-			</Show>
+			<Show when={price(r())}>{(p) => <span class="no-shrink label-text">{p()}</span>}</Show>
 		</Link>
 	)
 }
@@ -129,11 +122,7 @@ export function ItemGrid(props: { rows: ItemListRow[]; view: ItemView; label: st
 		<Show
 			when={props.view === 'list'}
 			fallback={
-				<ul
-					class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-					aria-label={props.label}
-					data-testid="item-results"
-				>
+				<ul class="item-grid" aria-label={props.label} data-testid="item-results">
 					<For each={props.rows}>
 						{(row) => (
 							<li>
@@ -144,7 +133,7 @@ export function ItemGrid(props: { rows: ItemListRow[]; view: ItemView; label: st
 				</ul>
 			}
 		>
-			<ul class="grid divide-y" aria-label={props.label} data-testid="item-results">
+			<ul class="divided" aria-label={props.label} data-testid="item-results">
 				<For each={props.rows}>
 					{(row) => (
 						<li>
@@ -198,9 +187,9 @@ export function ItemResults(props: {
 	})
 
 	return (
-		<div class="grid gap-3">
+		<div class="stack gap-3">
 			<Show when={props.showCount}>
-				<div class="min-h-5 text-sm text-muted-foreground" role="status" aria-live="polite">
+				<div class="hint result-count" role="status" aria-live="polite">
 					<Show when={first()}>
 						{(p) => (
 							<>
@@ -212,25 +201,26 @@ export function ItemResults(props: {
 				</div>
 			</Show>
 			<Show when={q.isError}>
-				<p
-					role="alert"
-					class="rounded-md border border-destructive p-3 text-sm text-destructive"
-				>
+				<p role="alert" class="note note-danger">
 					{actionErrorText(q.error)}{' '}
-					<Button variant="link" class="h-auto p-0" onClick={() => void q.refetch()}>
+					<Button
+						variant="link"
+						class="inline-link-button"
+						onClick={() => void q.refetch()}
+					>
 						{m.items_retry()}
 					</Button>
 				</p>
 			</Show>
 			<Show when={q.isPending && !q.data}>
-				<p class="text-sm text-muted-foreground">{m.common_loading()}</p>
+				<p class="hint">{m.common_loading()}</p>
 			</Show>
 			<Show when={q.isSuccess && rows().length === 0}>{props.empty}</Show>
 			<Show when={rows().length > 0}>
 				<ItemGrid rows={rows()} view={props.view ?? 'grid'} label={props.label} />
 			</Show>
 			<Show when={canLoadMore()}>
-				<div ref={sentinel} class="flex justify-center py-2">
+				<div ref={sentinel} class="load-more">
 					<Button
 						variant="outline"
 						disabled={q.isFetchingNextPage}

@@ -1,0 +1,189 @@
+/* Layout primitives: they place children and leave the look to the blocks.
+   The gap comes from `--gap`; the `gap-*` classes set it on any of them. */
+/* The column is capped at the container (`minmax(0, 1fr)`), so a wide child
+   such as a select cannot widen the page. */
+.stack {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--gap, var(--space-2));
+	align-content: start;
+}
+
+.cluster {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--gap, var(--space-2));
+}
+
+/* Like `cluster`, but on one line (for a label and its controls). */
+.row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: var(--gap, var(--space-2));
+}
+
+/* First child on the left, the rest pushed to the right. */
+.split {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--gap, var(--space-2));
+}
+
+/* One column on phones, two from 40rem. */
+.columns {
+	display: grid;
+	gap: var(--gap, var(--space-4));
+	@media (min-width: 40rem) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* Label and value side by side from 40rem (definition lists). */
+.pairs {
+	display: grid;
+	gap: var(--space-2) var(--space-4);
+	@media (min-width: 40rem) {
+		grid-template-columns: minmax(8rem, auto) 1fr;
+	}
+}
+
+/* Form buttons: full width and the main action on top on phones, right-aligned from 40rem. */
+.actions {
+	display: flex;
+	flex-direction: column-reverse;
+	gap: var(--space-2);
+	@media (min-width: 40rem) {
+		flex-direction: row;
+		justify-content: flex-end;
+	}
+}
+
+.gap-0 {
+	--gap: 0;
+}
+.gap-1 {
+	--gap: var(--space-1);
+}
+.gap-2 {
+	--gap: var(--space-2);
+}
+.gap-3 {
+	--gap: var(--space-3);
+}
+.gap-4 {
+	--gap: var(--space-4);
+}
+.gap-6 {
+	--gap: var(--space-6);
+}
+
+/* A legend sits outside its fieldset's grid, so the gap does not apply to it. */
+.stack > legend {
+	margin-bottom: var(--space-2);
+}
+
+/* Two equal columns at every width. */
+.grid-2 {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--gap, var(--space-2));
+}
+
+.pad-top {
+	padding-top: var(--space-4);
+}
+.pad-top-sm {
+	padding-top: var(--space-2);
+}
+
+/* Three columns from 40rem (with `columns`). */
+.columns-3 {
+	@media (min-width: 40rem) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+/* Spans two columns of `columns` from 40rem. */
+.span-2 {
+	@media (min-width: 40rem) {
+		grid-column: span 2;
+	}
+}
+
+.align-start {
+	align-items: flex-start;
+}
+.align-end {
+	align-items: flex-end;
+}
+.align-baseline {
+	align-items: baseline;
+}
+
+/* Section below a thin line inside a card. */
+.divided-top {
+	border-top: 1px solid var(--border);
+	padding-top: var(--space-3);
+}
+
+/* Save button bar: stuck above the tab bar on phones, in the flow from 48rem.
+   `save-bar-sticky` keeps it stuck at the bottom on desktop too (long forms). */
+.save-bar {
+	position: sticky;
+	bottom: calc(4rem + env(safe-area-inset-bottom));
+	z-index: 10;
+	margin-inline: calc(-1 * var(--space-4));
+	border-top: 1px solid var(--border);
+	background: color-mix(in srgb, var(--background) 95%, transparent);
+	backdrop-filter: blur(8px);
+	padding: var(--space-3) var(--space-4);
+	@media (min-width: 48rem) {
+		&:not(.save-bar-sticky) {
+			position: static;
+			margin-inline: 0;
+			border: 0;
+			background: transparent;
+			backdrop-filter: none;
+			padding: 0;
+		}
+		&.save-bar-sticky {
+			bottom: 0;
+		}
+	}
+}
+.gap-half {
+	--gap: 0.125rem;
+}
+.gap-5 {
+	--gap: var(--space-5);
+}
+
+/* Lists with a line between entries. */
+.divided > * + * {
+	border-top: 1px solid var(--border);
+}
+
+/* Form row: fields stacked on phones, side by side with the button(s) at the
+   end from 40rem. `inline-form-1`/`-2` say how many fixed-width parts follow
+   the first field. */
+.inline-form {
+	display: grid;
+	gap: var(--space-2);
+	@media (min-width: 40rem) {
+		grid-template-columns: 1fr auto;
+		align-items: end;
+	}
+}
+.inline-form-2 {
+	@media (min-width: 40rem) {
+		grid-template-columns: 1fr auto auto;
+	}
+}
+.pad-bottom-sm {
+	padding-bottom: var(--space-2);
+}

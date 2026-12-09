@@ -64,7 +64,7 @@ function TagsPage() {
 	const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] })
 
 	return (
-		<div class="grid gap-4">
+		<div class="stack gap-4">
 			<Card>
 				<CardHeader>
 					<CardTitle>
@@ -75,9 +75,9 @@ function TagsPage() {
 			</Card>
 			<Show
 				when={(tags.data ?? []).length > 0}
-				fallback={<p class="text-sm text-muted-foreground">{m.admin_tags_empty()}</p>}
+				fallback={<p class="hint">{m.admin_tags_empty()}</p>}
 			>
-				<ul class="grid gap-3" aria-label={m.admin_nav_tags()}>
+				<ul class="stack gap-3" aria-label={m.admin_nav_tags()}>
 					<For each={tags.data}>
 						{(tag) => <TagCard tag={tag} allTags={tags.data ?? []} refresh={refresh} />}
 					</For>
@@ -136,26 +136,21 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 	return (
 		<li>
 			<Card aria-label={tag().name}>
-				<CardContent class="grid gap-3 pt-4">
-					<div class="flex flex-wrap items-center gap-2">
+				<CardContent class="stack gap-3 pad-top">
+					<div class="cluster">
 						<span
-							class={cn(
-								'size-4 shrink-0 rounded-full border border-foreground/40',
-								!tag().color && 'border-dashed',
-							)}
+							class={cn('swatch swatch-round', !tag().color && 'swatch-empty')}
 							style={{ 'background-color': tag().color ?? 'transparent' }}
 							aria-hidden="true"
 						/>
-						<h3 class="mr-auto text-base font-semibold">{tag().name}</h3>
-						<span class="text-sm text-muted-foreground">
-							{m.admin_tags_count({ count: tag().count })}
-						</span>
+						<h3 class="push-left section-title">{tag().name}</h3>
+						<span class="hint">{m.admin_tags_count({ count: tag().count })}</span>
 					</div>
 
 					<Show
 						when={renaming()}
 						fallback={
-							<div class="flex flex-wrap gap-2">
+							<div class="cluster">
 								<Button variant="outline" onClick={() => setRenaming(true)}>
 									{m.admin_tags_rename()}
 								</Button>
@@ -197,13 +192,13 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 							</div>
 						}
 					>
-						<form class="flex flex-wrap gap-2" onSubmit={onRename}>
+						<form class="cluster" onSubmit={onRename}>
 							<Input
 								name="name"
 								value={tag().name}
 								aria-label={m.admin_tags_name()}
 								maxLength={TAG_NAME_MAX}
-								class="min-w-0 flex-1"
+								class="grow"
 								required
 							/>
 							<Button type="submit">{m.common_save()}</Button>
@@ -214,19 +209,15 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 					</Show>
 
 					<Show when={colorOpen()}>
-						<div class="grid gap-2 rounded-md border p-3">
-							<p class="text-sm font-medium">{m.admin_tags_color()}</p>
-							<div class="flex flex-wrap gap-2">
+						<div class="panel panel-tight gap-2">
+							<p class="label-text">{m.admin_tags_color()}</p>
+							<div class="cluster">
 								<For each={PALETTE}>
 									{(c) => (
 										<Button
 											variant="outline"
 											size="icon"
-											class={cn(
-												'rounded-full border-foreground/40',
-												tag().color === c.value &&
-													'ring-2 ring-ring ring-offset-2',
-											)}
+											class="color-choice"
 											style={{ 'background-color': c.value }}
 											aria-label={c.label()}
 											title={c.label()}
@@ -261,8 +252,8 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 							</>
 						}
 					>
-						<p class="text-sm text-muted-foreground">{m.admin_tags_merge_explain()}</p>
-						<div class="grid gap-2">
+						<p class="hint">{m.admin_tags_merge_explain()}</p>
+						<div class="stack">
 							<Label for={`merge-target-${tag().id}`}>
 								{m.admin_tags_merge_target()}
 							</Label>

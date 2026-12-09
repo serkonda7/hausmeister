@@ -23,12 +23,10 @@
     "@biomejs/biome": "2.6.10",
     "@inlang/paraglide-js": "3.5.0",
     "@inlang/plugin-message-format": "4.6.4",
-    "@tailwindcss/vite": "4.3.5",
     "@types/bun": "1.4.5",
     "@types/qrcode": "1.5.6",
     "drizzle-kit": "0.31.11",
     "nitro": "3.0.261103-rc",
-    "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vite-plugin-solid": "2.11.17"
@@ -41,12 +39,10 @@
     "@tanstack/solid-router": "1.170.44",
     "@tanstack/solid-start": "1.170.1",
     "better-auth": "1.7.30",
-    "class-variance-authority": "0.7.1",
     "drizzle-orm": "0.45.4",
     "qrcode": "1.5.4",
     "sharp": "0.35.6",
     "solid-js": "1.9.19",
-    "tailwind-merge": "3.7.3",
     "zod": "4.6.7"
   }
 }

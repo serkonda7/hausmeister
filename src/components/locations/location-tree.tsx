@@ -11,30 +11,26 @@ export function LocationTree(props: {
 	label?: string
 }) {
 	return (
-		<ul class="grid gap-1" aria-label={props.label}>
+		<ul class="stack gap-1" aria-label={props.label}>
 			<For each={props.nodes}>
 				{(n) => (
 					<li>
 						<Link
 							to="/locations/$locationId"
 							params={{ locationId: n.id }}
-							class="flex min-h-(--control-height) items-center gap-2 rounded-md px-2 py-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							class="nav-row focus-ring"
 						>
-							<span class="min-w-0 flex-1 break-words font-medium">{n.name}</span>
+							<span class="grow break medium">{n.name}</span>
 							<Show when={n.kind}>
-								{(k) => (
-									<span class="text-xs text-muted-foreground">
-										{locationKindLabel(k())}
-									</span>
-								)}
+								{(k) => <span class="fine-print">{locationKindLabel(k())}</span>}
 							</Show>
-							<span class="shrink-0 text-sm text-muted-foreground">
+							<span class="no-shrink hint">
 								<span class="sr-only">{m.locations_items_total()}: </span>
 								{formatNumber(n.totalCount)}
 							</span>
 						</Link>
 						<Show when={n.children?.length}>
-							<div class="ml-3 border-l pl-2">
+							<div class="tree-children">
 								<LocationTree nodes={n.children ?? []} />
 							</div>
 						</Show>

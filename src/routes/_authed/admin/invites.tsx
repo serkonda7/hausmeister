@@ -67,7 +67,7 @@ function InvitesPage() {
 	}
 
 	return (
-		<div class="grid gap-4">
+		<div class="stack gap-4">
 			<Card>
 				<CardHeader>
 					<CardTitle>
@@ -75,13 +75,10 @@ function InvitesPage() {
 					</CardTitle>
 					<CardDescription>{m.invite_admin_intro()}</CardDescription>
 				</CardHeader>
-				<CardContent class="grid gap-4">
-					<form
-						class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-						onSubmit={onCreate}
-					>
-						<div class="grid gap-2">
-							<span id="invite-role" class="text-sm font-medium">
+				<CardContent class="stack gap-4">
+					<form class="inline-form invite-form" onSubmit={onCreate}>
+						<div class="stack">
+							<span id="invite-role" class="label-text">
 								{m.invite_role()}
 							</span>
 							<SegmentedControl
@@ -95,8 +92,8 @@ function InvitesPage() {
 								onChange={setRole}
 							/>
 						</div>
-						<div class="grid gap-2">
-							<span id="invite-days" class="text-sm font-medium">
+						<div class="stack">
+							<span id="invite-days" class="label-text">
 								{m.invite_expiry()}
 							</span>
 							<SegmentedControl
@@ -119,17 +116,17 @@ function InvitesPage() {
 					</form>
 					<Show when={link()}>
 						{(l) => (
-							<div class="grid gap-2 rounded-md border border-primary/40 bg-accent/40 p-3">
+							<div class="soft-box soft-box-primary">
 								<Label for="invite-link">{m.invite_link_label()}</Label>
-								<p class="text-sm">{m.invite_created_once()}</p>
+								<p class="small">{m.invite_created_once()}</p>
 								<Input
 									id="invite-link"
 									value={l()}
 									readOnly
 									onFocus={(e) => e.currentTarget.select()}
-									class="font-mono text-sm"
+									class="mono small"
 								/>
-								<Button variant="outline" class="justify-self-start" onClick={copy}>
+								<Button variant="outline" class="self-start" onClick={copy}>
 									{m.invite_copy()}
 								</Button>
 							</div>
@@ -147,17 +144,15 @@ function InvitesPage() {
 				<CardContent>
 					<Show
 						when={(pending.data ?? []).length > 0}
-						fallback={
-							<p class="text-sm text-muted-foreground">{m.invite_pending_empty()}</p>
-						}
+						fallback={<p class="hint">{m.invite_pending_empty()}</p>}
 					>
-						<ul class="grid gap-2" aria-label={m.invite_pending_title()}>
+						<ul class="stack" aria-label={m.invite_pending_title()}>
 							<For each={pending.data}>
 								{(inv) => (
-									<li class="flex flex-wrap items-center gap-2 rounded-md border p-3">
-										<div class="mr-auto grid gap-0.5">
-											<span class="font-medium">{roleLabel(inv.role)}</span>
-											<span class="text-xs text-muted-foreground">
+									<li class="cluster box-row">
+										<div class="push-left stack gap-half">
+											<span class="medium">{roleLabel(inv.role)}</span>
+											<span class="fine-print">
 												{m.invite_pending_until({
 													date: formatDateTime(inv.expiresAt),
 												})}{' '}

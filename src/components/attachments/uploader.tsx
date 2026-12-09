@@ -150,10 +150,10 @@ export function AttachmentUploader(props: {
 
 	return (
 		<Show when={canEditAttachments(props.level)}>
-			<div class={cn('grid gap-3', props.class)} data-testid="attachment-uploader">
+			<div class={cn('stack gap-3', props.class)} data-testid="attachment-uploader">
 				<Show when={kinds().length > 1}>
-					<div class="grid gap-1">
-						<span id={`${idBase}-kind`} class="text-sm font-medium">
+					<div class="stack gap-1">
+						<span id={`${idBase}-kind`} class="label-text">
 							{m.attachments_upload_as()}
 						</span>
 						<SegmentedControl
@@ -167,10 +167,7 @@ export function AttachmentUploader(props: {
 				</Show>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: drop target only; the buttons inside are the accessible way in */}
 				<div
-					class={cn(
-						'grid gap-2 rounded-lg border-2 border-dashed p-4 text-center transition-colors',
-						dragging() ? 'border-primary bg-accent' : 'border-input',
-					)}
+					class={cn('dropzone', dragging() && 'dropzone-active')}
 					onDragEnter={(e) => {
 						e.preventDefault()
 						setDragging(true)
@@ -181,7 +178,7 @@ export function AttachmentUploader(props: {
 					}}
 					onDrop={onDrop}
 				>
-					<div class="flex flex-wrap justify-center gap-2">
+					<div class="cluster dropzone-buttons">
 						<Show when={kind() !== 'manual'}>
 							<Button type="button" onClick={() => cameraInput.click()}>
 								{m.attachments_take_photo()}
@@ -191,10 +188,10 @@ export function AttachmentUploader(props: {
 							{m.attachments_pick_files()}
 						</Button>
 					</div>
-					<p class="hidden text-sm text-muted-foreground sm:block">
+					<p class="hint wide-only">
 						{dragging() ? m.attachments_drop_now() : m.attachments_drop_hint()}
 					</p>
-					<p class="text-xs text-muted-foreground">{m.attachments_limits_hint()}</p>
+					<p class="fine-print">{m.attachments_limits_hint()}</p>
 					<input
 						ref={cameraInput}
 						type="file"
@@ -225,36 +222,26 @@ export function AttachmentUploader(props: {
 					/>
 				</div>
 				<Show when={entries.length > 0}>
-					<ul
-						class="grid gap-2"
-						aria-label={m.attachments_queue_label()}
-						aria-live="polite"
-					>
+					<ul class="stack" aria-label={m.attachments_queue_label()} aria-live="polite">
 						<For each={entries}>
 							{(e) => (
-								<li
-									class={cn(
-										'grid gap-1 rounded-md border p-2 text-sm',
-										e.status === 'error' && 'border-destructive',
-									)}
-									data-status={e.status}
-								>
-									<div class="flex items-center justify-between gap-2">
-										<span class="truncate font-medium">
+								<li class="file-entry gap-1" data-status={e.status}>
+									<div class="split">
+										<span class="truncate medium">
 											{e.file.name || m.attachments_unnamed()}
 										</span>
-										<span class="shrink-0 text-xs text-muted-foreground">
+										<span class="no-shrink fine-print">
 											{KIND_LABEL[e.kind]()} · {formatBytes(e.file.size)}
 										</span>
 									</div>
 									<Show
 										when={e.status !== 'error'}
 										fallback={
-											<div class="flex flex-wrap items-center justify-between gap-2">
-												<span class="text-destructive" role="alert">
+											<div class="split">
+												<span class="danger" role="alert">
 													{e.error}
 												</span>
-												<span class="flex gap-2">
+												<span class="row">
 													<Button
 														size="sm"
 														variant="outline"
@@ -275,25 +262,20 @@ export function AttachmentUploader(props: {
 										}
 									>
 										<div
-											class="h-1.5 overflow-hidden rounded bg-secondary"
+											class="progress"
 											role="progressbar"
 											aria-valuemin={0}
 											aria-valuemax={100}
 											aria-valuenow={Math.round(e.progress * 100)}
 										>
 											<div
-												class={cn(
-													'h-full bg-primary transition-[width]',
-													e.status === 'processing' && 'animate-pulse',
-												)}
+												class="progress-bar"
 												style={{
 													width: `${Math.round(e.progress * 100)}%`,
 												}}
 											/>
 										</div>
-										<span class="text-xs text-muted-foreground">
-											{statusText(e)}
-										</span>
+										<span class="fine-print">{statusText(e)}</span>
 									</Show>
 								</li>
 							)}

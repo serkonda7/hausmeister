@@ -41,7 +41,7 @@ function UnknownCode() {
 					{m.scan_code_unknown_body({ code: data()?.code.toUpperCase() ?? '' })}
 				</CardDescription>
 			</CardHeader>
-			<CardContent class="flex flex-wrap gap-2">
+			<CardContent class="cluster">
 				<Link to="/scan" class={buttonVariants({ variant: 'default' })}>
 					{m.scan_title()}
 				</Link>

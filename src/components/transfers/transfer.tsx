@@ -110,9 +110,9 @@ export function TransferAction(props: { detail: ItemDetail; user: SessionUser })
 					</>
 				}
 			>
-				<p class="text-sm text-muted-foreground">{m.transfers_start_intro()}</p>
-				<div class="grid gap-2">
-					<label for="transfer-to" class="text-sm font-medium">
+				<p class="hint">{m.transfers_start_intro()}</p>
+				<div class="stack">
+					<label for="transfer-to" class="label-text">
 						{m.transfers_to()}
 					</label>
 					<Combobox
@@ -125,13 +125,13 @@ export function TransferAction(props: { detail: ItemDetail; user: SessionUser })
 						onChange={setTarget}
 					/>
 					<Show when={error()}>
-						<p id="transfer-to-error" class="text-sm text-destructive">
+						<p id="transfer-to-error" class="error-text">
 							{error()}
 						</p>
 					</Show>
 				</div>
-				<div class="grid gap-2">
-					<label for="transfer-note" class="text-sm font-medium">
+				<div class="stack">
+					<label for="transfer-note" class="label-text">
 						{m.transfers_note()}
 					</label>
 					<Textarea
@@ -152,7 +152,7 @@ function TransferButtons(props: { t: TransferRow; itemName: string }) {
 	const a = () => props.t.actions
 	const data = () => ({ data: { transferId: props.t.id } })
 	return (
-		<div class="flex flex-wrap gap-2">
+		<div class="cluster">
 			<Show when={a().accept}>
 				<Button
 					size="sm"
@@ -207,7 +207,7 @@ function TransferBody(props: { t: TransferRow; itemName: string; title?: JSX.Ele
 	return (
 		<>
 			<Show when={props.title}>{props.title}</Show>
-			<p class="break-words">
+			<p class="break">
 				{props.t.toMe
 					? m.transfers_offer_to_me({
 							from: props.t.createdBy?.name ?? props.t.from.name,
@@ -219,9 +219,7 @@ function TransferBody(props: { t: TransferRow; itemName: string; title?: JSX.Ele
 						})}
 			</p>
 			<Show when={props.t.note}>
-				<p class="whitespace-pre-line break-words text-sm text-muted-foreground">
-					{props.t.note}
-				</p>
+				<p class="pre-line hint">{props.t.note}</p>
 			</Show>
 			<TransferButtons t={props.t} itemName={props.itemName} />
 		</>
@@ -235,11 +233,11 @@ export function TransferBanner(props: { itemId: string; itemName: string }) {
 		<Show when={q.data}>
 			{(t) => (
 				<section
-					class="grid gap-2 rounded-lg border border-primary bg-card p-4"
+					class="panel panel-highlight gap-2"
 					aria-labelledby="item-transfer"
 					data-testid="transfer"
 				>
-					<h2 id="item-transfer" class="text-base font-semibold">
+					<h2 id="item-transfer" class="section-title">
 						{m.transfers_pending_title()}
 					</h2>
 					<TransferBody t={t()} itemName={props.itemName} />
@@ -253,18 +251,18 @@ export function TransferBanner(props: { itemId: string; itemName: string }) {
 export function TransferCard(props: { t: TransferListRow }) {
 	const it = () => props.t.item
 	return (
-		<li class="grid gap-2 rounded-md border p-3" data-testid="transfer">
+		<li class="panel panel-tight gap-2" data-testid="transfer">
 			<TransferBody
 				t={props.t}
 				itemName={it().name}
 				title={
-					<p class="font-medium">
+					<p class="medium">
 						<span aria-hidden="true">{typeIconGlyph(it().typeIcon)} </span>
 						<Show when={it().visible} fallback={<span>{it().name}</span>}>
 							<Link
 								to="/items/$itemId"
 								params={{ itemId: it().id }}
-								class="underline-offset-4 hover:underline"
+								class="hover-link"
 							>
 								{it().name}
 							</Link>

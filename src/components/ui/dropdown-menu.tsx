@@ -99,10 +99,7 @@ export function DropdownMenuContent(props: ComponentProps<'div'>) {
 			popover="auto"
 			role="menu"
 			tabindex={-1}
-			class={cn(
-				'hm-animate-fade fixed inset-auto z-50 m-0 min-w-40 overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md',
-				local.class,
-			)}
+			class={cn('menu', local.class)}
 			onToggle={(e) => {
 				const el = e.currentTarget
 				const isOpen = (e as ToggleEvent).newState === 'open'
@@ -127,10 +124,7 @@ export function DropdownMenuItem(props: ItemProps) {
 			type="button"
 			role="menuitem"
 			tabindex={-1}
-			class={cn(
-				'relative flex min-h-(--control-height) w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus:bg-accent focus:text-accent-foreground disabled:pointer-events-none disabled:opacity-50',
-				local.class,
-			)}
+			class={cn('menu-item', local.class)}
 			onClick={() => {
 				menu.close()
 				local.onSelect?.()
@@ -142,10 +136,10 @@ export function DropdownMenuItem(props: ItemProps) {
 
 export function DropdownMenuLabel(props: ComponentProps<'div'>) {
 	const [local, others] = splitProps(props, ['class'])
-	return <div class={cn('px-2 py-1.5 text-sm font-semibold', local.class)} {...others} />
+	return <div class={cn('menu-label', local.class)} {...others} />
 }
 
 export function DropdownMenuSeparator(props: ComponentProps<'hr'>) {
 	const [local, others] = splitProps(props, ['class'])
-	return <hr class={cn('-mx-1 my-1 h-px border-none bg-muted', local.class)} {...others} />
+	return <hr class={cn('menu-separator', local.class)} {...others} />
 }

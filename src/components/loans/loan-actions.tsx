@@ -42,8 +42,8 @@ export function DueField(props: {
 	label?: string
 }) {
 	return (
-		<div class="grid gap-2">
-			<label for={props.id} class="text-sm font-medium">
+		<div class="stack">
+			<label for={props.id} class="label-text">
 				{props.label ?? m.loans_due_label()}
 			</label>
 			<input
@@ -55,7 +55,7 @@ export function DueField(props: {
 				onInput={(e) => props.onInput(e.currentTarget.value)}
 				aria-describedby={`${props.id}-hint`}
 			/>
-			<p id={`${props.id}-hint`} class="text-sm text-muted-foreground">
+			<p id={`${props.id}-hint`} class="hint">
 				{m.loans_due_hint()}
 			</p>
 		</div>
@@ -114,7 +114,7 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 	const a = () => props.loan.actions
 	const id = () => props.loan.id
 	return (
-		<div class="flex flex-wrap gap-2">
+		<div class="cluster">
 			<Show when={a().approve}>
 				<Button
 					size="sm"
@@ -207,10 +207,10 @@ export function LoanCard(props: {
 }) {
 	const l = () => props.loan
 	return (
-		<li class="grid gap-2 rounded-md border p-3" data-testid="loan">
+		<li class="panel panel-tight gap-2" data-testid="loan">
 			<Show when={props.title}>{props.title}</Show>
-			<div class="flex flex-wrap items-center gap-2">
-				<span class="min-w-0 flex-1 break-words">
+			<div class="cluster">
+				<span class="grow break">
 					{loanSummary(l(), { stock: props.stock, unit: props.unit })}
 				</span>
 				<Pill
@@ -221,12 +221,10 @@ export function LoanCard(props: {
 				</Pill>
 			</div>
 			<Show when={l().note}>
-				<p class="whitespace-pre-line break-words text-sm text-muted-foreground">
-					{l().note}
-				</p>
+				<p class="pre-line hint">{l().note}</p>
 			</Show>
 			<Show when={l().requestedBy && l().status === 'requested' && !l().mine}>
-				<p class="text-sm text-muted-foreground">
+				<p class="hint">
 					{m.loans_requested_at({
 						date: formatIsoDay(isoDayInBerlin(l().createdAt)),
 					})}
@@ -246,14 +244,10 @@ export function LoanListCard(props: { loan: LoanListRow }) {
 			itemName={it().name}
 			stock={props.loan.quantity !== 1}
 			title={
-				<p class="font-medium">
+				<p class="medium">
 					<span aria-hidden="true">{typeIconGlyph(it().typeIcon)} </span>
 					<Show when={it().visible} fallback={<span>{it().name}</span>}>
-						<Link
-							to="/items/$itemId"
-							params={{ itemId: it().id }}
-							class="underline-offset-4 hover:underline"
-						>
+						<Link to="/items/$itemId" params={{ itemId: it().id }} class="hover-link">
 							{it().name}
 						</Link>
 					</Show>

@@ -1,0 +1,153 @@
+/* Blocks of single pages and feature components. */
+
+/* Admin sections as tabs on phones (src/routes/_authed/admin.tsx). */
+.admin-tabs {
+	margin-inline: calc(-1 * var(--space-4));
+	overflow-x: auto;
+	padding-inline: var(--space-4);
+	@media (min-width: 48rem) {
+		display: none;
+	}
+	> ul {
+		display: flex;
+		gap: var(--space-1);
+		border-bottom: 1px solid var(--border);
+	}
+}
+.admin-tab {
+	display: inline-flex;
+	align-items: center;
+	height: var(--control-height);
+	margin-bottom: -1px;
+	border-bottom: 2px solid transparent;
+	padding-inline: var(--space-3);
+	white-space: nowrap;
+	font-size: var(--text-sm);
+	font-weight: 500;
+	color: var(--muted-foreground);
+	&:hover {
+		color: var(--foreground);
+	}
+	&[aria-current="page"] {
+		border-color: var(--primary);
+		color: var(--primary);
+	}
+}
+
+/* Location name, kind and button in one row from 40rem (src/components/locations/location-forms.tsx). */
+.location-form {
+	@media (min-width: 40rem) {
+		grid-template-columns: 1fr 12rem auto;
+	}
+}
+/* Nested locations, indented under their parent. */
+.tree-children {
+	margin-left: var(--space-3);
+	border-left: 1px solid var(--border);
+	padding-left: var(--space-2);
+}
+
+/* Camera preview with a target frame (src/components/scan/camera-scanner.tsx). */
+.camera {
+	position: relative;
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: #000;
+	> video {
+		aspect-ratio: 3 / 4;
+		width: 100%;
+		object-fit: cover;
+		@media (min-width: 40rem) {
+			aspect-ratio: 16 / 9;
+		}
+	}
+}
+.camera-frame {
+	position: absolute;
+	inset: 18%;
+	border: 2px solid rgb(255 255 255 / 80%);
+	border-radius: var(--radius-lg);
+	pointer-events: none;
+}
+
+/* Admin pages. */
+.member-pick {
+	min-width: 12rem;
+}
+.invite-form {
+	@media (min-width: 40rem) {
+		grid-template-columns: 1fr 1fr auto;
+	}
+}
+.type-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-3);
+	min-height: 3.5rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	padding: var(--space-2) var(--space-3);
+	&:hover {
+		background: var(--accent);
+	}
+}
+.type-children {
+	border-left: 2px solid var(--border);
+	padding-left: var(--space-3);
+	@media (min-width: 40rem) {
+		padding-left: var(--space-5);
+	}
+}
+
+.contact-links {
+	column-gap: var(--space-4);
+	row-gap: 0;
+}
+
+/* Home: big quick actions, two columns on phones, in a row from 40rem. */
+.quick-actions {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-2);
+	@media (min-width: 40rem) {
+		display: flex;
+	}
+	> :only-child {
+		grid-column: span 2;
+	}
+}
+
+/* Edit conflict notice (src/routes/_authed/items.$itemId.edit.tsx). */
+.conflict-box {
+	display: grid;
+	gap: var(--space-3);
+	border: 2px solid var(--destructive);
+	border-radius: var(--radius-md);
+	padding: var(--space-3);
+}
+
+/* Locations: link to the items without a place. */
+.unplaced-link {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	min-height: var(--control-height);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	padding: var(--space-2) var(--space-4);
+	&:hover {
+		background: var(--accent);
+	}
+}
+
+/* Scan page: big code field. */
+.code-input {
+	height: 3rem;
+	font-size: 1.125rem;
+	line-height: 1.75rem;
+	text-transform: uppercase;
+}

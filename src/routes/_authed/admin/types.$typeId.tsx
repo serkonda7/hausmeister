@@ -46,43 +46,34 @@ function EditTypePage() {
 	return (
 		<Show when={type.data && types.data ? { t: type.data, tree: types.data } : undefined} keyed>
 			{({ t, tree }) => (
-				<div class="grid gap-4">
-					<div class="flex flex-wrap items-center gap-2">
-						<h2 class="text-base font-semibold">
+				<div class="stack gap-4">
+					<div class="cluster">
+						<h2 class="section-title">
 							<span aria-hidden="true">{typeIconGlyph(t.icon)} </span>
 							{t.name}
 						</h2>
 						<Show when={t.archivedAt}>
 							<Pill variant="neutral">{m.types_archived_badge()}</Pill>
 						</Show>
-						<Link
-							to="/admin/types"
-							class="ml-auto text-sm text-primary underline-offset-4 hover:underline"
-						>
+						<Link to="/admin/types" class="push-right link small">
 							{m.types_back()}
 						</Link>
 					</div>
 
 					<Switch>
 						<Match when={t.editBlock === 'guest'}>
-							<p class="rounded-md border bg-muted p-3 text-sm">
-								{m.types_readonly_guest()}
-							</p>
+							<p class="note">{m.types_readonly_guest()}</p>
 						</Match>
 						<Match when={t.editBlock === 'not_creator'}>
-							<p class="rounded-md border bg-muted p-3 text-sm">
-								{m.types_readonly_not_creator()}
-							</p>
+							<p class="note">{m.types_readonly_not_creator()}</p>
 						</Match>
 						<Match when={t.editBlock === 'in_use_by_others'}>
-							<p class="rounded-md border bg-muted p-3 text-sm">
-								{m.types_readonly_in_use()}
-							</p>
+							<p class="note">{m.types_readonly_in_use()}</p>
 						</Match>
 					</Switch>
 
 					<Show when={t.canEdit}>
-						<div class="flex flex-wrap gap-2">
+						<div class="cluster">
 							<Link
 								class={buttonVariants({ variant: 'outline', size: 'sm' })}
 								to="/admin/types/new"

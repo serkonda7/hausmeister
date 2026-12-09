@@ -64,21 +64,19 @@ function UsersPage() {
 	}
 
 	return (
-		<div class="grid gap-3">
-			<p class="text-sm text-muted-foreground">{m.admin_users_intro()}</p>
-			<ul class="grid gap-3" aria-label={m.admin_nav_users()}>
+		<div class="stack gap-3">
+			<p class="hint">{m.admin_users_intro()}</p>
+			<ul class="stack gap-3" aria-label={m.admin_nav_users()}>
 				<For each={users.data}>
 					{(u) => {
 						const self = () => u.id === ctx().user.id
 						return (
 							<li>
 								<Card aria-label={u.displayName}>
-									<CardContent class="grid gap-3 pt-4">
-										<div class="flex flex-wrap items-center gap-2">
-											<span class="font-semibold">{u.displayName}</span>
-											<span class="text-sm text-muted-foreground">
-												@{u.username}
-											</span>
+									<CardContent class="stack gap-3 pad-top">
+										<div class="cluster">
+											<span class="semibold">{u.displayName}</span>
+											<span class="hint">@{u.username}</span>
 											<Show when={self()}>
 												<Pill variant="neutral">{m.admin_users_you()}</Pill>
 											</Show>
@@ -91,7 +89,7 @@ function UsersPage() {
 													: m.admin_users_active()}
 											</Pill>
 										</div>
-										<div class="grid gap-1 text-sm text-muted-foreground">
+										<div class="stack gap-1 hint">
 											<span>
 												{u.lastActiveAt
 													? m.admin_users_last_active({
@@ -107,7 +105,7 @@ function UsersPage() {
 												</span>
 											</Show>
 										</div>
-										<div class="flex flex-wrap items-center gap-2">
+										<div class="cluster">
 											<SegmentedControl
 												ariaLabel={m.admin_users_role_label({
 													name: u.displayName,
@@ -197,11 +195,11 @@ function ResetPasswordDialog(props: { user: AdminUserRow | null; onClose: () => 
 			onClose={() => props.onClose()}
 			title={m.admin_users_reset_title({ name: props.user?.displayName ?? '' })}
 		>
-			<form class="grid gap-4" onSubmit={onSubmit}>
-				<p class="text-sm text-muted-foreground">
+			<form class="stack gap-4" onSubmit={onSubmit}>
+				<p class="hint">
 					{m.admin_users_reset_hint({ name: props.user?.displayName ?? '' })}
 				</p>
-				<div class="grid gap-2">
+				<div class="stack">
 					<Label for="reset-password">{m.account_new_password()}</Label>
 					<Input
 						id="reset-password"
@@ -211,7 +209,7 @@ function ResetPasswordDialog(props: { user: AdminUserRow | null; onClose: () => 
 						required
 					/>
 				</div>
-				<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+				<div class="actions">
 					<Button variant="outline" type="button" onClick={props.onClose}>
 						{m.common_cancel()}
 					</Button>
@@ -272,8 +270,8 @@ function ReassignDialog(props: {
 			onClose={() => close()}
 			title={m.admin_users_reassign_title({ name: props.user?.displayName ?? '' })}
 		>
-			<form class="grid gap-4" onSubmit={onSubmit}>
-				<div class="grid gap-2">
+			<form class="stack gap-4" onSubmit={onSubmit}>
+				<div class="stack">
 					<Label for="reassign-target">{m.admin_users_reassign_target()}</Label>
 					<Combobox
 						id="reassign-target"
@@ -285,7 +283,7 @@ function ReassignDialog(props: {
 						onChange={(v) => v && setTarget(v)}
 					/>
 				</div>
-				<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+				<div class="actions">
 					<Button variant="outline" type="button" onClick={close}>
 						{m.common_cancel()}
 					</Button>

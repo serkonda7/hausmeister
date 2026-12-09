@@ -12,14 +12,14 @@ export function VisibilityChoice(props: {
 	disabled?: boolean
 }) {
 	return (
-		<div class="grid content-start gap-2">
-			<span id={`${props.name}-label`} class="text-sm font-medium">
+		<div class="stack">
+			<span id={`${props.name}-label`} class="label-text">
 				{m.item_field_visibility()}
 			</span>
 			<SegmentedControl
 				name={props.name}
 				labelledBy={`${props.name}-label`}
-				class="justify-self-start"
+				class="self-start"
 				options={[
 					{ value: 'household', label: m.item_visibility_household_short() },
 					{
@@ -32,13 +32,13 @@ export function VisibilityChoice(props: {
 				disabled={props.disabled}
 				onChange={props.onChange}
 			/>
-			<p class="text-sm text-muted-foreground">
+			<p class="hint">
 				{props.value === 'private'
 					? m.items_visibility_private()
 					: m.items_visibility_household()}
 			</p>
 			<Show when={props.householdOwned}>
-				<p class="text-sm text-muted-foreground">{m.item_visibility_household_hint()}</p>
+				<p class="hint">{m.item_visibility_household_hint()}</p>
 			</Show>
 		</div>
 	)

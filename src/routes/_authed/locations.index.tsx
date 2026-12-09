@@ -28,20 +28,14 @@ function LocationsPage() {
 	const facets = useQuery(() => itemFacetsQuery({}))
 	const canWrite = () => ctx().user.role !== 'guest'
 	return (
-		<div class="grid gap-4">
-			<h1 class="text-xl font-semibold">{m.nav_locations()}</h1>
+		<div class="stack gap-4">
+			<h1 class="page-title">{m.nav_locations()}</h1>
 			<Show when={facets.data?.unplacedCount}>
 				{(n) => (
-					<Link
-						to="/items"
-						search={{ unplaced: true }}
-						class="flex min-h-(--control-height) items-center justify-between gap-2 rounded-lg border bg-card px-4 py-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-					>
+					<Link to="/items" search={{ unplaced: true }} class="unplaced-link focus-ring">
 						<span>
-							<span class="block font-medium">{m.locations_unplaced()}</span>
-							<span class="block text-sm text-muted-foreground">
-								{m.locations_unplaced_hint()}
-							</span>
+							<span class="block medium">{m.locations_unplaced()}</span>
+							<span class="block hint">{m.locations_unplaced_hint()}</span>
 						</span>
 						<Pill variant="neutral">{formatNumber(n())}</Pill>
 					</Link>
@@ -50,14 +44,14 @@ function LocationsPage() {
 			<Show
 				when={(tree.data ?? []).length}
 				fallback={
-					<p class="rounded-lg border border-dashed p-6 text-muted-foreground">
+					<p class="empty-state">
 						{canWrite() ? m.locations_empty() : m.locations_empty_guest()}
 					</p>
 				}
 			>
 				<Card>
-					<CardContent class="pt-4">
-						<p class="mb-2 text-sm text-muted-foreground">{m.locations_tree_hint()}</p>
+					<CardContent class="pad-top">
+						<p class="hint pad-bottom-sm">{m.locations_tree_hint()}</p>
 						<LocationTree nodes={tree.data ?? []} label={m.nav_locations()} />
 					</CardContent>
 				</Card>

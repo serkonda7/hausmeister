@@ -36,26 +36,23 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 	const write = useItemWrite()
 	const o = () => props.row.other
 	return (
-		<li
-			class="flex min-h-14 items-center gap-2 rounded-md px-2 py-1"
-			data-testid="relation-row"
-		>
+		<li class="relation-row" data-testid="relation-row">
 			<Link
 				to="/items/$itemId"
 				params={{ itemId: o().id }}
-				class="grid min-w-0 flex-1 gap-0.5 rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				class="stack gap-half grow relation-link focus-ring"
 			>
-				<span class="truncate font-medium">
+				<span class="truncate medium">
 					<span aria-hidden="true">{typeIconGlyph(o().typeIcon)}&nbsp;</span>
 					{o().name}
 				</span>
-				<span class="truncate text-xs text-muted-foreground">
+				<span class="truncate fine-print">
 					{[o().typeName, o().shortCode].filter(Boolean).join(' · ')}
 				</span>
 			</Link>
-			<div class="flex shrink-0 flex-wrap items-center justify-end gap-1">
+			<div class="cluster gap-1 no-shrink relation-tools">
 				<Show when={o().tracking === 'stock' || o().minQuantity != null}>
-					<span class="text-sm" data-testid="relation-stock">
+					<span class="small" data-testid="relation-stock">
 						{m.relations_stock({
 							quantity: formatNumber(o().quantity, 3),
 							unit: o().unit ?? '',
@@ -148,9 +145,9 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 					</>
 				}
 			>
-				<p class="text-sm text-muted-foreground">{m.relations_add_intro()}</p>
-				<div class="grid gap-2">
-					<label for="relation-role" class="text-sm font-medium">
+				<p class="hint">{m.relations_add_intro()}</p>
+				<div class="stack">
+					<label for="relation-role" class="label-text">
 						{m.relations_role()}
 					</label>
 					<Combobox
@@ -163,8 +160,8 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 						onChange={(v) => v && setRole(v)}
 					/>
 				</div>
-				<div class="grid gap-2">
-					<label for="relation-item" class="text-sm font-medium">
+				<div class="stack">
+					<label for="relation-item" class="label-text">
 						{m.relations_other()}
 					</label>
 					<ItemPicker
@@ -180,7 +177,7 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 						search={search}
 					/>
 					<Show when={error()}>
-						<p id="relation-item-error" class="text-sm text-destructive">
+						<p id="relation-item-error" class="error-text">
 							{error()}
 						</p>
 					</Show>
@@ -202,30 +199,22 @@ export function ItemRelationsSection(props: { itemId: string; itemName: string }
 	})
 	return (
 		<Show when={q.data && (q.data.relations.length || q.data.canAdd)}>
-			<section
-				class="grid gap-3 rounded-lg border bg-card p-4"
-				aria-labelledby="item-relations"
-			>
-				<div class="flex flex-wrap items-center gap-2">
-					<h2 id="item-relations" class="mr-auto text-base font-semibold">
+			<section class="panel" aria-labelledby="item-relations">
+				<div class="cluster">
+					<h2 id="item-relations" class="push-left section-title">
 						{m.relations_title()}
 					</h2>
 					<Show when={q.data?.canAdd}>
 						<AddRelation itemId={props.itemId} itemName={props.itemName} />
 					</Show>
 				</div>
-				<Show
-					when={groups().length}
-					fallback={<p class="text-sm text-muted-foreground">{m.relations_empty()}</p>}
-				>
+				<Show when={groups().length} fallback={<p class="hint">{m.relations_empty()}</p>}>
 					<For each={groups()}>
 						{(g) => (
-							<div class="grid gap-1">
-								<h3 class="text-sm font-semibold">
-									{relationRoleLabel(g.kind, g.direction)}
-								</h3>
+							<div class="stack gap-1">
+								<h3 class="subheading">{relationRoleLabel(g.kind, g.direction)}</h3>
 								<ul
-									class="grid gap-1"
+									class="stack gap-1"
 									aria-label={relationRoleLabel(g.kind, g.direction)}
 								>
 									<For each={g.rows}>

@@ -69,9 +69,6 @@ function setCollapsed(next: boolean) {
 	}
 }
 
-const focusRing =
-	'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1'
-
 /** The grouped main navigation (sidebar and drawer), with quick-add actions. */
 function MainNav(props: { user: SessionUser; collapsed?: boolean; class?: string }) {
 	const location = useLocation()
@@ -117,19 +114,14 @@ function MainNav(props: { user: SessionUser; collapsed?: boolean; class?: string
  */
 function SidebarCorner() {
 	return (
-		<div
-			class={cn(
-				'relative hidden shrink-0 items-center self-stretch border-r pl-4 pr-6 md:flex',
-				collapsed() ? 'w-(--sidebar-rail-width)' : 'w-(--sidebar-width)',
-			)}
-		>
+		<div class={cn('sidebar-corner', collapsed() && 'sidebar-corner-collapsed')}>
 			<Show when={!collapsed()}>
-				<Link to="/" class={cn('truncate rounded-sm text-base font-bold', focusRing)}>
+				<Link to="/" class="brand focus-ring">
 					{m.app_name()}
 				</Link>
 			</Show>
 			<NavSidebarToggle
-				class="absolute -right-3 top-1/2 z-10 -translate-y-1/2"
+				class="sidebar-corner-toggle"
 				collapsed={collapsed()}
 				onCollapsedChange={setCollapsed}
 				expandLabel={m.nav_expand()}
@@ -145,7 +137,7 @@ function QuickSearch() {
 	const [q, setQ] = createSignal('')
 	return (
 		<form
-			class="hidden min-w-0 max-w-sm flex-1 md:flex"
+			class="quick-search"
 			onSubmit={(e) => {
 				e.preventDefault()
 				const text = q().trim()
@@ -153,7 +145,7 @@ function QuickSearch() {
 			}}
 		>
 			<SearchBar
-				class="w-full"
+				class="full-width"
 				value={q()}
 				onInput={setQ}
 				ariaLabel={m.nav_search()}
@@ -171,11 +163,7 @@ function InboxLink() {
 	return (
 		<Link
 			to="/notifications"
-			class={cn(
-				'relative inline-flex size-(--control-height) items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
-				focusRing,
-			)}
-			activeProps={{ class: 'text-foreground' }}
+			class="inbox-link focus-ring"
 			aria-label={
 				unread()
 					? m.notifications_link_unread({ count: unread() })
@@ -186,11 +174,7 @@ function InboxLink() {
 		>
 			<Icon name="bell" />
 			<Show when={unread() > 0}>
-				<span
-					aria-hidden="true"
-					class="absolute right-0.5 top-0.5 min-w-5 rounded-full bg-destructive px-1 text-center text-xs font-semibold leading-5 text-destructive-foreground md:-right-1 md:-top-1"
-					data-testid="inbox-count"
-				>
+				<span aria-hidden="true" class="inbox-count" data-testid="inbox-count">
 					{unread() > 99 ? '99+' : unread()}
 				</span>
 			</Show>
@@ -204,27 +188,25 @@ function UserMenu(props: { user: SessionUser }) {
 		<DropdownMenu>
 			<DropdownMenuTrigger
 				variant="ghost"
-				class="h-(--control-height) gap-2 px-2"
+				class="user-menu-trigger"
 				title={props.user.displayName}
 			>
-				<Icon name="user-circle" size={22} class="text-muted-foreground" />
-				<span class="hidden min-w-0 flex-col items-start text-left leading-tight md:flex">
-					<span class="max-w-40 truncate">{props.user.displayName}</span>
-					<span class="text-xs font-normal text-muted-foreground">
-						{roleLabel(props.user.role)}
-					</span>
+				<Icon name="user-circle" size={22} class="muted" />
+				<span class="user-menu-name">
+					<span>{props.user.displayName}</span>
+					<span class="fine-print">{roleLabel(props.user.role)}</span>
 				</span>
-				<span class="sr-only md:hidden">{props.user.displayName}</span>
+				<span class="user-menu-sr">{props.user.displayName}</span>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent class="min-w-48">
+			<DropdownMenuContent class="user-menu">
 				<DropdownMenuLabel>@{props.user.username}</DropdownMenuLabel>
 				<DropdownMenuSeparator />
 				<DropdownMenuItem onSelect={() => navigate({ to: '/account' })}>
-					<Icon name="user" size={18} class="text-muted-foreground" />
+					<Icon name="user" size={18} class="muted" />
 					{m.account_nav()}
 				</DropdownMenuItem>
 				<DropdownMenuItem onSelect={logout}>
-					<Icon name="logout" size={18} class="text-muted-foreground" />
+					<Icon name="logout" size={18} class="muted" />
 					{m.nav_logout()}
 				</DropdownMenuItem>
 			</DropdownMenuContent>
@@ -234,13 +216,13 @@ function UserMenu(props: { user: SessionUser }) {
 
 function TopBar(props: { user: SessionUser }) {
 	return (
-		<header class="sticky top-0 z-40 flex h-(--topbar-height) items-center gap-3 border-b bg-card pr-2 pl-4 md:gap-4 md:pl-0 md:pr-3 print:hidden">
+		<header class="topbar">
 			<SidebarCorner />
-			<Link to="/" class={cn('truncate rounded-sm text-base font-bold md:hidden', focusRing)}>
+			<Link to="/" class="brand brand-mobile focus-ring">
 				{m.app_name()}
 			</Link>
 			<QuickSearch />
-			<div class="ml-auto flex shrink-0 items-center gap-1 md:gap-2">
+			<div class="topbar-end">
 				<InboxLink />
 				<UserMenu user={props.user} />
 			</div>
@@ -251,14 +233,10 @@ function TopBar(props: { user: SessionUser }) {
 /** Phones: the most used pages plus "Menü", which opens the drawer. */
 function TabBar(props: { menuOpen: boolean; onMenu: () => void; menuId: string }) {
 	const location = useLocation()
-	const cell =
-		'flex h-16 w-full flex-col items-center justify-center gap-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring'
+
 	return (
-		<nav
-			class="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
-			aria-label={m.nav_quick()}
-		>
-			<ul class="grid grid-cols-5">
+		<nav class="tabbar" aria-label={m.nav_quick()}>
+			<ul>
 				<For each={TAB_BAR}>
 					{(entry) => {
 						const active = () => isActivePath(location().pathname, entry.to)
@@ -266,12 +244,7 @@ function TabBar(props: { menuOpen: boolean; onMenu: () => void; menuId: string }
 							<li>
 								<Link
 									to={entry.to as '/'}
-									class={cn(
-										cell,
-										active()
-											? 'font-semibold text-primary'
-											: 'text-muted-foreground',
-									)}
+									class="tabbar-cell"
 									aria-current={active() ? 'page' : undefined}
 								>
 									<Icon name={entry.icon} size={22} />
@@ -284,7 +257,7 @@ function TabBar(props: { menuOpen: boolean; onMenu: () => void; menuId: string }
 				<li>
 					<button
 						type="button"
-						class={cn(cell, props.menuOpen ? 'text-primary' : 'text-muted-foreground')}
+						class="tabbar-cell"
 						aria-haspopup="dialog"
 						aria-expanded={props.menuOpen}
 						aria-controls={props.menuOpen ? props.menuId : undefined}
@@ -310,7 +283,7 @@ function MenuDrawer(props: { id: string; user: SessionUser; open: boolean; onClo
 			open={props.open}
 			onClose={props.onClose}
 		>
-			<MainNav user={props.user} class="w-full border-0 p-0" />
+			<MainNav user={props.user} class="drawer-nav" />
 		</Modal>
 	)
 }
@@ -329,24 +302,14 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	)
 
 	return (
-		<div class="flex min-h-dvh flex-col">
-			<a
-				href="#main"
-				class="sr-only z-50 rounded-md bg-popover px-3 py-2 focus:not-sr-only focus:fixed focus:left-2 focus:top-2"
-			>
+		<div class="shell">
+			<a href="#main" class="skip-link">
 				{m.nav_skip()}
 			</a>
 			<TopBar user={props.user} />
-			<div class="flex flex-1">
-				<MainNav
-					user={props.user}
-					collapsed={collapsed()}
-					class="sticky top-(--topbar-height) hidden h-[calc(100dvh-var(--topbar-height))] md:flex print:hidden"
-				/>
-				<main
-					id="main"
-					class="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-4 pb-24 md:px-6 md:py-6 md:pb-8 print:max-w-none print:p-0"
-				>
+			<div class="shell-body">
+				<MainNav user={props.user} collapsed={collapsed()} class="shell-sidebar" />
+				<main id="main" class="shell-main">
 					{props.children}
 				</main>
 			</div>

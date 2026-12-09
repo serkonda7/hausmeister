@@ -124,7 +124,7 @@ export function Icon(props: { name: IconName; size?: number; class?: string }) {
 			stroke-linecap="round"
 			stroke-linejoin="round"
 			aria-hidden="true"
-			class={local.class ? `shrink-0 ${local.class}` : 'shrink-0'}
+			class={local.class ? `icon ${local.class}` : 'icon'}
 		>
 			<For each={PATHS[local.name]}>{(d) => <path d={d} />}</For>
 		</svg>

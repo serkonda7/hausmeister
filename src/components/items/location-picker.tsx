@@ -97,12 +97,12 @@ export function LocationPicker(props: {
 			? pickItemsFn({ data: { q, excludeId: props.excludeItemId } })
 			: searchVisibleItems(q)
 	return (
-		<fieldset class="grid gap-3">
-			<legend class="mb-1 text-sm font-medium">{m.item_place_legend()}</legend>
+		<fieldset class="stack gap-3">
+			<legend class="label-text">{m.item_place_legend()}</legend>
 			<SegmentedControl
 				name={`${base}-mode`}
 				ariaLabel={m.item_place_legend()}
-				class="justify-self-start"
+				class="self-start"
 				options={[
 					{ value: 'location', label: m.item_place_in_location() },
 					{ value: 'container', label: m.item_place_in_container() },
@@ -119,8 +119,8 @@ export function LocationPicker(props: {
 			<Show
 				when={props.value.containerItemId !== null}
 				fallback={
-					<div class="grid gap-2">
-						<label for={`${base}-loc`} class="text-sm font-medium">
+					<div class="stack">
+						<label for={`${base}-loc`} class="label-text">
 							{m.item_field_location()}
 						</label>
 						<LocationSelect
@@ -135,8 +135,8 @@ export function LocationPicker(props: {
 					</div>
 				}
 			>
-				<div class="grid gap-2">
-					<label for={`${base}-container`} class="text-sm font-medium">
+				<div class="stack">
+					<label for={`${base}-container`} class="label-text">
 						{m.item_field_container()}
 					</label>
 					<ItemPicker

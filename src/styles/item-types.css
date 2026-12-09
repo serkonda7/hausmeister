@@ -1,0 +1,123 @@
+/* Item types: editor, fields, pickers (src/components/item-types). */
+
+/* Item type editor (src/components/item-types/type-editor.tsx): form and a
+   preview column from 64rem. */
+.type-editor {
+	display: grid;
+	gap: var(--space-4);
+	@media (min-width: 64rem) {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+		align-items: start;
+	}
+}
+.type-editor-preview {
+	@media (min-width: 64rem) {
+		position: sticky;
+		top: calc(var(--topbar-height) + var(--space-6));
+	}
+}
+/* One line per inherited or hidden field. */
+.field-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+	border-radius: var(--radius-md);
+	padding: var(--space-2) var(--space-3);
+	font-size: var(--text-sm);
+}
+.field-summary-inherited {
+	border: 1px dashed var(--border);
+}
+.field-summary-hidden {
+	background: var(--muted);
+}
+.field-editor {
+	display: grid;
+	gap: var(--space-3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	padding: var(--space-3);
+}
+.field-editor-invalid {
+	border-color: var(--destructive);
+}
+.field-flags {
+	column-gap: var(--space-6);
+}
+/* Emoji icon picker: radio buttons hidden behind big tiles. */
+.icon-choice {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.75rem;
+	height: 2.75rem;
+	border: 1px solid transparent;
+	border-radius: var(--radius-md);
+	font-size: var(--text-xl);
+	cursor: pointer;
+	&:hover {
+		background: var(--accent);
+	}
+	.icon-choice-input:checked + & {
+		border-color: var(--primary);
+		background: var(--accent);
+		box-shadow: 0 0 0 1px var(--primary);
+	}
+	.icon-choice-input:focus-visible + & {
+		outline: 2px solid var(--ring);
+	}
+}
+
+/* Field inputs (src/components/item-types/field-input.tsx). */
+.unit-suffix {
+	display: flex;
+	align-items: center;
+	height: var(--control-height);
+	padding-inline: var(--space-2);
+	color: var(--muted-foreground);
+}
+.unit-select {
+	width: 7rem;
+}
+.size-system {
+	flex: 1 1 12rem;
+	min-width: 0;
+}
+.size-value {
+	flex: 1 1 7rem;
+	min-width: 0;
+}
+
+/* Item search suggestions under an input (src/components/item-types/pickers.tsx). */
+.suggest-list {
+	position: absolute;
+	inset-inline: 0;
+	top: 100%;
+	z-index: 20;
+	margin-top: var(--space-1);
+	max-height: 16rem;
+	overflow-y: auto;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--popover);
+	padding: var(--space-1);
+	box-shadow: var(--shadow-md);
+}
+.suggest-empty {
+	padding: var(--space-2);
+	font-size: var(--text-sm);
+	color: var(--muted-foreground);
+}
+.suggest-option {
+	display: flex;
+	align-items: center;
+	min-height: var(--control-height);
+	border-radius: var(--radius-sm);
+	padding-inline: var(--space-2);
+	cursor: pointer;
+	&[aria-selected="true"] {
+		background: var(--accent);
+	}
+}

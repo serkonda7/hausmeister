@@ -88,25 +88,22 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 	const title = () => m.attachments_photo_title({ n: (open() ?? 0) + 1, total: photos().length })
 
 	return (
-		<div class={'grid gap-2'} data-testid="photo-gallery">
+		<div class="stack" data-testid="photo-gallery">
 			<Show
 				when={photos().length > 0}
 				fallback={
 					<Show when={q.isSuccess}>
-						<p class="text-sm text-muted-foreground">{m.attachments_photos_empty()}</p>
+						<p class="hint">{m.attachments_photos_empty()}</p>
 					</Show>
 				}
 			>
-				<ul
-					class="grid grid-cols-3 gap-2 sm:grid-cols-4"
-					aria-label={m.attachments_photos()}
-				>
+				<ul class="photo-grid" aria-label={m.attachments_photos()}>
 					<For each={shown()}>
 						{(p, i) => (
 							<li class="relative">
 								<button
 									type="button"
-									class="block aspect-square w-full overflow-hidden rounded-md border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+									class="photo-tile focus-ring"
 									onClick={() => setOpen(i())}
 								>
 									<img
@@ -117,13 +114,10 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 										})}
 										loading="lazy"
 										decoding="async"
-										class="size-full object-cover"
 									/>
 								</button>
 								<Show when={i() === 0 && photos().length > 1}>
-									<span class="pointer-events-none absolute left-1 top-1 rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium">
-										{m.attachments_cover()}
-									</span>
+									<span class="photo-badge">{m.attachments_cover()}</span>
 								</Show>
 							</li>
 						)}
@@ -134,7 +128,7 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 						<Button
 							variant="outline"
 							size="sm"
-							class="justify-self-start"
+							class="self-start"
 							aria-expanded={all()}
 							onClick={() => setAll(!all())}
 						>
@@ -150,19 +144,15 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 				open={open() !== null}
 				onClose={() => setOpen(null)}
 				title={title()}
-				class="[--modal-width:48rem]"
+				class="photo-viewer"
 			>
 				<Show when={current()}>
 					{(p) => (
-						<div class="grid gap-3">
-							<a href={fileUrl(p().id)} target="_blank" rel="noopener" class="block">
-								<img
-									src={fileUrl(p().id)}
-									alt={title()}
-									class="mx-auto max-h-[65dvh] w-auto max-w-full rounded object-contain"
-								/>
+						<div class="stack gap-3">
+							<a href={fileUrl(p().id)} target="_blank" rel="noopener">
+								<img src={fileUrl(p().id)} alt={title()} />
 							</a>
-							<div class="flex items-center justify-between gap-2">
+							<div class="split">
 								<Button
 									variant="outline"
 									size="icon"
@@ -183,7 +173,7 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 								</Button>
 							</div>
 							<Show when={editable()}>
-								<div class="flex flex-wrap gap-2">
+								<div class="cluster">
 									<Show when={(open() ?? 0) > 0}>
 										<Button size="sm" variant="outline" onClick={cover}>
 											{m.attachments_set_cover()}

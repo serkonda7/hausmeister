@@ -1,0 +1,240 @@
+/* Text roles used across the app. They come last, so they win over block styles. */
+.muted {
+	color: var(--muted-foreground);
+}
+
+/* Secondary text under or next to a control. */
+.hint {
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	color: var(--muted-foreground);
+}
+
+/* Timestamps, counts and other fine print. */
+.fine-print {
+	font-size: var(--text-xs);
+	line-height: var(--leading-xs);
+	color: var(--muted-foreground);
+}
+
+.error-text {
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	color: var(--destructive);
+	&:empty {
+		display: none;
+	}
+}
+
+.danger {
+	color: var(--destructive);
+}
+
+.success-text {
+	font-size: var(--text-sm);
+	color: var(--success);
+}
+
+.small {
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+}
+
+.medium {
+	font-weight: 500;
+}
+
+/* Form field captions, legends and small headings over a group. */
+.label-text {
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	font-weight: 500;
+}
+
+.subheading {
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	font-weight: 600;
+}
+
+.section-title {
+	font-size: var(--text-base);
+	line-height: var(--leading-base);
+	font-weight: 600;
+}
+
+.page-title {
+	font-size: var(--text-xl);
+	line-height: var(--leading-xl);
+	font-weight: 600;
+}
+
+.mono {
+	font-family: var(--font-mono);
+}
+
+.numeric {
+	font-variant-numeric: tabular-nums;
+}
+
+.link {
+	color: var(--primary);
+	text-underline-offset: 4px;
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
+/* Plain text that still reads as a link on hover. */
+.hover-link {
+	text-underline-offset: 4px;
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
+.truncate {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Long names and URLs wrap instead of overflowing. */
+.break {
+	overflow-wrap: break-word;
+}
+
+/* User text: keep its line breaks. */
+.pre-line {
+	white-space: pre-line;
+	overflow-wrap: break-word;
+}
+
+/* Takes the free space of a flex row and may shrink below its content. */
+.grow {
+	flex: 1;
+	min-width: 0;
+}
+
+.no-shrink {
+	flex-shrink: 0;
+}
+
+.push-left {
+	margin-right: auto;
+}
+
+.push-right {
+	margin-left: auto;
+}
+
+.self-start {
+	justify-self: start;
+}
+
+.full-width {
+	width: 100%;
+}
+
+/* Full width on phones, natural width from 40rem. */
+.full-width-mobile {
+	width: 100%;
+	@media (min-width: 40rem) {
+		width: auto;
+	}
+}
+
+.relative {
+	position: relative;
+}
+
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border-width: 0;
+}
+
+/* Only for screen readers on desktop; phones see it. */
+.sr-only-desktop {
+	@media (min-width: 48rem) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+
+@media print {
+	.no-print {
+		display: none;
+	}
+}
+
+.link-underlined {
+	color: var(--primary);
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+.text-2xl {
+	font-size: var(--text-2xl);
+	line-height: var(--leading-2xl);
+}
+
+/* Big number on a dashboard tile. */
+.stat-value {
+	font-size: var(--text-2xl);
+	line-height: var(--leading-2xl);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Checkbox rows and similar that should be as tall as a control. */
+.control-row {
+	min-height: var(--control-height);
+}
+
+.bullets {
+	list-style: disc;
+	padding-left: var(--space-5);
+}
+
+/* Hidden on phones (below 40rem). */
+.wide-only {
+	@media (max-width: 39.99rem) {
+		display: none;
+	}
+}
+
+.italic {
+	font-style: italic;
+}
+
+.break-all {
+	word-break: break-all;
+}
+
+.hide-empty:empty {
+	display: none;
+}
+
+/* Own line inside a wrapping flex row. */
+.full-row {
+	flex-basis: 100%;
+}
+
+.semibold {
+	font-weight: 600;
+}
+
+.block {
+	display: block;
+}

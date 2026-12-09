@@ -1,7 +1,6 @@
 import { createFileRoute, Link, notFound, Outlet, useLocation } from '@tanstack/solid-router'
 import { For } from 'solid-js'
 import { ADMIN_AREA_ROLES, sectionsFor } from '~/lib/admin-sections'
-import { cn } from '~/lib/cn'
 import { m } from '~/paraglide/messages'
 
 // Admin area layout. Guests cannot open it; members see only the sections
@@ -22,21 +21,16 @@ function AdminLayout() {
 	const sections = () => sectionsFor(ctx().user.role)
 	const active = (to: string) => location().pathname.startsWith(to)
 	return (
-		<div class="grid gap-4">
-			<h1 class="text-xl font-semibold">{m.admin_nav_title()}</h1>
-			<nav aria-label={m.admin_nav_sections()} class="-mx-4 overflow-x-auto px-4 md:hidden">
-				<ul class="flex gap-1 border-b">
+		<div class="stack gap-4">
+			<h1 class="page-title">{m.admin_nav_title()}</h1>
+			<nav aria-label={m.admin_nav_sections()} class="admin-tabs">
+				<ul>
 					<For each={sections()}>
 						{(s) => (
 							<li>
 								<Link
 									to={s.to as '/'}
-									class={cn(
-										'-mb-px inline-flex h-(--control-height) items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium',
-										active(s.to)
-											? 'border-primary text-primary'
-											: 'border-transparent text-muted-foreground hover:text-foreground',
-									)}
+									class="admin-tab"
 									aria-current={active(s.to) ? 'page' : undefined}
 								>
 									{s.label()}
