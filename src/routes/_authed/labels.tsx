@@ -125,7 +125,7 @@ function LabelsPage() {
 	return (
 		<div class="grid gap-4">
 			<div class="grid gap-4 print:hidden">
-				<h1 class="text-2xl font-semibold">{m.labels_title()}</h1>
+				<h1 class="text-xl font-semibold">{m.labels_title()}</h1>
 				<p class="text-sm text-muted-foreground">{m.labels_intro()}</p>
 				<div class="grid gap-2">
 					<span id="label-format" class="text-sm font-medium">

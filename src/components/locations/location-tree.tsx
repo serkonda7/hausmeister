@@ -18,7 +18,7 @@ export function LocationTree(props: {
 						<Link
 							to="/locations/$locationId"
 							params={{ locationId: n.id }}
-							class="flex min-h-11 items-center gap-2 rounded-md px-2 py-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+							class="flex min-h-(--control-height) items-center gap-2 rounded-md px-2 py-1 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 						>
 							<span class="min-w-0 flex-1 break-words font-medium">{n.name}</span>
 							<Show when={n.kind}>

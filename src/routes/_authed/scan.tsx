@@ -61,7 +61,7 @@ function ScanPage() {
 	return (
 		<div class="grid gap-4">
 			<div class="flex flex-wrap items-center gap-2">
-				<h1 class="mr-auto text-2xl font-semibold">{m.scan_title()}</h1>
+				<h1 class="mr-auto text-xl font-semibold">{m.scan_title()}</h1>
 				<Show when={canAdd()}>
 					<Link
 						to="/items/shelf"

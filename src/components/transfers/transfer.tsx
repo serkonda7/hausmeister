@@ -239,7 +239,7 @@ export function TransferBanner(props: { itemId: string; itemName: string }) {
 					aria-labelledby="item-transfer"
 					data-testid="transfer"
 				>
-					<h2 id="item-transfer" class="text-lg font-semibold">
+					<h2 id="item-transfer" class="text-base font-semibold">
 						{m.transfers_pending_title()}
 					</h2>
 					<TransferBody t={t()} itemName={props.itemName} />

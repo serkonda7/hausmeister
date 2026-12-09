@@ -48,7 +48,7 @@ function EditTypePage() {
 			{({ t, tree }) => (
 				<div class="grid gap-4">
 					<div class="flex flex-wrap items-center gap-2">
-						<h2 class="text-xl font-semibold">
+						<h2 class="text-base font-semibold">
 							<span aria-hidden="true">{typeIconGlyph(t.icon)} </span>
 							{t.name}
 						</h2>

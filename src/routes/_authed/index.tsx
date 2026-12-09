@@ -51,7 +51,7 @@ function Teaser(props: {
 			hidden={props.hideWhenEmpty && total() === 0}
 		>
 			<div class="flex flex-wrap items-baseline gap-2">
-				<h2 id={props.id} class="mr-auto text-lg font-semibold">
+				<h2 id={props.id} class="mr-auto text-base font-semibold">
 					{props.title}
 				</h2>
 				<Show when={(total() ?? 0) > 0}>{props.more}</Show>
@@ -75,7 +75,7 @@ function LoanTeaser(props: { id: string; title: string; rows: LoanListRow[] }) {
 		<Show when={props.rows.length}>
 			<section class="grid gap-3" aria-labelledby={props.id}>
 				<div class="flex flex-wrap items-baseline gap-2">
-					<h2 id={props.id} class="mr-auto text-lg font-semibold">
+					<h2 id={props.id} class="mr-auto text-base font-semibold">
 						{props.title} ({props.rows.length})
 					</h2>
 					<Show when={props.rows.length > LOANS_SHOWN}>
@@ -119,7 +119,7 @@ function Home() {
 	return (
 		<div class="grid gap-6">
 			<div class="grid gap-1">
-				<h1 class="text-2xl font-semibold">
+				<h1 class="text-xl font-semibold">
 					{m.home_greeting({ name: ctx().user.displayName })}
 				</h1>
 				<Show when={profile.data}>
@@ -148,7 +148,7 @@ function Home() {
 				</span>
 				<div class="flex gap-2">
 					<SearchBar
-						class="min-w-0 flex-1 text-lg"
+						class="min-w-0 flex-1"
 						ariaLabel={m.home_search_label()}
 						placeholder={m.items_search_placeholder()}
 						value={q()}
@@ -180,7 +180,7 @@ function Home() {
 
 			<Show when={transfers.data?.incoming.length}>
 				<section class="grid gap-3" aria-labelledby="home-transfers">
-					<h2 id="home-transfers" class="text-lg font-semibold">
+					<h2 id="home-transfers" class="text-base font-semibold">
 						{m.transfers_group_incoming()}
 					</h2>
 					<ul class="grid gap-2">

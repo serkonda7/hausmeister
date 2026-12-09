@@ -245,7 +245,7 @@ export function ItemPicker(
 											tabIndex={-1}
 											aria-selected={i() === active()}
 											class={cn(
-												'flex min-h-11 cursor-pointer items-center rounded-sm px-2 text-base',
+												'flex min-h-(--control-height) cursor-pointer items-center rounded-sm px-2',
 												i() === active() && 'bg-accent',
 											)}
 											onMouseDown={(e) => e.preventDefault()}

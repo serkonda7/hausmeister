@@ -123,7 +123,7 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 						when={renaming()}
 						fallback={
 							<div class="flex flex-wrap items-center gap-2">
-								<h3 class="mr-auto text-lg font-semibold">{g().name}</h3>
+								<h3 class="mr-auto text-base font-semibold">{g().name}</h3>
 								<Button
 									variant="outline"
 									size="sm"
@@ -158,10 +158,8 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 								class="flex-1"
 								required
 							/>
-							<Button type="submit" size="sm">
-								{m.common_save()}
-							</Button>
-							<Button variant="ghost" size="sm" onClick={() => setRenaming(false)}>
+							<Button type="submit">{m.common_save()}</Button>
+							<Button variant="ghost" onClick={() => setRenaming(false)}>
 								{m.common_cancel()}
 							</Button>
 						</form>
@@ -221,7 +219,7 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 									onChange={setPick}
 									required
 								/>
-								<Button type="submit" size="sm" variant="outline">
+								<Button type="submit" variant="outline">
 									{m.admin_groups_add_member()}
 								</Button>
 							</form>

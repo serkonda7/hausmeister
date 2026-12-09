@@ -271,7 +271,7 @@ function NewItemPage() {
 	return (
 		<div class="grid gap-4">
 			<div class="flex items-center gap-2">
-				<h1 class="text-2xl font-semibold">{m.item_new_title()}</h1>
+				<h1 class="text-xl font-semibold">{m.item_new_title()}</h1>
 				<Link
 					to="/items"
 					class="ml-auto text-sm text-primary underline-offset-4 hover:underline"
@@ -459,7 +459,7 @@ function NewItemPage() {
 					open={moreOpen()}
 					onToggle={(e) => setMoreOpen(e.currentTarget.open)}
 				>
-					<summary class="flex min-h-12 cursor-pointer items-center px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+					<summary class="flex min-h-(--control-height) cursor-pointer items-center px-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
 						{m.item_new_more()}
 					</summary>
 					<div class="grid gap-5 border-t p-3">

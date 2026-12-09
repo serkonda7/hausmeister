@@ -23,7 +23,7 @@ function AdminLayout() {
 	const active = (to: string) => location().pathname.startsWith(to)
 	return (
 		<div class="grid gap-4">
-			<h1 class="text-2xl font-semibold">{m.admin_nav_title()}</h1>
+			<h1 class="text-xl font-semibold">{m.admin_nav_title()}</h1>
 			<nav aria-label={m.admin_nav_sections()} class="-mx-4 overflow-x-auto px-4 md:hidden">
 				<ul class="flex gap-1 border-b">
 					<For each={sections()}>
@@ -32,7 +32,7 @@ function AdminLayout() {
 								<Link
 									to={s.to as '/'}
 									class={cn(
-										'-mb-px inline-flex h-11 items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium',
+										'-mb-px inline-flex h-(--control-height) items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium',
 										active(s.to)
 											? 'border-primary text-primary'
 											: 'border-transparent text-muted-foreground hover:text-foreground',

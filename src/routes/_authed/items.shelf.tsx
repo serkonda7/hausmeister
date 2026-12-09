@@ -161,7 +161,7 @@ function ShelfPage() {
 	return (
 		<div class="grid gap-4">
 			<div class="grid gap-1">
-				<h1 class="text-2xl font-semibold">{m.shelf_title()}</h1>
+				<h1 class="text-xl font-semibold">{m.shelf_title()}</h1>
 				<p class="text-sm text-muted-foreground">{m.shelf_intro()}</p>
 			</div>
 
@@ -233,7 +233,7 @@ function ShelfPage() {
 			</Show>
 
 			<section class="grid gap-2" aria-labelledby="shelf-list-h">
-				<h2 id="shelf-list-h" class="text-lg font-semibold">
+				<h2 id="shelf-list-h" class="text-base font-semibold">
 					{m.shelf_list({ count: created() })}
 				</h2>
 				<Show

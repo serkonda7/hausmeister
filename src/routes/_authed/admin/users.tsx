@@ -121,14 +121,12 @@ function UsersPage() {
 											/>
 											<Button
 												variant="outline"
-												size="sm"
 												onClick={() => setResetFor(u)}
 											>
 												{m.admin_users_reset_password()}
 											</Button>
 											<Button
 												variant="outline"
-												size="sm"
 												onClick={() => setReassignFor(u)}
 											>
 												{m.admin_users_reassign_action()}
@@ -143,6 +141,7 @@ function UsersPage() {
 																{ name: u.displayName },
 															)}
 															destructive
+															size="default"
 															onConfirm={() => setDisabled(u, true)}
 														/>
 													</Show>
@@ -150,7 +149,6 @@ function UsersPage() {
 											>
 												<Button
 													variant="outline"
-													size="sm"
 													onClick={() => setDisabled(u, false)}
 												>
 													{m.admin_users_enable()}

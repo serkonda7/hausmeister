@@ -106,7 +106,7 @@ function Section(props: {
 	return (
 		<section class="grid gap-3 rounded-lg border bg-card p-4" aria-labelledby={props.id}>
 			<div class="flex flex-wrap items-center gap-2">
-				<h2 id={props.id} class="mr-auto text-lg font-semibold">
+				<h2 id={props.id} class="mr-auto text-base font-semibold">
 					{props.title}
 				</h2>
 				{props.actions}
@@ -157,7 +157,7 @@ function ItemView(props: { detail: ItemDetail }) {
 					</div>
 				</Show>
 				<div class="flex flex-wrap items-start gap-2">
-					<h1 id="item-title" class="min-w-0 flex-1 break-words text-2xl font-semibold">
+					<h1 id="item-title" class="min-w-0 flex-1 break-words text-xl font-semibold">
 						{it().name}
 					</h1>
 					<Show when={perms().canEdit}>

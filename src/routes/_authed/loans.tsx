@@ -26,7 +26,7 @@ function LoanGroup(props: { id: string; title: string; rows: LoanListRow[]; empt
 	return (
 		<Show when={props.rows.length || props.empty}>
 			<section class="grid gap-3" aria-labelledby={props.id}>
-				<h2 id={props.id} class="text-lg font-semibold">
+				<h2 id={props.id} class="text-base font-semibold">
 					{props.title}
 				</h2>
 				<Show when={props.rows.length} fallback={props.empty}>
@@ -43,7 +43,7 @@ function TransferGroup(props: { id: string; title: string; rows: TransferListRow
 	return (
 		<Show when={props.rows.length}>
 			<section class="grid gap-3" aria-labelledby={props.id}>
-				<h2 id={props.id} class="text-lg font-semibold">
+				<h2 id={props.id} class="text-base font-semibold">
 					{props.title}
 				</h2>
 				<ul class="grid gap-2">
@@ -69,7 +69,7 @@ function LoansPage() {
 	return (
 		<div class="grid gap-6">
 			<div class="flex flex-wrap items-center gap-2">
-				<h1 class="mr-auto text-2xl font-semibold">{m.loans_title()}</h1>
+				<h1 class="mr-auto text-xl font-semibold">{m.loans_title()}</h1>
 				<Show when={ctx().user.role !== 'guest'}>
 					<Link
 						to="/contacts"

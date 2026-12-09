@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_authed/account')({
 function AccountPage() {
 	return (
 		<div class="grid gap-4">
-			<h1 class="text-2xl font-semibold">{m.account_title()}</h1>
+			<h1 class="text-xl font-semibold">{m.account_title()}</h1>
 			<ProfileCard />
 			<PasswordCard />
 			<PasskeysCard />
@@ -317,12 +317,9 @@ function PasskeysCard() {
 													class="flex-1"
 													required
 												/>
-												<Button type="submit" size="sm">
-													{m.common_save()}
-												</Button>
+												<Button type="submit">{m.common_save()}</Button>
 												<Button
 													variant="ghost"
-													size="sm"
 													onClick={() => setRenaming(null)}
 												>
 													{m.common_cancel()}

@@ -35,7 +35,7 @@ export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser 
 						aria-labelledby="item-loans"
 					>
 						<div class="flex flex-wrap items-center gap-2">
-							<h2 id="item-loans" class="mr-auto text-lg font-semibold">
+							<h2 id="item-loans" class="mr-auto text-base font-semibold">
 								{m.loans_section()}
 							</h2>
 							<Show when={l().canCheckout && l().available > 0}>

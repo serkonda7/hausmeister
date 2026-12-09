@@ -34,6 +34,13 @@
 	--input: #74777e;
 	--ring: #08bf08;
 	--radius: 0.4rem;
+	/* One size scale for every control (buttons, inputs, comboboxes, menu rows):
+	   44px touch targets with 16px input text (no zoom on phones) by default,
+	   conex's denser 36px / 14px where a mouse is the main pointer.
+	   `-sm` is for compact buttons in lists and toolbars. */
+	--control-height: 2.75rem;
+	--control-height-sm: 2.25rem;
+	--control-font-size: 1rem;
 	/* App shell (src/components/app-shell.tsx): top bar height and sidebar widths. */
 	--topbar-height: 3.5rem;
 	--sidebar-width: 14rem;
@@ -54,6 +61,15 @@
 	--nav-sidebar-hover-bg: var(--primary-tint);
 	--nav-sidebar-active-bg: var(--primary-tint);
 	--segmented-control-selected-bg: var(--background);
+}
+
+@media (min-width: 48rem) and (pointer: fine) {
+	:root {
+		--control-height: 2.25rem;
+		--control-height-sm: 2rem;
+		--control-font-size: 0.875rem;
+		--topbar-height: 3rem;
+	}
 }
 
 @theme inline {
@@ -96,6 +112,10 @@
 	body {
 		background: var(--color-background);
 		color: var(--color-foreground);
+		/* 14px body like conex; solid-components inherit it, so the navigation,
+		   segmented controls and the app's own text share one size. */
+		font-size: var(--text-sm);
+		line-height: var(--text-sm--line-height);
 		font-family:
 			system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 		-webkit-tap-highlight-color: transparent;
@@ -103,14 +123,13 @@
 }
 
 @layer components {
-	/* Form controls of solid-components match the app's 44px inputs (touch
-	   targets, 16px text avoids zoom on phones). */
+	/* Form controls of solid-components follow the app's control scale. */
 	.combobox-input:not(.combobox-control *),
 	.combobox-control,
 	.search-bar-input,
 	.color-input-text {
-		min-height: 2.75rem;
-		font-size: 1rem;
+		min-height: var(--control-height);
+		font-size: var(--control-font-size);
 	}
 	.combobox-invalid {
 		--combobox-border: var(--destructive);
@@ -118,8 +137,9 @@
 	.color-input-invalid {
 		--color-input-border: var(--destructive);
 	}
+	/* Inside the 1px border the whole control is one control height. */
 	.segmented-control-segment {
-		min-height: 2.25rem;
+		min-height: calc(var(--control-height) - 2px);
 	}
 	/* Dialog bodies stack their parts like the app's cards do. */
 	.modal-body {
@@ -128,7 +148,7 @@
 	}
 	/* Phone menu drawer (app-shell.tsx): full-height touch rows. */
 	.menu-drawer .nav-sidebar-link {
-		min-height: 2.75rem;
+		min-height: var(--control-height);
 	}
 	.pill-destructive {
 		--pill-bg: color-mix(in srgb, var(--destructive) 18%, transparent);

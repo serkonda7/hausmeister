@@ -167,7 +167,7 @@ export function ItemFilterControls(props: Props) {
 
 			<Show when={props.showOwnership}>
 				<Checkbox
-					class="min-h-11"
+					class="min-h-(--control-height)"
 					label={m.items_filter_mine()}
 					checked={!!s().mine}
 					onChange={(on: boolean) => set({ mine: on || undefined })}
@@ -252,20 +252,20 @@ export function ItemFilterControls(props: Props) {
 				/>
 				<Show when={!s().status?.length}>
 					<Checkbox
-						class="min-h-11"
+						class="min-h-(--control-height)"
 						label={m.items_filter_include_gone()}
 						checked={!!s().gone}
 						onChange={(on: boolean) => set({ gone: on || undefined })}
 					/>
 				</Show>
 				<Checkbox
-					class="min-h-11"
+					class="min-h-(--control-height)"
 					label={m.items_filter_low_stock()}
 					checked={!!s().low}
 					onChange={(on: boolean) => set({ low: on || undefined })}
 				/>
 				<Checkbox
-					class="min-h-11"
+					class="min-h-(--control-height)"
 					label={m.items_filter_warranty()}
 					checked={!!s().warranty}
 					onChange={(on: boolean) => set({ warranty: on || undefined })}

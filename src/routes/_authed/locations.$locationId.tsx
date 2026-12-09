@@ -108,7 +108,7 @@ function LocationView(props: { loc: LocationDetail }) {
 			</nav>
 
 			<header class="grid gap-2">
-				<h1 class="break-words text-2xl font-semibold">{l().name}</h1>
+				<h1 class="break-words text-xl font-semibold">{l().name}</h1>
 				<div class="flex flex-wrap items-center gap-2 text-sm">
 					<Show when={l().kind}>
 						{(k) => <Pill variant="neutral">{locationKindLabel(k())}</Pill>}
@@ -171,7 +171,7 @@ function LocationView(props: { loc: LocationDetail }) {
 				class="grid gap-3 rounded-lg border bg-card p-4"
 				aria-labelledby="loc-children"
 			>
-				<h2 id="loc-children" class="text-lg font-semibold">
+				<h2 id="loc-children" class="text-base font-semibold">
 					{m.locations_children()}
 				</h2>
 				<Show
@@ -189,7 +189,7 @@ function LocationView(props: { loc: LocationDetail }) {
 
 			<section class="grid gap-3" aria-labelledby="loc-items">
 				<div class="flex flex-wrap items-center gap-2">
-					<h2 id="loc-items" class="mr-auto text-lg font-semibold">
+					<h2 id="loc-items" class="mr-auto text-base font-semibold">
 						{m.locations_items_here()}
 					</h2>
 					<Show when={l().totalCount > l().itemCount || l().children.length}>

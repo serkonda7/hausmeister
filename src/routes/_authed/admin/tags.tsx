@@ -146,7 +146,7 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 							style={{ 'background-color': tag().color ?? 'transparent' }}
 							aria-hidden="true"
 						/>
-						<h3 class="mr-auto text-lg font-semibold">{tag().name}</h3>
+						<h3 class="mr-auto text-base font-semibold">{tag().name}</h3>
 						<span class="text-sm text-muted-foreground">
 							{m.admin_tags_count({ count: tag().count })}
 						</span>

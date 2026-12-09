@@ -201,7 +201,7 @@ function MeasureInput(props: FieldInputProps & { field: FieldOf<'measure'> }) {
 			<Show
 				when={props.field.units.length > 1}
 				fallback={
-					<span class="flex h-11 items-center px-2 text-base text-muted-foreground">
+					<span class="flex h-(--control-height) items-center px-2 text-muted-foreground">
 						{unit()}
 					</span>
 				}
@@ -296,7 +296,6 @@ function ColorField(props: FieldInputProps) {
 				/>
 				<Button
 					variant="ghost"
-					size="sm"
 					disabled={props.disabled}
 					onClick={() => props.onChange(undefined)}
 				>
@@ -369,9 +368,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 						disabled={props.disabled}
 					/>
 					<Show when={(f as FieldOf<'decimal'>).unit}>
-						<span class="text-base text-muted-foreground">
-							{(f as FieldOf<'decimal'>).unit}
-						</span>
+						<span class="text-muted-foreground">{(f as FieldOf<'decimal'>).unit}</span>
 					</Show>
 				</div>
 			</Match>
@@ -381,7 +378,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 			<Match when={f.kind === 'boolean'}>
 				<Checkbox
 					id={props.id}
-					class="min-h-11"
+					class="min-h-(--control-height)"
 					label={f.label}
 					disabled={props.disabled}
 					checked={props.value === true}

@@ -125,7 +125,6 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 		<>
 			<Button
 				variant="outline"
-				size="sm"
 				onClick={() => {
 					setOther(undefined)
 					setError(undefined)
@@ -208,7 +207,7 @@ export function ItemRelationsSection(props: { itemId: string; itemName: string }
 				aria-labelledby="item-relations"
 			>
 				<div class="flex flex-wrap items-center gap-2">
-					<h2 id="item-relations" class="mr-auto text-lg font-semibold">
+					<h2 id="item-relations" class="mr-auto text-base font-semibold">
 						{m.relations_title()}
 					</h2>
 					<Show when={q.data?.canAdd}>

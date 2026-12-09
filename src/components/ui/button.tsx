@@ -17,10 +17,11 @@ export const buttonVariants = cva(
 				link: 'text-primary underline-offset-4 hover:underline',
 			},
 			size: {
-				default: 'h-11 px-4 py-2', // 44px touch target
-				sm: 'h-9 rounded-md px-3',
-				lg: 'h-12 rounded-md px-6 text-base',
-				icon: 'size-11',
+				// Heights follow the control scale in app.css (44px touch, 36px desktop).
+				default: 'h-(--control-height) px-4',
+				sm: 'h-(--control-height-sm) px-3',
+				lg: 'h-(--control-height) px-5',
+				icon: 'size-(--control-height)',
 			},
 		},
 		defaultVariants: { variant: 'default', size: 'default' },

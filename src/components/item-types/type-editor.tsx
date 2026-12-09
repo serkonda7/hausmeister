@@ -719,7 +719,7 @@ function FieldEditor(props: {
 						</div>
 						<div class="grid gap-1 sm:col-span-2">
 							<Checkbox
-								class="min-h-10"
+								class="min-h-(--control-height)"
 								label={m.types_field_warranty()}
 								checked={d.warranty === true}
 								onChange={(on: boolean) => patch({ warranty: on || undefined })}
@@ -758,7 +758,7 @@ function FieldEditor(props: {
 						<For each={ISBN_LOOKUPS}>
 							{(l) => (
 								<Checkbox
-									class="min-h-10"
+									class="min-h-(--control-height)"
 									label={lookupLabel(l)}
 									checked={(d.lookup ?? []).includes(l)}
 									onChange={(on: boolean) => {
@@ -780,7 +780,7 @@ function FieldEditor(props: {
 						<For each={SIZE_SYSTEMS}>
 							{(s: SizeSystem) => (
 								<Checkbox
-									class="min-h-10"
+									class="min-h-(--control-height)"
 									label={sizeSystemLabel(s)}
 									checked={d.systems.includes(s)}
 									onChange={(on: boolean) =>
@@ -886,7 +886,7 @@ function FieldEditor(props: {
 			<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
 				<Show when={def().kind !== 'boolean'}>
 					<Checkbox
-						class="min-h-10"
+						class="min-h-(--control-height)"
 						label={m.types_field_required()}
 						checked={def().required === true}
 						onChange={(on: boolean) => patch({ required: on || undefined })}
@@ -894,7 +894,7 @@ function FieldEditor(props: {
 				</Show>
 				<Show when={MULTIPLE_KINDS.includes(def().kind)}>
 					<Checkbox
-						class="min-h-10"
+						class="min-h-(--control-height)"
 						label={m.types_field_multiple()}
 						checked={any().multiple === true}
 						onChange={(on: boolean) => patch({ multiple: on || undefined })}

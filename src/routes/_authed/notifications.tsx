@@ -35,7 +35,7 @@ function NotificationsPage() {
 
 	return (
 		<div class="grid gap-4">
-			<h1 class="text-2xl font-semibold">{m.notifications_title()}</h1>
+			<h1 class="text-xl font-semibold">{m.notifications_title()}</h1>
 			<Show when={q.isError}>
 				<p role="alert" class="text-sm text-destructive">
 					{actionErrorText(q.error)}

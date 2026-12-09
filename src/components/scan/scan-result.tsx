@@ -24,7 +24,7 @@ function Frame(props: { title: JSX.Element; children: JSX.Element }) {
 			aria-live="polite"
 			data-testid="scan-result"
 		>
-			<h2 class="break-words text-lg font-semibold">{props.title}</h2>
+			<h2 class="break-words text-base font-semibold">{props.title}</h2>
 			{props.children}
 		</section>
 	)

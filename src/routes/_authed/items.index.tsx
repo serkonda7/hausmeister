@@ -96,7 +96,7 @@ function ItemsPage() {
 		// width would otherwise widen the whole page on a phone.
 		<div class="grid grid-cols-1 gap-4">
 			<div class="flex flex-wrap items-center gap-2">
-				<h1 class="mr-auto text-2xl font-semibold">{m.nav_items()}</h1>
+				<h1 class="mr-auto text-xl font-semibold">{m.nav_items()}</h1>
 				<Show when={!isGuest()}>
 					<Link
 						to="/items/new"

@@ -124,7 +124,7 @@ function SidebarCorner() {
 			)}
 		>
 			<Show when={!collapsed()}>
-				<Link to="/" class={cn('truncate rounded-sm text-lg font-bold', focusRing)}>
+				<Link to="/" class={cn('truncate rounded-sm text-base font-bold', focusRing)}>
 					{m.app_name()}
 				</Link>
 			</Show>
@@ -172,7 +172,7 @@ function InboxLink() {
 		<Link
 			to="/notifications"
 			class={cn(
-				'relative inline-flex size-11 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground md:size-9',
+				'relative inline-flex size-(--control-height) items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground',
 				focusRing,
 			)}
 			activeProps={{ class: 'text-foreground' }}
@@ -204,7 +204,7 @@ function UserMenu(props: { user: SessionUser }) {
 		<DropdownMenu>
 			<DropdownMenuTrigger
 				variant="ghost"
-				class="h-11 gap-2 px-2 md:h-10"
+				class="h-(--control-height) gap-2 px-2"
 				title={props.user.displayName}
 			>
 				<Icon name="user-circle" size={22} class="text-muted-foreground" />
@@ -236,7 +236,7 @@ function TopBar(props: { user: SessionUser }) {
 	return (
 		<header class="sticky top-0 z-40 flex h-(--topbar-height) items-center gap-3 border-b bg-card pr-2 pl-4 md:gap-4 md:pl-0 md:pr-3 print:hidden">
 			<SidebarCorner />
-			<Link to="/" class={cn('truncate rounded-sm text-lg font-bold md:hidden', focusRing)}>
+			<Link to="/" class={cn('truncate rounded-sm text-base font-bold md:hidden', focusRing)}>
 				{m.app_name()}
 			</Link>
 			<QuickSearch />
