@@ -1,19 +1,18 @@
 # Infrastructure runbook
+Sets up `https://hausmeister.<tailnet>.ts.net`, reachable only over Tailscale.
 
-Sets up `https://hausmeister.<tailnet>.ts.net`, reachable only over Tailscale. 🧑 = manual step in web UI.
 
-## 1. Tailscale 🧑
-
+## 1. Tailscale
 1. _DNS_: rename the tailnet now if you want a readable name. It ends up in every URL, QR label and passkey, so it can't change later.
 2. _DNS_: enable **MagicDNS** and **HTTPS Certificates**.
 3. _Access controls_: paste `deploy/host/tailscale-policy.hujson`, replace the example logins, save (tests must pass).
 4. _Settings → Keys_: generate an auth key: not reusable, pre-approved, tag `tag:hausmeister`, expiry 1 day.
 5. _Machines_: delete any old `hausmeister` node.
 
-## 2. VPS
 
-1. 🧑 Order a Strato VPS Linux (2 vCPU, 2–4 GB, Debian 13). Note the root password and IPv4.
-2. Laptop:
+## 2. VPS
+1. Order Linux VPS (at least 1 vCPU, 1 GB RAM)
+2. Your machine:
    ```sh
    VPS=<public IP>
    ssh-keygen -t ed25519 -f ~/.ssh/strato_vps   # skip if it exists
@@ -29,7 +28,7 @@ Sets up `https://hausmeister.<tailnet>.ts.net`, reachable only over Tailscale. �
    id admin   # must be uid=1000
    exit
    ```
-4. Laptop (turns off password and root SSH):
+4. Your machine (turns off password and root SSH):
    ```sh
    ssh -t -i ~/.ssh/strato_vps admin@$VPS 'sudo -v && echo SUDO_OK'
    scp -i ~/.ssh/strato_vps deploy/host/bootstrap.sh deploy/host/ensure-swap.sh admin@$VPS:
@@ -39,15 +38,15 @@ Sets up `https://hausmeister.<tailnet>.ts.net`, reachable only over Tailscale. �
    ```sh
    git clone https://github.com/serkonda7/hausmeister.git /opt/hausmeister
    ```
-6. 🧑 There must be a release: push a `v*` tag ([README](../README.md#release)) and wait for the _Release image_ workflow. After the first one, open the package on GitHub (_Packages → hausmeister → Package settings_) and set its visibility to **public**, so the VPS can pull without credentials. To keep it private instead, run `docker login ghcr.io -u <github user>` on the VPS with a classic token that has only `read:packages`.
+6. Push a `v*` tag and wait for the _Release image_ workflow.
 
-## 3. Backblaze B2 🧑
 
+## 3. Backblaze B2
 1. Create a private bucket with encryption. Lifecycle: keep prior versions 30 days.
 2. _Application Keys_: create a read/write key for this bucket only. Copy keyID and applicationKey (shown once).
 
-## 4. Stack
 
+## 4. Stack
 VPS, in `/opt/hausmeister/deploy`:
 
 ```sh
@@ -64,13 +63,13 @@ sed -i 's|^TS_AUTHKEY=.*|TS_AUTHKEY=|' .env
 
 Save `.env`, `.env.backup` and `ts-state/` in your password manager. Then create the [first admin](../README.md#first-admin).
 
-### Moving an existing stack from Caddy to Tailscale Serve
 
+### Moving an existing stack from Caddy to Tailscale Serve
 `./host/update.sh` removes the old `caddy` container (`--remove-orphans`) and `./check-tailnet.sh` must be green afterwards.
 Then delete the leftover volumes: `docker volume rm hausmeister_caddy_data hausmeister_caddy_config hausmeister_ts_socket`.
 
-## 5. Backups
 
+## 5. Backups
 ```sh
 sudo host/install-timers.sh
 sudo systemctl start hausmeister-backup
@@ -79,18 +78,11 @@ sudo systemctl start hausmeister-backup
 
 After a day, check B2 _Caps & Alerts → Class C → Today_. If it is near 2,500, raise `sync-interval` in `litestream.yml` (e.g. `30m`).
 
-## 6. Close public SSH
 
+## 6. Close public SSH
 ```sh
 curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up --ssh --hostname hausmeister-host
 ```
 
 From a tailnet device: `ssh admin@hausmeister-host`. If that works, run `sudo ufw delete allow OpenSSH` there.
-
-## Done when
-
-- [ ] `./check-tailnet.sh` is green
-- [ ] A phone with Tailscale on opens the app with a valid lock; with Tailscale off it doesn't load
-- [ ] `nmap -Pn <VPS IP>` from outside finds nothing open
-- [ ] `./restore-test.sh` passes and `systemctl list-timers 'hausmeister-*'` lists both timers

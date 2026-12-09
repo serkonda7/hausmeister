@@ -4,15 +4,13 @@
     "lib": ["DOM", "DOM.Iterable", "ES2022"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "jsx": "preserve",
-    "jsxImportSource": "solid-js",
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["bun"],
+    // shared imports backend types. Mapped here instead of a workspace dependency, which would make the package graph cyclic (Turborepo rejects that).
     "paths": {
-      "~/*": ["./src/*"]
+      "backend/*": ["./backend/*"]
     }
-  },
-  "include": ["src", "scripts", "vite.config.ts", "drizzle.config.ts"]
+  }
 }

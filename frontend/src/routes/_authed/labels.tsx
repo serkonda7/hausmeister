@@ -1,0 +1,246 @@
+// Label sheets: QR labels for items and locations, printed on A4 Avery Zweckform L4732 (80 per sheet, with an offset for a sheet that is already partly used) or on 62 × 29 mm thermal labels.
+// Each QR code is the full /q/<code> URL, so the phone's camera app opens it as well.
+// What to print lives in the URL (?item=…&location=…), so item and location pages link straight here.
+// Page size and layout: src/styles/app.css.
+import { SegmentedControl } from '@serkonda7/solid-components'
+import { useQuery } from '@tanstack/solid-query'
+import { createFileRoute, useNavigate } from '@tanstack/solid-router'
+import { getLabelsFn } from 'backend/src/scan/functions'
+import { m } from 'shared/src/paraglide/messages'
+import { labelUrl } from 'shared/src/qr'
+import type { LabelEntry } from 'shared/src/scan/types'
+import { createMemo, For, Show } from 'solid-js'
+import { z } from 'zod'
+import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
+import { locationOptions } from '~/components/items/location-picker'
+import { QrCode } from '~/components/labels/qr-code'
+import { Button } from '~/components/ui/button'
+import { MultiCombobox } from '~/components/ui/combobox'
+import { inputClass } from '~/components/ui/input'
+import { locationsQuery } from '~/lib/items/queries'
+import { actionErrorText } from '~/lib/run-action'
+
+const PER_SHEET = 80
+const ids = z
+	.union([z.string().max(64), z.array(z.string().max(64)).max(400)])
+	.optional()
+	.transform((v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]))
+	.catch([])
+
+const searchSchema = z.object({
+	item: ids,
+	location: ids,
+	format: z.enum(['a4', 'thermal']).optional().catch(undefined),
+	skip: z.coerce
+		.number()
+		.int()
+		.min(0)
+		.max(PER_SHEET - 1)
+		.optional()
+		.catch(undefined),
+})
+
+const labelsQuery = (itemIds: string[], locationIds: string[]) => ({
+	queryKey: ['items', 'labels', itemIds, locationIds],
+	queryFn: () => getLabelsFn({ data: { itemIds, locationIds } }),
+})
+
+export const Route = createFileRoute('/_authed/labels')({
+	validateSearch: searchSchema,
+	loaderDeps: ({ search }) => ({ item: search.item, location: search.location }),
+	loader: ({ context, deps }) => {
+		void context.queryClient.prefetchQuery(locationsQuery())
+		return context.queryClient.ensureQueryData(labelsQuery(deps.item, deps.location))
+	},
+	head: () => ({ meta: [{ title: `${m.labels_title()} · ${m.app_name()}` }] }),
+	component: LabelsPage,
+})
+
+function Label(props: { entry: LabelEntry; origin: string; thermal: boolean }) {
+	const url = () => labelUrl(props.origin, props.entry.shortCode)
+	return (
+		<div
+			class={props.thermal ? 'print-label label-sheet-thermal' : 'print-label'}
+			data-testid="label"
+		>
+			<QrCode
+				value={url()}
+				label={m.labels_qr_alt({ code: props.entry.shortCode })}
+				class="print-label-qr"
+			/>
+			<div class="print-label-text">
+				<span class="print-label-name">{props.entry.name}</span>
+				<Show when={props.thermal && props.entry.context}>
+					<span class="print-label-context">{props.entry.context}</span>
+				</Show>
+				<span class="print-label-code">{props.entry.shortCode}</span>
+			</div>
+		</div>
+	)
+}
+
+function LabelsPage() {
+	const search = Route.useSearch()
+	const navigate = useNavigate({ from: '/labels' })
+	const q = useQuery(() => labelsQuery(search().item, search().location))
+	const format = () => search().format ?? 'a4'
+	const skip = () => (format() === 'a4' ? (search().skip ?? 0) : 0)
+	const locations = useQuery(() => locationsQuery())
+	const names = createMemo(() => new Map((q.data?.labels ?? []).map((l) => [l.id, l.name])))
+
+	const patch = (p: Partial<z.infer<typeof searchSchema>>) =>
+		navigate({ search: (s) => ({ ...s, ...p }), replace: true })
+
+	// A4: blanks for the used labels, then the labels; 80 per sheet.
+	const sheets = createMemo(() => {
+		const list: (LabelEntry | null)[] = [
+			...Array.from({ length: skip() }, () => null),
+			...(q.data?.labels ?? []),
+		]
+		const out: (LabelEntry | null)[][] = []
+		for (let i = 0; i < list.length; i += PER_SHEET) out.push(list.slice(i, i + PER_SHEET))
+		return out
+	})
+
+	return (
+		<div class="stack gap-4">
+			<div class="stack gap-4 no-print">
+				<h1 class="page-title">{m.labels_title()}</h1>
+				<p class="hint">{m.labels_intro()}</p>
+				<div class="stack">
+					<span id="label-format" class="label-text">
+						{m.labels_format()}
+					</span>
+					<SegmentedControl
+						name="label-format"
+						labelledBy="label-format"
+						class="self-start"
+						options={[
+							{ value: 'a4', label: m.labels_format_a4() },
+							{ value: 'thermal', label: m.labels_format_thermal() },
+						]}
+						value={format()}
+						onChange={(f) => void patch({ format: f })}
+					/>
+				</div>
+				<Show when={format() === 'a4'}>
+					<div class="stack label-skip">
+						<label for="label-skip" class="label-text">
+							{m.labels_skip()}
+						</label>
+						<input
+							id="label-skip"
+							type="number"
+							min="0"
+							max={PER_SHEET - 1}
+							class={inputClass}
+							value={skip()}
+							onChange={(e) => {
+								const n = Number(e.currentTarget.value)
+								patch({
+									skip:
+										Number.isInteger(n) && n > 0 && n < PER_SHEET
+											? n
+											: undefined,
+								})
+							}}
+							aria-describedby="label-skip-hint"
+						/>
+						<p id="label-skip-hint" class="hint">
+							{m.labels_skip_hint()}
+						</p>
+					</div>
+				</Show>
+				<div class="columns">
+					<div class="stack">
+						<label for="label-items" class="label-text">
+							{m.labels_items()}
+						</label>
+						<ItemPicker
+							id="label-items"
+							label={m.labels_items()}
+							multiple
+							value={search().item}
+							onChange={(v) =>
+								patch({
+									item: Array.isArray(v) ? v : typeof v === 'string' ? [v] : [],
+								})
+							}
+							search={searchVisibleItems}
+							itemName={(id) => names().get(id)}
+						/>
+					</div>
+					<div class="stack">
+						<label for="label-location" class="label-text">
+							{m.labels_add_location()}
+						</label>
+						<MultiCombobox
+							id="label-location"
+							values={search().location}
+							options={locationOptions(locations.data ?? [])}
+							placeholder={m.labels_pick_location()}
+							onChange={(location) => void patch({ location })}
+						/>
+					</div>
+				</div>
+				<div class="cluster gap-3">
+					<Button
+						size="lg"
+						disabled={!(q.data?.labels.length ?? 0)}
+						onClick={() => window.print()}
+					>
+						{m.labels_print({ count: q.data?.labels.length ?? 0 })}
+					</Button>
+					<p class="hint">{m.labels_print_hint()}</p>
+				</div>
+				<Show when={q.isError}>
+					<p role="alert" class="error-text">
+						{actionErrorText(q.error)}
+					</p>
+				</Show>
+				<Show when={q.isSuccess && !q.data.labels.length}>
+					<p class="muted">{m.labels_empty()}</p>
+				</Show>
+			</div>
+
+			<Show when={q.data?.labels.length}>
+				<section class="label-preview" aria-label={m.labels_preview()}>
+					<Show
+						when={format() === 'a4'}
+						fallback={
+							<div class="label-pages gap-3">
+								<For each={q.data?.labels}>
+									{(l) => (
+										<Label entry={l} origin={q.data?.origin ?? ''} thermal />
+									)}
+								</For>
+							</div>
+						}
+					>
+						<div class="label-pages gap-4">
+							<For each={sheets()}>
+								{(sheet) => (
+									<div class="label-sheet-a4 paper">
+										<For each={sheet}>
+											{(l) =>
+												l ? (
+													<Label
+														entry={l}
+														origin={q.data?.origin ?? ''}
+														thermal={false}
+													/>
+												) : (
+													<div aria-hidden="true" />
+												)
+											}
+										</For>
+									</div>
+								)}
+							</For>
+						</div>
+					</Show>
+				</section>
+			</Show>
+		</div>
+	)
+}

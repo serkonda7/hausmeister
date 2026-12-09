@@ -1,0 +1,275 @@
+// Ownership transfers in the UI: "Übergeben …" on the item page (manage), the pending offer on the item page, and offer cards for the loans page and home.
+// The server checks every rule again.
+import { useQuery, useQueryClient } from '@tanstack/solid-query'
+import { Link } from '@tanstack/solid-router'
+import type { SessionUser } from 'backend/src/auth/functions'
+import {
+	acceptTransferFn,
+	cancelTransferFn,
+	declineTransferFn,
+	forceTransferFn,
+	startTransferFn,
+} from 'backend/src/transfers/functions'
+import { formatDate } from 'shared/src/format'
+import { typeIconGlyph } from 'shared/src/item-types/icons'
+import type { ItemDetail } from 'shared/src/items/types'
+import { m } from 'shared/src/paraglide/messages'
+import type { TransferListRow, TransferRow } from 'shared/src/transfers/types'
+import { createMemo, createSignal, type JSX, Show } from 'solid-js'
+import { ConfirmButton } from '~/components/confirm-dialog'
+import { useItemWrite } from '~/components/items/use-item-write'
+import { Button } from '~/components/ui/button'
+import { Combobox } from '~/components/ui/combobox'
+import { Modal } from '~/components/ui/modal'
+import { Textarea } from '~/components/ui/textarea'
+import { principalsQuery } from '~/lib/items/queries'
+import { itemTransferQuery } from '~/lib/transfers/queries'
+
+function useTransferWrite() {
+	const write = useItemWrite()
+	const qc = useQueryClient()
+	return async <T,>(fn: () => Promise<T>, success: string) => {
+		const r = await write(fn, { success })
+		if (r !== undefined) void qc.invalidateQueries({ queryKey: ['notifications'] })
+		return r
+	}
+}
+
+/** Manage: offer the item to another user or group. Hidden while an offer is pending. */
+export function TransferAction(props: { detail: ItemDetail; user: SessionUser }) {
+	const write = useTransferWrite()
+	const pending = useQuery(() => itemTransferQuery(props.detail.item.id))
+	const people = useQuery(() => principalsQuery())
+	const [open, setOpen] = createSignal(false)
+	const [target, setTarget] = createSignal('')
+	const [note, setNote] = createSignal('')
+	const [error, setError] = createSignal<string>()
+	const [busy, setBusy] = createSignal(false)
+	const options = createMemo(() => {
+		const d = props.detail
+		const direct = d.permissions.canChangeOwner
+		const cur = `${d.owner.kind}:${d.owner.id}`
+		const out: { token: string; label: string }[] = []
+		for (const u of people.data?.users ?? [])
+			if (u.role !== 'guest' && `user:${u.id}` !== cur && (direct || u.id !== props.user.id))
+				out.push({ token: `user:${u.id}`, label: u.displayName })
+		for (const g of people.data?.groups ?? [])
+			if (`group:${g.id}` !== cur && (direct || !g.member))
+				out.push({ token: `group:${g.id}`, label: m.item_owner_group({ name: g.name }) })
+		return out
+	})
+
+	async function submit() {
+		const t = target()
+		if (!t) return setError(m.transfers_error_pick())
+		const i = t.indexOf(':')
+		setBusy(true)
+		const r = await write(
+			() =>
+				startTransferFn({
+					data: {
+						itemId: props.detail.item.id,
+						to: {
+							ownerKind: t.slice(0, i) as 'user' | 'group',
+							ownerId: t.slice(i + 1),
+						},
+						note: note().trim() || null,
+					},
+				}),
+			m.transfers_started_toast(),
+		)
+		setBusy(false)
+		if (r) setOpen(false)
+	}
+
+	return (
+		<Show when={pending.isSuccess && !pending.data}>
+			<Button
+				variant="outline"
+				onClick={() => {
+					setTarget('')
+					setNote('')
+					setError(undefined)
+					setOpen(true)
+				}}
+			>
+				{m.transfers_action_start()}
+			</Button>
+			<Modal
+				open={open()}
+				onClose={() => setOpen(false)}
+				title={m.transfers_start_title({ name: props.detail.item.name })}
+				footer={
+					<>
+						<Button variant="outline" onClick={() => setOpen(false)}>
+							{m.common_cancel()}
+						</Button>
+						<Button disabled={busy()} onClick={submit}>
+							{m.transfers_action_start_confirm()}
+						</Button>
+					</>
+				}
+			>
+				<p class="hint">{m.transfers_start_intro()}</p>
+				<div class="stack">
+					<label for="transfer-to" class="label-text">
+						{m.transfers_to()}
+					</label>
+					<Combobox
+						id="transfer-to"
+						value={target()}
+						invalid={!!error()}
+						describedBy={error() ? 'transfer-to-error' : undefined}
+						options={options().map((o) => ({ value: o.token, label: o.label }))}
+						placeholder={m.transfers_pick()}
+						onChange={setTarget}
+					/>
+					<Show when={error()}>
+						<p id="transfer-to-error" class="error-text">
+							{error()}
+						</p>
+					</Show>
+				</div>
+				<div class="stack">
+					<label for="transfer-note" class="label-text">
+						{m.transfers_note()}
+					</label>
+					<Textarea
+						id="transfer-note"
+						rows={2}
+						maxLength={500}
+						value={note()}
+						onInput={(e) => setNote(e.currentTarget.value)}
+					/>
+				</div>
+			</Modal>
+		</Show>
+	)
+}
+
+function TransferButtons(props: { t: TransferRow; itemName: string }) {
+	const write = useTransferWrite()
+	const a = () => props.t.actions
+	const data = () => ({ data: { transferId: props.t.id } })
+	return (
+		<div class="cluster">
+			<Show when={a().accept}>
+				<Button
+					size="sm"
+					onClick={() =>
+						void write(
+							() => acceptTransferFn(data()),
+							m.transfers_accepted_toast({ name: props.itemName }),
+						)
+					}
+				>
+					{m.transfers_action_accept()}
+				</Button>
+			</Show>
+			<Show when={a().decline}>
+				<ConfirmButton
+					label={m.transfers_action_decline()}
+					question={m.transfers_decline_question({ name: props.itemName })}
+					onConfirm={() =>
+						write(() => declineTransferFn(data()), m.transfers_declined_toast())
+					}
+				/>
+			</Show>
+			<Show when={a().cancel}>
+				<ConfirmButton
+					label={m.transfers_action_cancel()}
+					question={m.transfers_cancel_question({ name: props.itemName })}
+					onConfirm={() =>
+						write(() => cancelTransferFn(data()), m.transfers_cancelled_toast())
+					}
+				/>
+			</Show>
+			<Show when={a().force}>
+				<ConfirmButton
+					label={m.transfers_action_force()}
+					question={m.transfers_force_question({
+						name: props.itemName,
+						to: props.t.to.name,
+					})}
+					onConfirm={() =>
+						write(
+							() => forceTransferFn(data()),
+							m.transfers_accepted_toast({ name: props.itemName }),
+						)
+					}
+				/>
+			</Show>
+		</div>
+	)
+}
+
+function TransferBody(props: { t: TransferRow; itemName: string; title?: JSX.Element }) {
+	return (
+		<>
+			<Show when={props.title}>{props.title}</Show>
+			<p class="break">
+				{props.t.toMe
+					? m.transfers_offer_to_me({
+							from: props.t.createdBy?.name ?? props.t.from.name,
+							date: formatDate(props.t.createdAt),
+						})
+					: m.transfers_offer_to({
+							to: props.t.to.name,
+							date: formatDate(props.t.createdAt),
+						})}
+			</p>
+			<Show when={props.t.note}>
+				<p class="pre-line hint">{props.t.note}</p>
+			</Show>
+			<TransferButtons t={props.t} itemName={props.itemName} />
+		</>
+	)
+}
+
+/** The item's pending offer (managers, the starter and the new owner see it). */
+export function TransferBanner(props: { itemId: string; itemName: string }) {
+	const q = useQuery(() => itemTransferQuery(props.itemId))
+	return (
+		<Show when={q.data}>
+			{(t) => (
+				<section
+					class="panel panel-highlight gap-2"
+					aria-labelledby="item-transfer"
+					data-testid="transfer"
+				>
+					<h2 id="item-transfer" class="section-title">
+						{m.transfers_pending_title()}
+					</h2>
+					<TransferBody t={t()} itemName={props.itemName} />
+				</section>
+			)}
+		</Show>
+	)
+}
+
+/** An offer in the overview, with its item (linked when visible). */
+export function TransferCard(props: { t: TransferListRow }) {
+	const it = () => props.t.item
+	return (
+		<li class="panel panel-tight gap-2" data-testid="transfer">
+			<TransferBody
+				t={props.t}
+				itemName={it().name}
+				title={
+					<p class="medium">
+						<span aria-hidden="true">{typeIconGlyph(it().typeIcon)} </span>
+						<Show when={it().visible} fallback={<span>{it().name}</span>}>
+							<Link
+								to="/items/$itemId"
+								params={{ itemId: it().id }}
+								class="hover-link"
+							>
+								{it().name}
+							</Link>
+						</Show>
+					</p>
+				}
+			/>
+		</li>
+	)
+}

@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/*.md", "!**/*.svg", "!drizzle"]
+    "includes": ["**", "!**/*.md", "!**/*.svg", "!backend/drizzle"]
   },
   "formatter": {
     "enabled": true,

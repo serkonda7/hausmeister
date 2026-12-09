@@ -3,7 +3,7 @@ node_modules/
 .nitro/
 .tanstack/
 dist/
-src/routeTree.gen.ts
+frontend/src/routeTree.gen.ts
 .env
 .env.*
 !.env.example
@@ -11,5 +11,6 @@ src/routeTree.gen.ts
 data/
 deploy/data/
 deploy/ts-state/
-src/paraglide/
-project.inlang/cache/
+packages/shared/src/paraglide/
+packages/shared/project.inlang/cache/
+.turbo/

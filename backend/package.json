@@ -1,0 +1,23 @@
+{
+  "name": "backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "db:generate": "bun --bun drizzle-kit generate"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "catalog:",
+    "@tanstack/solid-start": "catalog:",
+    "better-auth": "catalog:",
+    "drizzle-orm": "0.45.4",
+    "nitro": "catalog:",
+    "sharp": "0.35.6",
+    "shared": "workspace:*",
+    "solid-js": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.11"
+  }
+}

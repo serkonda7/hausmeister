@@ -1,0 +1,30 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "stream",
+  "tasks": {
+    "gen": {
+      "dependsOn": ["^gen"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "!src/paraglide/**",
+        "!src/routeTree.gen.ts",
+        "!project.inlang/cache/**"
+      ],
+      "outputs": ["src/paraglide/**", "src/routeTree.gen.ts"]
+    },
+    "typecheck": {
+      "dependsOn": ["gen", "^gen"],
+      "outputs": []
+    },
+    "build": {
+      "dependsOn": ["^gen"],
+      "env": ["NITRO_OUTPUT_DIR"],
+      "outputs": [".output/**"]
+    },
+    "dev": {
+      "dependsOn": ["^gen"],
+      "cache": false,
+      "persistent": true
+    }
+  }
+}
