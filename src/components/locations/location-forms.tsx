@@ -16,7 +16,7 @@ import {
 import { Input, inputClass } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Textarea } from '~/components/ui/textarea'
-import { LOCATION_KINDS, type LocationKind } from '~/lib/items/constants'
+import { DEFAULT_LOCATION_KIND, LOCATION_KINDS, type LocationKind } from '~/lib/items/constants'
 import { locationKindLabel } from '~/lib/items/labels'
 import type { LocationDetail } from '~/lib/items/types'
 import { runAction } from '~/lib/run-action'
@@ -37,17 +37,9 @@ export function useRefreshLocations() {
 		])
 }
 
-function KindSelect(props: { id: string; value: LocationKind | null; name?: string }) {
+function KindSelect(props: { id: string; value: LocationKind; name?: string }) {
 	return (
-		<select
-			id={props.id}
-			name={props.name ?? 'kind'}
-			class={inputClass}
-			value={props.value ?? ''}
-		>
-			<option value="" selected={!props.value}>
-				{m.locations_kind_none()}
-			</option>
+		<select id={props.id} name={props.name ?? 'kind'} class={inputClass} value={props.value}>
 			<For each={LOCATION_KINDS}>
 				{(k) => (
 					<option value={k} selected={k === props.value}>
@@ -61,10 +53,9 @@ function KindSelect(props: { id: string; value: LocationKind | null; name?: stri
 
 const readForm = (el: HTMLFormElement) => {
 	const f = new FormData(el)
-	const kind = String(f.get('kind') ?? '')
 	return {
 		name: String(f.get('name') ?? ''),
-		kind: (kind || null) as LocationKind | null,
+		kind: String(f.get('kind') ?? DEFAULT_LOCATION_KIND) as LocationKind,
 		notes: String(f.get('notes') ?? ''),
 	}
 }
@@ -102,7 +93,7 @@ export function CreateLocationForm(props: { parentId: string | null; idPrefix: s
 			</div>
 			<div class="grid gap-2">
 				<Label for={`${props.idPrefix}-kind`}>{m.locations_kind()}</Label>
-				<KindSelect id={`${props.idPrefix}-kind`} value={null} />
+				<KindSelect id={`${props.idPrefix}-kind`} value={DEFAULT_LOCATION_KIND} />
 			</div>
 			<Button type="submit" disabled={busy()}>
 				{m.locations_create()}

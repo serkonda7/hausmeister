@@ -19,11 +19,10 @@ export const statusLabel = (s: ItemStatus): string =>
 export const locationKindLabel = (k: LocationKind): string =>
 	({
 		building: m.locations_kind_building,
+		floor: m.locations_kind_floor,
 		room: m.locations_kind_room,
-		area: m.locations_kind_area,
 		furniture: m.locations_kind_furniture,
-		shelf: m.locations_kind_shelf,
-		drawer: m.locations_kind_drawer,
+		compartment: m.locations_kind_compartment,
 		box: m.locations_kind_box,
 		other: m.locations_kind_other,
 	})[k]()

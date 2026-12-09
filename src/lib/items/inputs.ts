@@ -211,14 +211,14 @@ const locationName = z.string().trim().min(1).max(80)
 export const createLocationInput = z.object({
 	name: locationName,
 	parentId: idSchema.nullable().optional(),
-	kind: z.enum(LOCATION_KINDS).nullable().optional(),
+	kind: z.enum(LOCATION_KINDS).optional(),
 	notes: optText(2000),
 })
 export type CreateLocationInput = z.input<typeof createLocationInput>
 export const updateLocationInput = z.object({
 	id: idSchema,
 	name: locationName.optional(),
-	kind: z.enum(LOCATION_KINDS).nullable().optional(),
+	kind: z.enum(LOCATION_KINDS).optional(),
 	notes: optText(2000),
 })
 export type UpdateLocationInput = z.input<typeof updateLocationInput>

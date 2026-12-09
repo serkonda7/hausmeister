@@ -40,15 +40,15 @@ export const PRINCIPAL_KINDS = ['user', 'group'] as const
 
 export const LOCATION_KINDS = [
 	'building',
+	'floor',
 	'room',
-	'area',
 	'furniture',
-	'shelf',
-	'drawer',
+	'compartment',
 	'box',
 	'other',
 ] as const
 export type LocationKind = (typeof LOCATION_KINDS)[number]
+export const DEFAULT_LOCATION_KIND: LocationKind = 'other'
 
 /**
  * List sort orders. `relevance` needs a search text of >= 3 characters (falls

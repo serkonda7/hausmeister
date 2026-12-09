@@ -12,7 +12,7 @@
 //    (or to "no location" at the top), each moved item gets an item.moved event.
 import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { buildTree } from '../../lib/item-types/tree'
-import type { LocationKind } from '../../lib/items/constants'
+import { DEFAULT_LOCATION_KIND, type LocationKind } from '../../lib/items/constants'
 import {
 	type CreateLocationInput,
 	createLocationInput,
@@ -62,7 +62,7 @@ function summaries(db: DbOrTx, ctx: AuthCtx): LocationSummary[] {
 		id: l.id,
 		parentId: l.parentId,
 		name: l.name,
-		kind: (l.kind as LocationKind | null) ?? null,
+		kind: (l.kind as LocationKind | null) ?? DEFAULT_LOCATION_KIND,
 		shortCode: l.shortCode,
 		notes: l.notes,
 		itemCount: counts.get(l.id) ?? 0,
@@ -144,6 +144,7 @@ export function createLocation(
 ): { id: string; shortCode: string } {
 	assertCanWrite(ctx)
 	const input = parseInput(createLocationInput, raw)
+	const kind = input.kind ?? DEFAULT_LOCATION_KIND
 	return db.transaction((tx) => {
 		const parentId = input.parentId ?? null
 		assertParent(tx, parentId)
@@ -154,7 +155,7 @@ export function createLocation(
 			.values({
 				name: input.name,
 				parentId,
-				kind: input.kind ?? null,
+				kind,
 				notes: input.notes ?? null,
 				shortCode,
 			})
@@ -163,7 +164,7 @@ export function createLocation(
 		recordCatalogEvent(tx, {
 			actorId: ctx.userId,
 			action: 'location.created',
-			diff: { locationId: row.id, name: input.name, parentId, kind: input.kind ?? null },
+			diff: { locationId: row.id, name: input.name, parentId, kind },
 		})
 		return { id: row.id, shortCode }
 	})
@@ -183,7 +184,7 @@ export function updateLocation(db: AppDb, ctx: AuthCtx, raw: UpdateLocationInput
 		const l = requireLocation(tx, input.id)
 		const next = {
 			name: input.name ?? l.name,
-			kind: input.kind === undefined ? l.kind : input.kind,
+			kind: input.kind ?? l.kind ?? DEFAULT_LOCATION_KIND,
 			notes: input.notes === undefined ? l.notes : input.notes,
 		}
 		if (next.name !== l.name) assertNameFree(tx, l.parentId, next.name, l.id)

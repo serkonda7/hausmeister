@@ -155,7 +155,7 @@ export type LocationSummary = {
 	id: string
 	parentId: string | null
 	name: string
-	kind: LocationKind | null
+	kind: LocationKind
 	shortCode: string | null
 	notes: string | null
 	/** Visible items with this location (inside containers too). */
