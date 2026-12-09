@@ -63,6 +63,11 @@ sed -i 's|^TS_AUTHKEY=.*|TS_AUTHKEY=|' .env
 
 Save `.env`, `.env.backup` and `ts-state/` in your password manager. Then create the [first admin](../README.md#first-admin).
 
+### Moving an existing stack from Caddy to Tailscale Serve
+
+`./host/update.sh` removes the old `caddy` container (`--remove-orphans`) and `./check-tailnet.sh` must be green afterwards.
+Then delete the leftover volumes: `docker volume rm hausmeister_caddy_data hausmeister_caddy_config hausmeister_ts_socket`.
+
 ## 5. Backups
 
 ```sh

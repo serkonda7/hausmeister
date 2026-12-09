@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Checks the tailnet setup: MagicDNS and HTTPS certificates are on,
-# DOMAIN in ./.env is the sidecar's MagicDNS name, and Caddy serves /health with
-# a trusted certificate. Run on the VPS in /opt/hausmeister/deploy (needs jq).
+# Checks the tailnet setup: MagicDNS and HTTPS certificates are on, DOMAIN in ./.env is the sidecar's MagicDNS name, and Tailscale Serve answers /health with a trusted certificate.
+# Run on the VPS in /opt/hausmeister/deploy (needs jq).
 set -euo pipefail
 cd "$(dirname "$0")"
 [[ -f .env ]] && set -a && . ./.env && set +a
@@ -26,27 +25,23 @@ jq -e --arg n "$NAME" '(.CertDomains // []) | index($n)' <<<"$ST" >/dev/null && 
 echo "App:"
 if [[ "${DOMAIN:-}" == "$NAME" ]]; then pass "DOMAIN matches"
 else fail "DOMAIN is '${DOMAIN:-}', set DOMAIN=$NAME in .env and run: docker compose up -d"; fi
-# Caddy asks tailscaled for the certificate over the shared LocalAPI socket. If
-# that socket is not visible in the Caddy container, every handshake ends in
-# "tlsv1 alert internal error" and the curl output says nothing about why.
-if docker compose exec -T caddy test -S /var/run/tailscale/tailscaled.sock 2>/dev/null; then
-  pass "Caddy sees the tailscaled socket"
+if docker compose exec -T tailscale tailscale serve status --json 2>/dev/null | jq -e '.TCP["443"].HTTPS' >/dev/null; then
+  pass "Tailscale Serve is on for :443"
 else
-  fail "Caddy cannot see /var/run/tailscale/tailscaled.sock (shared ts_socket volume, TS_SOCKET)"
+  fail "Tailscale Serve has no HTTPS :443 (TS_SERVE_CONFIG / serve.json mounted?)"
 fi
-# Ask Caddy inside the sidecar's network namespace; curl verifies the certificate.
+# Ask Serve inside the sidecar's network namespace, at the node's tailnet IP (Serve listens there, not on 127.0.0.1); curl verifies the certificate.
 CID=$(docker compose ps -q tailscale)
 H=$(docker run --rm --network "container:$CID" curlimages/curl:8.11.1 -sS --max-time 60 \
-      --resolve "$NAME:443:127.0.0.1" "https://$NAME/health" 2>&1) || true
+      --resolve "$NAME:443:$IP" "https://$NAME/health" 2>&1) || true
 if grep -q '"ok":true' <<<"$H"; then
   pass "https://$NAME/health answers with a trusted certificate"
 else
   fail "https://$NAME/health: ${H:-no answer}"
-  # Caddy answers "internal error" whenever it has no certificate; the actual
-  # reason (socket, tailscaled, Tailscale/Let's Encrypt) is only in its log.
-  echo "    Caddy's last certificate lines:"
-  docker compose logs --no-log-prefix --tail 500 caddy 2>&1 \
-    | grep -iE 'certificate|cert_|tls\.handshake|tailscale' | tail -n 6 | sed 's/^/      /' || true
+  # A failed handshake says nothing about why; the reason (Let's Encrypt, HTTPS certificates off, app down) is only in tailscaled's log.
+  echo "    tailscaled's last certificate/serve lines:"
+  docker compose logs --no-log-prefix --tail 500 tailscale 2>&1 \
+    | grep -iE 'cert|acme|serve|proxy' | tail -n 6 | sed 's/^/      /' || true
 fi
 
 echo; echo "$ok ok, $bad problems"; [[ $bad -eq 0 ]]

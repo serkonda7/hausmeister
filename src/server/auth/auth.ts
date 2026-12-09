@@ -113,7 +113,7 @@ export function createAuth({ db, env, startCookies = true, rateLimit = true }: C
 			cookiePrefix: https ? '__Host-hm' : 'hm',
 			defaultCookieAttributes: { secure: https, path: '/', sameSite: 'lax', httpOnly: true },
 			crossSubDomainCookies: { enabled: false },
-			// Caddy is the only client of the app and sets X-Forwarded-For.
+			// Tailscale Serve is the only client of the app and sets X-Forwarded-For.
 			ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
 			database: { generateId: () => Bun.randomUUIDv7() },
 		},

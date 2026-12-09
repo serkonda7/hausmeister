@@ -42,6 +42,6 @@ fi
 echo "== build $(git log -1 --format='%h %s')"
 docker compose build --progress plain app
 echo "== up"
-docker compose up -d
+docker compose up -d --remove-orphans
 echo "== check"
 ./check-tailnet.sh

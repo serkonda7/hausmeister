@@ -51,7 +51,7 @@ export default defineConfig({
 		nitro({
 			preset: 'bun',
 			plugins: ['./src/nitro/startup.ts'],
-			// Ships .br/.gz next to each asset; the server picks one by Accept-Encoding (Caddy passes encoded responses through).
+			// Ships .br/.gz next to each asset; the server picks one by Accept-Encoding (Tailscale Serve passes encoded responses through).
 			compressPublicAssets: { gzip: true, brotli: true },
 			...(outDir ? { output: { dir: outDir }, buildDir: `${outDir}/.nitro` } : {}),
 		}),

@@ -35,8 +35,8 @@ export const ACCEPT_ATTR: Record<AttachmentKind, string> = {
 }
 
 /**
- * Caddy caps request bodies at 25 MB (= 25,000,000 bytes). One
- * file per request, so the file limit leaves room for the multipart framing.
+ * Upload request bodies are capped at 25 MB (= 25,000,000 bytes; enforced in server/attachments/upload.ts).
+ * One file per request, so the file limit leaves room for the multipart framing.
  */
 export const MAX_BODY_BYTES = 25_000_000
 export const MAX_FILE_BYTES = 24_000_000

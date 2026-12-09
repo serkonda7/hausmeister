@@ -1,5 +1,6 @@
 # Hausmeister production stack. Run from /opt/hausmeister/deploy.
-# Nothing here publishes a host port: Caddy lives in the Tailscale netns.
+# Nothing here publishes a host port.
+# Tailscale Serve in the sidecar terminates HTTPS on the tailnet (serve.json) and proxies to the app; it gets the Let's Encrypt certificate for the node's MagicDNS name and renews it.
 # No public domain: the app runs at the node's MagicDNS name (DOMAIN in .env).
 name: hausmeister
 
@@ -12,32 +13,20 @@ services:
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false" # kernel TUN (needs /dev/net/tun)
       TS_EXTRA_ARGS: --advertise-tags=tag:hausmeister
-      TS_SOCKET: /var/run/tailscale/tailscaled.sock # shared with Caddy for the HTTPS certificate
+      TS_SOCKET: /var/run/tailscale/tailscaled.sock # the CLI's default path, so `tailscale status` works
+      TS_SERVE_CONFIG: /config/serve.json # HTTPS :443 -> app:3000, tailnet only (no Funnel)
     volumes:
       - ./ts-state:/var/lib/tailscale
-      - ts_socket:/var/run/tailscale
+      - ./serve.json:/config/serve.json:ro
     devices: ["/dev/net/tun:/dev/net/tun"]
     cap_add: [NET_ADMIN, NET_RAW]
-    restart: unless-stopped
-
-  caddy:
-    image: caddy:2.11.9
-    network_mode: service:tailscale # listens on the tailnet only
-    environment:
-      DOMAIN: ${DOMAIN:?set DOMAIN in .env (hausmeister.<tailnet>.ts.net)}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ts_socket:/var/run/tailscale # tailscaled's LocalAPI: certificates for *.ts.net
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on: [tailscale, app]
     restart: unless-stopped
 
   app:
     build: ..
     image: hausmeister-app:${APP_VERSION:-dev}
     environment:
-      ORIGIN: https://${DOMAIN}
+      ORIGIN: https://${DOMAIN:?set DOMAIN in .env (hausmeister.<tailnet>.ts.net)}
       DATABASE_PATH: /data/db/app.sqlite
       UPLOAD_DIR: /data/uploads
       BETTER_AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (openssl rand -base64 48)}
@@ -66,7 +55,4 @@ services:
     hostname: hausmeister
 
 volumes:
-  ts_socket: {}
-  caddy_data: {}
-  caddy_config: {}
   restic_cache: {}
