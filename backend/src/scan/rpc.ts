@@ -1,5 +1,6 @@
 // Procedures for scanning and label sheets.
-import { z } from 'zod'
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { getEnv } from '../env'
 import { getLabels, labelsInput } from '../labels/service'
 import { procedure } from '../rpc/procedure'
@@ -8,7 +9,7 @@ import { lookupCode } from './service'
 
 export const scanRpc = {
 	/** A scanned or typed code -> CodeLookup (item, location, or matching items). */
-	lookup: procedure({ input: z.object({ code: z.string().min(1).max(300) }) }, ({ ctx, data }) =>
+	lookup: procedure({ input: type({ code: '1 <= string <= 300' }) }, ({ ctx, data }) =>
 		lookupCode(itemsDb(), ctx, data.code),
 	),
 

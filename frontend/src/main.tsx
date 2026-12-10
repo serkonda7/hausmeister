@@ -1,4 +1,4 @@
-// Browser entry (index.html loads it). src/router.tsx configures Zod before any schema is built.
+// Browser entry (index.html loads it).
 
 import { RouterProvider } from '@tanstack/solid-router'
 import { render } from 'solid-js/web'

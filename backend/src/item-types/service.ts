@@ -11,6 +11,7 @@
 //    whose creator was deleted (created_by NULL) count as other users' items.
 //  - guests change nothing.
 
+import { type ArkErrors, type } from 'arktype'
 import { and, asc, count, eq, inArray, isNull, ne, or } from 'drizzle-orm'
 import { diffFields } from 'shared/src/diff'
 import {
@@ -41,7 +42,6 @@ import {
 	updateItemTypeInput,
 } from 'shared/src/item-types/type-input'
 import { m } from 'shared/src/paraglide/messages'
-import type { z } from 'zod'
 import { HttpError } from '../auth/context'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
@@ -280,10 +280,10 @@ export function listActiveUsers(db: AppDb, ctx: AuthCtx): { id: string; displayN
 
 // --- Writes ------------------------------------------------------------------------
 
-function parseOrThrow<T>(schema: z.ZodType<T>, input: unknown): T {
-	const r = schema.safeParse(input)
-	if (!r.success) throw new ItemTypeError(422, 'INVALID', r.error.issues[0]?.message)
-	return r.data
+function parseOrThrow<T>(schema: (data: unknown) => T | ArkErrors, input: unknown): T {
+	const r = schema(input)
+	if (r instanceof type.errors) throw new ItemTypeError(422, 'INVALID', r.issues[0]?.message)
+	return r
 }
 
 function assertTreeValid(types: TypeRecord[]) {

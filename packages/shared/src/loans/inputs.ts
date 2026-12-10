@@ -1,75 +1,68 @@
 // Input schemas for loans and contacts (procedures and services).
-import { z } from 'zod'
-import { isValidIsoDate } from '../item-types/fields'
+import '../arktype.config'
+import { type } from 'arktype'
+import { isValidIsoDate } from '../iso-date'
 import { idSchema } from '../items/inputs'
 
-const optText = (max: number) =>
-	z
-		.string()
-		.trim()
-		.max(max)
-		.nullable()
-		.optional()
-		.transform((v) => (v === '' ? null : v))
+/** Optional text ends with `.pipe(nullIfEmpty).or('null')` at a `key?`: "" becomes null. */
+const nullIfEmpty = type('string').pipe((v) => (v === '' ? null : v))
 
 /** 'YYYY-MM-DD'; null clears it. */
-export const dueOnSchema = z.string().refine(isValidIsoDate, 'invalid date').nullable()
-const quantity = z.number().finite().gt(0).max(1e9)
+export const dueOnSchema = type('string')
+	.narrow((s, ctx) => isValidIsoDate(s) || ctx.reject({ message: 'invalid date' }))
+	.or('null')
+const quantity = type('0 < number <= 1000000000')
 
 /** Who borrows: omitted means the caller. Guests can only borrow for themselves. */
-export const borrowerInput = z.discriminatedUnion('kind', [
-	z.object({ kind: z.literal('user'), id: idSchema }),
-	z.object({ kind: z.literal('contact'), id: idSchema }),
-])
-export type BorrowerInput = z.infer<typeof borrowerInput>
+export const borrowerInput = type({ kind: "'user'", id: idSchema }).or({
+	kind: "'contact'",
+	id: idSchema,
+})
+export type BorrowerInput = typeof borrowerInput.infer
 
 /** Use: hands the item out right away. */
-export const checkoutInput = z.object({
+export const checkoutInput = type({
 	itemId: idSchema,
-	borrower: borrowerInput.optional(),
-	quantity: quantity.optional(),
-	dueOn: dueOnSchema.optional(),
-	note: optText(500),
+	'borrower?': borrowerInput,
+	'quantity?': quantity,
+	'dueOn?': dueOnSchema,
+	'note?': type('string.trim').to('string <= 500').pipe(nullIfEmpty).or('null'),
 })
-export type CheckoutInput = z.input<typeof checkoutInput>
+export type CheckoutInput = typeof checkoutInput.inferIn
 
 /** View: asks the item's managers. */
-export const requestLoanInput = z.object({
+export const requestLoanInput = type({
 	itemId: idSchema,
-	quantity: quantity.optional(),
-	dueOn: dueOnSchema.optional(),
-	note: optText(500),
+	'quantity?': quantity,
+	'dueOn?': dueOnSchema,
+	'note?': type('string.trim').to('string <= 500').pipe(nullIfEmpty).or('null'),
 })
-export type RequestLoanInput = z.input<typeof requestLoanInput>
+export type RequestLoanInput = typeof requestLoanInput.inferIn
 
-export const loanRefInput = z.object({ loanId: idSchema })
-export type LoanRefInput = z.infer<typeof loanRefInput>
+export const loanRefInput = type({ loanId: idSchema })
+export type LoanRefInput = typeof loanRefInput.infer
 
 /** Manage. `handOver` also hands it out (status out instead of approved). */
-export const approveLoanInput = z.object({
+export const approveLoanInput = type({
 	loanId: idSchema,
-	handOver: z.boolean().optional(),
-	dueOn: dueOnSchema.optional(),
+	'handOver?': 'boolean',
+	'dueOn?': dueOnSchema,
 })
-export type ApproveLoanInput = z.infer<typeof approveLoanInput>
+export type ApproveLoanInput = typeof approveLoanInput.infer
 
-export const handOverLoanInput = z.object({ loanId: idSchema, dueOn: dueOnSchema.optional() })
-export const setLoanDueInput = z.object({ loanId: idSchema, dueOn: dueOnSchema })
+export const handOverLoanInput = type({ loanId: idSchema, 'dueOn?': dueOnSchema })
+export const setLoanDueInput = type({ loanId: idSchema, dueOn: dueOnSchema })
 
 // --- Contacts -------------------------------------------------------------------
-export const contactInput = z.object({
-	name: z.string().trim().min(1).max(100),
-	email: z
-		.string()
-		.trim()
-		.max(200)
-		.refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'invalid email')
-		.nullable()
-		.optional()
-		.transform((v) => (v === '' ? null : v)),
-	phone: optText(50),
-	notes: optText(1000),
+export const contactInput = type({
+	name: type('string.trim').to('1 <= string <= 100'),
+	'email?': type('string.trim')
+		.to(type('string <= 200').matching(/^$|^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'invalid email'))
+		.pipe(nullIfEmpty)
+		.or('null'),
+	'phone?': type('string.trim').to('string <= 50').pipe(nullIfEmpty).or('null'),
+	'notes?': type('string.trim').to('string <= 1000').pipe(nullIfEmpty).or('null'),
 })
-export type ContactInput = z.input<typeof contactInput>
-export const updateContactInput = contactInput.extend({ id: idSchema })
-export type UpdateContactInput = z.input<typeof updateContactInput>
+export type ContactInput = typeof contactInput.inferIn
+export const updateContactInput = contactInput.merge({ id: idSchema })
+export type UpdateContactInput = typeof updateContactInput.inferIn

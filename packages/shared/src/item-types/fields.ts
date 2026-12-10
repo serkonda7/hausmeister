@@ -1,5 +1,5 @@
-// Field definitions for item types and the Zod schema builder for
-// an item's `attributes` object. Shared by the dynamic form (client) and the
+// Field definitions for item types and the checks of an item's `attributes`
+// object against them. Shared by the dynamic form (client) and the
 // server-side check, so both accept and reject exactly the same values.
 //
 // Stored value shape per kind (what lands in items.attributes[key]):
@@ -21,8 +21,10 @@
 //   item        items.id                           multiple: string[]
 // An empty value is stored as an absent key: "", null, [] and {value: ""} all
 // normalize to "not set".
-import { z } from 'zod'
+import '../arktype.config'
+import { type } from 'arktype'
 import { formatDate, formatNumber } from '../format'
+import { isValidIsoDate } from '../iso-date'
 import { m } from '../paraglide/messages'
 
 export const FIELD_KINDS = [
@@ -75,130 +77,131 @@ export const MULTIPLE_MAX = 50
 
 // --- Definition schema --------------------------------------------------------
 
-export const fieldKeySchema = z
-	.string()
-	.regex(FIELD_KEY_PATTERN, { error: () => m.field_def_error_key() })
+export const fieldKeySchema = type.string.matching(FIELD_KEY_PATTERN, () => m.field_def_error_key())
 
-const labelSchema = z
-	.string()
-	.trim()
-	.min(1, { error: () => m.field_def_error_label() })
-	.max(80, { error: () => m.field_def_error_label() })
+const labelError = () => m.field_def_error_label()
+const labelSchema = type('string.trim').to(
+	type.string.atLeastLength(1, labelError).atMostLength(80, labelError),
+)
 
-const shortText = (max: number) => z.string().trim().min(1).max(max)
-const optionList = z
-	.array(shortText(80), { error: () => m.field_def_error_options() })
-	.min(1, { error: () => m.field_def_error_options() })
-	.max(200)
-	.refine((o) => new Set(o).size === o.length, { error: () => m.field_def_error_options_dup() })
-const isoDate = z.string().refine(isValidIsoDate, { error: () => m.field_error_date() })
+const shortText = (max: number) => type('string.trim').to(`1 <= string <= ${max}`)
+const optionsError = () => m.field_def_error_options()
+const optionList = shortText(80)
+	.array()
+	.atLeastLength(1, optionsError)
+	.atMostLength(200)
+	.narrow(
+		(o, ctx) =>
+			new Set(o).size === o.length ||
+			ctx.reject({ message: m.field_def_error_options_dup() }),
+	)
+const isoDate = type('string').narrow(
+	(s, ctx) => isValidIsoDate(s) || ctx.reject({ message: m.field_error_date() }),
+)
 
-const base = {
+const base = type({
 	key: fieldKeySchema,
 	label: labelSchema,
-	required: z.boolean().optional(),
+	'required?': 'boolean',
 	/** Removed fields are hidden, never deleted. */
-	hidden: z.boolean().optional(),
-	help: z.string().trim().max(200).optional(),
-}
-const multiple = { multiple: z.boolean().optional() }
-const numRange = { min: z.number().finite().optional(), max: z.number().finite().optional() }
-const unit = { unit: z.string().trim().min(1).max(20).optional() }
+	'hidden?': 'boolean',
+	'help?': type('string.trim').to('string <= 200'),
+})
 
 const minLeMax = (d: { min?: number | string; max?: number | string }) =>
 	d.min === undefined || d.max === undefined || d.min <= d.max
-const minMaxCheck = { error: () => m.field_def_error_range(), path: ['max'] }
+const rangeError = () => ({ message: m.field_def_error_range(), relativePath: ['max'] })
 
-export const fieldDefinitionSchema = z.discriminatedUnion('kind', [
-	z.object({
-		...base,
-		kind: z.literal('text'),
-		...multiple,
-		maxLength: z.number().int().min(1).max(TEXT_MAX).optional(),
+export const fieldDefinitionSchema = type.or(
+	base.merge({
+		kind: "'text'",
+		'multiple?': 'boolean',
+		'maxLength?': `1 <= number.integer <= ${TEXT_MAX}`,
 	}),
-	z.object({
-		...base,
-		kind: z.literal('longtext'),
-		maxLength: z.number().int().min(1).max(LONGTEXT_MAX).optional(),
+	base.merge({
+		kind: "'longtext'",
+		'maxLength?': `1 <= number.integer <= ${LONGTEXT_MAX}`,
 	}),
-	z
-		.object({
-			...base,
-			kind: z.literal('integer'),
-			min: z.number().int().optional(),
-			max: z.number().int().optional(),
-			...unit,
+	base
+		.merge({
+			kind: "'integer'",
+			'min?': 'number.safe & number.integer',
+			'max?': 'number.safe & number.integer',
+			'unit?': shortText(20),
 		})
-		.refine(minLeMax, minMaxCheck),
-	z
-		.object({ ...base, kind: z.literal('decimal'), ...numRange, ...unit })
-		.refine(minLeMax, minMaxCheck),
-	z
-		.object({
-			...base,
-			kind: z.literal('measure'),
-			units: z
-				.array(shortText(20), { error: () => m.field_def_error_units() })
-				.min(1, { error: () => m.field_def_error_units() })
-				.max(20)
-				.refine((u) => new Set(u).size === u.length, {
-					error: () => m.field_def_error_options_dup(),
-				}),
-			...numRange,
+		.narrow((d, ctx) => minLeMax(d) || ctx.reject(rangeError())),
+	base
+		.merge({ kind: "'decimal'", 'min?': 'number', 'max?': 'number', 'unit?': shortText(20) })
+		.narrow((d, ctx) => minLeMax(d) || ctx.reject(rangeError())),
+	base
+		.merge({
+			kind: "'measure'",
+			units: shortText(20)
+				.array()
+				.atLeastLength(1, () => m.field_def_error_units())
+				.atMostLength(20)
+				.narrow(
+					(u, ctx) =>
+						new Set(u).size === u.length ||
+						ctx.reject({ message: m.field_def_error_options_dup() }),
+				),
+			'min?': 'number',
+			'max?': 'number',
 		})
-		.refine(minLeMax, minMaxCheck),
-	z.object({ ...base, kind: z.literal('boolean') }),
-	z
-		.object({
-			...base,
-			kind: z.literal('date'),
-			min: isoDate.optional(),
-			max: isoDate.optional(),
+		.narrow((d, ctx) => minLeMax(d) || ctx.reject(rangeError())),
+	base.merge({ kind: "'boolean'" }),
+	base
+		.merge({
+			kind: "'date'",
+			'min?': isoDate,
+			'max?': isoDate,
 			/** The date a warranty ends: its managers get a notice shortly before (packages/shared/src/warranty.ts). */
-			warranty: z.boolean().optional(),
+			'warranty?': 'boolean',
 		})
-		.refine(minLeMax, minMaxCheck),
-	z.object({ ...base, kind: z.literal('select'), options: optionList }),
-	z.object({ ...base, kind: z.literal('multiselect'), options: optionList }),
-	z.object({ ...base, kind: z.literal('url'), ...multiple }),
-	z.object({
-		...base,
-		kind: z.literal('isbn'),
+		.narrow((d, ctx) => minLeMax(d) || ctx.reject(rangeError())),
+	base.merge({ kind: "'select'", options: optionList }),
+	base.merge({ kind: "'multiselect'", options: optionList }),
+	base.merge({ kind: "'url'", 'multiple?': 'boolean' }),
+	base.merge({
+		kind: "'isbn'",
 		/** Metadata lookup chain, used by the ISBN auto-fill in v1.1. */
-		lookup: z.array(z.enum(ISBN_LOOKUPS)).max(ISBN_LOOKUPS.length).optional(),
+		'lookup?': type
+			.enumerated(...ISBN_LOOKUPS)
+			.array()
+			.atMostLength(ISBN_LOOKUPS.length),
 	}),
-	z.object({ ...base, kind: z.literal('barcode'), ...multiple }),
-	z.object({ ...base, kind: z.literal('color') }),
-	z.object({
-		...base,
-		kind: z.literal('size'),
-		systems: z
-			.array(z.enum(SIZE_SYSTEMS), { error: () => m.field_def_error_systems() })
-			.min(1, { error: () => m.field_def_error_systems() })
-			.refine((s) => new Set(s).size === s.length),
+	base.merge({ kind: "'barcode'", 'multiple?': 'boolean' }),
+	base.merge({ kind: "'color'" }),
+	base.merge({
+		kind: "'size'",
+		systems: type
+			.enumerated(...SIZE_SYSTEMS)
+			.array()
+			.atLeastLength(1, () => m.field_def_error_systems())
+			.narrow((s, ctx) => new Set(s).size === s.length || ctx.mustBe('unique')),
 	}),
-	z.object({ ...base, kind: z.literal('user'), ...multiple }),
-	z.object({ ...base, kind: z.literal('item'), ...multiple }),
-])
+	base.merge({ kind: "'user'", 'multiple?': 'boolean' }),
+	base.merge({ kind: "'item'", 'multiple?': 'boolean' }),
+)
 
-export type FieldDefinition = z.infer<typeof fieldDefinitionSchema>
+export type FieldDefinition = typeof fieldDefinitionSchema.infer
 export type FieldOf<K extends FieldKind> = Extract<FieldDefinition, { kind: K }>
 
 /** A type's own field list: unique keys, at most MAX_FIELDS entries. */
-export const fieldListSchema = z
-	.array(fieldDefinitionSchema)
-	.max(MAX_FIELDS)
-	.superRefine((fields, ctx) => {
+export const fieldListSchema = fieldDefinitionSchema
+	.array()
+	.atMostLength(MAX_FIELDS)
+	.narrow((fields, ctx) => {
 		const seen = new Set<string>()
 		fields.forEach((f, i) => {
 			if (seen.has(f.key))
-				ctx.addIssue({
-					code: 'custom',
-					path: [i, 'key'],
+				ctx.error({
 					message: m.field_def_error_key_dup({ key: f.key }),
+					relativePath: [i, 'key'],
 				})
 			seen.add(f.key)
 		})
+		return true
 	})
 
 /** Parses stored JSON leniently: unknown junk is dropped instead of breaking the type. */
@@ -206,8 +209,8 @@ export function parseStoredFields(raw: unknown): FieldDefinition[] {
 	if (!Array.isArray(raw)) return []
 	const out: FieldDefinition[] = []
 	for (const f of raw) {
-		const r = fieldDefinitionSchema.safeParse(f)
-		if (r.success) out.push(r.data)
+		const r = fieldDefinitionSchema(f)
+		if (!(r instanceof type.errors)) out.push(r)
 	}
 	return out
 }
@@ -237,14 +240,6 @@ export function blankField(kind: FieldKind, key: string, label: string): FieldDe
 }
 
 // --- Value checks ---------------------------------------------------------------
-
-export function isValidIsoDate(s: string): boolean {
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
-	if (!match) return false
-	const [y, mo, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
-	const date = new Date(Date.UTC(y, mo - 1, d))
-	return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d
-}
 
 /** Strips spaces and hyphens, uppercases a trailing x. Does not validate. */
 export function normalizeIsbn(input: string): string {
@@ -277,7 +272,8 @@ export function isValidHttpUrl(input: string): boolean {
 	}
 }
 
-// --- Attribute schema builder -----------------------------------------------------
+// --- Attribute checks --------------------------------------------------------------
+// Built from each type's own field list at runtime, so these are plain functions rather than Types (the build precompiles only Types it can see).
 
 export type BuildOptions = {
 	/**
@@ -287,8 +283,16 @@ export type BuildOptions = {
 	lenient?: boolean
 }
 
+/** A checked value (its canonical stored shape) or the first German message. */
+export type FieldCheck = { ok: true; value: unknown } | { ok: false; message: string }
+
+const pass = (value: unknown): FieldCheck => ({ ok: true, value })
+const fail = (message: string): FieldCheck => ({ ok: false, message })
+
 const ID_MAX = 64
 const trimmed = (v: unknown) => (typeof v === 'string' ? v.trim() : v)
+/** Length in code points, so an emoji counts once. */
+const textLength = (s: string) => [...s].length
 
 /** Maps "empty" inputs to undefined; trims strings; drops empty list entries. */
 export function normalizeEmpty(field: FieldDefinition, value: unknown): unknown {
@@ -309,194 +313,143 @@ export function normalizeEmpty(field: FieldDefinition, value: unknown): unknown 
 	return value
 }
 
-function numberSchema(field: { min?: number; max?: number }, int: boolean, lenient: boolean) {
-	let s = z.number({ error: () => m.field_error_number() }).refine(Number.isFinite, {
-		error: () => m.field_error_number(),
-	})
-	if (int) s = s.refine(Number.isSafeInteger, { error: () => m.field_error_integer() })
-	if (!lenient && field.min !== undefined) {
-		const min = field.min
-		s = s.refine((n) => n >= min, {
-			error: () => m.field_error_min({ min: formatNumber(min, 6) }),
-		})
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v)
+
+function checkNumber(
+	field: { min?: number; max?: number },
+	v: unknown,
+	int: boolean,
+	lenient: boolean,
+): FieldCheck {
+	if (typeof v !== 'number' || !Number.isFinite(v)) return fail(m.field_error_number())
+	if (int && !Number.isSafeInteger(v)) return fail(m.field_error_integer())
+	if (!lenient && field.min !== undefined && v < field.min)
+		return fail(m.field_error_min({ min: formatNumber(field.min, 6) }))
+	if (!lenient && field.max !== undefined && v > field.max)
+		return fail(m.field_error_max({ max: formatNumber(field.max, 6) }))
+	return pass(v)
+}
+
+function checkString(v: unknown, max: number, lenient: boolean): FieldCheck {
+	if (typeof v !== 'string') return fail(m.field_error_invalid())
+	if (!lenient && textLength(v) > max) return fail(m.field_error_too_long({ max: String(max) }))
+	return pass(v)
+}
+
+function checkId(v: unknown): FieldCheck {
+	return typeof v === 'string' && v.length >= 1 && textLength(v) <= ID_MAX
+		? pass(v)
+		: fail(m.field_error_invalid())
+}
+
+/** Checks a string `v` with `valid`, answering `message` for anything else. */
+function checkText(v: unknown, valid: (s: string) => boolean, message: () => string): FieldCheck {
+	return typeof v === 'string' && valid(v) ? pass(v) : fail(message())
+}
+
+function checkList(v: unknown, item: (v: unknown) => FieldCheck): FieldCheck {
+	if (!Array.isArray(v)) return fail(m.field_error_invalid())
+	if (v.length > MULTIPLE_MAX) return fail(m.field_error_too_many({ max: String(MULTIPLE_MAX) }))
+	const out: unknown[] = []
+	for (const entry of v) {
+		const r = item(entry)
+		if (!r.ok) return r
+		out.push(r.value)
 	}
-	if (!lenient && field.max !== undefined) {
-		const max = field.max
-		s = s.refine((n) => n <= max, {
-			error: () => m.field_error_max({ max: formatNumber(max, 6) }),
-		})
-	}
-	return s
+	if (new Set(out.map((e) => JSON.stringify(e))).size !== out.length)
+		return fail(m.field_error_duplicate())
+	return pass(out)
 }
 
-function stringSchema(max: number, lenient: boolean) {
-	const s = z.string({ error: () => m.field_error_invalid() })
-	return lenient ? s : s.max(max, { error: () => m.field_error_too_long({ max: String(max) }) })
-}
-
-const idSchema = z
-	.string({ error: () => m.field_error_invalid() })
-	.min(1)
-	.max(ID_MAX, { error: () => m.field_error_invalid() })
-
-function listOf<T extends z.ZodType>(item: T) {
-	return z
-		.array(item, { error: () => m.field_error_invalid() })
-		.max(MULTIPLE_MAX, { error: () => m.field_error_too_many({ max: String(MULTIPLE_MAX) }) })
-		.refine((a) => new Set(a.map((v) => JSON.stringify(v))).size === a.length, {
-			error: () => m.field_error_duplicate(),
-		})
-}
-
-/** Schema for a single, non-empty value of `field` (see the shape table on top). */
-export function fieldValueSchema(field: FieldDefinition, opts: BuildOptions = {}): z.ZodType {
-	const lenient = opts.lenient === true
-	const multi = (s: z.ZodType) => (isMultiple(field) ? listOf(s) : s)
+/** Checks a single, non-empty value of `field` (see the shape table on top). */
+function checkValue(field: FieldDefinition, v: unknown, lenient: boolean): FieldCheck {
+	const multi = (item: (v: unknown) => FieldCheck) =>
+		isMultiple(field) ? checkList(v, item) : item(v)
 	switch (field.kind) {
-		case 'text':
-			return multi(stringSchema(field.maxLength ?? TEXT_MAX, lenient))
+		case 'text': {
+			const max = field.maxLength ?? TEXT_MAX
+			return multi((e) => checkString(e, max, lenient))
+		}
 		case 'longtext':
-			return stringSchema(field.maxLength ?? LONGTEXT_MAX, lenient)
+			return checkString(v, field.maxLength ?? LONGTEXT_MAX, lenient)
 		case 'integer':
-			return numberSchema(field, true, lenient)
+			return checkNumber(field, v, true, lenient)
 		case 'decimal':
-			return numberSchema(field, false, lenient)
+			return checkNumber(field, v, false, lenient)
 		case 'measure': {
-			const units = field.units as [string, ...string[]]
-			return z.object(
-				{
-					value: numberSchema(field, false, lenient),
-					unit: z.enum(units, { error: () => m.field_error_unit() }),
-				},
-				{ error: () => m.field_error_invalid() },
-			)
+			if (!isPlainObject(v)) return fail(m.field_error_invalid())
+			const value = checkNumber(field, v.value, false, lenient)
+			if (!value.ok) return value
+			if (typeof v.unit !== 'string' || !field.units.includes(v.unit))
+				return fail(m.field_error_unit())
+			return pass({ value: value.value, unit: v.unit })
 		}
 		case 'boolean':
-			return z.boolean({ error: () => m.field_error_invalid() })
+			return typeof v === 'boolean' ? pass(v) : fail(m.field_error_invalid())
 		case 'date': {
-			let s = z
-				.string({ error: () => m.field_error_date() })
-				.refine(isValidIsoDate, { error: () => m.field_error_date() })
-			if (!lenient && field.min) {
-				const min = field.min
-				s = s.refine((d) => d >= min, {
-					error: () => m.field_error_date_min({ min: formatDate(`${min}T12:00:00Z`) }),
-				})
-			}
-			if (!lenient && field.max) {
-				const max = field.max
-				s = s.refine((d) => d <= max, {
-					error: () => m.field_error_date_max({ max: formatDate(`${max}T12:00:00Z`) }),
-				})
-			}
-			return s
+			if (typeof v !== 'string' || !isValidIsoDate(v)) return fail(m.field_error_date())
+			if (!lenient && field.min && v < field.min)
+				return fail(m.field_error_date_min({ min: formatDate(`${field.min}T12:00:00Z`) }))
+			if (!lenient && field.max && v > field.max)
+				return fail(m.field_error_date_max({ max: formatDate(`${field.max}T12:00:00Z`) }))
+			return pass(v)
 		}
 		case 'select':
-			return z.enum(field.options as [string, ...string[]], {
-				error: () => m.field_error_option(),
-			})
+			return checkText(v, (s) => field.options.includes(s), m.field_error_option)
 		case 'multiselect':
-			return listOf(
-				z.enum(field.options as [string, ...string[]], {
-					error: () => m.field_error_option(),
-				}),
+			return checkList(v, (e) =>
+				checkText(e, (s) => field.options.includes(s), m.field_error_option),
 			)
 		case 'url':
-			return multi(
-				z
-					.string({ error: () => m.field_error_url() })
-					.refine(isValidHttpUrl, { error: () => m.field_error_url() }),
-			)
-		case 'isbn':
-			return z
-				.string({ error: () => m.field_error_isbn() })
-				.refine(isValidIsbn, { error: () => m.field_error_isbn() })
-				.transform(normalizeIsbn)
+			return multi((e) => checkText(e, isValidHttpUrl, m.field_error_url))
+		case 'isbn': {
+			const r = checkText(v, isValidIsbn, m.field_error_isbn)
+			return r.ok ? pass(normalizeIsbn(r.value as string)) : r
+		}
 		case 'barcode':
-			return multi(
-				z
-					.string({ error: () => m.field_error_barcode() })
-					.regex(/^[\x21-\x7E]{1,128}$/, { error: () => m.field_error_barcode() }),
+			return multi((e) =>
+				checkText(e, (s) => /^[\x21-\x7E]{1,128}$/.test(s), m.field_error_barcode),
 			)
-		case 'color':
-			return z
-				.string({ error: () => m.field_error_color() })
-				.regex(/^#[0-9a-fA-F]{6}$/, { error: () => m.field_error_color() })
-				.transform((c) => c.toLowerCase())
+		case 'color': {
+			const r = checkText(v, (s) => /^#[0-9a-fA-F]{6}$/.test(s), m.field_error_color)
+			return r.ok ? pass((r.value as string).toLowerCase()) : r
+		}
 		case 'size': {
-			const systems = field.systems as [SizeSystem, ...SizeSystem[]]
-			return z
-				.object(
-					{
-						system: z.enum(systems, { error: () => m.field_error_size_system() }),
-						value: z.string({ error: () => m.field_error_size() }),
-					},
-					{ error: () => m.field_error_size() },
-				)
-				.refine((v) => SIZE_VALUES[v.system]?.includes(v.value), {
-					error: () => m.field_error_size(),
-					path: ['value'],
-				})
+			if (!isPlainObject(v)) return fail(m.field_error_size())
+			const system = v.system
+			if (
+				typeof system !== 'string' ||
+				!(field.systems as readonly string[]).includes(system)
+			)
+				return fail(m.field_error_size_system())
+			if (typeof v.value !== 'string' || !SIZE_VALUES[system as SizeSystem].includes(v.value))
+				return fail(m.field_error_size())
+			return pass({ system, value: v.value })
 		}
 		case 'user':
 		case 'item':
-			return multi(idSchema)
+			return multi(checkId)
 	}
 }
 
 /**
- * Schema for one attribute: handles empty values, `required` and the value
- * shape. Output is the canonical stored value, or undefined when empty.
+ * Checks one attribute: handles empty values, `required` and the value
+ * shape. Its value is the canonical stored value, or undefined when empty.
  * Boolean fields are never "required" (an unchecked box is a valid answer).
  */
-export function fieldSchema(field: FieldDefinition, opts: BuildOptions = {}): z.ZodType<unknown> {
-	const inner = fieldValueSchema(field, opts)
-	return z.unknown().transform((raw, ctx) => {
-		const value = normalizeEmpty(field, raw)
-		if (value === undefined) {
-			if (field.required && !opts.lenient && field.kind !== 'boolean') {
-				ctx.addIssue({ code: 'custom', message: m.field_error_required() })
-				return z.NEVER
-			}
-			return undefined
-		}
-		const r = inner.safeParse(value)
-		if (!r.success) {
-			for (const issue of r.error.issues)
-				ctx.addIssue({ code: 'custom', message: issue.message, path: issue.path })
-			return z.NEVER
-		}
-		return r.data
-	})
-}
-
-/**
- * Zod schema for an item's `attributes`, built from its (effective) field list.
- * Active fields are validated; hidden fields and unknown keys pass through
- * untouched (legacy values). Empty values are removed from the output.
- * For saving use `prepareAttributes`, which also decides what happens to legacy keys.
- */
-export function buildAttributesSchema(fields: readonly FieldDefinition[], opts: BuildOptions = {}) {
-	const active = activeFields(fields).map((f) => [f, fieldSchema(f, opts)] as const)
-	return z
-		.record(z.string(), z.unknown(), { error: () => m.field_error_invalid() })
-		.transform((input, ctx) => {
-			const out: Record<string, unknown> = { ...input }
-			for (const [f, schema] of active) {
-				const r = schema.safeParse(input[f.key])
-				if (!r.success) {
-					for (const issue of r.error.issues)
-						ctx.addIssue({
-							code: 'custom',
-							message: issue.message,
-							path: [f.key, ...issue.path],
-						})
-				} else if (r.data === undefined) delete out[f.key]
-				else out[f.key] = r.data
-			}
-			for (const [k, v] of Object.entries(out)) if (v === undefined) delete out[k]
-			return out
-		})
+export function checkField(
+	field: FieldDefinition,
+	raw: unknown,
+	opts: BuildOptions = {},
+): FieldCheck {
+	const value = normalizeEmpty(field, raw)
+	if (value === undefined) {
+		if (field.required && !opts.lenient && field.kind !== 'boolean')
+			return fail(m.field_error_required())
+		return pass(undefined)
+	}
+	return checkValue(field, value, opts.lenient === true)
 }
 
 export type AttributeErrors = Record<string, string>
@@ -505,8 +458,8 @@ export type PrepareResult =
 	| { ok: false; errors: AttributeErrors }
 
 /**
- * The server-side save rule. Active fields come from `input` and must validate.
- * Legacy keys (hidden fields, keys from an earlier type) are never taken from
+ * The server-side save rule. Active fields come from `input` and must validate;
+ * empty values are left out. Legacy keys (hidden fields, keys from an earlier type) are never taken from
  * the client: they are copied from `previous`, except that `null` in `input`
  * for a legacy key removes it ("clean up legacy fields"). Unknown new keys are dropped.
  */
@@ -517,11 +470,14 @@ export function prepareAttributes(
 ): PrepareResult {
 	const active = activeFields(fields)
 	const activeKeys = new Set(active.map((f) => f.key))
-	const picked: Record<string, unknown> = {}
-	for (const k of activeKeys) if (k in input) picked[k] = input[k]
-	const r = buildAttributesSchema(active).safeParse(picked)
-	if (!r.success) return { ok: false, errors: issuesToErrors(r.error.issues) }
-	const out: Record<string, unknown> = { ...r.data }
+	const out: Record<string, unknown> = {}
+	const errors: AttributeErrors = {}
+	for (const f of active) {
+		const r = checkField(f, f.key in input ? input[f.key] : undefined)
+		if (!r.ok) errors[f.key] ??= r.message
+		else if (r.value !== undefined) out[f.key] = r.value
+	}
+	if (Object.keys(errors).length > 0) return { ok: false, errors }
 	for (const [k, v] of Object.entries(previous)) {
 		if (activeKeys.has(k) || v === undefined) continue
 		if (k in input && input[k] === null) continue
@@ -530,20 +486,10 @@ export function prepareAttributes(
 	return { ok: true, attributes: out }
 }
 
-/** First message per top-level attribute key. */
-export function issuesToErrors(issues: readonly z.core.$ZodIssue[]): AttributeErrors {
-	const errors: AttributeErrors = {}
-	for (const i of issues) {
-		const key = String(i.path[0] ?? '')
-		errors[key] ??= i.message
-	}
-	return errors
-}
-
 /** Validates one value against a field, returning a German message or undefined. */
 export function validateFieldValue(field: FieldDefinition, value: unknown): string | undefined {
-	const r = fieldSchema(field).safeParse(value)
-	return r.success ? undefined : r.error.issues[0]?.message
+	const r = checkField(field, value)
+	return r.ok ? undefined : r.message
 }
 
 /** User and item ids referenced by active `user`/`item` fields. */

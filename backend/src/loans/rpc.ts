@@ -1,6 +1,8 @@
 // Procedures for loans.
 // Rules (levels, borrower rights, visibility) and events: ./service.ts.
 // Errors are ItemsError codes (LOAN_*, CONTACT_*).
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { idSchema } from 'shared/src/items/inputs'
 import {
 	approveLoanInput,
@@ -10,7 +12,6 @@ import {
 	requestLoanInput,
 	setLoanDueInput,
 } from 'shared/src/loans/inputs'
-import { z } from 'zod'
 import { ok, procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
 import {
@@ -28,7 +29,7 @@ import {
 
 export const loansRpc = {
 	/** ItemLoans for the item page (view). */
-	forItem: procedure({ input: z.object({ itemId: idSchema }) }, ({ ctx, data }) =>
+	forItem: procedure({ input: type({ itemId: idSchema }) }, ({ ctx, data }) =>
 		getItemLoans(itemsDb(), ctx, data.itemId),
 	),
 

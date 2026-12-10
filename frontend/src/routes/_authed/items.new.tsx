@@ -15,7 +15,6 @@ import { parseItemsError } from 'shared/src/items/errors'
 import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
 import { createStore } from 'solid-js/store'
-import { z } from 'zod'
 import { attachmentErrorText } from '~/components/attachments/errors'
 import { downscaleForUpload, uploadFile } from '~/components/attachments/upload-client'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
@@ -37,21 +36,30 @@ import { type BaseErrors, emptyBaseValues, parseBaseValues } from '~/lib/items/f
 import { locationsQuery, principalsQuery, tagsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
+import { id, str } from '~/lib/search-params'
 
-const searchSchema = z.object({
-	type: z.string().max(64).optional().catch(undefined),
-	loc: z.string().max(64).optional().catch(undefined),
-	container: z.string().max(64).optional().catch(undefined),
+type NewItemSearch = {
+	type?: string
+	loc?: string
+	container?: string
 	/** A scanned code without a match: prefilled as the barcode. */
-	barcode: z.string().max(64).optional().catch(undefined),
+	barcode?: string
 	/** A scanned ISBN-13 without a match: a type with an ISBN field, filled in by lookup. */
-	isbn: z.string().max(20).optional().catch(undefined),
+	isbn?: string
+}
+
+const parseSearch = (raw: Record<string, unknown>): NewItemSearch => ({
+	type: id(raw.type),
+	loc: id(raw.loc),
+	container: id(raw.container),
+	barcode: id(raw.barcode),
+	isbn: str(raw.isbn, 20, 1),
 })
 
 const LAST_TYPE_KEY = 'hm.lastTypeId'
 
 export const Route = createFileRoute('/_authed/items/new')({
-	validateSearch: searchSchema,
+	validateSearch: parseSearch,
 	beforeLoad: ({ context }) => {
 		if (context.user.role === 'guest') throw notFound()
 	},

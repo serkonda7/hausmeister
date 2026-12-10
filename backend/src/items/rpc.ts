@@ -1,5 +1,7 @@
 // Procedures for items. Logic, permission checks and events live in ./service.ts; these add auth and input validation.
 // Errors: ItemsError codes (packages/shared/src/items/errors.ts; itemsErrorText for German).
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import {
 	changeItemTypeInput,
 	changeOwnerInput,
@@ -14,7 +16,6 @@ import {
 	setVisibilityInput,
 	updateItemInput,
 } from 'shared/src/items/inputs'
-import { z } from 'zod'
 import { ok, procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
 import { listPrincipals } from './principals'
@@ -42,14 +43,13 @@ export const itemsRpc = {
 	),
 
 	/** ItemDetail (view). */
-	get: procedure({ input: z.object({ id: idSchema }) }, ({ ctx, data }) =>
+	get: procedure({ input: type({ id: idSchema }) }, ({ ctx, data }) =>
 		getItem(itemsDb(), ctx, data.id),
 	),
 
 	/** Short code (QR label, typed) -> { kind: "item" | "location", id }. */
-	resolveShortCode: procedure(
-		{ input: z.object({ code: z.string().min(1).max(20) }) },
-		({ ctx, data }) => resolveShortCode(itemsDb(), ctx, data.code),
+	resolveShortCode: procedure({ input: type({ code: '1 <= string <= 20' }) }, ({ ctx, data }) =>
+		resolveShortCode(itemsDb(), ctx, data.code),
 	),
 
 	/** Patch at edit. Returns { version }. */
@@ -81,7 +81,7 @@ export const itemsRpc = {
 	),
 
 	/** Manage. GrantRow[]. */
-	listGrants: procedure({ input: z.object({ itemId: idSchema }) }, ({ ctx, data }) =>
+	listGrants: procedure({ input: type({ itemId: idSchema }) }, ({ ctx, data }) =>
 		listItemGrants(itemsDb(), ctx, data.itemId),
 	),
 

@@ -5,6 +5,8 @@
 //   ownerAudience    the people the item belongs to: its user owner, the members of its owning group, or for household items every active admin and member (low stock).
 //   managerAudience  the people who decide about it (loan requests): its user owner or owning group's members, for household items the admins, plus everyone with a `manage` grant.
 // Item names are read live and only when the reader can still see the item; the payload carries the other display data (names at the time).
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { and, desc, eq, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
 import type { JsonObject } from 'shared/src/items/types'
 import type {
@@ -12,7 +14,6 @@ import type {
 	NotificationKind,
 	NotificationPage,
 } from 'shared/src/notifications'
-import { z } from 'zod'
 import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
@@ -145,9 +146,9 @@ export function withdrawNotices(db: DbOrTx, itemId: string, kind: NotificationKi
 		.run()
 }
 
-const listInput = z.object({
-	cursor: z.string().max(200).optional(),
-	limit: z.number().int().min(1).max(100).optional(),
+const listInput = type({
+	'cursor?': 'string <= 200',
+	'limit?': '1 <= number.integer <= 100',
 })
 
 type Cursor = { at: number; id: string }
@@ -221,9 +222,9 @@ export function listNotifications(
 	}
 }
 
-export const markReadInput = z.object({
+export const markReadInput = type({
 	/** Omit to mark all as read. */
-	ids: z.array(z.string().min(1).max(64)).max(200).optional(),
+	'ids?': '(1 <= string <= 64)[] <= 200',
 })
 
 export function markNotificationsRead(

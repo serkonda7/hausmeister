@@ -12,8 +12,8 @@
 import { parseDecimalDe } from '../format'
 import {
 	activeFields,
+	checkField,
 	type FieldDefinition,
-	fieldSchema,
 	isMultiple,
 	normalizeEmpty,
 } from './fields'
@@ -33,8 +33,8 @@ function fits(
 	field: FieldDefinition,
 	value: unknown,
 ): { ok: true; value: unknown } | { ok: false } {
-	const r = fieldSchema(field, { lenient: true }).safeParse(value)
-	return r.success && r.data !== undefined ? { ok: true, value: r.data } : { ok: false }
+	const r = checkField(field, value, { lenient: true })
+	return r.ok && r.value !== undefined ? { ok: true, value: r.value } : { ok: false }
 }
 
 /** Lossless conversion candidates for `value` towards `field`'s kind. */

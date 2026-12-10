@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+import { precompile } from '@ark/aot/unplugin'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { tablerIcons } from '@serkonda7/solid-components/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
@@ -58,33 +59,14 @@ function precompress(): Plugin {
 	}
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	server: {
 		port: 3000,
 		strictPort: true,
 		proxy: Object.fromEntries(BACKEND_PATHS.map((path) => [path, BACKEND])),
 	},
-	resolve: { alias: { '~': fileURLToPath(new URL('./src', import.meta.url)) } },
-	build: {
-		rolldownOptions: {
-			output: {
-				codeSplitting: {
-					groups: [
-						// Zod and src/lib/zod-config.ts share one chunk, so `jitless` is set the moment Zod loads.
-						// Otherwise a shared chunk that creates schemas at load (lib/item-types/fields.ts) can run before the entry's z.config() and trip the CSP (no 'unsafe-eval').
-						{
-							name: 'zod',
-							test: /[\\/]node_modules[\\/]zod[\\/]|[\\/]src[\\/]lib[\\/]zod-config\.ts$/,
-						},
-						// All German strings in one chunk (packages/shared/src/paraglide/messages/), cached for good, instead of bits of it in every route chunk.
-						{
-							name: 'messages',
-							test: /[\\/]paraglide[\\/]messages[\\/]/,
-						},
-					],
-				},
-			},
-		},
+	resolve: {
+		alias: [{ find: '~', replacement: fileURLToPath(new URL('./src', import.meta.url)) }],
 	},
 	plugins: [
 		paraglideVitePlugin({
@@ -93,14 +75,20 @@ export default defineConfig({
 			outdir: '../packages/shared/src/paraglide',
 			strategy: ['baseLocale'],
 			// Plain files in dev and build alike: the backend imports the same output (bun runs and bundles it without this plugin).
-			outputStructure: 'locale-modules',
+			// Builds get one module per message, so each chunk carries only the strings it uses (the first load then needs a few dozen of ~1000).
+			// Dev keeps one module per locale: a thousand message modules would be a thousand requests per page load.
+			outputStructure: command === 'build' ? 'message-modules' : 'locale-modules',
+			// Declarations for typecheck (no allowJs); the plugin only writes them by default for its own default layout, so a build would otherwise leave the output untyped.
+			emitTsDeclarations: true,
 		}),
 		// File routes in src/routes, one lazily loaded chunk per route.
 		tanstackRouter({ target: 'solid', autoCodeSplitting: true }),
+		// Builds every ArkType Type at build time into a standalone validator on arktype/runtime: no parser ships and nothing compiles at runtime (no eval under the CSP). Options in ark.json. Must come after the router plugin, which splits routes.
+		precompile.vite(),
 		// Per-icon imports for @tabler/icons-solidjs; without it dev loads all ~6000 icon modules. Must come before viteSolid().
 		tablerIcons(),
 		viteSolid(),
 		htmlMessages(),
 		precompress(),
 	],
-})
+}))

@@ -1,6 +1,7 @@
 // Procedures for the session and the caller's own account.
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { asc, desc, eq } from 'drizzle-orm'
-import { z } from 'zod'
 import type { Role } from '../authz/ctx'
 import { getDb } from '../db/client'
 import { groupMembers, groups, passkeys, users } from '../db/schema'
@@ -15,8 +16,8 @@ export type SessionUser = {
 }
 
 export const authRpc = {
-	/** The signed-in, active user, or null. Safe to call when signed out. */
-	session: procedure({ public: true }, ({ ctx }): SessionUser | null => {
+	/** The signed-in, active user, or null. Safe to call when signed out. Also GET: index.html preloads it. */
+	session: procedure({ public: true, get: true }, ({ ctx }): SessionUser | null => {
 		if (!ctx) return null
 		const u = getDb()
 			.select({
@@ -46,7 +47,7 @@ export const authRpc = {
 
 	/** Account page: change the caller's own display name. */
 	updateDisplayName: procedure(
-		{ input: z.object({ displayName: z.string().max(200) }) },
+		{ input: type({ displayName: 'string <= 200' }) },
 		({ ctx, data }) => ({
 			displayName: updateDisplayName(getDb(), ctx.userId, data.displayName),
 		}),

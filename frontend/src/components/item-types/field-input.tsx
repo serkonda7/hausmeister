@@ -93,6 +93,7 @@ function NumberInput(props: {
 }
 
 function TextList(props: FieldInputProps & { type: 'text' | 'url' }) {
+	const field = (): FieldDefinition => props.field
 	const list = () => {
 		const v = Array.isArray(props.value) ? (props.value as unknown[]).map(String) : []
 		return v.length ? v : ['']
@@ -111,7 +112,7 @@ function TextList(props: FieldInputProps & { type: 'text' | 'url' }) {
 							id={i() === 0 ? props.id : `${props.id}-${i()}`}
 							type={props.type}
 							class={inputClass}
-							aria-label={`${props.field.label} ${i() + 1}`}
+							aria-label={`${field().label} ${i() + 1}`}
 							aria-describedby={props.describedBy}
 							aria-invalid={props.invalid || undefined}
 							disabled={props.disabled}
@@ -183,6 +184,7 @@ function OptionSelect(props: {
 }
 
 function MeasureInput(props: FieldInputProps & { field: FieldOf<'measure'> }) {
+	const field = (): FieldOf<'measure'> => props.field
 	const cur = () => (props.value ?? {}) as { value?: unknown; unit?: string }
 	const unit = () => cur().unit ?? props.field.units[0]
 	const emit = (value: unknown, u: string | undefined) =>
@@ -197,7 +199,7 @@ function MeasureInput(props: FieldInputProps & { field: FieldOf<'measure'> }) {
 				invalid={props.invalid}
 				describedBy={props.describedBy}
 				disabled={props.disabled}
-				ariaLabel={props.field.label}
+				ariaLabel={field().label}
 				class="grow"
 			/>
 			<Show
@@ -264,6 +266,7 @@ function SizeInput(props: FieldInputProps & { field: FieldOf<'size'> }) {
 
 /** Hex input with picker; ColorInput has no empty state, so "no colour" is its own state. */
 function ColorField(props: FieldInputProps) {
+	const field = (): FieldDefinition => props.field
 	const hex = () => (typeof props.value === 'string' ? props.value : '')
 	return (
 		<div class="cluster gap-3" onFocusOut={() => props.onBlur()}>
@@ -287,7 +290,7 @@ function ColorField(props: FieldInputProps) {
 			>
 				<ColorInput
 					class={props.invalid ? 'color-input-invalid' : undefined}
-					ariaLabel={props.field.label}
+					ariaLabel={field().label}
 					disabled={props.disabled}
 					value={hex()}
 					onInput={(v) => props.onChange(v)}
@@ -316,7 +319,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 		onBlur: () => props.onBlur(),
 	})
 	const str = () => (typeof props.value === 'string' ? props.value : '')
-	const f = props.field
+	const f: FieldDefinition = props.field
 	return (
 		<Switch>
 			<Match when={f.kind === 'text' && isMultiple(f)}>

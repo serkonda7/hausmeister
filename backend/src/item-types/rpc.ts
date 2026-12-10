@@ -1,11 +1,12 @@
 // Procedures for item types. Logic and permission checks live in ./service.ts (testable without a request); these only add auth and input validation.
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import {
 	archiveItemTypeInput,
 	createItemTypeInput,
 	typeIdInput,
 	updateItemTypeInput,
 } from 'shared/src/item-types/type-input'
-import { z } from 'zod'
 import { ok, procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
 import {
@@ -21,7 +22,7 @@ import {
 export const itemTypesRpc = {
 	/** All types as a tree. Every signed-in user (guests included) may read types. */
 	list: procedure(
-		{ input: z.object({ includeArchived: z.boolean().optional() }).optional() },
+		{ input: type({ 'includeArchived?': 'boolean' }).or('undefined') },
 		({ ctx, data }) =>
 			listItemTypes(itemsDb(), ctx, { includeArchived: data?.includeArchived }),
 	),

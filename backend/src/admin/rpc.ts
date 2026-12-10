@@ -1,9 +1,10 @@
 // Procedures for the admin area (users, invites, groups). All are admin-only: `roles: ['admin']` refuses others before the handler runs, and each service function checks the role again.
 // Errors are thrown as HttpError with a code as message (e.g. "LAST_ADMIN"); the UI maps codes to German text (packages/shared/src/error-text.ts).
-import { z } from 'zod'
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { createInvite, INVITE_MAX_DAYS, listPendingInvites, revokeInvite } from '../auth/invites'
+import type { Role } from '../authz/ctx'
 import { getDb } from '../db/client'
-import { ROLES } from '../db/schema'
 import { getEnv } from '../env'
 import { procedure } from '../rpc/procedure'
 import {
@@ -17,24 +18,25 @@ import {
 import { changeRole, listUserOptions, listUsers, resetUserPassword, setUserDisabled } from './users'
 
 const roles = ['admin'] as const
-const id = z.string().min(1).max(64)
-const role = z.enum(ROLES)
+const id = type('1 <= string <= 64')
+// Spelled out: ROLES (db/schema.ts) also goes to Drizzle, so the build can't read it. `declare` keeps the two in step.
+const role = type.declare<Role>().type("'admin' | 'member' | 'guest'")
 
 export const adminRpc = {
 	// --- Users ----------------------------------------------------------------
 	listUsers: procedure({ roles }, ({ ctx }) => listUsers(getDb(), ctx)),
 
-	changeRole: procedure({ roles, input: z.object({ userId: id, role }) }, ({ ctx, data }) =>
+	changeRole: procedure({ roles, input: type({ userId: id, role }) }, ({ ctx, data }) =>
 		changeRole(getDb(), ctx, data),
 	),
 
 	setUserDisabled: procedure(
-		{ roles, input: z.object({ userId: id, disabled: z.boolean() }) },
+		{ roles, input: type({ userId: id, disabled: 'boolean' }) },
 		({ ctx, data }) => setUserDisabled(getDb(), ctx, data),
 	),
 
 	resetPassword: procedure(
-		{ roles, input: z.object({ userId: id, password: z.string().max(200) }) },
+		{ roles, input: type({ userId: id, password: 'string <= 200' }) },
 		({ ctx, data }) => resetUserPassword(getDb(), ctx, data),
 	),
 
@@ -44,9 +46,9 @@ export const adminRpc = {
 	createInvite: procedure(
 		{
 			roles,
-			input: z.object({
+			input: type({
 				role,
-				expiresInDays: z.number().int().min(1).max(INVITE_MAX_DAYS).optional(),
+				'expiresInDays?': `1 <= number.integer <= ${INVITE_MAX_DAYS}`,
 			}),
 		},
 		({ ctx, data }) => createInvite(getDb(), ctx, data, getEnv().ORIGIN),
@@ -54,34 +56,33 @@ export const adminRpc = {
 
 	listInvites: procedure({ roles }, ({ ctx }) => listPendingInvites(getDb(), ctx)),
 
-	revokeInvite: procedure({ roles, input: z.object({ inviteId: id }) }, ({ ctx, data }) =>
+	revokeInvite: procedure({ roles, input: type({ inviteId: id }) }, ({ ctx, data }) =>
 		revokeInvite(getDb(), ctx, data.inviteId),
 	),
 
 	// --- Groups ---------------------------------------------------------------
 	listGroups: procedure({ roles }, ({ ctx }) => listGroups(getDb(), ctx)),
 
-	createGroup: procedure(
-		{ roles, input: z.object({ name: z.string().max(200) }) },
-		({ ctx, data }) => createGroup(getDb(), ctx, data),
+	createGroup: procedure({ roles, input: type({ name: 'string <= 200' }) }, ({ ctx, data }) =>
+		createGroup(getDb(), ctx, data),
 	),
 
 	renameGroup: procedure(
-		{ roles, input: z.object({ groupId: id, name: z.string().max(200) }) },
+		{ roles, input: type({ groupId: id, name: 'string <= 200' }) },
 		({ ctx, data }) => renameGroup(getDb(), ctx, data),
 	),
 
-	deleteGroup: procedure({ roles, input: z.object({ groupId: id }) }, ({ ctx, data }) =>
+	deleteGroup: procedure({ roles, input: type({ groupId: id }) }, ({ ctx, data }) =>
 		deleteGroup(getDb(), ctx, data),
 	),
 
 	addGroupMember: procedure(
-		{ roles, input: z.object({ groupId: id, userId: id }) },
+		{ roles, input: type({ groupId: id, userId: id }) },
 		({ ctx, data }) => addGroupMember(getDb(), ctx, data),
 	),
 
 	removeGroupMember: procedure(
-		{ roles, input: z.object({ groupId: id, userId: id }) },
+		{ roles, input: type({ groupId: id, userId: id }) },
 		({ ctx, data }) => removeGroupMember(getDb(), ctx, data),
 	),
 }

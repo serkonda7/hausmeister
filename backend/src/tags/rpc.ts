@@ -1,6 +1,7 @@
 // Procedures for tags. Rename, recolour, merge and delete are admin-only (checked again in ./service.ts).
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { idSchema, mergeTagsInput, recolorTagInput, renameTagInput } from 'shared/src/items/inputs'
-import { z } from 'zod'
 import { ok, procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
 import { deleteTag, listTags, mergeTags, recolorTag, renameTag } from './service'
@@ -27,7 +28,7 @@ export const tagsRpc = {
 	),
 
 	/** Returns { items }. */
-	delete: procedure({ roles, input: z.object({ id: idSchema }) }, ({ ctx, data }) =>
+	delete: procedure({ roles, input: type({ id: idSchema }) }, ({ ctx, data }) =>
 		deleteTag(itemsDb(), ctx, data),
 	),
 }

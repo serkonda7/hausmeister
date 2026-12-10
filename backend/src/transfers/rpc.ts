@@ -1,7 +1,8 @@
 // Procedures for ownership transfers. Rules and events: ./service.ts.
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { idSchema } from 'shared/src/items/inputs'
 import { startTransferInput, transferRefInput } from 'shared/src/transfers/types'
-import { z } from 'zod'
 import { ok, procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
 import {
@@ -16,7 +17,7 @@ import {
 
 export const transfersRpc = {
 	/** TransferRow | null: the item's pending transfer (managers, starter, new owner). */
-	forItem: procedure({ input: z.object({ itemId: idSchema }) }, ({ ctx, data }) =>
+	forItem: procedure({ input: type({ itemId: idSchema }) }, ({ ctx, data }) =>
 		getItemTransfer(itemsDb(), ctx, data.itemId),
 	),
 

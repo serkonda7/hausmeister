@@ -7,19 +7,15 @@
 //   toSearchFilters(search) / toSearchInput(search)
 //   navigate({ search: (s) => patchSearch(s, { type: id }) })
 
+import { isValidIsoDate } from 'shared/src/iso-date'
 import {
 	ITEM_SORTS,
 	ITEM_STATUSES,
 	type ItemSort,
 	type ItemStatus,
 } from 'shared/src/items/constants'
-import {
-	type AttributeFilter,
-	attributeFilterInput,
-	type SearchFilters,
-	type SearchItemsInput,
-} from 'shared/src/items/inputs'
-import { z } from 'zod'
+import type { AttributeFilter, SearchFilters, SearchItemsInput } from 'shared/src/items/inputs'
+import { flag, id, listOf, oneOf } from '~/lib/search-params'
 
 export const ITEM_VIEWS = ['grid', 'list'] as const
 export type ItemView = (typeof ITEM_VIEWS)[number]
@@ -50,61 +46,96 @@ export type ItemsSearch = {
 	attr?: AttributeFilter[]
 }
 
-const id = z.string().min(1).max(64)
-const ownerTokenSchema = z.string().regex(/^(household|(user|group):[^\s:]{1,64})$/)
-/** Euros in the URL: "12", "12.5" or "12,50"; at most two decimals, 0..1e10. */
-const euros = z
-	.union([z.number(), z.string().transform((v) => Number(v.trim().replace(',', '.')))])
-	.pipe(z.number().finite().min(0).max(1e10))
-	.transform((v) => Math.round(v * 100) / 100)
-const flag = z
-	.union([z.boolean(), z.literal('1'), z.literal('true'), z.literal(1)])
-	.transform(() => true)
+const ownerTokenParam = (raw: unknown) =>
+	typeof raw === 'string' && /^(household|(user|group):[^\s:]{1,64})$/.test(raw) ? raw : undefined
 
-/** Drops one bad entry rather than the whole list. */
-function listOf<T>(schema: z.ZodType<T>, max: number, raw: unknown): T[] | undefined {
-	const arr = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]
-	const out: T[] = []
-	for (const v of arr) {
-		const r = schema.safeParse(v)
-		if (r.success && !out.some((x) => JSON.stringify(x) === JSON.stringify(r.data)))
-			out.push(r.data)
-		if (out.length >= max) break
-	}
-	return out.length ? out : undefined
+/** Euros in the URL: 12, "12.5" or "12,50"; rounded to cents, 0..1e10. */
+function euros(raw: unknown): number | undefined {
+	const n = typeof raw === 'string' ? Number(raw.trim().replace(',', '.')) : raw
+	if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 1e10) return undefined
+	return Math.round(n * 100) / 100
 }
 
-function one<T>(schema: z.ZodType<T>, raw: unknown): T | undefined {
-	const r = schema.safeParse(raw)
-	return r.success ? r.data : undefined
+const filterValue = (v: unknown) =>
+	(typeof v === 'string' && v.length <= 200) ||
+	(typeof v === 'number' && Number.isFinite(v)) ||
+	typeof v === 'boolean'
+const filterBound = (v: unknown) =>
+	(typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && isValidIsoDate(v))
+
+/** Same rules as the server's attributeFilterInput (shared/src/items/inputs.ts), which this must not import: it builds ArkType schemas. */
+function attributeFilter(raw: unknown): AttributeFilter | undefined {
+	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
+	const { key, values, min, max } = raw as Record<string, unknown>
+	if (typeof key !== 'string' || !/^[a-z][a-z0-9_]{0,47}$/.test(key)) return undefined
+	const out: AttributeFilter = { key }
+	if (values !== undefined) {
+		if (!Array.isArray(values) || values.length > 50 || !values.every(filterValue))
+			return undefined
+		out.values = values
+	}
+	for (const [name, bound] of [
+		['min', min],
+		['max', max],
+	] as const) {
+		if (bound === undefined) continue
+		if (!filterBound(bound)) return undefined
+		out[name] = bound as number | string
+	}
+	return out
+}
+
+const nonEmpty = <T>(list: T[]) => (list.length ? list : undefined)
+
+/** Every key of ItemsSearch (the type checks that none is missing), unset. */
+const UNSET: Record<keyof ItemsSearch, undefined> = {
+	q: undefined,
+	type: undefined,
+	owner: undefined,
+	loc: undefined,
+	status: undefined,
+	tag: undefined,
+	mine: undefined,
+	gone: undefined,
+	low: undefined,
+	warranty: undefined,
+	unplaced: undefined,
+	pmin: undefined,
+	pmax: undefined,
+	sort: undefined,
+	view: undefined,
+	attr: undefined,
 }
 
 /**
  * The router's raw search object -> ItemsSearch. Never throws: unknown keys
  * and invalid values are dropped, so an old or hand-edited link still opens.
+ * The router lays the result over the raw object (`{ ...raw, ...parsed }`), so a
+ * dropped key must be present as undefined, or its raw value (`?status=lent`) would
+ * come through and reach the server.
  */
 export function parseItemsSearch(raw: Record<string, unknown>): ItemsSearch {
 	const q = typeof raw.q === 'string' ? raw.q.trim().slice(0, 200) : undefined
-	const type = one(id, raw.type)
+	const type = id(raw.type)
 	const out: ItemsSearch = {
 		q: q || undefined,
 		type,
-		owner: listOf(ownerTokenSchema, 50, raw.owner),
-		loc: one(id, raw.loc),
-		status: listOf(z.enum(ITEM_STATUSES), ITEM_STATUSES.length, raw.status),
-		tag: listOf(id, 20, raw.tag),
-		mine: one(flag, raw.mine),
-		gone: one(flag, raw.gone),
-		low: one(flag, raw.low),
-		warranty: one(flag, raw.warranty),
-		unplaced: one(flag, raw.unplaced),
-		pmin: one(euros, raw.pmin),
-		pmax: one(euros, raw.pmax),
-		sort: one(z.enum(ITEM_SORTS), raw.sort),
-		view: one(z.enum(ITEM_VIEWS), raw.view),
-		attr: type ? listOf(attributeFilterInput, 20, raw.attr) : undefined,
+		owner: nonEmpty(listOf(raw.owner, 50, ownerTokenParam)),
+		loc: id(raw.loc),
+		status: nonEmpty(listOf(raw.status, ITEM_STATUSES.length, (v) => oneOf(ITEM_STATUSES, v))),
+		tag: nonEmpty(listOf(raw.tag, 20, id)),
+		mine: flag(raw.mine),
+		gone: flag(raw.gone),
+		low: flag(raw.low),
+		warranty: flag(raw.warranty),
+		unplaced: flag(raw.unplaced),
+		pmin: euros(raw.pmin),
+		pmax: euros(raw.pmax),
+		sort: oneOf(ITEM_SORTS, raw.sort),
+		view: oneOf(ITEM_VIEWS, raw.view),
+		attr: type ? nonEmpty(listOf(raw.attr, 20, attributeFilter)) : undefined,
 	}
-	return cleanSearch(out)
+	return { ...UNSET, ...cleanSearch(out) }
 }
 
 /** Removes empty and default values (keeps URLs short and comparable). */

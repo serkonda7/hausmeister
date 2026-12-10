@@ -3,12 +3,13 @@
 // ISBN_LOOKUP=off (env) turns the outbound calls off: every lookup is then "unavailable" and people type the data in.
 // The sources and their order come from the type's `isbn` field (`lookup`); without a type, DNB then Open Library.
 
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { toIsbn13 } from 'shared/src/isbn'
 import type { BookLookupResult } from 'shared/src/isbn-types'
 import { activeFields, type FieldDefinition, type IsbnLookup } from 'shared/src/item-types/fields'
 import { idSchema } from 'shared/src/items/inputs'
 import type { JsonObject } from 'shared/src/items/types'
-import { z } from 'zod'
 import { HttpError } from '../auth/context'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
@@ -21,9 +22,9 @@ import { bookAttributes } from './map'
 
 export const DEFAULT_SOURCES: readonly IsbnLookup[] = ['dnb', 'openlibrary']
 
-export const lookupBookInput = z.object({
-	isbn: z.string().min(10).max(20),
-	typeId: idSchema.optional(),
+export const lookupBookInput = type({
+	isbn: '10 <= string <= 20',
+	'typeId?': idSchema,
 })
 
 const limiter = createRateLimiter({ windowMs: 60_000, max: 60 })

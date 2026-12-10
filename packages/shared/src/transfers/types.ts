@@ -1,21 +1,19 @@
 // Inputs and shapes of ownership transfers.
-import { z } from 'zod'
+import '../arktype.config'
+import { type } from 'arktype'
 import { idSchema } from '../items/inputs'
 import type { OwnerRef } from '../items/types'
 
-export const startTransferInput = z.object({
+export const startTransferInput = type({
 	itemId: idSchema,
-	to: z.object({ ownerKind: z.enum(['user', 'group']), ownerId: idSchema }),
-	note: z
-		.string()
-		.trim()
-		.max(500)
-		.nullable()
-		.optional()
-		.transform((v) => (v === '' ? null : v)),
+	to: { ownerKind: "'user' | 'group'", ownerId: idSchema },
+	'note?': type('string.trim')
+		.to('string <= 500')
+		.pipe((v) => (v === '' ? null : v))
+		.or('null'),
 })
-export type StartTransferInput = z.input<typeof startTransferInput>
-export const transferRefInput = z.object({ transferId: idSchema })
+export type StartTransferInput = typeof startTransferInput.inferIn
+export const transferRefInput = type({ transferId: idSchema })
 
 export type TransferActions = {
 	accept: boolean

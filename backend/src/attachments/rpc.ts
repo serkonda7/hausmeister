@@ -1,7 +1,8 @@
 // Procedures for attachments. Logic and permission checks live in ./service.ts; these add auth and input validation.
 // The upload itself is the multipart route POST /api/v1/items/:itemId/attachments (./upload.ts).
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { ATTACHMENT_KINDS } from 'shared/src/attachments/rules'
-import { z } from 'zod'
 import { getDb } from '../db/client'
 import { procedure } from '../rpc/procedure'
 import {
@@ -12,29 +13,29 @@ import {
 	setCoverPhoto,
 } from './service'
 
-const id = z.string().min(1).max(64)
+const id = type('1 <= string <= 64')
 
 export const attachmentsRpc = {
 	/** { level, attachments } for the item (receipts only from `edit`). */
-	list: procedure({ input: z.object({ itemId: id }) }, ({ ctx, data }) =>
+	list: procedure({ input: type({ itemId: id }) }, ({ ctx, data }) =>
 		listItemAttachments(getDb(), ctx, data.itemId),
 	),
 
-	delete: procedure({ input: z.object({ attachmentId: id }) }, ({ ctx, data }) =>
+	delete: procedure({ input: type({ attachmentId: id }) }, ({ ctx, data }) =>
 		deleteAttachment(getDb(), ctx, data.attachmentId),
 	),
 
 	setKind: procedure(
-		{ input: z.object({ attachmentId: id, kind: z.enum(ATTACHMENT_KINDS) }) },
+		{ input: type({ attachmentId: id, kind: type.enumerated(...ATTACHMENT_KINDS) }) },
 		({ ctx, data }) => setAttachmentKind(getDb(), ctx, data),
 	),
 
 	reorder: procedure(
-		{ input: z.object({ itemId: id, order: z.array(id).min(1).max(500) }) },
+		{ input: type({ itemId: id, order: id.array().atLeastLength(1).atMostLength(500) }) },
 		({ ctx, data }) => reorderAttachments(getDb(), ctx, data),
 	),
 
-	setCover: procedure({ input: z.object({ attachmentId: id }) }, ({ ctx, data }) =>
+	setCover: procedure({ input: type({ attachmentId: id }) }, ({ ctx, data }) =>
 		setCoverPhoto(getDb(), ctx, data.attachmentId),
 	),
 }

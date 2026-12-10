@@ -7,8 +7,8 @@
     "typecheck": "bun check"
   },
   "dependencies": {
-    "qrcode": "catalog:",
-    "zod": "catalog:"
+    "arktype": "catalog:",
+    "qrcode": "catalog:"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "catalog:",

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "PORT=3001 HOST=127.0.0.1 bun --watch src/server.ts",
-    "build": "bun build src/server.ts --target bun --outdir dist --external sharp --sourcemap=linked",
+    "build": "bun run scripts/build.ts",
     "start": "bun run src/server.ts",
     "healthcheck": "bun run scripts/healthcheck.ts",
     "create-admin-invite": "bun run scripts/create-admin-invite.ts",
@@ -13,14 +13,15 @@
   },
   "dependencies": {
     "@better-auth/passkey": "catalog:",
+    "arktype": "catalog:",
     "better-auth": "catalog:",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.22",
-    "sharp": "0.35.6",
     "shared": "workspace:*",
-    "zod": "catalog:"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
+    "@ark/aot": "catalog:",
     "drizzle-kit": "0.31.11"
   }
 }

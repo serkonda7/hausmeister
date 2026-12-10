@@ -1,6 +1,6 @@
 // The dynamic part of the item form: inputs for a resolved field list, bound to
 // a TanStack Form under `name` (default "attributes"), validated per field with
-// the same schema the server uses (fieldSchema / prepareAttributes).
+// the same checks the server uses (checkField / prepareAttributes).
 //
 // Embedding (items form):
 //   const form = createForm(() => ({ defaultValues: { name: "", attributes: {} }, onSubmit }));

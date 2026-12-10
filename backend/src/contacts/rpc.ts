@@ -1,7 +1,8 @@
 // Procedures for external contacts (admin and member). Logic: ./service.ts.
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { idSchema } from 'shared/src/items/inputs'
 import { contactInput, updateContactInput } from 'shared/src/loans/inputs'
-import { z } from 'zod'
 import { ok, procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
 import { createContact, deleteContact, listContacts, updateContact } from './service'
@@ -23,7 +24,7 @@ export const contactsRpc = {
 	}),
 
 	/** CONTACT_IN_USE while the contact has open loans. */
-	delete: procedure({ roles, input: z.object({ id: idSchema }) }, ({ ctx, data }) => {
+	delete: procedure({ roles, input: type({ id: idSchema }) }, ({ ctx, data }) => {
 		deleteContact(itemsDb(), ctx, data.id)
 		return ok
 	}),

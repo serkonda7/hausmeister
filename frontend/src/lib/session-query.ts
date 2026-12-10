@@ -1,11 +1,12 @@
 import { queryOptions } from '@tanstack/solid-query'
-import { rpc } from '~/lib/rpc'
+import { rpc, rpcGet } from '~/lib/rpc'
 
 /** The signed-in user (or null). Invalidate after sign-in/out. */
 export const sessionQuery = () =>
 	queryOptions({
 		queryKey: ['session'],
-		queryFn: () => rpc.auth.session(),
+		// GET: the first one is answered by index.html's preload.
+		queryFn: () => rpcGet('auth', 'session'),
 		staleTime: 60_000,
 	})
 

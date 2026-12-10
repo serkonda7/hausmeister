@@ -1,11 +1,12 @@
 // Job handlers of the attachments feature (registered by backend/src/jobs/handlers.ts).
-import { z } from 'zod'
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { addJobHandler, type JobRegistry } from '../jobs/worker'
 import { collectBlobIfUnreferenced, GC_JOB, SWEEP_JOB, sweepOrphanBlobs, THUMB_JOB } from './gc'
 import type { BlobStore } from './storage'
 import { ensureThumbnail } from './thumbs'
 
-const shaPayload = z.object({ sha256: z.string().regex(/^[0-9a-f]{64}$/) })
+const shaPayload = type({ sha256: /^[0-9a-f]{64}$/ })
 
 /** Next 03:30 server time after `now`. */
 export function nextNightly(now: Date): Date {
@@ -20,7 +21,7 @@ export function addAttachmentJobs(registry: JobRegistry, store: () => BlobStore)
 		registry,
 		THUMB_JOB,
 		async (payload, { db }) => {
-			const { sha256 } = shaPayload.parse(payload)
+			const { sha256 } = shaPayload.assert(payload)
 			const s = store()
 			// Deleted again before the job ran: nothing to do.
 			if (!s.hasBlob(sha256) || collectBlobIfUnreferenced(db, s, sha256)) return
@@ -29,7 +30,7 @@ export function addAttachmentJobs(registry: JobRegistry, store: () => BlobStore)
 		{ maxAttempts: 3, backoffBaseMs: 10_000 },
 	)
 	addJobHandler(registry, GC_JOB, (payload, { db }) => {
-		collectBlobIfUnreferenced(db, store(), shaPayload.parse(payload).sha256)
+		collectBlobIfUnreferenced(db, store(), shaPayload.assert(payload).sha256)
 	})
 	addJobHandler(
 		registry,

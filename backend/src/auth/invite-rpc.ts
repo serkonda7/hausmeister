@@ -1,6 +1,7 @@
 // Public procedures for the invite page (/invite/$token). These are the only data-touching procedures without a session: the invitee has no account yet.
 // Both are throttled per client IP, and every kind of invalid token (unknown, used, expired, revoked) gets the same answer.
-import { z } from 'zod'
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { getDb } from '../db/client'
 import { clientIp, createRateLimiter } from '../http/rate-limit'
 import { procedure } from '../rpc/procedure'
@@ -14,11 +15,11 @@ function throttle(limiter: typeof lookups, headers: Headers) {
 	if (!limiter.hit(clientIp(headers))) throw new HttpError(429, 'RATE_LIMITED')
 }
 
-const token = z.string().min(1).max(200)
+const token = type('1 <= string <= 200')
 
 export const invitesRpc = {
 	/** `{ role }` for a usable invite, otherwise null. */
-	get: procedure({ public: true, input: z.object({ token }) }, ({ data, c }) => {
+	get: procedure({ public: true, input: type({ token }) }, ({ data, c }) => {
 		throttle(lookups, c.req.raw.headers)
 		return inviteStatus(getDb(), data.token)
 	}),
@@ -30,11 +31,11 @@ export const invitesRpc = {
 	accept: procedure(
 		{
 			public: true,
-			input: z.object({
+			input: type({
 				token,
-				username: z.string().max(100),
-				displayName: z.string().max(200),
-				password: z.string().max(200),
+				username: 'string <= 100',
+				displayName: 'string <= 200',
+				password: 'string <= 200',
 			}),
 		},
 		async ({ data, c }) => {

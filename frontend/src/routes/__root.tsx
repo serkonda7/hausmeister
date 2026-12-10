@@ -1,5 +1,6 @@
-import { createRootRouteWithContext, HeadContent, Outlet } from '@tanstack/solid-router'
+import { createRootRouteWithContext, Outlet, useMatches } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
+import { createEffect } from 'solid-js'
 import { Toaster } from '~/components/ui/toast'
 import { sessionQuery } from '~/lib/session-query'
 import type { RouterContext } from '~/router'
@@ -26,10 +27,28 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function Root() {
 	return (
 		<>
-			{/* Keeps document.title in step with the matched routes' `head`. */}
-			<HeadContent />
+			<DocumentTitle />
 			<Outlet />
 			<Toaster />
 		</>
 	)
+}
+
+/**
+ * Keeps document.title in step with the matched routes' `head` (the deepest title wins).
+ * Routes only set titles, so this stands in for HeadContent, which brings @solidjs/meta and tag rendering to the entry chunk.
+ */
+function DocumentTitle() {
+	const matches = useMatches()
+	createEffect(() => {
+		const list = matches()
+		for (let i = list.length - 1; i >= 0; i--) {
+			const title = list[i]?.meta?.find((tag) => tag?.title)?.title
+			if (title) {
+				document.title = title
+				return
+			}
+		}
+	})
+	return null
 }

@@ -2,13 +2,15 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { Show } from 'solid-js'
-import { z } from 'zod'
 import { TypeEditor } from '~/components/item-types/type-editor'
 import { guardSection } from '~/lib/admin-sections'
 import { itemTypesQuery } from '~/lib/item-types/queries'
+import { id } from '~/lib/search-params'
 
 export const Route = createFileRoute('/_authed/admin/types/new')({
-	validateSearch: z.object({ parent: z.string().optional() }),
+	validateSearch: (raw: Record<string, unknown>): { parent?: string } => ({
+		parent: id(raw.parent),
+	}),
 	beforeLoad: ({ context }) => {
 		guardSection(context.user.role, '/admin/types')
 		if (context.user.role === 'guest') throw notFound()

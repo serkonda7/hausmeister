@@ -1,5 +1,3 @@
-// Must stay the first import: configures Zod before any schema is built.
-import './lib/zod-config'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/solid-query'
 import { createRouter } from '@tanstack/solid-router'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'

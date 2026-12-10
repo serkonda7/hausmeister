@@ -1,6 +1,7 @@
 // Input schemas for creating and updating item types, shared by the schema
 // editor (client-side check) and the procedures.
-import { z } from 'zod'
+import '../arktype.config'
+import { type } from 'arktype'
 import { m } from '../paraglide/messages'
 import { fieldListSchema } from './fields'
 import { isTypeIcon } from './icons'
@@ -10,43 +11,40 @@ export type TrackingMode = (typeof TRACKING_MODES)[number]
 
 export const TYPE_KEY_PATTERN = /^[a-z][a-z0-9_]{0,47}$/
 
-const idSchema = z.string().min(1).max(64)
+const idSchema = type('1 <= string <= 64')
 
-const common = {
-	name: z
-		.string()
-		.trim()
-		.min(1, { error: () => m.types_error_name() })
-		.max(80, { error: () => m.types_error_name() }),
-	icon: z
-		.string()
-		.refine((v): boolean => isTypeIcon(v), { error: () => m.types_error_icon() })
-		.nullable(),
-	tracking: z.enum(TRACKING_MODES),
-	parentId: idSchema.nullable(),
+const nameError = () => m.types_error_name()
+
+const common = type({
+	name: type('string.trim').to(
+		type.string.atLeastLength(1, nameError).atMostLength(80, nameError),
+	),
+	icon: type('string')
+		.narrow((v, ctx) => isTypeIcon(v) || ctx.reject({ message: m.types_error_icon() }))
+		.or('null'),
+	tracking: type.enumerated(...TRACKING_MODES),
+	parentId: idSchema.or('null'),
 	fields: fieldListSchema,
-}
-
-export const createItemTypeInput = z.object({
-	/** Stable English identifier; cannot be changed after creation. */
-	key: z.string().regex(TYPE_KEY_PATTERN, { error: () => m.types_error_key() }),
-	...common,
 })
-export type CreateItemTypeInput = z.infer<typeof createItemTypeInput>
 
-export const updateItemTypeInput = z.object({
+export const createItemTypeInput = common.merge({
+	/** Stable English identifier; cannot be changed after creation. */
+	key: type.string.matching(TYPE_KEY_PATTERN, () => m.types_error_key()),
+})
+export type CreateItemTypeInput = typeof createItemTypeInput.infer
+
+export const updateItemTypeInput = common.merge({
 	id: idSchema,
-	...common,
 	/**
 	 * The affected-item count from the migration preview the user confirmed.
 	 * The update only applies a migration when this matches the current count.
 	 */
-	confirmAffected: z.number().int().min(0).optional(),
+	'confirmAffected?': 'number.safe & number.integer >= 0',
 })
-export type UpdateItemTypeInput = z.infer<typeof updateItemTypeInput>
+export type UpdateItemTypeInput = typeof updateItemTypeInput.infer
 
-export const typeIdInput = z.object({ id: idSchema })
-export const archiveItemTypeInput = z.object({ id: idSchema, archived: z.boolean() })
+export const typeIdInput = type({ id: idSchema })
+export const archiveItemTypeInput = type({ id: idSchema, archived: 'boolean' })
 
 const UMLAUTS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' }
 

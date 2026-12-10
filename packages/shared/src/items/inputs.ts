@@ -1,8 +1,9 @@
 // Input schemas for the item, location, tag, search and history
 // procedures. Shared: the procedures validate with them, the services
 // parse again (they can be called from elsewhere), and forms may reuse them.
-import { z } from 'zod'
-import { isValidIsoDate } from '../item-types/fields'
+import '../arktype.config'
+import { type } from 'arktype'
+import { isValidIsoDate } from '../iso-date'
 import {
 	GRANT_LEVELS,
 	ITEM_NAME_MAX,
@@ -17,211 +18,207 @@ import {
 	VISIBILITIES,
 } from './constants'
 
-export const idSchema = z.string().min(1).max(64)
-const version = z.number().int().min(1)
+export const idSchema = type('1 <= string <= 64')
+const version = type('number.safe & number.integer >= 1')
 
-/** Optional text: trimmed, "" becomes null. */
-const optText = (max: number) =>
-	z
-		.string()
-		.trim()
-		.max(max)
-		.nullable()
-		.optional()
-		.transform((v) => (v === '' ? null : v))
+/** Optional text ends with `.pipe(nullIfEmpty).or('null')` at a `key?`: "" becomes null. */
+const nullIfEmpty = type('string').pipe((v) => (v === '' ? null : v))
 
-const isoDate = z.string().refine(isValidIsoDate, 'invalid date')
+const isoDate = type('string').narrow(
+	(s, ctx) => isValidIsoDate(s) || ctx.reject({ message: 'invalid date' }),
+)
 
-export const ownerInput = z.object({
-	ownerKind: z.enum(OWNER_KINDS),
+/** A JSON object (not an array). */
+const record = type('Record<string, unknown>').narrow(
+	(o, ctx) => !Array.isArray(o) || ctx.mustBe('an object'),
+)
+
+export const ownerInput = type({
+	ownerKind: type.enumerated(...OWNER_KINDS),
 	/** users.id / groups.id; omit or null for the household. */
-	ownerId: idSchema.nullable().optional(),
+	'ownerId?': idSchema.or('null'),
 })
-export type OwnerInputData = z.infer<typeof ownerInput>
+export type OwnerInputData = typeof ownerInput.infer
 
-export const tagNameSchema = z.string().trim().min(1).max(TAG_NAME_MAX)
-export const tagColorSchema = z
-	.string()
-	.regex(/^#[0-9a-fA-F]{6}$/)
-	.transform((s) => s.toLowerCase())
-	.nullable()
+export const tagNameSchema = type('string.trim').to(`1 <= string <= ${TAG_NAME_MAX}`)
+export const tagColorSchema = type(/^#[0-9a-fA-F]{6}$/)
+	.pipe((s) => s.toLowerCase())
+	.or('null')
 
 const itemFields = {
-	name: z.string().trim().min(1).max(ITEM_NAME_MAX),
-	description: optText(5000),
-	quantity: z.number().finite().min(0).max(1e9),
-	unit: optText(20),
-	minQuantity: z.number().finite().min(0).max(1e9).nullable(),
-	condition: optText(200),
-	acquiredOn: isoDate.nullable(),
+	name: type('string.trim').to(`1 <= string <= ${ITEM_NAME_MAX}`),
+	description: type('string.trim').to('string <= 5000').pipe(nullIfEmpty).or('null'),
+	quantity: type('0 <= number <= 1000000000'),
+	unit: type('string.trim').to('string <= 20').pipe(nullIfEmpty).or('null'),
+	minQuantity: type('0 <= number <= 1000000000 | null'),
+	condition: type('string.trim').to('string <= 200').pipe(nullIfEmpty).or('null'),
+	acquiredOn: isoDate.or('null'),
 	/** Integer cents (euro), >= 0. */
-	priceCents: z.number().int().min(0).max(1e12).nullable(),
-	barcode: optText(64),
+	priceCents: type('0 <= number.integer <= 1000000000000 | null'),
+	barcode: type('string.trim').to('string <= 64').pipe(nullIfEmpty).or('null'),
 	/**
 	 * The complete set of active attribute values (stored shape, see
 	 * packages/shared/src/item-types/fields.ts). Active keys left out are cleared; legacy
 	 * values are kept by the server.
 	 */
-	attributes: z.record(z.string(), z.unknown()),
+	attributes: record,
 	/** Tag names; unknown names create the tag. Replaces the item's tag set. */
-	tags: z.array(tagNameSchema).max(30),
+	tags: tagNameSchema.array().atMostLength(30),
 }
 
-export const createItemInput = z.object({
+export const createItemInput = type({
 	typeId: idSchema,
 	name: itemFields.name,
-	description: itemFields.description,
+	'description?': itemFields.description,
 	/** Default: the household. */
-	owner: ownerInput.optional(),
+	'owner?': ownerInput,
 	/** Default: household. A household-owned item cannot be private (HOUSEHOLD_PRIVATE). */
-	visibility: z.enum(VISIBILITIES).optional(),
-	locationId: idSchema.nullable().optional(),
+	'visibility?': type.enumerated(...VISIBILITIES),
+	'locationId?': idSchema.or('null'),
 	/** Inside a container item; its location then follows the container. */
-	containerItemId: idSchema.nullable().optional(),
-	quantity: itemFields.quantity.optional(),
-	unit: itemFields.unit,
-	minQuantity: itemFields.minQuantity.optional(),
-	status: z.enum(ITEM_STATUSES).optional(),
-	condition: itemFields.condition,
-	acquiredOn: itemFields.acquiredOn.optional(),
-	priceCents: itemFields.priceCents.optional(),
-	barcode: itemFields.barcode,
-	attributes: itemFields.attributes.optional(),
-	tags: itemFields.tags.optional(),
+	'containerItemId?': idSchema.or('null'),
+	'quantity?': itemFields.quantity,
+	'unit?': itemFields.unit,
+	'minQuantity?': itemFields.minQuantity,
+	'status?': type.enumerated(...ITEM_STATUSES),
+	'condition?': itemFields.condition,
+	'acquiredOn?': itemFields.acquiredOn,
+	'priceCents?': itemFields.priceCents,
+	'barcode?': itemFields.barcode,
+	'attributes?': itemFields.attributes,
+	'tags?': itemFields.tags,
 })
-export type CreateItemInput = z.input<typeof createItemInput>
+export type CreateItemInput = typeof createItemInput.inferIn
 
 /** A patch: only the fields present are changed. Needs `edit`. */
-export const updateItemInput = z.object({
+export const updateItemInput = type({
 	id: idSchema,
 	version,
-	name: itemFields.name.optional(),
-	description: itemFields.description,
-	quantity: itemFields.quantity.optional(),
-	unit: itemFields.unit,
-	minQuantity: itemFields.minQuantity.optional(),
-	condition: itemFields.condition,
-	acquiredOn: itemFields.acquiredOn.optional(),
-	priceCents: itemFields.priceCents.optional(),
-	barcode: itemFields.barcode,
-	attributes: itemFields.attributes.optional(),
-	tags: itemFields.tags.optional(),
+	'name?': itemFields.name,
+	'description?': itemFields.description,
+	'quantity?': itemFields.quantity,
+	'unit?': itemFields.unit,
+	'minQuantity?': itemFields.minQuantity,
+	'condition?': itemFields.condition,
+	'acquiredOn?': itemFields.acquiredOn,
+	'priceCents?': itemFields.priceCents,
+	'barcode?': itemFields.barcode,
+	'attributes?': itemFields.attributes,
+	'tags?': itemFields.tags,
 })
-export type UpdateItemInput = z.input<typeof updateItemInput>
+export type UpdateItemInput = typeof updateItemInput.inferIn
 
-export const itemRefInput = z.object({ id: idSchema, version })
-export type ItemRefInput = z.infer<typeof itemRefInput>
+export const itemRefInput = type({ id: idSchema, version })
+export type ItemRefInput = typeof itemRefInput.infer
 
 /**
  * Needs `use`. `containerItemId` (non-null) puts the item into a container (its
  * location follows the container); otherwise `locationId` (null = no location)
  * places it and takes it out of any container.
  */
-export const moveItemInput = z
-	.object({
-		id: idSchema,
-		version,
-		locationId: idSchema.nullable().optional(),
-		containerItemId: idSchema.nullable().optional(),
-	})
-	.refine((v) => v.locationId !== undefined || v.containerItemId !== undefined, {
-		message: 'locationId or containerItemId required',
-	})
-export type MoveItemInput = z.infer<typeof moveItemInput>
-
-export const setItemStatusInput = z.object({
+export const moveItemInput = type({
 	id: idSchema,
 	version,
-	status: z.enum(ITEM_STATUSES),
+	'locationId?': idSchema.or('null'),
+	'containerItemId?': idSchema.or('null'),
+}).narrow(
+	(v, ctx) =>
+		v.locationId !== undefined ||
+		v.containerItemId !== undefined ||
+		ctx.reject({ message: 'locationId or containerItemId required' }),
+)
+export type MoveItemInput = typeof moveItemInput.infer
+
+export const setItemStatusInput = type({
+	id: idSchema,
+	version,
+	status: type.enumerated(...ITEM_STATUSES),
 })
-export type SetItemStatusInput = z.infer<typeof setItemStatusInput>
+export type SetItemStatusInput = typeof setItemStatusInput.infer
 
 /**
  * Needs `edit`. Without `confirm` nothing is written and the preview comes
  * back; with `confirm: true` the plan is applied. `attributes` (optional) fills
  * values of the new type, e.g. its required fields (plan.missingRequired).
  */
-export const changeItemTypeInput = z.object({
+export const changeItemTypeInput = type({
 	id: idSchema,
 	version,
 	typeId: idSchema,
-	confirm: z.boolean().optional(),
-	attributes: z.record(z.string(), z.unknown()).optional(),
+	'confirm?': 'boolean',
+	'attributes?': record,
 })
-export type ChangeItemTypeInput = z.infer<typeof changeItemTypeInput>
+export type ChangeItemTypeInput = typeof changeItemTypeInput.infer
 
-export const changeOwnerInput = z.object({ id: idSchema, version, owner: ownerInput })
-export type ChangeOwnerInput = z.infer<typeof changeOwnerInput>
+export const changeOwnerInput = type({ id: idSchema, version, owner: ownerInput })
+export type ChangeOwnerInput = typeof changeOwnerInput.infer
 
-export const setVisibilityInput = z.object({
+export const setVisibilityInput = type({
 	id: idSchema,
 	version,
-	visibility: z.enum(VISIBILITIES),
+	visibility: type.enumerated(...VISIBILITIES),
 })
-export type SetVisibilityInput = z.infer<typeof setVisibilityInput>
+export type SetVisibilityInput = typeof setVisibilityInput.infer
 
-export const principalInput = z.object({
+export const principalInput = type({
 	itemId: idSchema,
-	principalKind: z.enum(PRINCIPAL_KINDS),
+	principalKind: type.enumerated(...PRINCIPAL_KINDS),
 	principalId: idSchema,
 })
-export const setGrantInput = principalInput.extend({ level: z.enum(GRANT_LEVELS) })
-export type SetGrantInput = z.infer<typeof setGrantInput>
-export type RemoveGrantInput = z.infer<typeof principalInput>
+export const setGrantInput = principalInput.merge({ level: type.enumerated(...GRANT_LEVELS) })
+export type SetGrantInput = typeof setGrantInput.infer
+export type RemoveGrantInput = typeof principalInput.infer
 
 /** Admin: every item owned by `fromUserId` goes to the household or another user. */
-export const reassignItemsInput = z.object({
+export const reassignItemsInput = type({
 	fromUserId: idSchema,
-	to: z.discriminatedUnion('ownerKind', [
-		z.object({ ownerKind: z.literal('household') }),
-		z.object({ ownerKind: z.literal('user'), ownerId: idSchema }),
-	]),
+	to: type({ ownerKind: "'household'" }).or({ ownerKind: "'user'", ownerId: idSchema }),
 })
-export type ReassignItemsInput = z.infer<typeof reassignItemsInput>
+export type ReassignItemsInput = typeof reassignItemsInput.infer
 
 /**
  * Needs `use`.
  * Either `delta` (e.g. -1 used, +10 restocked) or `quantity` (a count: the new total).
  * Stock changes add up, so no version is needed.
  */
-export const adjustStockInput = z
-	.object({
-		id: idSchema,
-		delta: z.number().finite().min(-1e9).max(1e9).optional(),
-		quantity: itemFields.quantity.optional(),
-		reason: z.enum(STOCK_ADJUST_REASONS),
-		note: optText(200),
-	})
-	.refine((v) => (v.delta === undefined) !== (v.quantity === undefined), {
-		message: 'delta or quantity required',
-	})
-export type AdjustStockInput = z.input<typeof adjustStockInput>
+export const adjustStockInput = type({
+	id: idSchema,
+	'delta?': '-1000000000 <= number <= 1000000000',
+	'quantity?': itemFields.quantity,
+	reason: type.enumerated(...STOCK_ADJUST_REASONS),
+	'note?': type('string.trim').to('string <= 200').pipe(nullIfEmpty).or('null'),
+}).narrow(
+	(v, ctx) =>
+		(v.delta === undefined) !== (v.quantity === undefined) ||
+		ctx.reject({ message: 'delta or quantity required' }),
+)
+export type AdjustStockInput = typeof adjustStockInput.inferIn
 
-export const tagAttachInput = z.object({ itemId: idSchema, version, name: tagNameSchema })
-export const tagDetachInput = z.object({ itemId: idSchema, version, tagId: idSchema })
+export const tagAttachInput = type({ itemId: idSchema, version, name: tagNameSchema })
+export const tagDetachInput = type({ itemId: idSchema, version, tagId: idSchema })
 
 // --- Locations ------------------------------------------------------------------
-const locationName = z.string().trim().min(1).max(80)
-export const createLocationInput = z.object({
+const locationName = type('string.trim').to('1 <= string <= 80')
+export const createLocationInput = type({
 	name: locationName,
-	parentId: idSchema.nullable().optional(),
-	kind: z.enum(LOCATION_KINDS).optional(),
-	notes: optText(2000),
+	'parentId?': idSchema.or('null'),
+	'kind?': type.enumerated(...LOCATION_KINDS),
+	'notes?': type('string.trim').to('string <= 2000').pipe(nullIfEmpty).or('null'),
 })
-export type CreateLocationInput = z.input<typeof createLocationInput>
-export const updateLocationInput = z.object({
+export type CreateLocationInput = typeof createLocationInput.inferIn
+export const updateLocationInput = type({
 	id: idSchema,
-	name: locationName.optional(),
-	kind: z.enum(LOCATION_KINDS).optional(),
-	notes: optText(2000),
+	'name?': locationName,
+	'kind?': type.enumerated(...LOCATION_KINDS),
+	'notes?': type('string.trim').to('string <= 2000').pipe(nullIfEmpty).or('null'),
 })
-export type UpdateLocationInput = z.input<typeof updateLocationInput>
-export const moveLocationInput = z.object({ id: idSchema, parentId: idSchema.nullable() })
+export type UpdateLocationInput = typeof updateLocationInput.inferIn
+export const moveLocationInput = type({ id: idSchema, parentId: idSchema.or('null') })
 
 // --- Tags (admin) ----------------------------------------------------------------
-export const renameTagInput = z.object({ id: idSchema, name: tagNameSchema })
-export const recolorTagInput = z.object({ id: idSchema, color: tagColorSchema })
-export const mergeTagsInput = z.object({ sourceId: idSchema, targetId: idSchema })
+export const renameTagInput = type({ id: idSchema, name: tagNameSchema })
+export const recolorTagInput = type({ id: idSchema, color: tagColorSchema })
+export const mergeTagsInput = type({ sourceId: idSchema, targetId: idSchema })
 
 // --- Search ----------------------------------------------------------------------
 /**
@@ -233,67 +230,67 @@ export const mergeTagsInput = z.object({ sourceId: idSchema, targetId: idSchema 
  *  integer, decimal, measure (its value), date: `min` / `max` (inclusive) and/or `values`
  *  size: its value IN `values` (e.g. ["128"])
  */
-export const attributeFilterInput = z.object({
-	key: z.string().regex(/^[a-z][a-z0-9_]{0,47}$/),
-	values: z
-		.array(z.union([z.string().max(200), z.number().finite(), z.boolean()]))
-		.max(50)
-		.optional(),
-	min: z.union([z.number().finite(), isoDate]).optional(),
-	max: z.union([z.number().finite(), isoDate]).optional(),
+export const attributeFilterInput = type({
+	key: /^[a-z][a-z0-9_]{0,47}$/,
+	'values?': '(string <= 200 | number | boolean)[] <= 50',
+	'min?': isoDate.or('number'),
+	'max?': isoDate.or('number'),
 })
-export type AttributeFilter = z.infer<typeof attributeFilterInput>
+export type AttributeFilter = typeof attributeFilterInput.infer
 
-export const searchFiltersInput = z.object({
+export const searchFiltersInput = type({
 	/** Search text: FTS (>= 3 chars per word) over name, description, tags, attributes. */
-	q: z.string().max(200).optional(),
+	'q?': 'string <= 200',
 	/** Type including its subtypes. */
-	typeId: idSchema.optional(),
+	'typeId?': idSchema,
 	/** Any of these owners. */
-	owners: z.array(ownerInput).max(50).optional(),
+	'owners?': ownerInput.array().atMostLength(50),
 	/** Owned by me directly or through one of my groups. */
-	mine: z.boolean().optional(),
-	locationId: idSchema.optional(),
+	'mine?': 'boolean',
+	'locationId?': idSchema,
 	/** subtree (default): the location and all sub-locations, items in containers included.
 	 *  direct: items placed directly in the location, not inside a container. */
-	locationScope: z.enum(['subtree', 'direct']).optional(),
+	'locationScope?': "'subtree' | 'direct'",
 	/** Items directly inside this container item. */
-	containerId: idSchema.optional(),
+	'containerId?': idSchema,
 	/** Items with neither a location nor a container ("not put away yet"); wins over locationId. */
-	unplaced: z.boolean().optional(),
+	'unplaced?': 'boolean',
 	/** Any of these statuses. Given explicitly, gone statuses are included. */
-	statuses: z.array(z.enum(ITEM_STATUSES)).max(ITEM_STATUSES.length).optional(),
+	'statuses?': type
+		.enumerated(...ITEM_STATUSES)
+		.array()
+		.atMostLength(ITEM_STATUSES.length),
 	/** Without `statuses`: also show gone items (archived, given away, sold, disposed). */
-	includeGone: z.boolean().optional(),
+	'includeGone?': 'boolean',
 	/** Items carrying ALL of these tags. */
-	tagIds: z.array(idSchema).max(20).optional(),
-	attributes: z.array(attributeFilterInput).max(20).optional(),
+	'tagIds?': idSchema.array().atMostLength(20),
+	'attributes?': attributeFilterInput.array().atMostLength(20),
 	/** Price range in cents (inclusive); only matches items whose price the caller may see. */
-	priceMin: z.number().int().min(0).optional(),
-	priceMax: z.number().int().min(0).optional(),
+	'priceMin?': 'number.safe & number.integer >= 0',
+	'priceMax?': 'number.safe & number.integer >= 0',
 	/** Only items whose quantity is below their min_quantity. */
-	lowStock: z.boolean().optional(),
+	'lowStock?': 'boolean',
 	/** Only items whose warranty ends within the next WARRANTY_NOTICE_DAYS days, today included (packages/shared/src/warranty.ts). */
-	warrantyEnding: z.boolean().optional(),
+	'warrantyEnding?': 'boolean',
 })
-export type SearchFilters = z.infer<typeof searchFiltersInput>
+export type SearchFilters = typeof searchFiltersInput.infer
 
-export const searchItemsInput = searchFiltersInput.extend({
-	sort: z.enum(ITEM_SORTS).optional(),
+export const searchItemsInput = searchFiltersInput.merge({
+	'sort?': type.enumerated(...ITEM_SORTS),
 	/** `nextCursor` of the previous page (same filters and sort). */
-	cursor: z.string().max(2000).optional(),
-	limit: z.number().int().min(1).max(SEARCH_PAGE_MAX).optional(),
+	'cursor?': 'string <= 2000',
+	'limit?': `1 <= number.integer <= ${SEARCH_PAGE_MAX}`,
 })
-export type SearchItemsInput = z.infer<typeof searchItemsInput>
+export type SearchItemsInput = typeof searchItemsInput.infer
 
-export const pickItemsInput = z.object({
-	q: z.string().max(200),
+export const pickItemsInput = type({
+	q: 'string <= 200',
 	/** Leave this item out (e.g. the item being edited). */
-	excludeId: idSchema.optional(),
+	'excludeId?': idSchema,
 })
 
-export const historyInput = z.object({
+export const historyInput = type({
 	itemId: idSchema,
-	cursor: z.string().max(500).optional(),
-	limit: z.number().int().min(1).max(200).optional(),
+	'cursor?': 'string <= 500',
+	'limit?': '1 <= number.integer <= 200',
 })

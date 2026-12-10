@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/@ark/aot/ark.schema.json",
+  "precompile": {
+    "config": "../packages/shared/src/arktype.config.ts",
+    "prune": false
+  }
+}

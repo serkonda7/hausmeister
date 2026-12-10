@@ -11,7 +11,6 @@ import { parseItemsError } from 'shared/src/items/errors'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
 import { createStore } from 'solid-js/store'
-import { z } from 'zod'
 import { typeOptions } from '~/components/item-types/type-options'
 import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
@@ -23,14 +22,15 @@ import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { locationsQuery, principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
+import { id } from '~/lib/search-params'
 
-const searchSchema = z.object({
-	type: z.string().max(64).optional().catch(undefined),
-	loc: z.string().max(64).optional().catch(undefined),
+const parseSearch = (raw: Record<string, unknown>): { type?: string; loc?: string } => ({
+	type: id(raw.type),
+	loc: id(raw.loc),
 })
 
 export const Route = createFileRoute('/_authed/items/shelf')({
-	validateSearch: searchSchema,
+	validateSearch: parseSearch,
 	beforeLoad: ({ context }) => {
 		if (context.user.role === 'guest') throw notFound()
 	},
@@ -234,7 +234,7 @@ function ShelfPage() {
 				<Show when={entries.length} fallback={<p class="hint">{m.shelf_list_empty()}</p>}>
 					<ul class="stack" aria-live="polite">
 						<For each={entries}>
-							{(e) => (
+							{(e: Entry) => (
 								<li class="panel panel-tight gap-1" data-testid="shelf-entry">
 									<div class="cluster">
 										<span class="grow break">

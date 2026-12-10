@@ -2,7 +2,12 @@
 // A warranty field (packages/shared/src/warranty.ts) says when the warranty is about to end or has ended.
 
 import { isoDayInBerlin } from 'shared/src/format'
-import { formatAttributeValue, formatUnknown, splitAttributes } from 'shared/src/item-types/display'
+import {
+	type DisplayEntry,
+	formatAttributeValue,
+	formatUnknown,
+	splitAttributes,
+} from 'shared/src/item-types/display'
 import { type FieldDefinition, isMultiple } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
 import { warrantyState } from 'shared/src/warranty'
@@ -65,10 +70,10 @@ export function AttributeList(props: {
 		}
 	}
 
-	const Entries = (p: { entries: ReturnType<typeof parts>['active'] }) => (
+	const Entries = (p: { entries: DisplayEntry[] }) => (
 		<dl class="pairs">
 			<For each={p.entries}>
-				{(e) => (
+				{(e: DisplayEntry) => (
 					<>
 						<dt class="hint">{e.label}</dt>
 						<dd class="row break">

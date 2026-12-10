@@ -2,7 +2,8 @@
 // A relation is directed, "from <kind> to": the bag fits the vacuum. On an item's page each relation appears from that item's side:
 //   direction "out"  this item is `from` ("Passt zu: Staubsauger")
 //   direction "in"   this item is `to`   ("Passende Teile: Staubsaugerbeutel")
-import { z } from 'zod'
+import '../arktype.config'
+import { type } from 'arktype'
 import { ITEM_RELATION_KINDS, type ItemRelationKind, type ItemStatus } from '../items/constants'
 import { idSchema } from '../items/inputs'
 import { m } from '../paraglide/messages'
@@ -13,12 +14,12 @@ export type RelationDirection = 'out' | 'in'
 /** At most this many relations per item (both directions together). */
 export const RELATIONS_PER_ITEM_MAX = 200
 
-export const relationInput = z.object({
+export const relationInput = type({
 	fromItemId: idSchema,
 	toItemId: idSchema,
-	kind: z.enum(ITEM_RELATION_KINDS),
+	kind: type.enumerated(...ITEM_RELATION_KINDS),
 })
-export type RelationInput = z.infer<typeof relationInput>
+export type RelationInput = typeof relationInput.infer
 
 /** The other item of a relation, as the caller may see it (no money). */
 export type RelatedItem = {

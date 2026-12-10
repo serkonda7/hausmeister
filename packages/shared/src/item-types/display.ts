@@ -159,7 +159,7 @@ export function flattenAttributesForSearch(
 	const { active, legacy } = splitAttributes(fields, attributes)
 	const parts: string[] = []
 	for (const e of [...active, ...legacy]) {
-		const f = e.field
+		const f: FieldDefinition | undefined = e.field
 		if (f?.kind === 'boolean') {
 			if (e.value === true) parts.push(f.label)
 			continue

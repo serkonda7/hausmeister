@@ -1,48 +1,41 @@
-import { z } from 'zod'
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 
-// Server configuration. Read once, validated with Zod.
+// Server configuration. Read once, validated with ArkType.
 // Dev gets sensible defaults; production refuses to start without a real secret.
 
 const DEV_SECRET = 'dev-only-insecure-secret-change-me-0123456789'
 
-/** Compose passes unset optionals as "" (e.g. `${SMTP_URL:-}`); treat that as missing. */
-const optional = z
-	.string()
-	.optional()
-	.transform((v) => (v ? v : undefined))
-
-const schema = z.object({
-	NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-	ORIGIN: z
-		.url()
-		.default('http://localhost:3000')
-		.transform((v) => new URL(v).origin),
-	DATABASE_PATH: z.string().min(1).default('./data/db/app.sqlite'),
-	UPLOAD_DIR: z.string().min(1).default('./data/uploads'),
-	BETTER_AUTH_SECRET: optional,
-	PORT: z.coerce.number().int().positive().default(3000),
-	HOST: z.string().min(1).default('0.0.0.0'),
+const schema = type({
+	NODE_ENV: "'development' | 'production' | 'test' = 'development'",
+	ORIGIN: type('string.url')
+		.pipe((v) => new URL(v).origin)
+		.default('http://localhost:3000'),
+	DATABASE_PATH: "string > 0 = './data/db/app.sqlite'",
+	UPLOAD_DIR: "string > 0 = './data/uploads'",
+	/** Compose passes unset optionals as "" (e.g. `${SMTP_URL:-}`); treat that as missing. */
+	'BETTER_AUTH_SECRET?': type('string').pipe((v) => v || undefined),
+	PORT: type('string').pipe(Number).to('number.safe & number.integer > 0').default('3000'),
+	HOST: "string > 0 = '0.0.0.0'",
 	/** The built SPA, served in production (the image copies frontend/dist here). */
-	PUBLIC_DIR: z.string().min(1).default('../frontend/dist'),
+	PUBLIC_DIR: "string > 0 = '../frontend/dist'",
 	/** ISBN auto-fill asks DNB / Open Library / Google Books; "off" keeps every lookup local. */
-	ISBN_LOOKUP: z
-		.string()
-		.optional()
-		.transform((v) => (v === 'off' ? 'off' : 'on')),
+	ISBN_LOOKUP: type('string | undefined')
+		.pipe((v): 'off' | 'on' => (v === 'off' ? 'off' : 'on'))
+		.default(undefined),
 })
 
-export type Env = Omit<z.output<typeof schema>, 'BETTER_AUTH_SECRET'> & {
+export type Env = Omit<typeof schema.infer, 'BETTER_AUTH_SECRET'> & {
 	BETTER_AUTH_SECRET: string
 	isProduction: boolean
 }
 
 /** Pure parser. Throws on invalid configuration. */
 function parseEnv(source: Record<string, string | undefined>): Env {
-	const parsed = schema.safeParse(source)
-	if (!parsed.success) {
-		throw new Error(`Invalid environment:\n${z.prettifyError(parsed.error)}`)
+	const e = schema(source)
+	if (e instanceof type.errors) {
+		throw new Error(`Invalid environment:\n${e.summary}`)
 	}
-	const e = parsed.data
 	const isProduction = e.NODE_ENV === 'production'
 	let secret = e.BETTER_AUTH_SECRET
 	if (!secret) {

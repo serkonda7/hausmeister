@@ -6,8 +6,10 @@
     <meta name="theme-color" content="#232528">
     <!-- Dark canvas before the stylesheet arrives (the app is dark only; no inline <style> under the CSP). -->
     <meta name="color-scheme" content="dark">
-    <!-- data-sm: @solidjs/meta (HeadContent) replaces this placeholder with the routes' titles. -->
-    <title data-sm>%m.app_name%</title>
+    <!-- The routes' `head` titles replace it once the app runs (DocumentTitle in src/routes/__root.tsx). -->
+    <title>%m.app_name%</title>
+    <!-- The session check (rpcGet('auth', 'session'), src/lib/session-query.ts) starts with the page instead of after the app's code has loaded; the root route's beforeLoad then finds it done. -->
+    <link rel="preload" href="/api/rpc/auth.session" as="fetch" crossorigin>
     <script type="module" src="/src/main.tsx"></script>
   </head>
   <body>

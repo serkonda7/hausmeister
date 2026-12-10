@@ -1,9 +1,10 @@
 // Label sheets: the items and locations to print, with the origin their QR codes point to.
 // Only what the caller can see; unknown or invisible ids are left out silently (the sheet is a print job, not an API).
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { and, eq, inArray } from 'drizzle-orm'
 import { idSchema } from 'shared/src/items/inputs'
 import type { LabelEntry, LabelSheet } from 'shared/src/scan/types'
-import { z } from 'zod'
 import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
@@ -13,9 +14,15 @@ import { canSeeLocation, locationChain, visibleLocationIds } from '../locations/
 
 export const MAX_LABELS = 400
 
-export const labelsInput = z.object({
-	itemIds: z.array(idSchema).max(MAX_LABELS).default([]),
-	locationIds: z.array(idSchema).max(MAX_LABELS).default([]),
+export const labelsInput = type({
+	itemIds: idSchema
+		.array()
+		.atMostLength(MAX_LABELS)
+		.default(() => []),
+	locationIds: idSchema
+		.array()
+		.atMostLength(MAX_LABELS)
+		.default(() => []),
 })
 
 export function getLabels(

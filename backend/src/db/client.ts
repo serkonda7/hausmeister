@@ -1,14 +1,24 @@
 import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import type { ExtractTablesWithRelations } from 'drizzle-orm'
 import { type BunSQLiteDatabase, drizzle } from 'drizzle-orm/bun-sqlite'
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator'
+import type { SQLiteTransaction } from 'drizzle-orm/sqlite-core'
 import { getEnv } from '../env'
 import * as schema from './schema'
 
 export type AppDb = BunSQLiteDatabase<typeof schema> & { $client: Database }
-/** The `tx` handed to `db.transaction((tx) => …)`. */
-export type AppTx = Parameters<Parameters<AppDb['transaction']>[0]>[0]
+/**
+ * The `tx` handed to `db.transaction((tx) => …)`.
+ * Named rather than derived from AppDb['transaction']: ArkType's precompile build reads annotations to tell a database from a Type, and can't read a derived one.
+ */
+export type AppTx = SQLiteTransaction<
+	'sync',
+	void,
+	typeof schema,
+	ExtractTablesWithRelations<typeof schema>
+>
 /** Functions that work both standalone and inside a caller's transaction take this. */
 export type DbOrTx = AppDb | AppTx
 

@@ -2,8 +2,10 @@
 // hide/unhide, per-kind options), inherited fields read-only, and a live preview
 // of the resulting form. Saving an edit that would change stored values opens
 // the migration preview dialog first.
+
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
+import { type } from 'arktype'
 import type { ItemTypeSummary, MigrationPreview } from 'backend/src/item-types/service'
 import { parseDecimalDe } from 'shared/src/format'
 import { fieldKindLabel, sizeSystemLabel } from 'shared/src/item-types/display'
@@ -20,7 +22,7 @@ import {
 	type SizeSystem,
 } from 'shared/src/item-types/fields'
 import { TYPE_ICON_KEYS } from 'shared/src/item-types/icons'
-import { flattenTree, type TreeNode } from 'shared/src/item-types/tree'
+import { type EffectiveField, flattenTree, type TreeNode } from 'shared/src/item-types/tree'
 import {
 	createItemTypeInput,
 	suggestKey,
@@ -183,7 +185,7 @@ export function TypeEditor(props: {
 	function validate(): boolean {
 		const fields = payloadFields()
 		const meta: Record<string, string> = {}
-		const r = createItemTypeInput.safeParse({
+		const r = createItemTypeInput({
 			key: draft.key,
 			name: draft.name,
 			icon: draft.icon,
@@ -195,8 +197,9 @@ export function TypeEditor(props: {
 		const addFieldError = (uid: string, msg: string) => {
 			fieldErrors[uid] = [...(fieldErrors[uid] ?? []), msg]
 		}
-		if (!r.success) {
-			for (const issue of r.error.issues) {
+		const invalid = r instanceof type.errors
+		if (invalid) {
+			for (const issue of r.issues) {
 				const [head, idx] = issue.path
 				if (head === 'fields' && typeof idx === 'number') {
 					const uid = draft.fields[idx]?.uid
@@ -208,7 +211,7 @@ export function TypeEditor(props: {
 			if (inherited().some((i) => i.key === f.def.key))
 				addFieldError(f.uid, m.types_error_key_collision({ key: f.def.key }))
 		setErrors({ meta, fields: fieldErrors })
-		return r.success && Object.keys(fieldErrors).length === 0
+		return !invalid && Object.keys(fieldErrors).length === 0
 	}
 
 	async function save(confirmAffected?: number) {
@@ -350,7 +353,7 @@ export function TypeEditor(props: {
 							<Show when={inherited().length}>
 								<ul class="stack">
 									<For each={activeFields(inherited())}>
-										{(f) => (
+										{(f: EffectiveField) => (
 											<li class="field-summary field-summary-inherited">
 												<span>
 													<span class="medium">{f.label}</span>{' '}
@@ -449,7 +452,7 @@ export function TypeEditor(props: {
 									<p class="hint">{m.types_hidden_hint()}</p>
 									<ul class="stack">
 										<For each={hidden()}>
-											{(f) => (
+											{(f: DraftField) => (
 												<li class="field-summary field-summary-hidden">
 													<span>
 														<span class="medium">{f.def.label}</span>{' '}
@@ -742,7 +745,7 @@ function FieldEditor(props: {
 				return (
 					<fieldset class="stack gap-1">
 						<legend class="label-text">{m.types_field_lookup()}</legend>
-						<For each={ISBN_LOOKUPS}>
+						<For each={[...ISBN_LOOKUPS]}>
 							{(l) => (
 								<Checkbox
 									class="control-row"
@@ -764,7 +767,7 @@ function FieldEditor(props: {
 				return (
 					<fieldset class="stack gap-1">
 						<legend class="label-text">{m.types_field_systems()}</legend>
-						<For each={SIZE_SYSTEMS}>
+						<For each={[...SIZE_SYSTEMS]}>
 							{(s: SizeSystem) => (
 								<Checkbox
 									class="control-row"
@@ -931,7 +934,7 @@ function MigrationDialog(props: {
 			</Show>
 			<ul class="stack gap-1 bullets small">
 				<For each={props.preview?.byKey ?? []}>
-					{(k) => (
+					{(k: MigrationPreview['byKey'][number]) => (
 						<>
 							<Show when={k.removed}>
 								<li>

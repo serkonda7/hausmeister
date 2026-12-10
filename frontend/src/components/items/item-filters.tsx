@@ -463,12 +463,14 @@ export function ItemFilterSheet(props: Props & { total?: number }) {
 	)
 }
 
+type Chip = { label: string; remove: () => ItemsSearch }
+
 /** Active filters as removable chips (outside the sheet). */
 export function ActiveFilterChips(props: Props) {
 	const s = () => props.search
 	const chips = createMemo(() => {
 		const f = props.facets
-		const out: { label: string; remove: () => ItemsSearch }[] = []
+		const out: Chip[] = []
 		if (s().type) {
 			const t = f?.types.find((x) => x.id === s().type)
 			out.push({
@@ -555,7 +557,7 @@ export function ActiveFilterChips(props: Props) {
 		<Show when={chips().length}>
 			<ul class="cluster" aria-label={m.items_filter_active()}>
 				<For each={chips()}>
-					{(c) => (
+					{(c: Chip) => (
 						<li class="chip-item">
 							<Pill
 								variant="neutral"

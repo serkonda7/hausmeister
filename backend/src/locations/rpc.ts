@@ -1,11 +1,12 @@
 // Procedures for locations (rights: see ./service.ts).
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import {
 	createLocationInput,
 	idSchema,
 	moveLocationInput,
 	updateLocationInput,
 } from 'shared/src/items/inputs'
-import { z } from 'zod'
 import { ok, procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
 import {
@@ -22,7 +23,7 @@ export const locationsRpc = {
 	list: procedure({}, ({ ctx }) => listLocations(itemsDb(), ctx)),
 
 	/** LocationDetail (path, children, rights). Items: rpc.search.items({ locationId, locationScope: "direct" }). */
-	get: procedure({ input: z.object({ id: idSchema }) }, ({ ctx, data }) =>
+	get: procedure({ input: type({ id: idSchema }) }, ({ ctx, data }) =>
 		getLocation(itemsDb(), ctx, data.id),
 	),
 
@@ -41,7 +42,7 @@ export const locationsRpc = {
 	}),
 
 	/** Returns { movedItems, movedLocations } (admins: contents move up a level). */
-	delete: procedure({ input: z.object({ id: idSchema }) }, ({ ctx, data }) =>
+	delete: procedure({ input: type({ id: idSchema }) }, ({ ctx, data }) =>
 		deleteLocation(itemsDb(), ctx, data),
 	),
 }

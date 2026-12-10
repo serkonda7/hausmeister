@@ -3,8 +3,8 @@
 // packages/shared/src/items/errors.ts). Invisible items answer exactly like missing ones:
 // ITEM_NOT_FOUND (404), never ITEM_FORBIDDEN.
 
+import { type ArkError, type ArkErrors, type } from 'arktype'
 import type { ItemsErrorCode } from 'shared/src/items/errors'
-import type { z } from 'zod'
 import { HttpError } from '../auth/context'
 
 export class ItemsError extends HttpError {
@@ -23,12 +23,12 @@ export const forbidden = () => new ItemsError(403, 'ITEM_FORBIDDEN')
 export const conflict = () => new ItemsError(409, 'VERSION_CONFLICT')
 
 /** Parses service input; a failure is INVALID_INPUT with the first issue as detail. */
-export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
-	const r = schema.safeParse(input)
-	if (!r.success) {
-		const issue = r.error.issues[0]
+export function parseInput<T>(schema: (data: unknown) => T | ArkErrors, input: unknown): T {
+	const r = schema(input)
+	if (r instanceof type.errors) {
+		const issue: ArkError | undefined = r.issues[0]
 		const where = issue?.path.length ? `${issue.path.join('.')}: ` : ''
 		throw new ItemsError(422, 'INVALID_INPUT', `${where}${issue?.message ?? 'invalid'}`)
 	}
-	return r.data
+	return r
 }

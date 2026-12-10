@@ -1,14 +1,14 @@
 // Procedures for the caller's own inbox. Logic: ./service.ts.
-import { z } from 'zod'
+import 'shared/src/arktype.config'
+import { type } from 'arktype'
 import { procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
 import { listNotifications, markNotificationsRead, markReadInput, unreadCount } from './service'
 
 export const notificationsRpc = {
 	/** NotificationPage (newest first). */
-	list: procedure(
-		{ input: z.object({ cursor: z.string().max(200).optional() }) },
-		({ ctx, data }) => listNotifications(itemsDb(), ctx, data),
+	list: procedure({ input: type({ 'cursor?': 'string <= 200' }) }, ({ ctx, data }) =>
+		listNotifications(itemsDb(), ctx, data),
 	),
 
 	/** { unread } for the header badge. */

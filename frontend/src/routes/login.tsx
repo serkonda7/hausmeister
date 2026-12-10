@@ -1,19 +1,21 @@
 import { createFileRoute, redirect } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, Show } from 'solid-js'
-import { z } from 'zod'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { authClient } from '~/lib/auth-client'
+import { str } from '~/lib/search-params'
 
 /** Only same-site paths, never protocol-relative URLs or the login page itself. */
 const safeRedirect = (v: string | undefined) =>
 	v?.startsWith('/') && !v.startsWith('//') && !v.startsWith('/login') ? v : '/'
 
 export const Route = createFileRoute('/login')({
-	validateSearch: z.object({ redirect: z.string().optional() }),
+	validateSearch: (raw: Record<string, unknown>): { redirect?: string } => ({
+		redirect: str(raw.redirect, 2000),
+	}),
 	beforeLoad: ({ context, search }) => {
 		if (context.user) throw redirect({ href: safeRedirect(search.redirect) })
 	},

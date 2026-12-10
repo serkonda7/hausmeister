@@ -16,12 +16,13 @@
     "@tanstack/solid-form": "1.33.6",
     "@tanstack/solid-query": "5.108.7",
     "@tanstack/solid-router": "1.170.44",
+    "arktype": "catalog:",
     "better-auth": "catalog:",
     "shared": "workspace:*",
-    "solid-js": "catalog:",
-    "zod": "catalog:"
+    "solid-js": "catalog:"
   },
   "devDependencies": {
+    "@ark/aot": "catalog:",
     "@inlang/paraglide-js": "catalog:",
     "@tanstack/router-plugin": "1.170.1",
     "backend": "workspace:*",

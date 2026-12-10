@@ -4,12 +4,11 @@
 // Page size and layout: src/styles/app.css.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, type SearchSchemaInput, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { labelUrl } from 'shared/src/qr'
 import type { LabelEntry } from 'shared/src/scan/types'
 import { createMemo, For, Show } from 'solid-js'
-import { z } from 'zod'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
 import { locationOptions } from '~/components/items/location-picker'
 import { QrCode } from '~/components/labels/qr-code'
@@ -19,25 +18,26 @@ import { inputClass } from '~/components/ui/input'
 import { locationsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
+import { id, int, listOf, oneOf } from '~/lib/search-params'
 
 const PER_SHEET = 80
-const ids = z
-	.union([z.string().max(64), z.array(z.string().max(64)).max(400)])
-	.optional()
-	.transform((v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]))
-	.catch([])
+const FORMATS = ['a4', 'thermal'] as const
 
-const searchSchema = z.object({
-	item: ids,
-	location: ids,
-	format: z.enum(['a4', 'thermal']).optional().catch(undefined),
-	skip: z.coerce
-		.number()
-		.int()
-		.min(0)
-		.max(PER_SHEET - 1)
-		.optional()
-		.catch(undefined),
+type LabelsSearch = {
+	item: string[]
+	location: string[]
+	format?: (typeof FORMATS)[number]
+	skip?: number
+}
+
+// Links may leave out every key (SearchSchemaInput: the input type differs from the parsed one).
+const parseSearch = (
+	raw: Partial<Record<keyof LabelsSearch, unknown>> & SearchSchemaInput,
+): LabelsSearch => ({
+	item: listOf(raw.item, 400, id),
+	location: listOf(raw.location, 400, id),
+	format: oneOf(FORMATS, raw.format),
+	skip: int(raw.skip, 0, PER_SHEET - 1),
 })
 
 const labelsQuery = (itemIds: string[], locationIds: string[]) => ({
@@ -46,7 +46,7 @@ const labelsQuery = (itemIds: string[], locationIds: string[]) => ({
 })
 
 export const Route = createFileRoute('/_authed/labels')({
-	validateSearch: searchSchema,
+	validateSearch: parseSearch,
 	loaderDeps: ({ search }) => ({ item: search.item, location: search.location }),
 	loader: ({ context, deps }) => {
 		void context.queryClient.prefetchQuery(locationsQuery())
@@ -88,7 +88,7 @@ function LabelsPage() {
 	const locations = useQuery(() => locationsQuery())
 	const names = createMemo(() => new Map((q.data?.labels ?? []).map((l) => [l.id, l.name])))
 
-	const patch = (p: Partial<z.infer<typeof searchSchema>>) =>
+	const patch = (p: Partial<LabelsSearch>) =>
 		navigate({ search: (s) => ({ ...s, ...p }), replace: true })
 
 	// A4: blanks for the used labels, then the labels; 80 per sheet.

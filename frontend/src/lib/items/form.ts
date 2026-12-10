@@ -2,7 +2,7 @@
 // conversion to rpc.items.create / update input. Pure, shared by the add and
 // edit pages; attributes are handled by AttributeFields (TanStack Form).
 import { formatNumber, parseDecimalDe, parseEuroToCents } from 'shared/src/format'
-import { isValidIsoDate } from 'shared/src/item-types/fields'
+import { isValidIsoDate } from 'shared/src/iso-date'
 import { ITEM_NAME_MAX } from 'shared/src/items/constants'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'

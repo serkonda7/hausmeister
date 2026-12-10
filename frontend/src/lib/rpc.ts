@@ -25,12 +25,17 @@ export type RpcOutput<NS extends keyof AppRouter, P extends keyof AppRouter[NS]>
 export type RpcInput<NS extends keyof AppRouter, P extends keyof AppRouter[NS]> =
 	AppRouter[NS][P] extends Procedure<infer I, unknown> ? I : never
 
-async function call(path: string, input: unknown): Promise<unknown> {
-	const res = await fetch(`${RPC_PATH}/${path}`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: encodeRpc(input),
-	})
+async function call(
+	path: string,
+	input: unknown,
+	method: 'GET' | 'POST' = 'POST',
+): Promise<unknown> {
+	const res = await fetch(
+		`${RPC_PATH}/${path}`,
+		method === 'GET'
+			? undefined
+			: { method, headers: { 'content-type': 'application/json' }, body: encodeRpc(input) },
+	)
 	const text = await res.text()
 	if (!res.ok) {
 		let code = `HTTP_${res.status}`
@@ -50,3 +55,14 @@ export const rpc = new Proxy({} as RpcClient, {
 			{ get: (_, name: string) => (input?: unknown) => call(`${ns}.${name}`, input) },
 		),
 })
+
+/**
+ * Calls a procedure declared `get: true` (no input) with a plain GET.
+ * A bare `fetch(url)` matches index.html's `<link rel="preload" as="fetch" crossorigin>` of it, so the first call takes the answer the browser fetched while the app's code was still loading.
+ */
+export function rpcGet<NS extends keyof AppRouter, P extends keyof AppRouter[NS] & string>(
+	ns: NS,
+	name: P,
+): Promise<RpcOutput<NS, P>> {
+	return call(`${String(ns)}.${name}`, undefined, 'GET') as Promise<RpcOutput<NS, P>>
+}

@@ -17,7 +17,7 @@ function HistoryLines(props: { e: HistoryEntry; lines: HistoryLine[] }) {
 	return (
 		<ul class="stack gap-half small">
 			<For each={props.lines}>
-				{(l) => (
+				{(l: HistoryLine) => (
 					<li class="break">
 						<span class="muted">{l.label}: </span>
 						<Show when={props.e.action !== 'item.created' && l.from !== ''}>
