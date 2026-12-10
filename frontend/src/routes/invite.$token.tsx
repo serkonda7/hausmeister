@@ -1,6 +1,5 @@
 import { queryOptions, useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
-import { acceptInviteFn, getInvite } from 'backend/src/auth/invite-functions'
 import { errorCode, errorText } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, Match, Show, Switch } from 'solid-js'
@@ -9,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { roleLabel } from '~/lib/labels'
+import { rpc } from '~/lib/rpc'
 
 type InviteState = { kind: 'valid'; role: Parameters<typeof roleLabel>[0] } | { kind: 'invalid' }
 
@@ -17,7 +17,7 @@ const inviteQuery = (token: string) =>
 		queryKey: ['invite', token],
 		queryFn: async (): Promise<InviteState> => {
 			try {
-				const r = await getInvite({ data: { token } })
+				const r = await rpc.invites.get({ token })
 				return r ? { kind: 'valid', role: r.role } : { kind: 'invalid' }
 			} catch {
 				// Throttled or malformed: same friendly message as an invalid link.
@@ -53,13 +53,11 @@ function InvitePage() {
 		setPending(true)
 		setError(null)
 		try {
-			await acceptInviteFn({
-				data: {
-					token: params().token,
-					username: String(form.get('username') ?? ''),
-					displayName: String(form.get('displayName') ?? ''),
-					password,
-				},
+			await rpc.invites.accept({
+				token: params().token,
+				username: String(form.get('username') ?? ''),
+				displayName: String(form.get('displayName') ?? ''),
+				password,
 			})
 			// Signed in by the server; full navigation so the root context reloads.
 			window.location.assign('/')

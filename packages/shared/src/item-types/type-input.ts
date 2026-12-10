@@ -1,5 +1,5 @@
 // Input schemas for creating and updating item types, shared by the schema
-// editor (client-side check) and the server functions.
+// editor (client-side check) and the procedures.
 import { z } from 'zod'
 import { m } from '../paraglide/messages'
 import { fieldListSchema } from './fields'

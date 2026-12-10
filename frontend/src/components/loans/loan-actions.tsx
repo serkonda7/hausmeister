@@ -2,14 +2,6 @@
 // Used on the item page and the loans overview.
 import { useQueryClient } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
-import {
-	approveLoanFn,
-	cancelLoanFn,
-	declineLoanFn,
-	handOverLoanFn,
-	returnLoanFn,
-	setLoanDueFn,
-} from 'backend/src/loans/functions'
 import { formatIsoDay, isoDayInBerlin } from 'shared/src/format'
 import { typeIconGlyph } from 'shared/src/item-types/icons'
 import type { LoanListRow, LoanRow } from 'shared/src/loans/types'
@@ -22,6 +14,7 @@ import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { loanStatusLabel, loanSummary } from '~/lib/loans/labels'
+import { rpc } from '~/lib/rpc'
 
 /** useItemWrite plus the inbox (loan answers notify people). */
 export function useLoanWrite() {
@@ -70,7 +63,7 @@ function DueDialog(props: { loan: LoanRow }) {
 	async function save() {
 		setBusy(true)
 		const r = await write(
-			() => setLoanDueFn({ data: { loanId: props.loan.id, dueOn: due() || null } }),
+			() => rpc.loans.setDue({ loanId: props.loan.id, dueOn: due() || null }),
 			m.loans_due_saved(),
 		)
 		setBusy(false)
@@ -120,7 +113,7 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					size="sm"
 					onClick={() =>
 						void write(
-							() => approveLoanFn({ data: { loanId: id(), handOver: true } }),
+							() => rpc.loans.approve({ loanId: id(), handOver: true }),
 							m.loans_lent_toast({ name: props.itemName }),
 						)
 					}
@@ -132,7 +125,7 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					variant="outline"
 					onClick={() =>
 						void write(
-							() => approveLoanFn({ data: { loanId: id() } }),
+							() => rpc.loans.approve({ loanId: id() }),
 							m.loans_approved_toast(),
 						)
 					}
@@ -145,7 +138,7 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					size="sm"
 					onClick={() =>
 						void write(
-							() => handOverLoanFn({ data: { loanId: id() } }),
+							() => rpc.loans.handOver({ loanId: id() }),
 							m.loans_lent_toast({ name: props.itemName }),
 						)
 					}
@@ -158,7 +151,7 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					size="sm"
 					onClick={() =>
 						void write(
-							() => returnLoanFn({ data: { loanId: id() } }),
+							() => rpc.loans.return({ loanId: id() }),
 							m.loans_returned_toast({ name: props.itemName }),
 						)
 					}
@@ -171,10 +164,7 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					label={m.loans_action_decline()}
 					question={m.loans_decline_question({ name: props.loan.borrower.name })}
 					onConfirm={() =>
-						write(
-							() => declineLoanFn({ data: { loanId: id() } }),
-							m.loans_declined_toast(),
-						)
+						write(() => rpc.loans.decline({ loanId: id() }), m.loans_declined_toast())
 					}
 				/>
 			</Show>
@@ -183,10 +173,7 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					label={m.loans_action_cancel()}
 					question={m.loans_cancel_question({ name: props.itemName })}
 					onConfirm={() =>
-						write(
-							() => cancelLoanFn({ data: { loanId: id() } }),
-							m.loans_cancelled_toast(),
-						)
+						write(() => rpc.loans.cancel({ loanId: id() }), m.loans_cancelled_toast())
 					}
 				/>
 			</Show>

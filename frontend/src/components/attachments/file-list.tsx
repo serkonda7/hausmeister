@@ -4,11 +4,6 @@
 //
 //   <AttachmentFileList itemId={id} level={level} kind="manual" />
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import {
-	deleteAttachmentFn,
-	reorderAttachmentsFn,
-	setAttachmentKindFn,
-} from 'backend/src/attachments/functions'
 import type { Level } from 'backend/src/authz/levels'
 import {
 	ACCEPTED_MIMES,
@@ -25,6 +20,7 @@ import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { cn } from '~/lib/cn'
+import { rpc } from '~/lib/rpc'
 import { runAttachmentAction as act } from './action'
 import { canEditAttachments, formatBytes, KIND_LABEL } from './format'
 import { attachmentsQuery, attachmentsQueryKey } from './queries'
@@ -48,15 +44,13 @@ export function AttachmentFileList(props: {
 		const j = index + delta
 		if (j < 0 || j >= ids.length) return
 		;[ids[index], ids[j]] = [ids[j]!, ids[index]!]
-		const r = await act(() =>
-			reorderAttachmentsFn({ data: { itemId: props.itemId, order: ids } }),
-		)
+		const r = await act(() => rpc.attachments.reorder({ itemId: props.itemId, order: ids }))
 		if (r) qc.setQueryData(attachmentsQueryKey(props.itemId), r)
 	}
 
 	async function changeKind(attachmentId: string, kind: AttachmentKind) {
 		const r = await act(
-			() => setAttachmentKindFn({ data: { attachmentId, kind } }),
+			() => rpc.attachments.setKind({ attachmentId, kind }),
 			m.attachments_kind_changed(),
 		)
 		await refresh()
@@ -64,9 +58,7 @@ export function AttachmentFileList(props: {
 	}
 
 	async function remove(attachmentId: string) {
-		if (
-			await act(() => deleteAttachmentFn({ data: { attachmentId } }), m.attachments_deleted())
-		) {
+		if (await act(() => rpc.attachments.delete({ attachmentId }), m.attachments_deleted())) {
 			await refresh()
 		}
 	}

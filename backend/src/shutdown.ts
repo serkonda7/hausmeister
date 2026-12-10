@@ -1,15 +1,6 @@
-// Graceful shutdown (production): SIGTERM/SIGINT → stop accepting requests,
-// let in-flight ones finish, stop the job worker, checkpoint and close SQLite,
-// exit 0. `docker stop` (and every `docker compose up -d` upgrade) sends
-// SIGTERM and kills after 10 s, so all bounds together stay well below that.
-//
-// Order: srvx (Nitro's HTTP server) traps the signals itself, closes the port
-// and waits up to SERVER_SHUTDOWN_TIMEOUT seconds (default 5) for open
-// requests, then force-closes them. Its
-// close triggers Nitro's "close" hook, where `runShutdown` does the rest.
-// srvx skips trapping signals when CI or TEST is set; then our own listener
-// does the cleanup directly. A deadline makes sure the process never hangs.
-// Relative imports: loaded by the Nitro startup plugin.
+// Graceful shutdown (production): SIGTERM/SIGINT → stop accepting requests, let in-flight ones finish (at most 5 s), stop the job worker, checkpoint and close SQLite, exit 0.
+// `docker stop` (and every `docker compose up -d` upgrade) sends SIGTERM and kills after 10 s, so all bounds together stay well below that.
+// A deadline makes sure the process never hangs.
 import { closeDb } from './db/client'
 import { stopJobWorker } from './jobs/worker'
 
@@ -43,35 +34,23 @@ export async function runShutdown(d: ShutdownDeps): Promise<{ ok: boolean }> {
 	return { ok }
 }
 
-type Hooks = { hook: (name: 'close', fn: () => unknown) => unknown }
+type Server = { stop: (closeActiveConnections?: boolean) => Promise<void> }
+
+/** How long open requests may take to finish before they are cut off. */
+const DRAIN_MS = 5_000
 
 /**
- * Wires shutdown into the Nitro app. Exits the process once cleanup is done
- * (0, or 1 if something failed or the deadline hit).
+ * Stops `server` on SIGTERM/SIGINT, then cleans up and exits (0, or 1 if something failed or the deadline hit).
  */
 export function installGracefulShutdown(
-	hooks: Hooks,
+	server: Server,
 	o: { deadlineMs?: number; exit?: (code: number) => void } = {},
 ) {
 	const exit = o.exit ?? ((code: number) => process.exit(code))
 	const deadlineMs = o.deadlineMs ?? 9_000
 	let signalled = false
-	let started: Promise<void> | undefined
 
-	const finish = () => {
-		started ??= runShutdown({ stopWorker: stopJobWorker, closeDb, log: console.log }).then(
-			({ ok }) => {
-				console.log(`[shutdown] done${ok ? '' : ' with errors'}`)
-				// Only a signal ends the process; a close without one (dev reloads) does not.
-				if (signalled) exit(ok ? 0 : 1)
-			},
-		)
-		return started
-	}
-
-	hooks.hook('close', finish)
-
-	const onSignal = (sig: NodeJS.Signals) => {
+	const onSignal = async (sig: NodeJS.Signals) => {
 		if (signalled) return
 		signalled = true
 		console.log(`[shutdown] ${sig} received`)
@@ -79,9 +58,14 @@ export function installGracefulShutdown(
 			console.error('[shutdown] deadline reached, exiting')
 			exit(1)
 		}, deadlineMs).unref()
-		// srvx handles the signal too (closes the server → "close" hook). Without
-		// its listener (CI/TEST set) nothing else would, so clean up right away.
-		if (process.listenerCount(sig) <= 1) void finish()
+		const drained = await Promise.race([
+			server.stop().then(() => true),
+			Bun.sleep(DRAIN_MS).then(() => false),
+		])
+		if (!drained) await server.stop(true)
+		const { ok } = await runShutdown({ stopWorker: stopJobWorker, closeDb, log: console.log })
+		console.log(`[shutdown] done${ok ? '' : ' with errors'}`)
+		exit(ok ? 0 : 1)
 	}
 	process.on('SIGTERM', onSignal)
 	process.on('SIGINT', onSignal)

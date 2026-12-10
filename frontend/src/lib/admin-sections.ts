@@ -1,7 +1,7 @@
 // Sections of the admin area (/admin). The sidebar's "Verwaltung" group and the
 // admin layout show the entries a role may open (frontend/src/lib/nav.ts); each section
-// route must still guard itself with `guardSection` (and its server functions
-// with roleMiddleware). Add new sections here.
+// route must still guard itself with `guardSection` (and its procedures
+// with `roles`). Add new sections here.
 import { notFound } from '@tanstack/solid-router'
 import type { Role } from 'backend/src/authz/ctx'
 import { m } from 'shared/src/paraglide/messages'
@@ -31,7 +31,7 @@ export const sectionsFor = (role: Role) => ADMIN_SECTIONS.filter((s) => s.roles.
 
 /**
  * For a section route's beforeLoad: throws notFound() unless the user's role
- * may open that section. Server functions enforce the same on their own.
+ * may open that section. Procedures enforce the same on their own.
  *   beforeLoad: ({ context }) => guardSection(context.user.role, "/admin/users"),
  */
 export function guardSection(role: Role, to: string) {

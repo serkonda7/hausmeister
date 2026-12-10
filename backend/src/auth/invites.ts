@@ -219,21 +219,3 @@ export function ensureBootstrapInvite(db: AppDb, origin: string, now = new Date(
 	})
 	return inviteUrl(origin, token)
 }
-
-/**
- * ensureBootstrapInvite() for process start. The dev server may run startup
- * plugins more than once per process; the same still-valid link is printed
- * again instead of replacing it.
- */
-export function bootstrapInviteAtStartup(db: AppDb, origin: string): string | null {
-	const g = globalThis as { __hmBootstrapLink?: string }
-	const prev = g.__hmBootstrapLink
-	if (prev?.startsWith(`${origin}/invite/`)) {
-		const anyUser = db.select({ id: users.id }).from(users).limit(1).get()
-		if (anyUser) return null
-		if (inviteStatus(db, prev.slice(`${origin}/invite/`.length))) return prev
-	}
-	const link = ensureBootstrapInvite(db, origin)
-	g.__hmBootstrapLink = link ?? undefined
-	return link
-}

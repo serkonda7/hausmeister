@@ -4,7 +4,7 @@ import { attachmentErrorText } from '~/components/attachments/errors'
 import { showToast } from '~/components/ui/toast'
 
 /**
- * German text for any error a server function or upload can throw: item,
+ * German text for any error a procedure or upload can throw: item,
  * location, tag, search and history codes (packages/shared/src/items/errors.ts),
  * attachment codes (ATTACHMENTS_*), then the app-wide codes (error-text.ts).
  */
@@ -15,7 +15,7 @@ export function actionErrorText(err: unknown): string {
 }
 
 /**
- * Runs a UI action (usually a server function call): toasts `success` when it
+ * Runs a UI action (usually an rpc call): toasts `success` when it
  * works, the mapped error text when it fails, and sends signed-out users
  * (e.g. just disabled) to /login. Returns the result, or undefined on error.
  * `onError` sees the raw error first (e.g. for VERSION_CONFLICT handling);

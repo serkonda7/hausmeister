@@ -2,7 +2,7 @@
 // pick the household, themselves and their own groups; admins any active
 // non-guest user and any group (the server checks again: OWNER_NOT_ALLOWED).
 import { useQuery } from '@tanstack/solid-query'
-import type { SessionUser } from 'backend/src/auth/functions'
+import type { SessionUser } from 'backend/src/auth/rpc'
 import type { OwnerKind } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo } from 'solid-js'

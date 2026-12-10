@@ -2,7 +2,6 @@
 // caps guests at `use` (GRANT_ABOVE_CEILING) and validates principals.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { removeItemGrantFn, setItemGrantFn } from 'backend/src/items/functions'
 import { GRANT_LEVELS } from 'shared/src/items/constants'
 import type { GrantRow, OwnerRef } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -11,6 +10,7 @@ import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { levelLabel } from '~/lib/items/labels'
 import { principalsQuery } from '~/lib/items/queries'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 type Level = (typeof GRANT_LEVELS)[number]
@@ -63,13 +63,11 @@ export function ItemSharing(props: {
 		setBusy(true)
 		const r = await runAction(
 			() =>
-				setItemGrantFn({
-					data: {
-						itemId: props.itemId,
-						principalKind: kind as 'user' | 'group',
-						principalId: id,
-						level: level(),
-					},
+				rpc.items.setGrant({
+					itemId: props.itemId,
+					principalKind: kind as 'user' | 'group',
+					principalId: id,
+					level: level(),
 				}),
 			{ success: m.item_share_added() },
 		)
@@ -84,13 +82,11 @@ export function ItemSharing(props: {
 	async function change(g: GrantRow, l: Level) {
 		await runAction(
 			() =>
-				setItemGrantFn({
-					data: {
-						itemId: props.itemId,
-						principalKind: g.principalKind,
-						principalId: g.principalId,
-						level: l,
-					},
+				rpc.items.setGrant({
+					itemId: props.itemId,
+					principalKind: g.principalKind,
+					principalId: g.principalId,
+					level: l,
 				}),
 			{ success: m.item_share_changed() },
 		)
@@ -100,12 +96,10 @@ export function ItemSharing(props: {
 	async function remove(g: GrantRow) {
 		await runAction(
 			() =>
-				removeItemGrantFn({
-					data: {
-						itemId: props.itemId,
-						principalKind: g.principalKind,
-						principalId: g.principalId,
-					},
+				rpc.items.removeGrant({
+					itemId: props.itemId,
+					principalKind: g.principalKind,
+					principalId: g.principalId,
 				}),
 			{ success: m.item_share_removed({ name: g.name }) },
 		)

@@ -1,5 +1,5 @@
 // The item form's base fields as text (what the inputs hold) and their
-// conversion to createItemFn / updateItemFn input. Pure, shared by the add and
+// conversion to rpc.items.create / update input. Pure, shared by the add and
 // edit pages; attributes are handled by AttributeFields (TanStack Form).
 import { formatNumber, parseDecimalDe, parseEuroToCents } from 'shared/src/format'
 import { isValidIsoDate } from 'shared/src/item-types/fields'

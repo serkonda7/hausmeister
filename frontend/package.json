@@ -3,11 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev --port 3000",
+    "dev": "vite dev",
     "build": "vite build",
-    "start": "bun run .output/server/index.mjs",
-    "healthcheck": "bun run scripts/healthcheck.ts",
-    "create-admin-invite": "bun run scripts/create-admin-invite.ts",
+    "preview": "vite preview",
     "gen": "bun run scripts/gen.ts",
     "typecheck": "bun check"
   },
@@ -17,8 +15,6 @@
     "@tanstack/solid-form": "1.33.6",
     "@tanstack/solid-query": "5.108.7",
     "@tanstack/solid-router": "1.170.44",
-    "@tanstack/solid-start": "catalog:",
-    "backend": "workspace:*",
     "better-auth": "catalog:",
     "shared": "workspace:*",
     "solid-js": "catalog:",
@@ -26,7 +22,8 @@
   },
   "devDependencies": {
     "@inlang/paraglide-js": "catalog:",
-    "nitro": "catalog:",
+    "@tanstack/router-plugin": "1.170.1",
+    "backend": "workspace:*",
     "vite": "8.4.2",
     "vite-plugin-solid": "2.11.17"
   }

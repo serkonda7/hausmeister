@@ -1,7 +1,4 @@
 node_modules/
-.output/
-.nitro/
-.tanstack/
 dist/
 frontend/src/routeTree.gen.ts
 .env

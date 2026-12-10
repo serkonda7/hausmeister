@@ -1,6 +1,6 @@
 // Every job handler of the app, registered with the process-wide registry.
-// Imported by the startup plugin before the worker starts. A feature adds its
-// handlers here (relative imports only: Nitro bundles this outside Vite's `~`).
+// Registered by src/server.ts before the worker starts. A feature adds its
+// handlers here.
 import { addAttachmentJobs } from '../attachments/jobs'
 import { getBlobStore } from '../attachments/storage'
 import { addWarrantyJobs } from '../warranty/reminders'

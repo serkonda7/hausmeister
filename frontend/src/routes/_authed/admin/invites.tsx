@@ -1,7 +1,6 @@
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
-import { adminCreateInvite, adminRevokeInvite } from 'backend/src/admin/functions'
 import type { Role } from 'backend/src/authz/ctx'
 import { formatDateTime } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
@@ -15,6 +14,7 @@ import { showToast } from '~/components/ui/toast'
 import { adminInvitesQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
 import { roleLabel } from '~/lib/labels'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 const EXPIRY_DAYS = [1, 3, 7, 14, 30]
@@ -40,11 +40,9 @@ function InvitesPage() {
 		const form = new FormData(e.currentTarget as HTMLFormElement)
 		setBusy(true)
 		const r = await runAction(() =>
-			adminCreateInvite({
-				data: {
-					role: String(form.get('role')) as Role,
-					expiresInDays: Number(form.get('days')),
-				},
+			rpc.admin.createInvite({
+				role: String(form.get('role')) as Role,
+				expiresInDays: Number(form.get('days')),
 			}),
 		)
 		setBusy(false)
@@ -171,8 +169,8 @@ function InvitesPage() {
 											onConfirm={async () => {
 												await runAction(
 													() =>
-														adminRevokeInvite({
-															data: { inviteId: inv.id },
+														rpc.admin.revokeInvite({
+															inviteId: inv.id,
 														}),
 													{
 														success: m.invite_revoked(),

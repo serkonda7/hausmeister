@@ -17,9 +17,8 @@
       "outputs": []
     },
     "build": {
-      "dependsOn": ["^gen"],
-      "env": ["NITRO_OUTPUT_DIR"],
-      "outputs": [".output/**"]
+      "dependsOn": ["^gen", "gen"],
+      "outputs": ["dist/**"]
     },
     "dev": {
       "dependsOn": ["^gen"],

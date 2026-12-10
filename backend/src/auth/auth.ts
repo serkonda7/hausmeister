@@ -10,7 +10,6 @@ import { passkey } from '@better-auth/passkey'
 import { APIError, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { username } from 'better-auth/plugins/username'
-import { tanstackStartCookies } from 'better-auth/tanstack-start/solid'
 import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
 import * as schema from '../db/schema'
@@ -46,13 +45,11 @@ export const ACCOUNT_DISABLED = 'ACCOUNT_DISABLED'
 export type CreateAuthOptions = {
 	db: AppDb
 	env: Pick<Env, 'ORIGIN' | 'BETTER_AUTH_SECRET'>
-	/** Forward Set-Cookie from `auth.api.*` calls inside TanStack Start requests. Off in unit tests. */
-	startCookies?: boolean
 	/** Defaults to on. */
 	rateLimit?: boolean
 }
 
-export function createAuth({ db, env, startCookies = true, rateLimit = true }: CreateAuthOptions) {
+export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 	const origin = new URL(env.ORIGIN)
 	const https = origin.protocol === 'https:'
 	return betterAuth({
@@ -72,7 +69,7 @@ export function createAuth({ db, env, startCookies = true, rateLimit = true }: C
 		// /is-username-available would reveal which usernames exist; there is no
 		// email, so password-reset-by-mail is off too (an admin resets passwords).
 		// /update-user would let anyone change their own login name, display name
-		// and image past the app's rules (account page uses its own server function).
+		// and image past the app's rules (account page uses its own procedure).
 		// The handler's ENABLED_AUTH_PATHS allowlist closes everything else too.
 		disabledPaths: [
 			'/update-user',
@@ -147,8 +144,6 @@ export function createAuth({ db, env, startCookies = true, rateLimit = true }: C
 				rpName: 'Hausmeister',
 				origin: origin.origin,
 			}),
-			// Must be last (Better Auth warns otherwise).
-			...(startCookies ? [tanstackStartCookies()] : []),
 		],
 	})
 }

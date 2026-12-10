@@ -1,0 +1,85 @@
+// The HTTP app: every request the server answers goes through here.
+//
+//   /api/auth/*                         Better Auth (allowlisted, sign-in lockout: auth/handler.ts)
+//   /api/rpc/<namespace>.<name>         the UI's procedures (rpc/router.ts)
+//   /api/v1/me                          the caller's AuthCtx
+//   /api/v1/items/:itemId/attachments   multipart upload (attachments/upload.ts)
+//   /files/:attachmentId                authorized downloads (attachments/serve.ts)
+//   /health                             public liveness (Docker healthcheck)
+//   everything else                     the built SPA (production; in development Vite serves it and proxies the rest here)
+//
+// Cross-site writes are rejected (http/csrf.ts) and every answer gets the security headers, HTML additionally the CSP.
+import { Hono } from 'hono'
+import { serveAttachment } from './attachments/serve'
+import { getBlobStore } from './attachments/storage'
+import { handleUploadRequest } from './attachments/upload'
+import { getAuthHandler } from './auth/context'
+import { getDb } from './db/client'
+import { healthStatus } from './db/stats'
+import { getEnv } from './env'
+import { applyCsp } from './http/csp'
+import { isCrossSiteWrite } from './http/csrf'
+import type { AppEnv } from './http/env'
+import { errorResponse } from './http/errors'
+import { requireAuth } from './http/require-auth'
+import { serveSpa } from './http/static'
+import { rpcRoutes } from './rpc/router'
+
+export function createApp(opts: { publicDir?: string } = {}) {
+	const env = getEnv()
+	const app = new Hono<AppEnv>()
+
+	app.use(async (c, next) => {
+		if (isCrossSiteWrite(c.req.raw, env.ORIGIN)) {
+			c.res = Response.json({ error: 'Cross-site request' }, { status: 403 })
+		} else {
+			await next()
+		}
+		// Some responses (e.g. a proxied fetch) have immutable headers.
+		c.res = new Response(c.res.body, c.res)
+		const h = c.res.headers
+		h.set('X-Content-Type-Options', 'nosniff')
+		h.set('Referrer-Policy', 'same-origin')
+		h.set('X-Frame-Options', 'DENY')
+		// HSTS without includeSubDomains/preload.
+		if (env.ORIGIN.startsWith('https://'))
+			h.set('Strict-Transport-Security', 'max-age=31536000')
+		if (env.isProduction) applyCsp(h)
+	})
+
+	app.on(['GET', 'POST'], '/api/auth/*', (c) => getAuthHandler()(c.req.raw))
+
+	app.route('/api/rpc', rpcRoutes)
+
+	app.get('/api/v1/me', requireAuth(), (c) => {
+		const { userId, role, groupIds } = c.var.ctx
+		return c.json({ userId, role, groupIds: [...groupIds] })
+	})
+
+	// Multipart `file` + `kind` (one file). 201 { attachment } or { error: "ATTACHMENTS_…" | … }.
+	app.post('/api/v1/items/:itemId/attachments', requireAuth(), (c) =>
+		handleUploadRequest(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('itemId')),
+	)
+
+	// [?size=thumb][&download=1]. 404 for unknown ids, invisible items and receipts below `edit`.
+	app.get('/files/:attachmentId', requireAuth(), (c) =>
+		serveAttachment(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('attachmentId')),
+	)
+
+	// Public, unauthenticated: only `ok` and `boots` (see healthStatus). The Docker healthcheck reads the status code, deploy/restore-test.sh both fields.
+	app.get('/health', (c) => {
+		try {
+			return c.json(healthStatus(getDb()))
+		} catch (err) {
+			console.error('health check failed', err)
+			return c.json({ ok: false }, 503)
+		}
+	})
+
+	if (opts.publicDir) app.use(serveSpa(opts.publicDir))
+
+	app.notFound((c) => c.json({ error: 'NOT_FOUND' }, 404))
+	app.onError((err) => errorResponse(err))
+
+	return app
+}

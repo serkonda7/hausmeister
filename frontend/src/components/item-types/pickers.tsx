@@ -1,12 +1,12 @@
 // Pickers for `user` and `item` fields.
 import { useQuery } from '@tanstack/solid-query'
-import { pickItemsFn } from 'backend/src/search/functions'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
 import { Pill } from '~/components/ui/pill'
 import { pickerUsersQuery } from '~/lib/item-types/queries'
+import { rpc } from '~/lib/rpc'
 
 export type PickerUser = { id: string; displayName: string }
 
@@ -92,8 +92,8 @@ export type ItemSearchResult = { id: string; name: string }
 /** Searches items the caller may see. */
 export type ItemSearchFn = (query: string) => Promise<ItemSearchResult[]>
 
-/** The real item search (visible, not gone, max 20) via pickItemsFn. */
-export const searchVisibleItems: ItemSearchFn = (q) => pickItemsFn({ data: { q } })
+/** The real item search (visible, not gone, max 20) via rpc.search.pick. */
+export const searchVisibleItems: ItemSearchFn = (q) => rpc.search.pick({ q })
 
 /**
  * Item reference picker: a search box with a result list (combobox pattern)

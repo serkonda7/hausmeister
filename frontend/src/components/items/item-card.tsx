@@ -1,6 +1,6 @@
 // Item list building blocks shared by the items list, the home page and the
 // location and container pages: a grid card, a list row, and <ItemResults>,
-// which pages through searchItemsFn with the keyset cursor.
+// which pages through rpc.search.items with the keyset cursor.
 //
 //   <ItemResults input={toSearchInput(search)} view="grid" />
 import { useInfiniteQuery } from '@tanstack/solid-query'
@@ -147,7 +147,7 @@ export function ItemGrid(props: { rows: ItemListRow[]; view: ItemView; label: st
 }
 
 /**
- * The paged result list for one searchItemsFn input. Loads the next page when
+ * The paged result list for one rpc.search.items input. Loads the next page when
  * the end of the list scrolls into view, with a "load more" button as the
  * keyboard and fallback path. `empty` is shown when nothing matches.
  */

@@ -10,10 +10,6 @@
 // that exceeds timeoutMs is treated as failed. On start the worker releases
 // leases left by a crashed process (single instance), so interrupted jobs run
 // again right away; the interrupted attempt still counts.
-//
-// The registry and the process worker live on globalThis: the Nitro startup
-// plugin and the lazily loaded app bundle may each carry their own copy of
-// this module, and both must reach the same worker.
 import { type AppDb, getDb } from '../db/client'
 import type { Job } from '../db/schema'
 import {
@@ -72,10 +68,10 @@ export function addJobHandler(
 }
 
 type Globals = { registry: JobRegistry; worker?: JobWorker }
-const G = globalThis as unknown as { __hausmeisterJobs?: Globals }
+let state: Globals | undefined
 const globals = (): Globals => {
-	G.__hausmeisterJobs ??= { registry: createJobRegistry() }
-	return G.__hausmeisterJobs
+	state ??= { registry: createJobRegistry() }
+	return state
 }
 
 /** The process-wide registry the startup worker runs. */

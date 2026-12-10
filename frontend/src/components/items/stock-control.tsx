@@ -2,7 +2,6 @@
 // Needs `use` (ItemDetail.permissions.canUse).
 // Stock changes need no version.
 import { SegmentedControl } from '@serkonda7/solid-components'
-import { adjustStockFn } from 'backend/src/stock/functions'
 import { formatNumber, parseDecimalDe } from 'shared/src/format'
 import { STOCK_ADJUST_REASONS } from 'shared/src/items/constants'
 import { m } from 'shared/src/paraglide/messages'
@@ -12,6 +11,7 @@ import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { stockReasonLabel } from '~/lib/items/labels'
+import { rpc } from '~/lib/rpc'
 import { useItemWrite } from './use-item-write'
 
 type StockItem = {
@@ -35,8 +35,10 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 		const wasLow = low()
 		await write(
 			() =>
-				adjustStockFn({
-					data: { id: props.item.id, delta, reason: delta < 0 ? 'used' : 'restocked' },
+				rpc.stock.adjust({
+					id: props.item.id,
+					delta,
+					reason: delta < 0 ? 'used' : 'restocked',
 				}),
 			{ success: (r) => (r.lowStock && !wasLow ? m.stock_became_low() : '') },
 		)
@@ -116,15 +118,13 @@ function StockDialog(props: { item: StockItem }) {
 		setBusy(true)
 		const r = await write(
 			() =>
-				adjustStockFn({
-					data: {
-						id: props.item.id,
-						reason: reason(),
-						note: note().trim() || null,
-						...(reason() === 'counted'
-							? { quantity: n }
-							: { delta: reason() === 'used' ? -n : n }),
-					},
+				rpc.stock.adjust({
+					id: props.item.id,
+					reason: reason(),
+					note: note().trim() || null,
+					...(reason() === 'counted'
+						? { quantity: n }
+						: { delta: reason() === 'used' ? -n : n }),
 				}),
 			{ success: m.stock_saved() },
 		)

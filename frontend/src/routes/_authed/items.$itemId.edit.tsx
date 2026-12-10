@@ -5,7 +5,6 @@
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useBlocker, useNavigate } from '@tanstack/solid-router'
-import { updateItemFn } from 'backend/src/items/functions'
 import { formatAttributeValue } from 'shared/src/item-types/display'
 import { activeFields } from 'shared/src/item-types/fields'
 import { parseItemsError } from 'shared/src/items/errors'
@@ -31,6 +30,7 @@ import {
 	parseBaseValues,
 } from '~/lib/items/form'
 import { itemQuery } from '~/lib/items/queries'
+import { type RpcInput, rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/items/$itemId/edit')({
@@ -106,7 +106,8 @@ function EditForm(props: { initial: ItemDetail }) {
 	const snap = (d: ItemDetail): Snapshot => ({
 		version: d.item.version,
 		base: baseValuesFromItem(d),
-		attributes: onlyActive(d.item.attributes),
+		// Query data is a store proxy (list values too), which structuredClone cannot copy.
+		attributes: onlyActive(unwrap(d.item.attributes)),
 	})
 
 	const [snapshot, setSnapshot] = createSignal<Snapshot>(untrack(() => snap(props.initial)))
@@ -158,14 +159,12 @@ function EditForm(props: { initial: ItemDetail }) {
 		setBusy(true)
 		const r = await runAction(
 			() =>
-				updateItemFn({
-					data: {
-						id,
-						version: snapshot().version,
-						...data,
-						attributes: onlyActive(attrs),
-					} as Parameters<typeof updateItemFn>[0]['data'],
-				}),
+				rpc.items.update({
+					id,
+					version: snapshot().version,
+					...data,
+					attributes: onlyActive(attrs),
+				} as RpcInput<'items', 'update'>),
 			{
 				success: m.item_saved(),
 				onError: (err) => {

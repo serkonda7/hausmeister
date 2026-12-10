@@ -2,14 +2,7 @@
 // The server checks every rule again.
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
-import type { SessionUser } from 'backend/src/auth/functions'
-import {
-	acceptTransferFn,
-	cancelTransferFn,
-	declineTransferFn,
-	forceTransferFn,
-	startTransferFn,
-} from 'backend/src/transfers/functions'
+import type { SessionUser } from 'backend/src/auth/rpc'
 import { formatDate } from 'shared/src/format'
 import { typeIconGlyph } from 'shared/src/item-types/icons'
 import type { ItemDetail } from 'shared/src/items/types'
@@ -23,6 +16,7 @@ import { Combobox } from '~/components/ui/combobox'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import { principalsQuery } from '~/lib/items/queries'
+import { rpc } from '~/lib/rpc'
 import { itemTransferQuery } from '~/lib/transfers/queries'
 
 function useTransferWrite() {
@@ -66,15 +60,13 @@ export function TransferAction(props: { detail: ItemDetail; user: SessionUser })
 		setBusy(true)
 		const r = await write(
 			() =>
-				startTransferFn({
-					data: {
-						itemId: props.detail.item.id,
-						to: {
-							ownerKind: t.slice(0, i) as 'user' | 'group',
-							ownerId: t.slice(i + 1),
-						},
-						note: note().trim() || null,
+				rpc.transfers.start({
+					itemId: props.detail.item.id,
+					to: {
+						ownerKind: t.slice(0, i) as 'user' | 'group',
+						ownerId: t.slice(i + 1),
 					},
+					note: note().trim() || null,
 				}),
 			m.transfers_started_toast(),
 		)
@@ -150,7 +142,7 @@ export function TransferAction(props: { detail: ItemDetail; user: SessionUser })
 function TransferButtons(props: { t: TransferRow; itemName: string }) {
 	const write = useTransferWrite()
 	const a = () => props.t.actions
-	const data = () => ({ data: { transferId: props.t.id } })
+	const data = () => ({ transferId: props.t.id })
 	return (
 		<div class="cluster">
 			<Show when={a().accept}>
@@ -158,7 +150,7 @@ function TransferButtons(props: { t: TransferRow; itemName: string }) {
 					size="sm"
 					onClick={() =>
 						void write(
-							() => acceptTransferFn(data()),
+							() => rpc.transfers.accept(data()),
 							m.transfers_accepted_toast({ name: props.itemName }),
 						)
 					}
@@ -171,7 +163,7 @@ function TransferButtons(props: { t: TransferRow; itemName: string }) {
 					label={m.transfers_action_decline()}
 					question={m.transfers_decline_question({ name: props.itemName })}
 					onConfirm={() =>
-						write(() => declineTransferFn(data()), m.transfers_declined_toast())
+						write(() => rpc.transfers.decline(data()), m.transfers_declined_toast())
 					}
 				/>
 			</Show>
@@ -180,7 +172,7 @@ function TransferButtons(props: { t: TransferRow; itemName: string }) {
 					label={m.transfers_action_cancel()}
 					question={m.transfers_cancel_question({ name: props.itemName })}
 					onConfirm={() =>
-						write(() => cancelTransferFn(data()), m.transfers_cancelled_toast())
+						write(() => rpc.transfers.cancel(data()), m.transfers_cancelled_toast())
 					}
 				/>
 			</Show>
@@ -193,7 +185,7 @@ function TransferButtons(props: { t: TransferRow; itemName: string }) {
 					})}
 					onConfirm={() =>
 						write(
-							() => forceTransferFn(data()),
+							() => rpc.transfers.force(data()),
 							m.transfers_accepted_toast({ name: props.itemName }),
 						)
 					}

@@ -2,7 +2,6 @@
 // Without BarcodeDetector (or camera) the code field does the same; QR labels also open from the phone's camera app, because they carry the full /q/<code> URL.
 // Typed ISBNs are checked first.
 import { createFileRoute, Link } from '@tanstack/solid-router'
-import { lookupCodeFn } from 'backend/src/scan/functions'
 import { isValidIsbn, normalizeIsbn } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
 import type { CodeLookup } from 'shared/src/scan/types'
@@ -10,6 +9,7 @@ import { createSignal, Show } from 'solid-js'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { ScanResult } from '~/components/scan/scan-result'
 import { Button } from '~/components/ui/button'
+import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/scan')({
@@ -35,7 +35,7 @@ function ScanPage() {
 		setBusy(true)
 		setError(undefined)
 		try {
-			setResult(await lookupCodeFn({ data: { code: value } }))
+			setResult(await rpc.scan.lookup({ code: value }))
 		} catch (err) {
 			setResult(undefined)
 			setError(actionErrorText(err))

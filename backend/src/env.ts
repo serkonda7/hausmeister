@@ -21,6 +21,9 @@ const schema = z.object({
 	UPLOAD_DIR: z.string().min(1).default('./data/uploads'),
 	BETTER_AUTH_SECRET: optional,
 	PORT: z.coerce.number().int().positive().default(3000),
+	HOST: z.string().min(1).default('0.0.0.0'),
+	/** The built SPA, served in production (the image copies frontend/dist here). */
+	PUBLIC_DIR: z.string().min(1).default('../frontend/dist'),
 	/** ISBN auto-fill asks DNB / Open Library / Google Books; "off" keeps every lookup local. */
 	ISBN_LOOKUP: z
 		.string()

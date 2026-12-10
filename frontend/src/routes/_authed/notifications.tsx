@@ -2,7 +2,6 @@
 // Opening the page marks everything as read; entries that were unread keep their "neu" mark until the page is left.
 import { useInfiniteQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
-import { markNotificationsReadFn } from 'backend/src/notifications/functions'
 import { formatDateTime } from 'shared/src/format'
 import { notificationText } from 'shared/src/notifications'
 import { m } from 'shared/src/paraglide/messages'
@@ -10,6 +9,7 @@ import { createEffect, For, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Pill } from '~/components/ui/pill'
 import { notificationsQuery } from '~/lib/notification-queries'
+import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/notifications')({
@@ -26,7 +26,8 @@ function NotificationsPage() {
 	createEffect(() => {
 		if (marked || !q.data || !entries().some((e) => !e.read)) return
 		marked = true
-		void markNotificationsReadFn({ data: {} })
+		void rpc.notifications
+			.markRead({})
 			.then(() => qc.invalidateQueries({ queryKey: ['notifications', 'unread'] }))
 			.catch(() => {
 				marked = false

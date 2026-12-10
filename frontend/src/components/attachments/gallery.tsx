@@ -4,11 +4,6 @@
 //
 //   <PhotoGallery itemId={id} level={level} />
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import {
-	deleteAttachmentFn,
-	reorderAttachmentsFn,
-	setCoverPhotoFn,
-} from 'backend/src/attachments/functions'
 import type { Level } from 'backend/src/authz/levels'
 import { fileUrl } from 'shared/src/attachments/rules'
 import { m } from 'shared/src/paraglide/messages'
@@ -16,6 +11,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/modal'
+import { rpc } from '~/lib/rpc'
 import { runAttachmentAction as act } from './action'
 import { canEditAttachments } from './format'
 import { attachmentsQuery, attachmentsQueryKey } from './queries'
@@ -49,9 +45,7 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 		const j = i + delta
 		if (j < 0 || j >= ids.length) return
 		;[ids[i], ids[j]] = [ids[j]!, ids[i]!]
-		const r = await act(() =>
-			reorderAttachmentsFn({ data: { itemId: props.itemId, order: ids } }),
-		)
+		const r = await act(() => rpc.attachments.reorder({ itemId: props.itemId, order: ids }))
 		if (r) {
 			qc.setQueryData(attachmentsQueryKey(props.itemId), r)
 			setOpen(j)
@@ -62,7 +56,7 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 		const p = current()
 		if (!p) return
 		const r = await act(
-			() => setCoverPhotoFn({ data: { attachmentId: p.id } }),
+			() => rpc.attachments.setCover({ attachmentId: p.id }),
 			m.attachments_cover_set(),
 		)
 		if (r) {
@@ -75,7 +69,7 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 		const p = current()
 		if (!p) return
 		const r = await act(
-			() => deleteAttachmentFn({ data: { attachmentId: p.id } }),
+			() => rpc.attachments.delete({ attachmentId: p.id }),
 			m.attachments_deleted(),
 		)
 		if (r) {

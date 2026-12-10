@@ -2,18 +2,14 @@
 // (loaders: ensureQueryData; components: useQuery). Invalidate ["items"] after
 // item writes, ["locations"] / ["tags"] after theirs.
 import { infiniteQueryOptions, queryOptions } from '@tanstack/solid-query'
-import { getItemHistoryFn } from 'backend/src/history/functions'
-import { getItemFn, listItemGrantsFn, listPrincipalsFn } from 'backend/src/items/functions'
-import { getLocationFn, listLocationsFn } from 'backend/src/locations/functions'
-import { searchFacetsFn, searchItemsFn } from 'backend/src/search/functions'
-import { listTagsFn } from 'backend/src/tags/functions'
 import type { SearchFilters, SearchItemsInput } from 'shared/src/items/inputs'
 import type { HistoryPage } from 'shared/src/items/types'
+import { rpc } from '~/lib/rpc'
 
 export const itemSearchQuery = (input: SearchItemsInput) =>
 	queryOptions({
 		queryKey: ['items', 'search', input],
-		queryFn: () => searchItemsFn({ data: input }),
+		queryFn: () => rpc.search.items(input),
 	})
 
 /** Paged list (keyset cursor) for "load more" / infinite scroll. Same input as itemSearchQuery minus cursor. */
@@ -21,7 +17,7 @@ export const itemListQuery = (input: Omit<SearchItemsInput, 'cursor'>) =>
 	infiniteQueryOptions({
 		queryKey: ['items', 'list', input],
 		queryFn: ({ pageParam }) =>
-			searchItemsFn({ data: { ...input, ...(pageParam ? { cursor: pageParam } : {}) } }),
+			rpc.search.items({ ...input, ...(pageParam ? { cursor: pageParam } : {}) }),
 		initialPageParam: null as string | null,
 		getNextPageParam: (last) => last.nextCursor,
 	})
@@ -29,19 +25,19 @@ export const itemListQuery = (input: Omit<SearchItemsInput, 'cursor'>) =>
 export const itemFacetsQuery = (filters: SearchFilters) =>
 	queryOptions({
 		queryKey: ['items', 'facets', filters],
-		queryFn: () => searchFacetsFn({ data: filters }),
+		queryFn: () => rpc.search.facets(filters),
 	})
 
 export const itemQuery = (id: string) =>
 	queryOptions({
 		queryKey: ['items', 'detail', id],
-		queryFn: () => getItemFn({ data: { id } }),
+		queryFn: () => rpc.items.get({ id }),
 	})
 
 export const itemGrantsQuery = (itemId: string) =>
 	queryOptions({
 		queryKey: ['items', 'grants', itemId],
-		queryFn: () => listItemGrantsFn({ data: { itemId } }),
+		queryFn: () => rpc.items.listGrants({ itemId }),
 	})
 
 /** An item's history, newest first, 20 entries per page. */
@@ -49,29 +45,27 @@ export const itemHistoryPagesQuery = (itemId: string) =>
 	infiniteQueryOptions({
 		queryKey: ['items', 'history-pages', itemId],
 		queryFn: ({ pageParam }) =>
-			getItemHistoryFn({
-				data: { itemId, limit: 20, ...(pageParam ? { cursor: pageParam } : {}) },
-			}),
+			rpc.history.forItem({ itemId, limit: 20, ...(pageParam ? { cursor: pageParam } : {}) }),
 		initialPageParam: null as string | null,
 		getNextPageParam: (last: HistoryPage) => last.nextCursor,
 	})
 
 export const locationsQuery = () =>
-	queryOptions({ queryKey: ['locations', 'tree'], queryFn: () => listLocationsFn() })
+	queryOptions({ queryKey: ['locations', 'tree'], queryFn: () => rpc.locations.list() })
 
 export const locationQuery = (id: string) =>
 	queryOptions({
 		queryKey: ['locations', 'detail', id],
-		queryFn: () => getLocationFn({ data: { id } }),
+		queryFn: () => rpc.locations.get({ id }),
 	})
 
 export const tagsQuery = () =>
-	queryOptions({ queryKey: ['tags', 'list'], queryFn: () => listTagsFn() })
+	queryOptions({ queryKey: ['tags', 'list'], queryFn: () => rpc.tags.list() })
 
 /** Owner and grantee candidates (admin/member only). */
 export const principalsQuery = () =>
 	queryOptions({
 		queryKey: ['items', 'principals'],
-		queryFn: () => listPrincipalsFn(),
+		queryFn: () => rpc.items.principals(),
 		staleTime: 5 * 60_000,
 	})

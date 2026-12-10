@@ -1,4 +1,4 @@
-// Input schemas for loans and contacts (server functions and services).
+// Input schemas for loans and contacts (procedures and services).
 import { z } from 'zod'
 import { isValidIsoDate } from '../item-types/fields'
 import { idSchema } from '../items/inputs'

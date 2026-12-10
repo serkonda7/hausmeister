@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
-import { deleteTagFn, mergeTagsFn, recolorTagFn, renameTagFn } from 'backend/src/tags/functions'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { TAG_NAME_MAX } from 'shared/src/items/constants'
 import { itemsErrorText } from 'shared/src/items/errors'
@@ -18,6 +17,7 @@ import { showToast } from '~/components/ui/toast'
 import { adminTagsQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
 import { cn } from '~/lib/cn'
+import { rpc } from '~/lib/rpc'
 
 export const Route = createFileRoute('/_authed/admin/tags')({
 	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/tags'),
@@ -98,7 +98,7 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 	async function onRename(e: SubmitEvent) {
 		e.preventDefault()
 		const name = String(new FormData(e.currentTarget as HTMLFormElement).get('name') ?? '')
-		const r = await runItemsAction(() => renameTagFn({ data: { id: tag().id, name } }), {
+		const r = await runItemsAction(() => rpc.tags.rename({ id: tag().id, name }), {
 			success: m.admin_tags_renamed(),
 		})
 		if (r) {
@@ -108,7 +108,7 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 	}
 
 	async function onRecolor(color: string | null) {
-		const r = await runItemsAction(() => recolorTagFn({ data: { id: tag().id, color } }), {
+		const r = await runItemsAction(() => rpc.tags.recolor({ id: tag().id, color }), {
 			success: m.admin_tags_recolored(),
 		})
 		if (r) {
@@ -120,12 +120,9 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 	async function onMerge() {
 		const targetId = target()
 		if (!targetId) return
-		const r = await runItemsAction(
-			() => mergeTagsFn({ data: { sourceId: tag().id, targetId } }),
-			{
-				success: (res) => m.admin_tags_merged({ count: res.items }),
-			},
-		)
+		const r = await runItemsAction(() => rpc.tags.merge({ sourceId: tag().id, targetId }), {
+			success: (res) => m.admin_tags_merged({ count: res.items }),
+		})
 		if (r) {
 			setMergeOpen(false)
 			setTarget('')
@@ -180,7 +177,7 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 									size="default"
 									onConfirm={async () => {
 										await runItemsAction(
-											() => deleteTagFn({ data: { id: tag().id } }),
+											() => rpc.tags.delete({ id: tag().id }),
 											{
 												success: (res) =>
 													m.admin_tags_deleted({ count: res.items }),

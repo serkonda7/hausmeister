@@ -1,5 +1,5 @@
 // German text for attachment error codes (HTTP `{ error }` bodies and
-// server-function error messages). Falls back to the app-wide mapping.
+// rpc error messages). Falls back to the app-wide mapping.
 import type { AttachmentErrorCode } from 'shared/src/attachments/rules'
 import { errorCode, errorText } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'

@@ -48,7 +48,7 @@ export function createAuthHandler(opts: AuthHandlerOptions) {
 	async function handler(request: Request): Promise<Response> {
 		const url = new URL(request.url)
 		// Anything else Better Auth (or a future version of it) offers answers like
-		// a disabled path. Account changes go through the app's own server functions.
+		// a disabled path. Account changes go through the app's own procedures.
 		const path = url.pathname.startsWith(AUTH_BASE_PATH)
 			? url.pathname.slice(AUTH_BASE_PATH.length)
 			: url.pathname

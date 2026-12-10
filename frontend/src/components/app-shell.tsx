@@ -11,7 +11,7 @@ import {
 } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { Link, useLocation, useNavigate } from '@tanstack/solid-router'
-import type { SessionUser } from 'backend/src/auth/functions'
+import type { SessionUser } from 'backend/src/auth/rpc'
 import { m } from 'shared/src/paraglide/messages'
 import {
 	createEffect,

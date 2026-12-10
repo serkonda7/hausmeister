@@ -1,11 +1,11 @@
 import { queryOptions } from '@tanstack/solid-query'
-import { getMyProfile, getSessionUser, listMyPasskeys } from 'backend/src/auth/functions'
+import { rpc } from '~/lib/rpc'
 
 /** The signed-in user (or null). Invalidate after sign-in/out. */
 export const sessionQuery = () =>
 	queryOptions({
 		queryKey: ['session'],
-		queryFn: () => getSessionUser(),
+		queryFn: () => rpc.auth.session(),
 		staleTime: 60_000,
 	})
 
@@ -13,12 +13,12 @@ export const sessionQuery = () =>
 export const myProfileQuery = () =>
 	queryOptions({
 		queryKey: ['me', 'profile'],
-		queryFn: () => getMyProfile(),
+		queryFn: () => rpc.auth.profile(),
 	})
 
 /** The signed-in user's passkeys (account page). */
 export const myPasskeysQuery = () =>
 	queryOptions({
 		queryKey: ['me', 'passkeys'],
-		queryFn: () => listMyPasskeys(),
+		queryFn: () => rpc.auth.passkeys(),
 	})

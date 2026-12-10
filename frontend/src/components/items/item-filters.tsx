@@ -1,4 +1,4 @@
-// Filter controls of the items list, driven by searchFacetsFn (counts of
+// Filter controls of the items list, driven by rpc.search.facets (counts of
 // visible items). Every change goes straight into the URL (ItemsSearch), so
 // the panel is just a view of the URL state.
 

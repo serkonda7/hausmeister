@@ -1,10 +1,8 @@
-// The database for item server functions: the process-wide getDb(), with a
-// one-time search index check on first use. The Nitro startup plugin cannot
-// import the indexer (it needs Vite's `~` alias via the item-type display
-// helpers), so the check runs when the app bundle first touches items: if
+// The database for item procedures: the process-wide getDb(), with a one-time
+// search index check on first use (src/server.ts calls it at startup): if
 // items_fts is empty or out of step with `items` (e.g. after a restore or a
 // manual DB edit), it is rebuilt before the first query.
-// The one-time starter-type upgrade (item-types/upgrade.ts) runs just before, for the same reason.
+// The one-time starter-type upgrade (item-types/upgrade.ts) runs just before.
 import { type AppDb, getDb } from '../db/client'
 import { upgradeStarterTypes } from '../item-types/upgrade'
 import { ensureSearchIndex } from './indexer'

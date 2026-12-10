@@ -1,6 +1,6 @@
 // Items: create, read, update, move, status, type change, owner, visibility,
 // grants, delete, bulk reassignment. Independent of the request (take `db`,
-// `ctx`); ./functions.ts wraps these as server functions.
+// `ctx`); ./rpc.ts wraps these as procedures.
 //
 // Levels needed:
 //   view    getItem, history

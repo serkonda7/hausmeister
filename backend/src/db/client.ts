@@ -13,8 +13,8 @@ export type AppTx = Parameters<Parameters<AppDb['transaction']>[0]>[0]
 export type DbOrTx = AppDb | AppTx
 
 /**
- * Where the generated SQL migrations live. In the Docker image (WORKDIR /app)
- * that is ./drizzle; in the repo it is backend/drizzle (the app runs in frontend/).
+ * Where the generated SQL migrations live: ./drizzle both in the Docker image
+ * (WORKDIR /app) and in the repo (the server runs in backend/).
  */
 export function migrationsDir(): string {
 	if (process.env.MIGRATIONS_DIR) return resolve(process.env.MIGRATIONS_DIR)
@@ -94,20 +94,17 @@ export function pruneSnapshots(path: string, keep: number): string[] {
 	return removed
 }
 
-// On globalThis: the Nitro startup plugin and the lazily loaded app bundle may
-// each carry their own copy of this module, and both must share one connection
-// (so shutdown can close it).
-const G = globalThis as unknown as { __hausmeisterDb?: AppDb }
+let instance: AppDb | undefined
 
 /**
  * The process-wide database (DATABASE_PATH). The first call opens it, runs
  * migrations and records a row in `boots`.
  */
 export function getDb(): AppDb {
-	if (G.__hausmeisterDb) return G.__hausmeisterDb
+	if (instance) return instance
 	const db = openDatabase(getEnv().DATABASE_PATH, { snapshotBeforeMigrate: true })
 	db.insert(schema.boots).values({ at: new Date().toISOString() }).run()
-	G.__hausmeisterDb = db
+	instance = db
 	return db
 }
 
@@ -118,9 +115,9 @@ export function getDb(): AppDb {
  * connection and manages the WAL itself) is never disturbed.
  */
 export function closeDb(): boolean {
-	const db = G.__hausmeisterDb
+	const db = instance
 	if (!db) return false
-	G.__hausmeisterDb = undefined
+	instance = undefined
 	closeDatabase(db)
 	return true
 }

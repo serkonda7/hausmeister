@@ -2,9 +2,7 @@
 // Reads itemLoansQuery; the loader warms it.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import type { SessionUser } from 'backend/src/auth/functions'
-import { createContactFn } from 'backend/src/contacts/functions'
-import { checkoutItemFn, requestLoanFn } from 'backend/src/loans/functions'
+import type { SessionUser } from 'backend/src/auth/rpc'
 import { formatNumber, parseDecimalDe } from 'shared/src/format'
 import type { ItemDetail } from 'shared/src/items/types'
 import type { BorrowerInput } from 'shared/src/loans/inputs'
@@ -19,6 +17,7 @@ import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import { principalsQuery } from '~/lib/items/queries'
 import { contactsQuery, itemLoansQuery } from '~/lib/loans/queries'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { DueField, LoanCard, useLoanWrite } from './loan-actions'
 
@@ -150,7 +149,7 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 		if (contactId() && contactId() !== 'new') return { kind: 'contact', id: contactId() }
 		const name = newContact().trim()
 		if (!name) return null
-		const c = await runAction(() => createContactFn({ data: { name } }))
+		const c = await runAction(() => rpc.contacts.create({ name }))
 		if (!c) return null
 		setContactId(c.id)
 		return { kind: 'contact', id: c.id }
@@ -170,14 +169,12 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 		const it = props.detail.item
 		const r = await write(
 			() =>
-				checkoutItemFn({
-					data: {
-						itemId: it.id,
-						...(b ? { borrower: b } : {}),
-						...(quantity !== undefined ? { quantity } : {}),
-						dueOn: due() || null,
-						note: note().trim() || null,
-					},
+				rpc.loans.checkout({
+					itemId: it.id,
+					...(b ? { borrower: b } : {}),
+					...(quantity !== undefined ? { quantity } : {}),
+					dueOn: due() || null,
+					note: note().trim() || null,
 				}),
 			m.loans_lent_toast({ name: it.name }),
 		)
@@ -341,13 +338,11 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 		setBusy(true)
 		const r = await write(
 			() =>
-				requestLoanFn({
-					data: {
-						itemId: props.detail.item.id,
-						...(quantity !== undefined ? { quantity } : {}),
-						dueOn: due() || null,
-						note: note().trim() || null,
-					},
+				rpc.loans.request({
+					itemId: props.detail.item.id,
+					...(quantity !== undefined ? { quantity } : {}),
+					dueOn: due() || null,
+					note: note().trim() || null,
 				}),
 			{ success: m.loans_requested_toast() },
 		)

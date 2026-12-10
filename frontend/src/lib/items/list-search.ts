@@ -1,7 +1,7 @@
 // The items list's filter state as it lives in the URL (/items?…), so a
 // filtered view can be bookmarked, shared, reloaded and walked with back and
 // forward. Pure: parse the router's raw search object, clean it for
-// navigation, and turn it into searchItemsFn / searchFacetsFn input.
+// navigation, and turn it into rpc.search.items / facets input.
 //
 //   validateSearch: parseItemsSearch            (route)
 //   toSearchFilters(search) / toSearchInput(search)
@@ -168,7 +168,7 @@ export function parseOwnerToken(
 export const ownerToken = (o: { kind: 'household' | 'user' | 'group'; id: string | null }) =>
 	o.kind === 'household' ? 'household' : `${o.kind}:${o.id}`
 
-/** Filters for searchFacetsFn and the list (no sort, cursor or view). */
+/** Filters for rpc.search.facets and the list (no sort, cursor or view). */
 export function toSearchFilters(s: ItemsSearch): SearchFilters {
 	const f: SearchFilters = {}
 	if (s.q) f.q = s.q

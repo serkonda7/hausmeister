@@ -12,8 +12,8 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "start": "bun run --cwd frontend start",
-    "create-admin-invite": "bun run --cwd frontend create-admin-invite",
+    "start": "bun run --cwd backend start",
+    "create-admin-invite": "bun run --cwd backend create-admin-invite",
     "gen": "turbo run gen",
     "lint": "biome check --write",
     "lint:ci": "biome ci",
@@ -24,9 +24,7 @@
   "catalog": {
     "@better-auth/passkey": "1.7.30",
     "@inlang/paraglide-js": "3.5.0",
-    "@tanstack/solid-start": "1.170.1",
     "better-auth": "1.7.30",
-    "nitro": "3.0.261103-rc",
     "qrcode": "1.5.4",
     "solid-js": "1.9.19",
     "zod": "4.6.7"

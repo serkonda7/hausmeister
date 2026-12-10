@@ -1,5 +1,5 @@
 // Maps ItemTypeError codes ("CODE" or "CODE:detail", see server/item-types/service.ts)
-// from a failed server-function call to German text.
+// from a failed rpc call to German text.
 import { m } from 'shared/src/paraglide/messages'
 
 export function itemTypeErrorMessage(err: unknown): string {

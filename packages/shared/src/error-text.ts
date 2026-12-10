@@ -1,4 +1,4 @@
-// Maps error codes thrown by server functions (HttpError / UserInputError
+// Maps error codes thrown by procedures (HttpError / UserInputError
 // messages such as "LAST_ADMIN") to German text. Unknown errors get the
 // generic message, so internals never reach the UI.
 import { m } from './paraglide/messages'
@@ -28,7 +28,7 @@ export function errorText(err: unknown): string {
 	return (code && TEXT[code]?.()) || m.error_generic()
 }
 
-/** Server functions throw this message when the session is gone (see auth/session.ts). */
+/** Procedures and routes answer this when the session is gone (backend/src/rpc/router.ts, http/require-auth.ts). */
 export const isSignedOutError = (err: unknown) => errorCode(err) === 'Not authenticated'
 
 /** Full reload to /login, keeping the current page as the redirect target. */

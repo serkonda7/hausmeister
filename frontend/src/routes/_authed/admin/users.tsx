@@ -1,14 +1,8 @@
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
-import {
-	adminChangeRole,
-	adminResetPassword,
-	adminSetUserDisabled,
-} from 'backend/src/admin/functions'
 import type { AdminUserRow } from 'backend/src/admin/users'
 import type { Role } from 'backend/src/authz/ctx'
-import { reassignUserItemsFn } from 'backend/src/items/functions'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { formatDate } from 'shared/src/format'
 import { itemsErrorText } from 'shared/src/items/errors'
@@ -27,6 +21,7 @@ import { showToast } from '~/components/ui/toast'
 import { adminUsersQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
 import { roleLabel } from '~/lib/labels'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 const ROLES: Role[] = ['admin', 'member', 'guest']
@@ -50,7 +45,7 @@ function UsersPage() {
 	async function changeRole(u: AdminUserRow, role: Role) {
 		await runAction(
 			async () => {
-				await adminChangeRole({ data: { userId: u.id, role } })
+				await rpc.admin.changeRole({ userId: u.id, role })
 				return true
 			},
 			{ success: m.admin_users_role_changed({ name: u.displayName }) },
@@ -59,7 +54,7 @@ function UsersPage() {
 	}
 
 	async function setDisabled(u: AdminUserRow, disabled: boolean) {
-		await runAction(() => adminSetUserDisabled({ data: { userId: u.id, disabled } }), {
+		await runAction(() => rpc.admin.setUserDisabled({ userId: u.id, disabled }), {
 			success: disabled
 				? m.admin_users_disabled({ name: u.displayName })
 				: m.admin_users_enabled({ name: u.displayName }),
@@ -185,7 +180,7 @@ function ResetPasswordDialog(props: { user: AdminUserRow | null; onClose: () => 
 		setPending(true)
 		const ok = await runAction(
 			async () => {
-				await adminResetPassword({ data: { userId: u.id, password } })
+				await rpc.admin.resetPassword({ userId: u.id, password })
 				return true
 			},
 			{ success: m.admin_users_reset_done({ name: u.displayName }) },
@@ -253,7 +248,7 @@ function ReassignDialog(props: {
 				: { ownerKind: 'user', ownerId: value }
 		setPending(true)
 		try {
-			const r = await reassignUserItemsFn({ data: { fromUserId: u.id, to } })
+			const r = await rpc.items.reassignUserItems({ fromUserId: u.id, to })
 			showToast({
 				title: m.admin_users_reassign_done({ count: r.count }),
 				variant: 'success',

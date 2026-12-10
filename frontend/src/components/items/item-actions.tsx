@@ -5,15 +5,7 @@
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { useNavigate } from '@tanstack/solid-router'
-import type { SessionUser } from 'backend/src/auth/functions'
-import {
-	changeItemOwnerFn,
-	changeItemTypeFn,
-	deleteItemFn,
-	moveItemFn,
-	setItemStatusFn,
-	setItemVisibilityFn,
-} from 'backend/src/items/functions'
+import type { SessionUser } from 'backend/src/auth/rpc'
 import { ITEM_STATUSES, type ItemStatus, isGoneStatus } from 'shared/src/items/constants'
 import { parseItemsError } from 'shared/src/items/errors'
 import type { ItemDetail, TypeChangeResult } from 'shared/src/items/types'
@@ -27,6 +19,7 @@ import { Combobox } from '~/components/ui/combobox'
 import { Modal } from '~/components/ui/modal'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { statusLabel } from '~/lib/items/labels'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { applyAttributeErrors } from './item-form'
 import { LocationPicker, type Placement, placementInput } from './location-picker'
@@ -81,10 +74,7 @@ export function MoveAction(props: { detail: ItemDetail }) {
 		setBusy(true)
 		const it = props.detail.item
 		const r = await write(
-			() =>
-				moveItemFn({
-					data: { id: it.id, version: it.version, ...placementInput(place()) },
-				}),
+			() => rpc.items.move({ id: it.id, version: it.version, ...placementInput(place()) }),
 			{ success: m.item_moved() },
 		)
 		setBusy(false)
@@ -130,7 +120,7 @@ export function StatusAction(props: { detail: ItemDetail }) {
 	async function submit() {
 		const it = props.detail.item
 		const r = await write(
-			() => setItemStatusFn({ data: { id: it.id, version: it.version, status: status() } }),
+			() => rpc.items.setStatus({ id: it.id, version: it.version, status: status() }),
 			{ success: m.item_status_changed({ status: statusLabel(status()) }) },
 		)
 		if (r) setOpen(false)
@@ -203,7 +193,7 @@ export function TypeAction(props: { detail: ItemDetail }) {
 		const it = props.detail.item
 		setBusy(true)
 		const r = await write(() =>
-			changeItemTypeFn({ data: { id: it.id, version: it.version, typeId: to() } }),
+			rpc.items.changeType({ id: it.id, version: it.version, typeId: to() }),
 		)
 		setBusy(false)
 		if (r?.status === 'preview') setPreview(r)
@@ -217,14 +207,12 @@ export function TypeAction(props: { detail: ItemDetail }) {
 		setBusy(true)
 		const r = await write(
 			() =>
-				changeItemTypeFn({
-					data: {
-						id: it.id,
-						version: it.version,
-						typeId: to(),
-						confirm: true,
-						attributes: extra,
-					},
+				rpc.items.changeType({
+					id: it.id,
+					version: it.version,
+					typeId: to(),
+					confirm: true,
+					attributes: extra,
 				}),
 			{
 				success: m.item_type_changed({ type: target.data?.name ?? '' }),
@@ -372,7 +360,7 @@ export function OwnerAction(props: { detail: ItemDetail; user: SessionUser }) {
 	async function submit() {
 		const it = props.detail.item
 		const r = await write(
-			() => changeItemOwnerFn({ data: { id: it.id, version: it.version, owner: owner() } }),
+			() => rpc.items.changeOwner({ id: it.id, version: it.version, owner: owner() }),
 			{ success: m.item_owner_changed() },
 		)
 		if (r) setOpen(false)
@@ -423,8 +411,7 @@ export function VisibilityAction(props: { detail: ItemDetail }) {
 	async function submit() {
 		const it = props.detail.item
 		const r = await write(
-			() =>
-				setItemVisibilityFn({ data: { id: it.id, version: it.version, visibility: v() } }),
+			() => rpc.items.setVisibility({ id: it.id, version: it.version, visibility: v() }),
 			{ success: m.item_visibility_changed() },
 		)
 		if (r) setOpen(false)
@@ -471,7 +458,7 @@ export function DeleteAction(props: { detail: ItemDetail }) {
 			onConfirm={async () => {
 				const it = props.detail.item
 				const r = await runAction(
-					() => deleteItemFn({ data: { id: it.id, version: it.version } }),
+					() => rpc.items.delete({ id: it.id, version: it.version }),
 					{
 						success: m.item_deleted({ name: it.name }),
 						onError: (err) => {

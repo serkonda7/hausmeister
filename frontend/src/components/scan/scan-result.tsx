@@ -1,7 +1,6 @@
 // What a scan found, with quick actions: an item with check out / return / ±stock, a location to open or fill, or the items carrying a barcode or ISBN (with "add" when there are none).
 import { useQuery } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
-import { checkoutItemFn, returnLoanFn } from 'backend/src/loans/functions'
 import { typeIconGlyph } from 'shared/src/item-types/icons'
 import { m } from 'shared/src/paraglide/messages'
 import type { CodeLookup } from 'shared/src/scan/types'
@@ -16,6 +15,7 @@ import { statusLabel } from '~/lib/items/labels'
 import { itemQuery, locationQuery } from '~/lib/items/queries'
 import { loanSummary } from '~/lib/loans/labels'
 import { itemLoansQuery } from '~/lib/loans/queries'
+import { rpc } from '~/lib/rpc'
 
 function Frame(props: { title: JSX.Element; children: JSX.Element }) {
 	return (
@@ -84,8 +84,8 @@ function ItemResult(props: { id: string }) {
 														onClick={() =>
 															void write(
 																() =>
-																	returnLoanFn({
-																		data: { loanId: loan.id },
+																	rpc.loans.return({
+																		loanId: loan.id,
 																	}),
 																m.loans_returned_toast({
 																	name: it().name,
@@ -105,9 +105,7 @@ function ItemResult(props: { id: string }) {
 												onClick={() =>
 													void write(
 														() =>
-															checkoutItemFn({
-																data: { itemId: it().id },
-															}),
+															rpc.loans.checkout({ itemId: it().id }),
 														m.loans_lent_toast({ name: it().name }),
 													)
 												}

@@ -1,4 +1,4 @@
-// Shapes returned by the loan and contact server functions.
+// Shapes returned by the loan and contact procedures.
 import type { LoanStatus } from 'backend/src/db/schema'
 
 export type { LoanStatus }

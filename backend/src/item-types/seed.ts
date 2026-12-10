@@ -3,7 +3,6 @@
 //  - marker present          -> do nothing (deleted templates never come back)
 //  - no marker, no types yet -> insert the templates, write the marker
 //  - no marker, types exist  -> not a fresh instance: only write the marker
-// Relative imports: this runs from the Nitro startup plugin, outside Vite's `~` alias.
 import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
 import { events, itemTypes } from '../db/schema'

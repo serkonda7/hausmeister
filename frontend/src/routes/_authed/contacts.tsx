@@ -2,7 +2,6 @@
 // Name is enough; e-mail and phone help remind them (email reminders come with v1.2).
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, notFound } from '@tanstack/solid-router'
-import { createContactFn, deleteContactFn, updateContactFn } from 'backend/src/contacts/functions'
 import type { ContactInput } from 'shared/src/loans/inputs'
 import type { ContactRow } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -13,6 +12,7 @@ import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import { contactsQuery } from '~/lib/loans/queries'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/contacts')({
@@ -98,7 +98,7 @@ function ContactsPage() {
 			return
 		}
 		setError(undefined)
-		const r = await runAction(() => createContactFn({ data: toInput(values()) }), {
+		const r = await runAction(() => rpc.contacts.create(toInput(values())), {
 			success: m.contacts_added({ name: values().name.trim() }),
 		})
 		if (!r) return
@@ -140,10 +140,9 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 	const c = () => props.contact
 	async function save() {
 		if (!values().name.trim()) return setError(m.contacts_error_name())
-		const r = await runAction(
-			() => updateContactFn({ data: { id: c().id, ...toInput(values()) } }),
-			{ success: m.contacts_saved() },
-		)
+		const r = await runAction(() => rpc.contacts.update({ id: c().id, ...toInput(values()) }), {
+			success: m.contacts_saved(),
+		})
 		if (!r) return
 		setOpen(false)
 		await props.onChange()
@@ -173,7 +172,7 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 					question={m.contacts_delete_question({ name: c().name })}
 					destructive
 					onConfirm={async () => {
-						const r = await runAction(() => deleteContactFn({ data: { id: c().id } }), {
+						const r = await runAction(() => rpc.contacts.delete({ id: c().id }), {
 							success: m.contacts_deleted({ name: c().name }),
 						})
 						if (r) await props.onChange()

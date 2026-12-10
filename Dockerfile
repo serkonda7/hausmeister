@@ -19,18 +19,18 @@ RUN mkdir -p /deps/node_modules \
 
 FROM oven/bun:1.4.5-slim
 WORKDIR /app
-# The frontend package is the app: its build output, ops scripts and package.json
-# (for `bun run create-admin-invite`); migrations come from the backend.
-COPY --from=build /app/frontend/.output ./.output
+# The backend serves everything: its bundle, ops scripts and package.json (for `bun run create-admin-invite`), the migrations, and the built SPA in ./public.
+COPY --from=build /app/backend/dist ./dist
 COPY --from=build /app/backend/drizzle ./drizzle
+COPY --from=build /app/backend/scripts/healthcheck.ts ./scripts/healthcheck.ts
+COPY --from=build /app/backend/scripts/create-admin-invite.ts ./scripts/create-admin-invite.ts
+COPY --from=build /app/backend/package.json ./package.json
+COPY --from=build /app/frontend/dist ./public
 COPY --from=build /deps/node_modules ./node_modules
-COPY --from=build /app/frontend/scripts/healthcheck.ts ./scripts/healthcheck.ts
-COPY --from=build /app/frontend/scripts/create-admin-invite.ts ./scripts/create-admin-invite.ts
-COPY --from=build /app/frontend/package.json ./package.json
 # Smoke test: sharp's platform binaries work in the runtime image.
 RUN bun -e 'const s = require("sharp"); await s({ create: { width: 2, height: 2, channels: 3, background: "#fff" } }).webp().toBuffer(); console.log("sharp", s.versions.sharp, "ok")'
-ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0
+ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 PUBLIC_DIR=/app/public
 USER bun
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["bun", "run", "scripts/healthcheck.ts"]
-CMD ["bun", "run", ".output/server/index.mjs"]
+CMD ["bun", "run", "dist/server.js"]

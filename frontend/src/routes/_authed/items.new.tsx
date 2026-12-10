@@ -7,7 +7,6 @@
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useBlocker, useNavigate } from '@tanstack/solid-router'
-import { createItemFn } from 'backend/src/items/functions'
 import { MAX_FILE_BYTES } from 'shared/src/attachments/rules'
 import { goToLogin } from 'shared/src/error-text'
 import { activeFields, type FieldDefinition } from 'shared/src/item-types/fields'
@@ -35,6 +34,7 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { type BaseErrors, emptyBaseValues, parseBaseValues } from '~/lib/items/form'
 import { locationsQuery, principalsQuery, tagsQuery } from '~/lib/items/queries'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 const searchSchema = z.object({
@@ -193,16 +193,14 @@ function NewItemPage() {
 		setBusy(true)
 		const r = await runAction(
 			() =>
-				createItemFn({
-					data: {
-						typeId: tid,
-						...rest,
-						priceCents: priceCents ?? null,
-						attributes,
-						owner: owner(),
-						visibility: visibility(),
-						...placementInput(place()),
-					},
+				rpc.items.create({
+					typeId: tid,
+					...rest,
+					priceCents: priceCents ?? null,
+					attributes,
+					owner: owner(),
+					visibility: visibility(),
+					...placementInput(place()),
 				}),
 			{
 				onError: (err) => {

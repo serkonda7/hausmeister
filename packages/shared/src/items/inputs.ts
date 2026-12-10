@@ -1,5 +1,5 @@
-// Input schemas for the item, location, tag, search and history server
-// functions. Shared: the server functions validate with them, the services
+// Input schemas for the item, location, tag, search and history
+// procedures. Shared: the procedures validate with them, the services
 // parse again (they can be called from elsewhere), and forms may reuse them.
 import { z } from 'zod'
 import { isValidIsoDate } from '../item-types/fields'

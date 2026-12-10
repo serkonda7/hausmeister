@@ -1,5 +1,5 @@
-// CSRF guard for every state-changing request (server functions, /api/auth,
-// future /api/v1 routes). Browsers always send Origin on non-GET requests, so a
+// CSRF guard for every state-changing request (procedures, /api/auth,
+// /api/v1 routes). Browsers always send Origin on non-GET requests, so a
 // mismatching Origin, or a cross-site Sec-Fetch-Site, is rejected. Requests
 // without either header (scripts, curl) pass; they carry no ambient cookies.
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])

@@ -3,12 +3,6 @@
 import { useQueryClient } from '@tanstack/solid-query'
 import { useNavigate } from '@tanstack/solid-router'
 import {
-	createLocationFn,
-	deleteLocationFn,
-	moveLocationFn,
-	updateLocationFn,
-} from 'backend/src/locations/functions'
-import {
 	DEFAULT_LOCATION_KIND,
 	LOCATION_KINDS,
 	type LocationKind,
@@ -25,6 +19,7 @@ import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import { locationKindLabel } from '~/lib/items/labels'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 export function useRefreshLocations() {
@@ -65,10 +60,9 @@ export function CreateLocationForm(props: { parentId: string | null; idPrefix: s
 		const el = e.currentTarget as HTMLFormElement
 		const v = readForm(el)
 		setBusy(true)
-		const r = await runAction(
-			() => createLocationFn({ data: { ...v, parentId: props.parentId } }),
-			{ success: m.locations_created({ name: v.name.trim() }) },
-		)
+		const r = await runAction(() => rpc.locations.create({ ...v, parentId: props.parentId }), {
+			success: m.locations_created({ name: v.name.trim() }),
+		})
 		setBusy(false)
 		if (r) {
 			el.reset()
@@ -104,12 +98,9 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 	async function onSubmit(e: SubmitEvent) {
 		e.preventDefault()
 		const v = readForm(e.currentTarget as HTMLFormElement)
-		const r = await runAction(
-			() => updateLocationFn({ data: { id: props.location.id, ...v } }),
-			{
-				success: m.locations_saved(),
-			},
-		)
+		const r = await runAction(() => rpc.locations.update({ id: props.location.id, ...v }), {
+			success: m.locations_saved(),
+		})
 		if (r) {
 			setOpen(false)
 			await refresh()
@@ -163,7 +154,7 @@ export function MoveLocationDialog(props: { location: LocationDetail }) {
 	const [parent, setParent] = createSignal<string | null>(props.location.parentId)
 	async function submit() {
 		const r = await runAction(
-			() => moveLocationFn({ data: { id: props.location.id, parentId: parent() } }),
+			() => rpc.locations.move({ id: props.location.id, parentId: parent() }),
 			{ success: m.locations_moved() },
 		)
 		if (r) {
@@ -238,7 +229,7 @@ export function DeleteLocationButton(props: { location: LocationDetail; isAdmin:
 				size="default"
 				onConfirm={async () => {
 					const r = await runAction(
-						() => deleteLocationFn({ data: { id: props.location.id } }),
+						() => rpc.locations.delete({ id: props.location.id }),
 						{
 							success: m.locations_deleted({ name: props.location.name }),
 						},

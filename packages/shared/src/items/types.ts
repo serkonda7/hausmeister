@@ -9,7 +9,7 @@ import type { EffectiveField, TreeNode } from '../item-types/tree'
 import type { ItemSort, ItemStatus, LocationKind } from './constants'
 
 export type OwnerKind = Item['ownerKind']
-/** What JSON columns (attributes, event diffs) hold, typed so server functions can return it. */
+/** What JSON columns (attributes, event diffs) hold, typed so procedures can return it. */
 export type JsonValue =
 	| string
 	| number

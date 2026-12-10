@@ -1,12 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
-import {
-	adminAddGroupMember,
-	adminCreateGroup,
-	adminDeleteGroup,
-	adminRemoveGroupMember,
-	adminRenameGroup,
-} from 'backend/src/admin/functions'
 import type { AdminGroupRow } from 'backend/src/admin/groups'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
@@ -19,6 +12,7 @@ import { Label } from '~/components/ui/label'
 import { Pill } from '~/components/ui/pill'
 import { adminGroupsQuery, adminUserOptionsQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/admin/groups')({
@@ -46,7 +40,7 @@ function GroupsPage() {
 		e.preventDefault()
 		const formEl = e.currentTarget as HTMLFormElement
 		const name = String(new FormData(formEl).get('name') ?? '')
-		const r = await runAction(() => adminCreateGroup({ data: { name } }), {
+		const r = await runAction(() => rpc.admin.createGroup({ name }), {
 			success: (g) => m.admin_groups_created({ name: g.name }),
 		})
 		if (r) {
@@ -97,7 +91,7 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 	async function onRename(e: SubmitEvent) {
 		e.preventDefault()
 		const name = String(new FormData(e.currentTarget as HTMLFormElement).get('name') ?? '')
-		const r = await runAction(() => ok(adminRenameGroup({ data: { groupId: g().id, name } })), {
+		const r = await runAction(() => ok(rpc.admin.renameGroup({ groupId: g().id, name })), {
 			success: m.admin_groups_renamed(),
 		})
 		if (r) {
@@ -110,7 +104,7 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 		e.preventDefault()
 		const userId = pick()
 		if (!userId) return
-		await runAction(() => adminAddGroupMember({ data: { groupId: g().id, userId } }))
+		await runAction(() => rpc.admin.addGroupMember({ groupId: g().id, userId }))
 		setPick('')
 		await props.refresh()
 	}
@@ -137,8 +131,7 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 									destructive
 									onConfirm={async () => {
 										await runAction(
-											() =>
-												ok(adminDeleteGroup({ data: { groupId: g().id } })),
+											() => ok(rpc.admin.deleteGroup({ groupId: g().id })),
 											{
 												success: m.admin_groups_deleted(),
 											},
@@ -181,11 +174,9 @@ function GroupCard(props: { group: AdminGroupRow; refresh: () => Promise<void> }
 												variant="neutral"
 												onRemove={async () => {
 													await runAction(() =>
-														adminRemoveGroupMember({
-															data: {
-																groupId: g().id,
-																userId: mem.id,
-															},
+														rpc.admin.removeGroupMember({
+															groupId: g().id,
+															userId: mem.id,
 														}),
 													)
 													await props.refresh()

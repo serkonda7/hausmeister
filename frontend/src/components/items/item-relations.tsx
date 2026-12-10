@@ -2,8 +2,6 @@
 // The server checks every rule again (backend/src/relations/service.ts).
 import { useQuery } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
-import { addItemRelationFn, removeItemRelationFn } from 'backend/src/relations/functions'
-import { pickItemsFn } from 'backend/src/search/functions'
 import { formatNumber } from 'shared/src/format'
 import { typeIconGlyph } from 'shared/src/item-types/icons'
 import { m } from 'shared/src/paraglide/messages'
@@ -25,6 +23,7 @@ import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { statusLabel } from '~/lib/items/labels'
 import { itemRelationsQuery } from '~/lib/relations/queries'
+import { rpc } from '~/lib/rpc'
 
 /** The stored relation behind a row seen from `itemId`. */
 const toInput = (itemId: string, r: RelationRow): RelationInput =>
@@ -76,15 +75,9 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 						confirmLabel={m.relations_remove()}
 						variant="ghost"
 						onConfirm={() =>
-							write(
-								() =>
-									removeItemRelationFn({
-										data: toInput(props.itemId, props.row),
-									}),
-								{
-									success: m.relations_removed_toast(),
-								},
-							)
+							write(() => rpc.relations.remove(toInput(props.itemId, props.row)), {
+								success: m.relations_removed_toast(),
+							})
 						}
 					/>
 				</Show>
@@ -100,7 +93,7 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 	const [other, setOther] = createSignal<string>()
 	const [error, setError] = createSignal<string>()
 	const [busy, setBusy] = createSignal(false)
-	const search = (q: string) => pickItemsFn({ data: { q, excludeId: props.itemId } })
+	const search = (q: string) => rpc.search.pick({ q, excludeId: props.itemId })
 
 	async function submit() {
 		const target = other()
@@ -111,7 +104,7 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 				? { fromItemId: props.itemId, toItemId: target, kind: r.kind }
 				: { fromItemId: target, toItemId: props.itemId, kind: r.kind }
 		setBusy(true)
-		const done = await write(() => addItemRelationFn({ data }), {
+		const done = await write(() => rpc.relations.add(data), {
 			success: m.relations_added_toast(),
 		})
 		setBusy(false)

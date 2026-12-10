@@ -1,6 +1,6 @@
 // Attachments of an item: upload, list, delete, reorder, change kind, cover.
 // Testable without a request: every function takes db and ctx (and the blob
-// store where files are touched). Server functions (./functions.ts) and the
+// store where files are touched). Procedures (./rpc.ts) and the
 // upload route (src/routes/api/v1/items/$itemId.attachments.ts) wrap these.
 //
 // Levels: listing needs `view` (receipts filtered below `edit`); every

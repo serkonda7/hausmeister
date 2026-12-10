@@ -1,8 +1,7 @@
-// ISBN auto-fill in quick add: type or scan the ISBN, fetch the book data (lookupBookFn) and hand name and attribute values to the form.
+// ISBN auto-fill in quick add: type or scan the ISBN, fetch the book data (rpc.isbn.lookup) and hand name and attribute values to the form.
 // Shown for types whose ISBN field has lookup sources.
 // The ISBN is checksum-validated before anything is sent.
 import { Link } from '@tanstack/solid-router'
-import { lookupBookFn } from 'backend/src/isbn/functions'
 import { toIsbn13 } from 'shared/src/isbn'
 import { type BookLookupResult, SOURCE_LABEL } from 'shared/src/isbn-types'
 import { isValidIsbn, normalizeIsbn } from 'shared/src/item-types/fields'
@@ -11,6 +10,7 @@ import { createEffect, createSignal, Show } from 'solid-js'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/modal'
+import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
 
 export type FoundBook = Extract<BookLookupResult, { status: 'found' }>
@@ -41,7 +41,7 @@ export function IsbnFill(props: {
 		setBusy(true)
 		setStatus({ text: m.isbn_looking_up() })
 		try {
-			const r = await lookupBookFn({ data: { isbn: v, typeId: props.typeId } })
+			const r = await rpc.isbn.lookup({ isbn: v, typeId: props.typeId })
 			if (r.status === 'found') {
 				props.onFound(r)
 				setStatus({

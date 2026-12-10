@@ -4,9 +4,6 @@
 // Items are created one after the other, in scan order.
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
-import { lookupBookFn } from 'backend/src/isbn/functions'
-import { createItemFn, deleteItemFn } from 'backend/src/items/functions'
-import { lookupCodeFn } from 'backend/src/scan/functions'
 import { toIsbn13 } from 'shared/src/isbn'
 import { activeFields, type FieldDefinition, normalizeIsbn } from 'shared/src/item-types/fields'
 import { flattenTree } from 'shared/src/item-types/tree'
@@ -24,6 +21,7 @@ import { Combobox } from '~/components/ui/combobox'
 import { Pill } from '~/components/ui/pill'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { locationsQuery, principalsQuery } from '~/lib/items/queries'
+import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
 
 const searchSchema = z.object({
@@ -89,7 +87,7 @@ function ShelfPage() {
 		update(isbn, { state: 'working', message: undefined })
 		try {
 			if (!force) {
-				const found = await lookupCodeFn({ data: { code: isbn } })
+				const found = await rpc.scan.lookup({ code: isbn })
 				if (found.kind === 'matches' && found.items.length) {
 					update(isbn, {
 						state: 'exists',
@@ -98,7 +96,7 @@ function ShelfPage() {
 					return
 				}
 			}
-			const book = await lookupBookFn({ data: { isbn, typeId: tid } })
+			const book = await rpc.isbn.lookup({ isbn, typeId: tid })
 			if (book.status !== 'found') {
 				update(isbn, {
 					state: 'needs_input',
@@ -108,14 +106,12 @@ function ShelfPage() {
 				return
 			}
 			update(isbn, { title: book.name })
-			const r = await createItemFn({
-				data: {
-					typeId: tid,
-					name: book.name,
-					attributes: book.attributes,
-					owner: owner(),
-					...placementInput(place()),
-				},
+			const r = await rpc.items.create({
+				typeId: tid,
+				name: book.name,
+				attributes: book.attributes,
+				owner: owner(),
+				...placementInput(place()),
 			})
 			update(isbn, { state: 'created', itemId: r.id, version: r.version })
 			void qc.invalidateQueries({ queryKey: ['items'] })
@@ -147,7 +143,7 @@ function ShelfPage() {
 	async function undo(e: Entry) {
 		if (!e.itemId || !e.version) return
 		try {
-			await deleteItemFn({ data: { id: e.itemId, version: e.version } })
+			await rpc.items.delete({ id: e.itemId, version: e.version })
 			update(e.isbn, { state: 'undone' })
 			void qc.invalidateQueries({ queryKey: ['items'] })
 		} catch (err) {

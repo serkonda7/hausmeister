@@ -1,23 +1,20 @@
 import { queryOptions } from '@tanstack/solid-query'
-import {
-	adminListGroups,
-	adminListInvites,
-	adminListUserOptions,
-	adminListUsers,
-} from 'backend/src/admin/functions'
-import { listTagsFn } from 'backend/src/tags/functions'
+import { rpc } from '~/lib/rpc'
 
 export const adminUsersQuery = () =>
-	queryOptions({ queryKey: ['admin', 'users'], queryFn: () => adminListUsers() })
+	queryOptions({ queryKey: ['admin', 'users'], queryFn: () => rpc.admin.listUsers() })
 
 export const adminUserOptionsQuery = () =>
-	queryOptions({ queryKey: ['admin', 'user-options'], queryFn: () => adminListUserOptions() })
+	queryOptions({
+		queryKey: ['admin', 'user-options'],
+		queryFn: () => rpc.admin.listUserOptions(),
+	})
 
 export const adminInvitesQuery = () =>
-	queryOptions({ queryKey: ['admin', 'invites'], queryFn: () => adminListInvites() })
+	queryOptions({ queryKey: ['admin', 'invites'], queryFn: () => rpc.admin.listInvites() })
 
 export const adminGroupsQuery = () =>
-	queryOptions({ queryKey: ['admin', 'groups'], queryFn: () => adminListGroups() })
+	queryOptions({ queryKey: ['admin', 'groups'], queryFn: () => rpc.admin.listGroups() })
 
 export const adminTagsQuery = () =>
-	queryOptions({ queryKey: ['admin', 'tags'], queryFn: () => listTagsFn() })
+	queryOptions({ queryKey: ['admin', 'tags'], queryFn: () => rpc.tags.list() })

@@ -1,7 +1,7 @@
 // Error codes of the items, locations, tags, search and history server
 // functions, and their German text. The server throws ItemsError
 // (backend/src/items/errors.ts) whose message is "CODE" or "CODE:detail"; that
-// survives server-function serialization. In the UI:
+// reaches the client as the error code (shared/src/rpc.ts). In the UI:
 //   const e = parseItemsError(err)   // { code, detail, fieldErrors }
 //   if (e.code === "VERSION_CONFLICT") refetch and tell the user
 //   itemsErrorText(err)              // German text (falls back to errorText)

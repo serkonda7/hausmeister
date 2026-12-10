@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
-import { archiveItemTypeFn, deleteItemTypeFn } from 'backend/src/item-types/functions'
 import { typeIconGlyph } from 'shared/src/item-types/icons'
 import { m } from 'shared/src/paraglide/messages'
 import { Match, Show, Switch } from 'solid-js'
@@ -12,6 +11,7 @@ import { showToast } from '~/components/ui/toast'
 import { guardSection } from '~/lib/admin-sections'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
+import { rpc } from '~/lib/rpc'
 
 export const Route = createFileRoute('/_authed/admin/types/$typeId')({
 	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/types'),
@@ -87,8 +87,9 @@ function EditTypePage() {
 								onConfirm={() =>
 									act(
 										() =>
-											archiveItemTypeFn({
-												data: { id: t.id, archived: !t.archivedAt },
+											rpc.itemTypes.archive({
+												id: t.id,
+												archived: !t.archivedAt,
 											}),
 										t.archivedAt ? m.types_unarchived() : m.types_archived(),
 									)
@@ -101,7 +102,7 @@ function EditTypePage() {
 								variant="destructive"
 								onConfirm={() =>
 									act(
-										() => deleteItemTypeFn({ data: { id: t.id } }),
+										() => rpc.itemTypes.delete({ id: t.id }),
 										m.types_deleted(),
 										() => navigate({ to: '/admin/types' }),
 									)

@@ -1,5 +1,5 @@
-// Auth helpers that do not depend on the TanStack Start request context
-// (safe to import from scripts). Request-bound helpers live in ./session.ts.
+// Auth helpers: the Better Auth instance, the /api/auth handler and the caller's AuthCtx for a request.
+// Routes get it through `requireAuth` (../http/require-auth.ts), procedures through ../rpc/router.ts.
 import type { AuthCtx, Role } from '../authz/ctx'
 import { type AppDb, getDb } from '../db/client'
 import { getEnv } from '../env'
@@ -28,7 +28,7 @@ export function getAuthHandler(): AuthHandler {
 	return handlerInstance
 }
 
-/** Thrown by require* helpers; server routes turn it into a Response (see withAuth). */
+/** Thrown by require* helpers and services; ../http/errors.ts turns it into the JSON error answer. */
 export class HttpError extends Error {
 	constructor(
 		public readonly status: 401 | 403 | 404 | 409 | 422 | 429,
@@ -72,25 +72,4 @@ export function requireRole(ctx: AuthCtx, ...roles: Role[]): AuthCtx {
 
 export function httpErrorResponse(err: HttpError): Response {
 	return Response.json({ error: err.message }, { status: err.status })
-}
-
-/**
- * Wraps a server-route handler: resolves ctx (401 JSON when signed out),
- * optionally checks roles, and maps HttpError to a JSON Response.
- */
-export function withAuth<A extends { request: Request }>(
-	handler: (args: A, ctx: AuthCtx) => Response | Promise<Response>,
-	opts: { roles?: Role[] } = {},
-): (args: A) => Promise<Response> {
-	return async (args) => {
-		try {
-			const ctx = await authCtxFromRequest(args.request)
-			if (!ctx) throw new HttpError(401, 'Not authenticated')
-			if (opts.roles) requireRole(ctx, ...opts.roles)
-			return await handler(args, ctx)
-		} catch (err) {
-			if (err instanceof HttpError) return httpErrorResponse(err)
-			throw err
-		}
-	}
 }

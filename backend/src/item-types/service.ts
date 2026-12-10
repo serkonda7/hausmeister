@@ -1,5 +1,5 @@
 // Item-type logic, independent of the request (takes `db`).
-// Server functions in ./functions.ts wrap these with authMiddleware.
+// Procedures in ./rpc.ts wrap these with auth and input validation.
 //
 // Permissions:
 //  - read: every signed-in user, guests included (they display shared items)
@@ -63,7 +63,7 @@ export type ItemTypeErrorCode =
 
 /**
  * Errors carry a code as the message ("KEY_COLLISION:voltage" with a detail),
- * which survives server-function serialization; the UI maps it to German text.
+ * which reaches the client as the error code (shared/src/rpc.ts); the UI maps it to German text.
  */
 export class ItemTypeError extends HttpError {
 	constructor(

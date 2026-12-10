@@ -4,7 +4,7 @@ import { unreadNotificationsQuery } from '~/lib/notification-queries'
 
 // Every page under src/routes/_authed/ requires a signed-in, active user.
 // Signed-out visitors are redirected to /login.
-// This guards pages only; server functions must still use authMiddleware.
+// This guards pages only; procedures check the session themselves (backend/src/rpc).
 export const Route = createFileRoute('/_authed')({
 	beforeLoad: ({ context, location }) => {
 		if (!context.user) {

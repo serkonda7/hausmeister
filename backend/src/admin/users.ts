@@ -1,6 +1,6 @@
 // Admin → users: list, change role, disable/enable, reset password.
 // Every operation checks the admin role itself, so it is safe no matter which
-// server function or route calls it. Guards: the last active admin cannot be
+// procedure or route calls it. Guards: the last active admin cannot be
 // demoted or disabled, and nobody can disable themselves.
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
 import { recordEvent } from '../audit'

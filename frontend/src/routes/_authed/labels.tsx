@@ -5,7 +5,6 @@
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, useNavigate } from '@tanstack/solid-router'
-import { getLabelsFn } from 'backend/src/scan/functions'
 import { m } from 'shared/src/paraglide/messages'
 import { labelUrl } from 'shared/src/qr'
 import type { LabelEntry } from 'shared/src/scan/types'
@@ -18,6 +17,7 @@ import { Button } from '~/components/ui/button'
 import { MultiCombobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
 import { locationsQuery } from '~/lib/items/queries'
+import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
 
 const PER_SHEET = 80
@@ -42,7 +42,7 @@ const searchSchema = z.object({
 
 const labelsQuery = (itemIds: string[], locationIds: string[]) => ({
 	queryKey: ['items', 'labels', itemIds, locationIds],
-	queryFn: () => getLabelsFn({ data: { itemIds, locationIds } }),
+	queryFn: () => rpc.scan.labels({ itemIds, locationIds }),
 })
 
 export const Route = createFileRoute('/_authed/labels')({

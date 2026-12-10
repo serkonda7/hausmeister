@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, useRouter } from '@tanstack/solid-router'
-import { updateMyDisplayName } from 'backend/src/auth/functions'
 import { formatDate } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
@@ -12,6 +11,7 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { showToast } from '~/components/ui/toast'
 import { authClient } from '~/lib/auth-client'
+import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { myPasskeysQuery, sessionQuery } from '~/lib/session-query'
 
@@ -57,7 +57,7 @@ function ProfileCard() {
 			new FormData(e.currentTarget as HTMLFormElement).get('displayName'),
 		)
 		setPending(true)
-		const ok = await runAction(() => updateMyDisplayName({ data: { displayName } }), {
+		const ok = await runAction(() => rpc.auth.updateDisplayName({ displayName }), {
 			success: m.account_display_name_saved(),
 		})
 		setPending(false)

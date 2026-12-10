@@ -62,7 +62,7 @@ export const uploadUrl = (itemId: string) =>
 	`/api/v1/items/${encodeURIComponent(itemId)}/attachments`
 
 /**
- * Error codes of the attachment API (HTTP JSON `{ error }` and server-function
+ * Error codes of the attachment API (HTTP JSON `{ error }` and procedure
  * error messages). The UI maps them to German in components/attachments/errors.ts.
  */
 export const ATTACHMENT_ERRORS = [

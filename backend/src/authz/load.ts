@@ -115,7 +115,7 @@ export function loadItemForCtx(
 }
 
 /**
- * For server functions: 404 when the caller cannot see the item (or it does not
+ * For procedures: 404 when the caller cannot see the item (or it does not
  * exist), 403 when it can see it but its level is below `min` (the item's
  * existence is no secret then). Returns the item with its level otherwise.
  */

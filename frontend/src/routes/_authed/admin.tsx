@@ -6,7 +6,7 @@ import { ADMIN_AREA_ROLES, sectionsFor } from '~/lib/admin-sections'
 // Admin area layout. Guests cannot open it; members see only the sections
 // their role allows (see ~/lib/admin-sections.ts). Wide screens list the
 // sections in the sidebar; phones also get them as tabs here.
-// Each section route guards itself too, and its server functions check roles.
+// Each section route guards itself too, and its procedures check roles.
 export const Route = createFileRoute('/_authed/admin')({
 	beforeLoad: ({ context }) => {
 		if (!ADMIN_AREA_ROLES.includes(context.user.role)) throw notFound()

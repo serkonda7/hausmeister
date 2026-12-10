@@ -1,13 +1,13 @@
 /* App shell (src/components/app-shell.tsx) and the pages outside it. */
 
-/* Loading notice of the server-rendered shell, until the app has started. */
+/* Loading notice of index.html, until the app has started (src/main.tsx). */
 .boot-splash {
 	display: grid;
 	place-items: center;
 	min-height: 100dvh;
 	color: var(--muted-foreground);
 }
-html[data-hydrated] .boot-splash {
+html[data-started] .boot-splash {
 	display: none;
 }
 

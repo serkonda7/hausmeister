@@ -5,7 +5,6 @@
 
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { pickItemsFn } from 'backend/src/search/functions'
 import { flattenTree } from 'shared/src/item-types/tree'
 import type { LocationNode } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -13,11 +12,12 @@ import { createMemo, createUniqueId, Show } from 'solid-js'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
 import { Combobox, type ComboboxOption } from '~/components/ui/combobox'
 import { locationsQuery } from '~/lib/items/queries'
+import { rpc } from '~/lib/rpc'
 
 /** containerItemId "" = "in a container" chosen, but no container picked yet. */
 export type Placement = { locationId: string | null; containerItemId: string | null }
 
-/** Placement -> createItemFn / moveItemFn fields. */
+/** Placement -> rpc.items.create / move fields. */
 export const placementInput = (p: Placement) =>
 	p.containerItemId
 		? { containerItemId: p.containerItemId }
@@ -94,7 +94,7 @@ export function LocationPicker(props: {
 	const mode = () => (props.value.containerItemId ? 'container' : 'location')
 	const search = (q: string) =>
 		props.excludeItemId
-			? pickItemsFn({ data: { q, excludeId: props.excludeItemId } })
+			? rpc.search.pick({ q, excludeId: props.excludeItemId })
 			: searchVisibleItems(q)
 	return (
 		<fieldset class="stack gap-3">

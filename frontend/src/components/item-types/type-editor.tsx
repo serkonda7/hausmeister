@@ -4,7 +4,6 @@
 // the migration preview dialog first.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createItemTypeFn, updateItemTypeFn } from 'backend/src/item-types/functions'
 import type { ItemTypeSummary, MigrationPreview } from 'backend/src/item-types/service'
 import { parseDecimalDe } from 'shared/src/format'
 import { fieldKindLabel, sizeSystemLabel } from 'shared/src/item-types/display'
@@ -45,6 +44,7 @@ import { showToast } from '~/components/ui/toast'
 import { cn } from '~/lib/cn'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
 import { itemTypeQuery } from '~/lib/item-types/queries'
+import { rpc } from '~/lib/rpc'
 import { AttributesPreviewForm } from './attribute-fields'
 import { typeOptions } from './type-options'
 
@@ -225,15 +225,13 @@ export function TypeEditor(props: {
 				fields: payloadFields(),
 			}
 			if (props.mode === 'create') {
-				const r = await createItemTypeFn({ data: { key: draft.key, ...base } })
+				const r = await rpc.itemTypes.create({ key: draft.key, ...base })
 				await queryClient.invalidateQueries({ queryKey: ['item-types'] })
 				showToast({ title: m.types_created(), variant: 'success' })
 				props.onSaved(r.id)
 				return
 			}
-			const r = await updateItemTypeFn({
-				data: { id: props.typeId!, ...base, confirmAffected },
-			})
+			const r = await rpc.itemTypes.update({ id: props.typeId!, ...base, confirmAffected })
 			if (r.status === 'confirm') {
 				setPreviewChanged(confirmAffected !== undefined)
 				setPreview(r.preview)
