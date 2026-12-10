@@ -1,6 +1,7 @@
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
 import { cn } from '~/lib/cn'
+import { Icon } from './icons'
 
 const REGION_ID = 'toasts'
 const DURATION = 5000
@@ -46,7 +47,7 @@ export function Toaster() {
 								aria-label={m.common_close()}
 								onClick={() => dismiss(t.id)}
 							>
-								✕
+								<Icon name="x" size={16} />
 							</button>
 						</li>
 					)}

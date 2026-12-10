@@ -17,6 +17,7 @@ import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import { ColorInput } from '~/components/ui/color-input'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
+import { Icon } from '~/components/ui/icons'
 import { inputClass } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import { cn } from '~/lib/cn'
@@ -126,7 +127,7 @@ function TextList(props: FieldInputProps & { type: 'text' | 'url' }) {
 								disabled={props.disabled}
 								onClick={() => props.onChange(list().filter((_, j) => j !== i()))}
 							>
-								✕
+								<Icon name="x" size={16} />
 							</Button>
 						</Show>
 					</div>

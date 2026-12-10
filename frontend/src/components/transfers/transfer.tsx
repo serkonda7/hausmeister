@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
 import type { SessionUser } from 'backend/src/auth/rpc'
 import { formatDate } from 'shared/src/format'
-import { typeIconGlyph } from 'shared/src/item-types/icons'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import type { TransferListRow, TransferRow } from 'shared/src/transfers/types'
@@ -13,8 +12,10 @@ import { ConfirmButton } from '~/components/confirm-dialog'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
+import { typeIconName } from '~/lib/item-types/icons'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { itemTransferQuery } from '~/lib/transfers/queries'
@@ -249,7 +250,7 @@ export function TransferCard(props: { t: TransferListRow }) {
 				itemName={it().name}
 				title={
 					<p class="medium">
-						<span aria-hidden="true">{typeIconGlyph(it().typeIcon)} </span>
+						<Icon name={typeIconName(it().typeIcon)} class="icon-inline" />
 						<Show when={it().visible} fallback={<span>{it().name}</span>}>
 							<Link
 								to="/items/$itemId"

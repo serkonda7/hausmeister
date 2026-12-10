@@ -20,6 +20,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { Button } from '~/components/ui/button'
+import { Icon } from '~/components/ui/icons'
 import { cn } from '~/lib/cn'
 import { attachmentErrorText } from './errors'
 import { canEditAttachments, formatBytes, KIND_LABEL } from './format'
@@ -255,7 +256,7 @@ export function AttachmentUploader(props: {
 														aria-label={m.attachments_dismiss()}
 														onClick={() => dismiss(e.id)}
 													>
-														✕
+														<Icon name="x" size={16} />
 													</Button>
 												</span>
 											</div>

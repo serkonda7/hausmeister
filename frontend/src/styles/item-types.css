@@ -46,7 +46,7 @@
 .field-flags {
 	column-gap: var(--space-6);
 }
-/* Emoji icon picker: radio buttons hidden behind big tiles. */
+/* Icon picker: radio buttons hidden behind big tiles. */
 .icon-choice {
 	display: flex;
 	align-items: center;
@@ -55,7 +55,6 @@
 	height: 2.75rem;
 	border: 1px solid transparent;
 	border-radius: var(--radius-md);
-	font-size: var(--text-xl);
 	cursor: pointer;
 	&:hover {
 		background: var(--accent);

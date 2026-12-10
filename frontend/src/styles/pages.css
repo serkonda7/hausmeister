@@ -34,10 +34,16 @@
 	}
 }
 
-/* Location name, kind and button in one row from 40rem (src/components/locations/location-forms.tsx). */
+/* New location: name, parent, kind and button in two columns from 40rem, one row from 64rem (src/components/locations/location-forms.tsx). */
 .location-form {
 	@media (min-width: 40rem) {
-		grid-template-columns: 1fr 12rem auto;
+		grid-template-columns: 1fr 1fr;
+		& > button {
+			justify-self: start;
+		}
+	}
+	@media (min-width: 64rem) {
+		grid-template-columns: 1fr 14rem 12rem auto;
 	}
 }
 /* Nested locations, indented under their parent. */

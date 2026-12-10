@@ -4,6 +4,7 @@ import { Link } from '@tanstack/solid-router'
 import type { Crumb } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { For, Match, Show, Switch } from 'solid-js'
+import { Icon } from '~/components/ui/icons'
 
 export function ItemBreadcrumbs(props: { path: Crumb[]; label?: string; empty?: string }) {
 	return (
@@ -40,7 +41,7 @@ export function ItemBreadcrumbs(props: { path: Crumb[]; label?: string; empty?: 
 												params={{ itemId: it().id }}
 												class="break link"
 											>
-												<span aria-hidden="true">📦 </span>
+												<Icon name="package" class="icon-inline" />
 												{it().name}
 											</Link>
 										)}

@@ -1,7 +1,6 @@
 // What a scan found, with quick actions: an item with check out / return / ±stock, a location to open or fill, or the items carrying a barcode or ISBN (with "add" when there are none).
 import { useQuery } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
-import { typeIconGlyph } from 'shared/src/item-types/icons'
 import { m } from 'shared/src/paraglide/messages'
 import type { CodeLookup } from 'shared/src/scan/types'
 import { For, type JSX, Show } from 'solid-js'
@@ -10,7 +9,9 @@ import { ItemRowView } from '~/components/items/item-card'
 import { StockControl } from '~/components/items/stock-control'
 import { useLoanWrite } from '~/components/loans/loan-actions'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
+import { typeIconName } from '~/lib/item-types/icons'
 import { statusLabel } from '~/lib/items/labels'
 import { itemQuery, locationQuery } from '~/lib/items/queries'
 import { loanSummary } from '~/lib/loans/labels'
@@ -43,7 +44,7 @@ function ItemResult(props: { id: string }) {
 								params={{ itemId: it().id }}
 								class="hover-link"
 							>
-								<span aria-hidden="true">{typeIconGlyph(detail().type.icon)} </span>
+								<Icon name={typeIconName(detail().type.icon)} class="icon-inline" />
 								{it().name}
 							</Link>
 						}

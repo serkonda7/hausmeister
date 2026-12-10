@@ -1,15 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
-import { typeIconGlyph } from 'shared/src/item-types/icons'
 import { m } from 'shared/src/paraglide/messages'
 import { Match, Show, Switch } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { TypeEditor } from '~/components/item-types/type-editor'
 import { buttonVariants } from '~/components/ui/button'
+import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { showToast } from '~/components/ui/toast'
 import { guardSection } from '~/lib/admin-sections'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
+import { typeIconName } from '~/lib/item-types/icons'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { rpc } from '~/lib/rpc'
 
@@ -49,7 +50,7 @@ function EditTypePage() {
 				<div class="stack gap-4">
 					<div class="cluster">
 						<h2 class="section-title">
-							<span aria-hidden="true">{typeIconGlyph(t.icon)} </span>
+							<Icon name={typeIconName(t.icon)} class="icon-inline" />
 							{t.name}
 						</h2>
 						<Show when={t.archivedAt}>

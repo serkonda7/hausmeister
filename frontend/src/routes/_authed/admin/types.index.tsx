@@ -1,15 +1,16 @@
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import type { ItemTypeSummary } from 'backend/src/item-types/service'
-import { typeIconGlyph } from 'shared/src/item-types/icons'
 import type { TreeNode } from 'shared/src/item-types/tree'
 import { m } from 'shared/src/paraglide/messages'
 import { For, Show } from 'solid-js'
 import { trackingLabel } from '~/components/item-types/type-editor'
 import { buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
+import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { guardSection } from '~/lib/admin-sections'
+import { typeIconName } from '~/lib/item-types/icons'
 import { itemTypesQuery } from '~/lib/item-types/queries'
 
 export const Route = createFileRoute('/_authed/admin/types/')({
@@ -58,9 +59,7 @@ function TypeTree(props: { nodes: TreeNode<ItemTypeSummary>[] }) {
 							params={{ typeId: n.id }}
 							class="type-row focus-ring"
 						>
-							<span aria-hidden="true" class="text-2xl">
-								{typeIconGlyph(n.icon)}
-							</span>
+							<Icon name={typeIconName(n.icon)} size={28} />
 							<span class="medium">{n.name}</span>
 							<span class="cluster gap-1">
 								<Show when={n.archivedAt}>

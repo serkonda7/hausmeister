@@ -4,7 +4,8 @@ import { formatNumber } from 'shared/src/format'
 import type { LocationNode, LocationSummary } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { For, Show } from 'solid-js'
-import { locationKindLabel } from '~/lib/items/labels'
+import { Icon } from '~/components/ui/icons'
+import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
 
 export function LocationTree(props: {
 	nodes: (LocationNode | (LocationSummary & { children?: LocationNode[] }))[]
@@ -22,7 +23,12 @@ export function LocationTree(props: {
 						>
 							<span class="grow break medium">{n.name}</span>
 							<Show when={n.kind}>
-								{(k) => <span class="fine-print">{locationKindLabel(k())}</span>}
+								{(k) => (
+									<span class="row gap-1 fine-print">
+										<Icon name={LOCATION_KIND_ICONS[k()]} size={16} />
+										{locationKindLabel(k())}
+									</span>
+								)}
 							</Show>
 							<span class="no-shrink hint">
 								<span class="sr-only">{m.locations_items_total()}: </span>

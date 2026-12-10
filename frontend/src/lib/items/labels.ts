@@ -2,6 +2,7 @@
 
 import type { ItemStatus, LocationKind, StockReason } from 'shared/src/items/constants'
 import { m } from 'shared/src/paraglide/messages'
+import type { IconName } from '~/components/ui/icons'
 
 export const statusLabel = (s: ItemStatus): string =>
 	({
@@ -27,6 +28,16 @@ export const locationKindLabel = (k: LocationKind): string =>
 		box: m.locations_kind_box,
 		other: m.locations_kind_other,
 	})[k]()
+
+export const LOCATION_KIND_ICONS: Record<LocationKind, IconName> = {
+	building: 'building',
+	floor: 'stairs',
+	room: 'door',
+	furniture: 'armchair',
+	compartment: 'layout-rows',
+	box: 'box',
+	other: 'map-pin',
+}
 
 export const levelLabel = (l: 'view' | 'use' | 'edit' | 'manage'): string =>
 	({

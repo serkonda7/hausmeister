@@ -392,6 +392,14 @@
 	flex-shrink: 0;
 }
 
+/* An icon in running text: sized and aligned to the text around it. */
+.icon-inline {
+	width: 1.1em;
+	height: 1.1em;
+	margin-inline-end: 0.3em;
+	vertical-align: -0.2em;
+}
+
 /* Read-only inputs (keys that can no longer change) look settled. */
 .input[readonly] {
 	background: var(--muted);

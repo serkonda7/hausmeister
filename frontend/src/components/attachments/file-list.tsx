@@ -19,6 +19,7 @@ import { createMemo, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { Icon } from '~/components/ui/icons'
 import { cn } from '~/lib/cn'
 import { rpc } from '~/lib/rpc'
 import { runAttachmentAction as act } from './action'
@@ -145,7 +146,7 @@ export function AttachmentFileList(props: {
 												disabled={i() === 0}
 												onClick={() => move(i(), -1)}
 											>
-												↑
+												<Icon name="arrow-up" size={16} />
 											</Button>
 											<Button
 												size="sm"
@@ -154,7 +155,7 @@ export function AttachmentFileList(props: {
 												disabled={i() >= files().length - 1}
 												onClick={() => move(i(), 1)}
 											>
-												↓
+												<Icon name="arrow-down" size={16} />
 											</Button>
 											<ConfirmButton
 												label={m.attachments_delete()}

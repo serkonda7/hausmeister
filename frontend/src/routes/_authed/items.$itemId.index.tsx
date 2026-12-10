@@ -3,7 +3,6 @@
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
 import { formatCents, formatDate, formatNumber } from 'shared/src/format'
-import { typeIconGlyph } from 'shared/src/item-types/icons'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -31,7 +30,9 @@ import { StockControl } from '~/components/items/stock-control'
 import { ItemLoansSection } from '~/components/loans/item-loans'
 import { TransferAction, TransferBanner } from '~/components/transfers/transfer'
 import { buttonVariants } from '~/components/ui/button'
+import { iconOf } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
+import { typeIconName } from '~/lib/item-types/icons'
 import { itemTypesQuery } from '~/lib/item-types/queries'
 import { statusLabel } from '~/lib/items/labels'
 import {
@@ -168,8 +169,7 @@ function ItemView(props: { detail: ItemDetail }) {
 					</Show>
 				</div>
 				<div class="cluster small">
-					<Pill variant="neutral">
-						<span aria-hidden="true">{typeIconGlyph(d().type.icon)}&nbsp;</span>
+					<Pill variant="neutral" icon={iconOf(typeIconName(d().type.icon))}>
 						{d().type.name}
 					</Pill>
 					<Pill variant={it().status === 'available' ? 'neutral' : 'accent'}>

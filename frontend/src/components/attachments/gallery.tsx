@@ -10,6 +10,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
+import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { rpc } from '~/lib/rpc'
 import { runAttachmentAction as act } from './action'
@@ -154,7 +155,7 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 									disabled={(open() ?? 0) === 0}
 									onClick={() => setOpen((open() ?? 0) - 1)}
 								>
-									‹
+									<Icon name="chevron-left" size={16} />
 								</Button>
 								<Button
 									variant="outline"
@@ -163,7 +164,7 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 									disabled={(open() ?? 0) >= photos().length - 1}
 									onClick={() => setOpen((open() ?? 0) + 1)}
 								>
-									›
+									<Icon name="chevron-right" size={16} />
 								</Button>
 							</div>
 							<Show when={editable()}>

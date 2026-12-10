@@ -1,11 +1,12 @@
-import { typeIconGlyph } from 'shared/src/item-types/icons'
 import type { TreeNode } from 'shared/src/item-types/tree'
 import type { ComboboxOption } from '~/components/ui/combobox'
+import { iconOf } from '~/components/ui/icons'
+import { typeIconName } from '~/lib/item-types/icons'
 
 type TypeRow = { id: string; name: string; icon?: string | null }
 
 /**
- * Combobox options for a type tree, depth first: emoji and name as the label,
+ * Combobox options for a type tree, depth first: icon and name as the label,
  * the ancestors ("Werkzeug › Elektro") as the detail column.
  */
 export function typeOptions(
@@ -19,7 +20,12 @@ export function typeOptions(
 			if (seen.has(t.id)) continue
 			seen.add(t.id)
 			if (keep(t))
-				out.push({ value: t.id, label: `${typeIconGlyph(t.icon)} ${t.name}`, detail: path })
+				out.push({
+					value: t.id,
+					label: t.name,
+					icon: iconOf(typeIconName(t.icon)),
+					detail: path,
+				})
 			walk(t.children, path ? `${path} › ${t.name}` : t.name)
 		}
 	}

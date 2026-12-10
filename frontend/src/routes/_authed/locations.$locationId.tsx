@@ -18,8 +18,9 @@ import {
 } from '~/components/locations/location-forms'
 import { LocationTree } from '~/components/locations/location-tree'
 import { buttonVariants } from '~/components/ui/button'
+import { iconOf } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
-import { locationKindLabel } from '~/lib/items/labels'
+import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
 import { itemListQuery, locationQuery } from '~/lib/items/queries'
 
 const contentsInput = (locationId: string): SearchItemsInput => ({
@@ -108,7 +109,11 @@ function LocationView(props: { loc: LocationDetail }) {
 				<h1 class="break page-title">{l().name}</h1>
 				<div class="cluster small">
 					<Show when={l().kind}>
-						{(k) => <Pill variant="neutral">{locationKindLabel(k())}</Pill>}
+						{(k) => (
+							<Pill variant="neutral" icon={iconOf(LOCATION_KIND_ICONS[k()])}>
+								{locationKindLabel(k())}
+							</Pill>
+						)}
 					</Show>
 					<Show when={l().shortCode}>
 						<span class="mono muted" data-testid="location-short-code">

@@ -19,7 +19,7 @@ import {
 	SIZE_SYSTEMS,
 	type SizeSystem,
 } from 'shared/src/item-types/fields'
-import { TYPE_ICON_KEYS, TYPE_ICONS, typeIconGlyph } from 'shared/src/item-types/icons'
+import { TYPE_ICON_KEYS } from 'shared/src/item-types/icons'
 import { flattenTree, type TreeNode } from 'shared/src/item-types/tree'
 import {
 	createItemTypeInput,
@@ -35,6 +35,7 @@ import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Checkbox } from '~/components/ui/checkbox'
 import { Combobox } from '~/components/ui/combobox'
+import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
@@ -43,6 +44,7 @@ import { Textarea } from '~/components/ui/textarea'
 import { showToast } from '~/components/ui/toast'
 import { cn } from '~/lib/cn'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
+import { TYPE_ICON_NAMES, typeIconName } from '~/lib/item-types/icons'
 import { itemTypeQuery } from '~/lib/item-types/queries'
 import { rpc } from '~/lib/rpc'
 import { AttributesPreviewForm } from './attribute-fields'
@@ -497,7 +499,8 @@ export function TypeEditor(props: {
 					<CardHeader>
 						<CardTitle>
 							<h2 id="type-preview-heading">
-								{typeIconGlyph(draft.icon)} {m.types_preview()}: {draft.name}
+								<Icon name={typeIconName(draft.icon)} class="icon-inline" />
+								{m.types_preview()}: {draft.name}
 							</h2>
 						</CardTitle>
 						<p class="hint">{m.types_preview_hint()}</p>
@@ -547,7 +550,7 @@ function IconPicker(props: { value: string | null; onChange: (v: string) => void
 								onChange={() => props.onChange(k)}
 							/>
 							<span aria-hidden="true" class="icon-choice">
-								{TYPE_ICONS[k]}
+								<Icon name={TYPE_ICON_NAMES[k]} size={24} />
 							</span>
 						</label>
 					)}
@@ -805,7 +808,7 @@ function FieldEditor(props: {
 						disabled={props.isFirst}
 						onClick={() => props.onMove(-1)}
 					>
-						↑
+						<Icon name="arrow-up" size={16} />
 					</Button>
 					<Button
 						id={id('down')}
@@ -815,7 +818,7 @@ function FieldEditor(props: {
 						disabled={props.isLast}
 						onClick={() => props.onMove(1)}
 					>
-						↓
+						<Icon name="arrow-down" size={16} />
 					</Button>
 				</div>
 			</div>

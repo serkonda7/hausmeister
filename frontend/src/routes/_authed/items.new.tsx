@@ -31,6 +31,7 @@ import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
 import { TypeChoice } from '~/components/items/type-choice'
 import { VisibilityChoice } from '~/components/items/visibility-choice'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { Icon } from '~/components/ui/icons'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { type BaseErrors, emptyBaseValues, parseBaseValues } from '~/lib/items/form'
 import { locationsQuery, principalsQuery, tagsQuery } from '~/lib/items/queries'
@@ -355,7 +356,7 @@ function NewItemPage() {
 											disabled={busy()}
 											onClick={() => removePhoto(i())}
 										>
-											✕
+											<Icon name="x" size={16} />
 										</button>
 									</li>
 								)}

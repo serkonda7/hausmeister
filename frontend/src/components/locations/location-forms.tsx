@@ -9,16 +9,17 @@ import {
 } from 'shared/src/items/constants'
 import type { LocationDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, Show } from 'solid-js'
+import { createEffect, createSignal, on, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { LocationSelect } from '~/components/items/location-picker'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
-import { locationKindLabel } from '~/lib/items/labels'
+import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
@@ -37,7 +38,11 @@ function KindSelect(props: { id: string; value: LocationKind; name?: string }) {
 			id={props.id}
 			name={props.name ?? 'kind'}
 			defaultValue={props.value}
-			options={LOCATION_KINDS.map((k) => ({ value: k, label: locationKindLabel(k) }))}
+			options={LOCATION_KINDS.map((k) => ({
+				value: k,
+				label: locationKindLabel(k),
+				icon: iconOf(LOCATION_KIND_ICONS[k]),
+			}))}
 		/>
 	)
 }
@@ -51,16 +56,19 @@ const readForm = (el: HTMLFormElement) => {
 	}
 }
 
-/** Name + kind (+ notes) for a new location under `parentId` (null = top level). */
+/** Name, parent and kind for a new location; the parent starts at `parentId` (null = top level). */
 export function CreateLocationForm(props: { parentId: string | null; idPrefix: string }) {
 	const refresh = useRefreshLocations()
 	const [busy, setBusy] = createSignal(false)
+	const [parent, setParent] = createSignal<string | null>(props.parentId)
+	// Same form instance when navigating between locations: follow the page.
+	createEffect(on(() => props.parentId, setParent, { defer: true }))
 	async function onSubmit(e: SubmitEvent) {
 		e.preventDefault()
 		const el = e.currentTarget as HTMLFormElement
 		const v = readForm(el)
 		setBusy(true)
-		const r = await runAction(() => rpc.locations.create({ ...v, parentId: props.parentId }), {
+		const r = await runAction(() => rpc.locations.create({ ...v, parentId: parent() }), {
 			success: m.locations_created({ name: v.name.trim() }),
 		})
 		setBusy(false)
@@ -79,6 +87,15 @@ export function CreateLocationForm(props: { parentId: string | null; idPrefix: s
 					maxLength={80}
 					required
 					autocomplete="off"
+				/>
+			</div>
+			<div class="stack">
+				<Label for={`${props.idPrefix}-parent`}>{m.locations_parent()}</Label>
+				<LocationSelect
+					id={`${props.idPrefix}-parent`}
+					value={parent()}
+					onChange={setParent}
+					noneLabel={m.locations_top_level()}
 				/>
 			</div>
 			<div class="stack">
