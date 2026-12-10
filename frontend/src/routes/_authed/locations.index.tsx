@@ -33,10 +33,7 @@ function LocationsPage() {
 			<Show when={facets.data?.unplacedCount}>
 				{(n) => (
 					<Link to="/items" search={{ unplaced: true }} class="unplaced-link focus-ring">
-						<span>
-							<span class="block medium">{m.locations_unplaced()}</span>
-							<span class="block hint">{m.locations_unplaced_hint()}</span>
-						</span>
+						<span class="medium">{m.locations_unplaced()}</span>
 						<Pill variant="neutral">{formatNumber(n())}</Pill>
 					</Link>
 				)}
@@ -51,7 +48,6 @@ function LocationsPage() {
 			>
 				<Card>
 					<CardContent class="pad-top">
-						<p class="hint pad-bottom-sm">{m.locations_tree_hint()}</p>
 						<LocationTree nodes={tree.data ?? []} label={m.nav_locations()} />
 					</CardContent>
 				</Card>

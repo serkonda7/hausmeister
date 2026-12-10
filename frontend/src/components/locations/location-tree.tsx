@@ -21,15 +21,15 @@ export function LocationTree(props: {
 							params={{ locationId: n.id }}
 							class="nav-row focus-ring"
 						>
-							<span class="grow break medium">{n.name}</span>
 							<Show when={n.kind}>
 								{(k) => (
-									<span class="row gap-1 fine-print">
+									<span class="no-shrink row hint" title={locationKindLabel(k())}>
 										<Icon name={LOCATION_KIND_ICONS[k()]} size={16} />
-										{locationKindLabel(k())}
+										<span class="sr-only">{locationKindLabel(k())}: </span>
 									</span>
 								)}
 							</Show>
+							<span class="grow break medium">{n.name}</span>
 							<span class="no-shrink hint">
 								<span class="sr-only">{m.locations_items_total()}: </span>
 								{formatNumber(n.totalCount)}

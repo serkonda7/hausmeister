@@ -108,7 +108,6 @@ export function ItemSharing(props: {
 
 	return (
 		<div class="stack gap-4">
-			<p class="hint">{m.item_share_intro()}</p>
 			<Show when={props.grants.length} fallback={<p class="hint">{m.item_share_none()}</p>}>
 				<ul class="stack" aria-label={m.item_share_list()}>
 					<For each={props.grants}>

@@ -10,6 +10,11 @@
 	border: 0 solid var(--border);
 }
 
+/* The UA centres modal dialogs with `margin: auto`; restore it after the margin reset above. */
+dialog {
+	margin: auto;
+}
+
 html {
 	line-height: 1.5;
 	-webkit-text-size-adjust: 100%;

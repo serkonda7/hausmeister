@@ -205,7 +205,6 @@ function ItemsPage() {
 							}
 						>
 							<p class="medium">{m.items_no_results()}</p>
-							<p class="hint">{m.items_no_results_hint()}</p>
 							<Show when={activeFilterCount(search()) > 0}>
 								<button
 									type="button"

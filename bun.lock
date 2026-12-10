@@ -30,6 +30,7 @@
       "dependencies": {
         "@better-auth/passkey": "catalog:",
         "@serkonda7/solid-components": "0.10.5",
+        "@tabler/icons-solidjs": "3.56.0",
         "@tanstack/solid-form": "1.33.6",
         "@tanstack/solid-query": "5.108.7",
         "@tanstack/solid-router": "1.170.44",
@@ -435,6 +436,10 @@
     "@solidjs/meta": ["@solidjs/meta@0.29.8", "", { "peerDependencies": { "solid-js": "^1.8.4" } }, "sha512-DkK5odQmnNJ/JlDFPf4rV6RaYN+G6ZtJyyb8jPmKAFT6HpRWnajYq4JaiDm/9UdY4rLKLVv+Q4ilkG1CD4x7mw=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
+
+    "@tabler/icons": ["@tabler/icons@3.56.0", "", {}, "sha512-kQ5lou/qy7PxE6DekLxGWC/DV9F2OXEwDBQ/RhSc7NbB/XvZijZBLFGLHvPJRcKabqjKgCkR3VhbasZe1eaM9w=="],
+
+    "@tabler/icons-solidjs": ["@tabler/icons-solidjs@3.56.0", "", { "dependencies": { "@tabler/icons": "3.56.0" }, "peerDependencies": { "solid-js": "^1.4.7" } }, "sha512-LNnsI3yLWMPvLmjVLAXD4fgTaT6eY2CkkbfwExJ+G7AU4vRRKXdztx/Gos4rPYH1xHXXhljmPuVz++OzSr2anA=="],
 
     "@tanstack/devtools-event-client": ["@tanstack/devtools-event-client@0.5.1", "", {}, "sha512-MiBx6Ybr65MFatCnk8IJzhGxd4hvsvEap4aT0gXOC274rV4hm0UPNHxznB5KGYtu84aXrIAsJEBElqzdPe+eeg=="],
 

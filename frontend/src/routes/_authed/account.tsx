@@ -33,7 +33,6 @@ function AccountPage() {
 					<CardTitle>
 						<h2>{m.account_signout_title()}</h2>
 					</CardTitle>
-					<CardDescription>{m.account_signout_intro()}</CardDescription>
 				</CardHeader>
 				<CardContent>
 					<Button variant="outline" onClick={logout}>

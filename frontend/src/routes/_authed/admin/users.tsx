@@ -64,7 +64,6 @@ function UsersPage() {
 
 	return (
 		<div class="stack gap-3">
-			<p class="hint">{m.admin_users_intro()}</p>
 			<ul class="stack gap-3" aria-label={m.admin_nav_users()}>
 				<For each={users.data}>
 					{(u) => {

@@ -503,7 +503,6 @@ export function TypeEditor(props: {
 								{m.types_preview()}: {draft.name}
 							</h2>
 						</CardTitle>
-						<p class="hint">{m.types_preview_hint()}</p>
 					</CardHeader>
 					<CardContent>
 						<AttributesPreviewForm fields={effective()} />

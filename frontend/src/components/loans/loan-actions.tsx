@@ -47,11 +47,7 @@ export function DueField(props: {
 				min={isoDayInBerlin()}
 				value={props.value}
 				onInput={(e) => props.onInput(e.currentTarget.value)}
-				aria-describedby={`${props.id}-hint`}
 			/>
-			<p id={`${props.id}-hint`} class="hint">
-				{m.loans_due_hint()}
-			</p>
 		</div>
 	)
 }

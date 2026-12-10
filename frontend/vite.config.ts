@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
+import { tablerIcons } from '@serkonda7/solid-components/vite'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { defineConfig, type Plugin } from 'vite'
 import viteSolid from 'vite-plugin-solid'
@@ -96,6 +97,8 @@ export default defineConfig({
 		}),
 		// File routes in src/routes, one lazily loaded chunk per route.
 		tanstackRouter({ target: 'solid', autoCodeSplitting: true }),
+		// Per-icon imports for @tabler/icons-solidjs; without it dev loads all ~6000 icon modules. Must come before viteSolid().
+		tablerIcons(),
 		viteSolid(),
 		htmlMessages(),
 		precompress(),

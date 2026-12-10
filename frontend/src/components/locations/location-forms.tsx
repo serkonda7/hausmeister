@@ -73,7 +73,11 @@ export function CreateLocationForm(props: { parentId: string | null; idPrefix: s
 		})
 		setBusy(false)
 		if (r) {
-			el.reset()
+			// Clear only the name; `form.reset()` would blank the comboboxes' text inputs
+			// while their selected values stay. Parent and type carry over to the next one.
+			const name = el.elements.namedItem('name') as HTMLInputElement
+			name.value = ''
+			name.focus()
 			await refresh()
 		}
 	}

@@ -8,7 +8,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Combobox } from '~/components/ui/combobox'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -70,7 +70,6 @@ function TagsPage() {
 					<CardTitle>
 						<h2>{m.admin_nav_tags()}</h2>
 					</CardTitle>
-					<CardDescription>{m.admin_tags_intro()}</CardDescription>
 				</CardHeader>
 			</Card>
 			<Show

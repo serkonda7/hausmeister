@@ -394,11 +394,16 @@ export function OwnerAction(props: { detail: ItemDetail; user: SessionUser }) {
 					currentName={props.detail.owner.name}
 					describedBy="owner-change-hint"
 				/>
-				<p id="owner-change-hint" class="hint">
-					{owner().ownerKind === 'household' && props.detail.item.visibility === 'private'
-						? m.item_owner_household_visibility()
-						: m.item_owner_hint()}
-				</p>
+				<Show
+					when={
+						owner().ownerKind === 'household' &&
+						props.detail.item.visibility === 'private'
+					}
+				>
+					<p id="owner-change-hint" class="hint">
+						{m.item_owner_household_visibility()}
+					</p>
+				</Show>
 			</div>
 		</ActionDialog>
 	)
