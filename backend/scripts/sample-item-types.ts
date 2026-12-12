@@ -47,7 +47,7 @@ export const sampleItemTypes: Omit<StarterTemplate, 'key' | 'parentKey'>[] = [
 	},
 	{
 		name: 'Elektronik',
-		icon: 'laptop',
+		icon: 'device-laptop',
 		tracking: 'individual',
 		fields: [
 			brand,

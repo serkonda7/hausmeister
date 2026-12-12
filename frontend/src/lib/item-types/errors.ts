@@ -26,6 +26,10 @@ export function itemTypeErrorMessage(err: unknown): string {
 			return m.types_error_cycle()
 		case 'PARENT_NOT_FOUND':
 			return m.types_error_parent()
+		case 'INVALID_ICON':
+			return m.types_error_icon()
+		case 'ICON_UNAVAILABLE':
+			return m.types_icon_unavailable()
 		case 'INVALID':
 			return m.types_error_invalid({ detail })
 		default:

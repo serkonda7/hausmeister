@@ -12,6 +12,7 @@ import { PhotoGallery } from '~/components/attachments/gallery'
 import { attachmentsQuery } from '~/components/attachments/queries'
 import { AttachmentUploader } from '~/components/attachments/uploader'
 import { AttributeList } from '~/components/item-types/attribute-list'
+import { typeIconOf } from '~/components/item-types/type-icon'
 import { ItemBreadcrumbs } from '~/components/items/breadcrumbs'
 import {
 	DeleteAction,
@@ -30,9 +31,7 @@ import { StockControl } from '~/components/items/stock-control'
 import { ItemLoansSection } from '~/components/loans/item-loans'
 import { TransferAction, TransferBanner } from '~/components/transfers/transfer'
 import { buttonVariants } from '~/components/ui/button'
-import { iconOf } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
-import { typeIconName } from '~/lib/item-types/icons'
 import { itemTypesQuery } from '~/lib/item-types/queries'
 import { statusLabel } from '~/lib/items/labels'
 import {
@@ -169,7 +168,7 @@ function ItemView(props: { detail: ItemDetail }) {
 					</Show>
 				</div>
 				<div class="cluster small">
-					<Pill variant="neutral" icon={iconOf(typeIconName(d().type.icon))}>
+					<Pill variant="neutral" icon={typeIconOf(d().type.icon)}>
 						{d().type.name}
 					</Pill>
 					<Pill variant={it().status === 'available' ? 'neutral' : 'accent'}>

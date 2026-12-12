@@ -9,13 +9,12 @@ import { m } from 'shared/src/paraglide/messages'
 import type { TransferListRow, TransferRow } from 'shared/src/transfers/types'
 import { createMemo, createSignal, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
-import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
-import { typeIconName } from '~/lib/item-types/icons'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { itemTransferQuery } from '~/lib/transfers/queries'
@@ -246,7 +245,7 @@ export function TransferCard(props: { t: TransferListRow }) {
 				itemName={it().name}
 				title={
 					<p class="medium">
-						<Icon name={typeIconName(it().typeIcon)} class="icon-inline" />
+						<TypeIcon name={it().typeIcon} class="icon-inline" />
 						<Show when={it().visible} fallback={<span>{it().name}</span>}>
 							<Link
 								to="/items/$itemId"

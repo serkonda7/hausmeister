@@ -4,6 +4,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createSignal, Match, Show, Switch } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { TypeEditor } from '~/components/item-types/type-editor'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { buttonVariants } from '~/components/ui/button'
 import {
 	DropdownMenu,
@@ -16,7 +17,6 @@ import { Pill } from '~/components/ui/pill'
 import { showToast } from '~/components/ui/toast'
 import { guardSection } from '~/lib/admin-sections'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
-import { typeIconName } from '~/lib/item-types/icons'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
@@ -71,7 +71,7 @@ function EditTypePage() {
 						<header class="page-header split">
 							<div class="cluster grow">
 								<h1 class="page-title break grow">
-									<Icon name={typeIconName(t().icon)} class="icon-inline" />
+									<TypeIcon name={t().icon} class="icon-inline" />
 									{t().name}
 								</h1>
 								<Show when={t().archivedAt}>

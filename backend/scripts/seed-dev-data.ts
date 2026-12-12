@@ -8,12 +8,14 @@
 //
 // Idempotent: a `dev_data.seeded` event marks an already filled database; a
 // second run does nothing. Pass --force to add another set of examples.
-// All sample accounts use the password below (the existing admin too).
+// The admin password is reset to the dev-only value below; newly created
+// sample accounts use DEV_PASSWORD.
 //
 // This is a dev-only helper: it must never be part of the production image.
+import { hashPassword } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
 import type { CreateItemInput } from 'shared/src/items/inputs'
-import { createUserWithPassword, hashNewPassword, storePasswordHash } from '../src/auth/users'
+import { createUserWithPassword, storePasswordHash } from '../src/auth/users'
 import type { AuthCtx, Role } from '../src/authz/ctx'
 import { type AppDb, closeDatabase, openDatabase } from '../src/db/client'
 import {
@@ -35,6 +37,7 @@ import { seedStarterTemplates } from '../src/item-types/seed'
 import { createItem } from '../src/items/service'
 import { sampleItemTypes } from './sample-item-types'
 
+const DEV_ADMIN_PASSWORD = 'admin'
 const DEV_PASSWORD = 'hausmeister-dev'
 const SEEDED_ACTION = 'dev_data.seeded'
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -54,7 +57,6 @@ async function seed(db: AppDb, force: boolean) {
 		.get()
 	if (marker && !force) {
 		console.log(`seed-dev-data: already seeded. Pass --force to add another set of examples.`)
-		console.log(`seed-dev-data: sample account password: ${DEV_PASSWORD}`)
 		return
 	}
 
@@ -68,7 +70,8 @@ async function seed(db: AppDb, force: boolean) {
 			password: DEV_PASSWORD,
 		})
 	}
-	storePasswordHash(db, admin.id, await hashNewPassword(DEV_PASSWORD))
+	// This dev-only password deliberately bypasses the normal minimum length.
+	storePasswordHash(db, admin.id, await hashPassword(DEV_ADMIN_PASSWORD))
 
 	const people: UserRef[] = [admin]
 	for (const p of [
@@ -911,9 +914,8 @@ async function seed(db: AppDb, force: boolean) {
 	console.log(
 		`seed-dev-data: ${sampleItems.length} Gegenstände, ${people.length} Konten, ${tagNames.length} Schlagwörter angelegt.`,
 	)
-	console.log(
-		`seed-dev-data: alle Beispielkonten (auch admin) haben das Passwort: ${DEV_PASSWORD}`,
-	)
+	console.log(`seed-dev-data: admin-Passwort: ${DEV_ADMIN_PASSWORD}`)
+	console.log(`seed-dev-data: Passwort neu angelegter Beispielkonten: ${DEV_PASSWORD}`)
 }
 
 const force = process.argv.includes('--force')

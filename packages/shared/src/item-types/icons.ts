@@ -1,37 +1,39 @@
-// Icons for item types: a stable English key is stored (item_types.icon); the
-// UI maps it to a Tabler icon (frontend/src/lib/item-types/icons.ts).
-export const TYPE_ICON_KEYS = [
-	'box',
-	'book',
-	'tool',
-	'power_tool',
-	'hammer',
-	'saw',
-	'screw',
-	'gear',
+// These original type icons ship with the UI and need no download.
+export const BUILTIN_TYPE_ICONS = [
+	'axe',
+	'ball-football',
 	'battery',
+	'bike',
+	'book',
 	'bottle',
-	'broom',
+	'box',
+	'brush',
+	'camera',
+	'car',
+	'device-gamepad-2',
+	'device-laptop',
+	'device-mobile',
+	'device-tv',
+	'file-text',
+	'hammer',
+	'horse-toy',
+	'key',
+	'music',
+	'nut',
+	'pill',
+	'plant',
+	'plug',
+	'settings',
 	'shirt',
 	'shoe',
-	'laptop',
-	'phone',
-	'camera',
-	'tv',
-	'game',
-	'toy',
-	'bike',
-	'car',
-	'kitchen',
-	'plant',
-	'music',
-	'sport',
-	'document',
-	'medicine',
-	'key',
+	'tool',
+	'tools-kitchen-2',
 ] as const
 
-export type TypeIcon = (typeof TYPE_ICON_KEYS)[number]
+export type TypeIcon = (typeof BUILTIN_TYPE_ICONS)[number]
 
-export const isTypeIcon = (v: unknown): v is TypeIcon =>
-	typeof v === 'string' && (TYPE_ICON_KEYS as readonly string[]).includes(v)
+export const isBuiltinTypeIcon = (name: string): name is TypeIcon =>
+	(BUILTIN_TYPE_ICONS as readonly string[]).includes(name)
+
+export const isTypeIcon = (v: unknown): v is string =>
+	typeof v === 'string' && v.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)

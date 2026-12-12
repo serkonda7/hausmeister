@@ -18,6 +18,9 @@
 	gap: var(--space-4);
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 }
+.type-settings fieldset > legend {
+	margin-bottom: var(--space-1);
+}
 .type-editor-preview {
 	container-type: inline-size;
 	@media (min-width: 64rem) {
@@ -103,30 +106,6 @@
 .field-flags {
 	column-gap: var(--space-6);
 }
-/* Icon picker: radio buttons hidden behind big tiles. */
-.icon-choice {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 2.75rem;
-	height: 2.75rem;
-	border: 1px solid transparent;
-	border-radius: var(--radius-md);
-	cursor: pointer;
-	&:hover {
-		background: var(--accent);
-	}
-	.icon-choice-input:checked + & {
-		border-color: var(--primary);
-		background: var(--accent);
-		box-shadow: 0 0 0 1px var(--primary);
-	}
-	.icon-choice-input:focus-visible + & {
-		outline: 2px solid var(--ring);
-		outline-offset: -2px;
-	}
-}
-
 /* Field inputs (src/components/item-types/field-input.tsx). */
 .unit-suffix {
 	display: flex;
@@ -199,9 +178,6 @@
 .type-tracking .segmented-control-segment {
 	flex: 1;
 	padding-inline: var(--space-2);
-}
-[aria-expanded="true"] > .type-chevron {
-	transform: rotate(90deg);
 }
 
 .field-grip {

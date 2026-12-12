@@ -4,14 +4,13 @@ import { Link } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import type { CodeLookup } from 'shared/src/scan/types'
 import { For, type JSX, Show } from 'solid-js'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { ItemBreadcrumbs } from '~/components/items/breadcrumbs'
 import { ItemRowView } from '~/components/items/item-card'
 import { StockControl } from '~/components/items/stock-control'
 import { useLoanWrite } from '~/components/loans/loan-actions'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
-import { typeIconName } from '~/lib/item-types/icons'
 import { statusLabel } from '~/lib/items/labels'
 import { itemQuery, locationQuery } from '~/lib/items/queries'
 import { loanSummary } from '~/lib/loans/labels'
@@ -44,7 +43,7 @@ function ItemResult(props: { id: string }) {
 								params={{ itemId: it().id }}
 								class="hover-link"
 							>
-								<Icon name={typeIconName(detail().type.icon)} class="icon-inline" />
+								<TypeIcon name={detail().type.icon} class="icon-inline" />
 								{it().name}
 							</Link>
 						}

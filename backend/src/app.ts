@@ -23,6 +23,7 @@ import type { AppEnv } from './http/env'
 import { errorResponse } from './http/errors'
 import { requireAuth } from './http/require-auth'
 import { serveSpa } from './http/static'
+import { typeIconSvg } from './item-types/service'
 import { rpcRoutes } from './rpc/router'
 
 export function createApp(opts: { publicDir?: string } = {}) {
@@ -59,6 +60,14 @@ export function createApp(opts: { publicDir?: string } = {}) {
 	app.get('/api/v1/me', requireAuth(), (c) => {
 		return c.json(c.var.ctx)
 	})
+
+	app.get('/api/v1/type-icons/:name', requireAuth(), (c) =>
+		c.body(typeIconSvg(getDb(), c.req.param('name')), 200, {
+			'Content-Type': 'image/svg+xml',
+			'Cache-Control': 'private, max-age=86400',
+			'Content-Security-Policy': "default-src 'none'",
+		}),
+	)
 
 	// Multipart `file` + `kind` (one file). 201 { attachment } or { error: "ATTACHMENTS_…" | … }.
 	app.post('/api/v1/items/:itemId/attachments', requireAuth(), (c) =>

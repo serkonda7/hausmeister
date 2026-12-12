@@ -1,7 +1,6 @@
 import type { TreeNode } from 'shared/src/item-types/tree'
+import { typeIconOf } from '~/components/item-types/type-icon'
 import type { ComboboxOption } from '~/components/ui/combobox'
-import { iconOf } from '~/components/ui/icons'
-import { typeIconName } from '~/lib/item-types/icons'
 
 type TypeRow = { id: string; name: string; icon?: string | null }
 
@@ -23,7 +22,7 @@ export function typeOptions(
 				out.push({
 					value: t.id,
 					label: t.name,
-					icon: iconOf(typeIconName(t.icon)),
+					icon: typeIconOf(t.icon),
 					detail: path,
 				})
 			walk(t.children, path ? `${path} › ${t.name}` : t.name)

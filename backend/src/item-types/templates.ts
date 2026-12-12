@@ -52,7 +52,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 	{
 		key: 'power_tool',
 		name: 'Elektrowerkzeug',
-		icon: 'power_tool',
+		icon: 'plug',
 		tracking: 'individual',
 		parentKey: 'tool',
 		fields: [
@@ -74,7 +74,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 	{
 		key: 'spare_part',
 		name: 'Ersatzteil',
-		icon: 'screw',
+		icon: 'nut',
 		tracking: 'stock',
 		fields: [
 			{ key: 'manufacturer', label: 'Hersteller', kind: 'text' },

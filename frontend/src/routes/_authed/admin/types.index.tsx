@@ -5,12 +5,12 @@ import type { TreeNode } from 'shared/src/item-types/tree'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { trackingLabel } from '~/components/item-types/type-editor'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
 import { guardSection } from '~/lib/admin-sections'
-import { typeIconName } from '~/lib/item-types/icons'
 import { itemTypesQuery } from '~/lib/item-types/queries'
 
 export const Route = createFileRoute('/_authed/admin/types/')({
@@ -118,7 +118,7 @@ function TypeRows(props: { nodes: TypeNode[]; canCreate: boolean; depth: number 
 									class="type-link grow row gap-2 focus-ring"
 								>
 									<span class="type-symbol">
-										<Icon name={typeIconName(n.icon)} size={18} />
+										<TypeIcon name={n.icon} size={18} />
 									</span>
 									<span class="grow cluster gap-1">
 										<span class="medium break">{n.name}</span>

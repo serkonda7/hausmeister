@@ -7,13 +7,12 @@ import type { LoanListRow, LoanRow } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
-import { Icon } from '~/components/ui/icons'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
-import { typeIconName } from '~/lib/item-types/icons'
 import { loanStatusLabel, loanSummary } from '~/lib/loans/labels'
 import { rpc } from '~/lib/rpc'
 
@@ -234,7 +233,7 @@ export function LoanListCard(props: { loan: LoanListRow; framed?: boolean }) {
 			stock={props.loan.quantity !== 1}
 			title={
 				<p class="medium">
-					<Icon name={typeIconName(it().typeIcon)} class="icon-inline" />
+					<TypeIcon name={it().typeIcon} class="icon-inline" />
 					<Show when={it().visible} fallback={<span>{it().name}</span>}>
 						<Link to="/items/$itemId" params={{ itemId: it().id }} class="hover-link">
 							{it().name}

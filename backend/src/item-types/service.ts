@@ -19,6 +19,7 @@ import {
 	parseStoredFields,
 	prepareAttributes,
 } from 'shared/src/item-types/fields'
+import { isBuiltinTypeIcon } from 'shared/src/item-types/icons'
 import {
 	type MigrationPlan,
 	planAttributes,
@@ -46,7 +47,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { HttpError } from '../auth/context'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { events, items, itemTypes, users } from '../db/schema'
+import { events, items, itemTypes, typeIcons, users } from '../db/schema'
 import { reindexItemsOfTypes } from '../search/indexer'
 
 export type ItemTypeErrorCode =
@@ -59,6 +60,8 @@ export type ItemTypeErrorCode =
 	| 'KEY_COLLISION'
 	| 'CYCLE'
 	| 'PARENT_NOT_FOUND'
+	| 'INVALID_ICON'
+	| 'ICON_UNAVAILABLE'
 	| 'INVALID'
 
 /**
@@ -305,9 +308,57 @@ function assertParent(types: TypeRecord[], parentId: string | null) {
 const logEvent = (db: AppDb, actorId: string, action: string, diff: unknown) =>
 	db.insert(events).values({ itemId: null, actorId, action, diff }).run()
 
-export function createItemType(db: AppDb, ctx: AuthCtx, raw: CreateItemTypeInput): { id: string } {
+function cachedIcon(db: AppDb, name: string) {
+	return db.select().from(typeIcons).where(eq(typeIcons.name, name)).get()
+}
+
+export function typeIconSvg(db: AppDb, name: string) {
+	const icon = cachedIcon(db, name)
+	if (!icon) throw new ItemTypeError(404, 'NOT_FOUND')
+	return `<svg xmlns="http://www.w3.org/2000/svg"><symbol id="icon" viewBox="0 0 24 24">${icon.paths.join('')}</symbol></svg>`
+}
+
+// Fetch only on an authorized write, outside the SQLite transaction. Never proxy
+// arbitrary SVG markup. Retain just the path syntax used by Tabler's outline set.
+async function downloadIcon(name: string) {
+	try {
+		const response = await fetch(
+			`https://cdn.jsdelivr.net/npm/@tabler/icons@3.57.0/icons/outline/${name}.svg`,
+			{ redirect: 'error', signal: AbortSignal.timeout(6000) },
+		)
+		if (response.status === 404) throw new ItemTypeError(422, 'INVALID_ICON')
+		if (!response.ok || !response.body) throw new Error()
+		const chunks: Uint8Array[] = []
+		let size = 0
+		for await (const chunk of response.body) {
+			size += chunk.length
+			if (size > 32768) throw new Error()
+			chunks.push(chunk)
+		}
+		const svg = Buffer.concat(chunks).toString()
+		const paths = svg.match(
+			/<path d="[a-zA-Z0-9 .,-]+"(?: fill="currentColor"(?: stroke="none")?| opacity="\.5")? \/>/g,
+		)
+		if (!paths?.length) throw new Error()
+		return { name, paths }
+	} catch (error) {
+		if (error instanceof ItemTypeError) throw error
+		throw new ItemTypeError(422, 'ICON_UNAVAILABLE')
+	}
+}
+
+function needsDownload(db: AppDb, name: string | null): name is string {
+	return !!name && !isBuiltinTypeIcon(name) && !cachedIcon(db, name)
+}
+
+export async function createItemType(
+	db: AppDb,
+	ctx: AuthCtx,
+	raw: CreateItemTypeInput,
+): Promise<{ id: string }> {
 	assertCanCreate(ctx)
 	const input = parseOrThrow(createItemTypeInput, raw)
+	const icon = needsDownload(db, input.icon) ? await downloadIcon(input.icon) : null
 	return db.transaction((tx) => {
 		const types = loadTypes(tx as unknown as AppDb)
 		assertParent(types, input.parentId)
@@ -324,6 +375,7 @@ export function createItemType(db: AppDb, ctx: AuthCtx, raw: CreateItemTypeInput
 				archivedAt: null,
 			},
 		])
+		if (icon) tx.insert(typeIcons).values(icon).onConflictDoNothing().run()
 		tx.insert(itemTypes)
 			.values({
 				id,
@@ -365,8 +417,7 @@ type PlannedUpdate = {
  * tree, and plans the attribute migration of every item of the type and its
  * subtypes (their effective fields change with it).
  */
-function planUpdate(db: AppDb, ctx: AuthCtx, raw: UpdateItemTypeInput): PlannedUpdate {
-	const input = parseOrThrow(updateItemTypeInput, raw)
+function planUpdate(db: AppDb, ctx: AuthCtx, input: UpdateItemTypeInput): PlannedUpdate {
 	const types = loadTypes(db)
 	const type = findType(types, input.id)
 	assertCanEdit(db, ctx, types, type)
@@ -443,13 +494,25 @@ export type UpdateResult =
  * current number of affected items; then the type and all item migrations are
  * written in one transaction, with an `item.attributes_migrated` event per item.
  */
-export function updateItemType(db: AppDb, ctx: AuthCtx, input: UpdateItemTypeInput): UpdateResult {
+export async function updateItemType(
+	db: AppDb,
+	ctx: AuthCtx,
+	raw: UpdateItemTypeInput,
+): Promise<UpdateResult> {
+	const input = parseOrThrow(updateItemTypeInput, raw)
+	let icon = null
+	if (needsDownload(db, input.icon)) {
+		const types = loadTypes(db)
+		assertCanEdit(db, ctx, types, findType(types, input.id))
+		icon = await downloadIcon(input.icon)
+	}
 	return db.transaction((tx) => {
 		const d = tx as unknown as AppDb
 		const { type, next, changes, preview } = planUpdate(d, ctx, input)
 		if (changes.length > 0 && input.confirmAffected !== changes.length)
 			return { status: 'confirm', preview }
 
+		if (icon) tx.insert(typeIcons).values(icon).onConflictDoNothing().run()
 		tx.update(itemTypes)
 			.set({
 				name: next.name,

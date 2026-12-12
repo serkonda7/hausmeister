@@ -194,6 +194,12 @@ export const invites = sqliteTable(
 )
 
 // --- Catalog ----------------------------------------------------------------
+// Downloaded once on selection. Only validated path coordinates are retained.
+export const typeIcons = sqliteTable('type_icons', {
+	name: text('name').primaryKey(),
+	paths: text('paths', { mode: 'json' }).$type<string[]>().notNull(),
+})
+
 export const itemTypes = sqliteTable(
 	'item_types',
 	{

@@ -15,13 +15,12 @@ import {
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { ItemPicker } from '~/components/item-types/pickers'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
-import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
-import { typeIconName } from '~/lib/item-types/icons'
 import { statusLabel } from '~/lib/items/labels'
 import { itemRelationsQuery } from '~/lib/relations/queries'
 import { rpc } from '~/lib/rpc'
@@ -43,7 +42,7 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 				class="stack gap-half grow relation-link focus-ring"
 			>
 				<span class="truncate medium">
-					<Icon name={typeIconName(o().typeIcon)} class="icon-inline" />
+					<TypeIcon name={o().typeIcon} class="icon-inline" />
 					{o().name}
 				</span>
 				<span class="truncate fine-print">

@@ -20,7 +20,7 @@ import {
 	type IsbnLookup,
 	MULTIPLE_KINDS,
 } from 'shared/src/item-types/fields'
-import { TYPE_ICON_KEYS } from 'shared/src/item-types/icons'
+import type { TypeIcon } from 'shared/src/item-types/icons'
 import { type EffectiveField, flattenTree, type TreeNode } from 'shared/src/item-types/tree'
 import {
 	createItemTypeInput,
@@ -53,7 +53,6 @@ import { Textarea } from '~/components/ui/textarea'
 import { showToast } from '~/components/ui/toast'
 import { cn } from '~/lib/cn'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
-import { TYPE_ICON_NAMES, typeIconName } from '~/lib/item-types/icons'
 import { itemTypeQuery } from '~/lib/item-types/queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
@@ -113,7 +112,6 @@ export function TypeEditor(props: {
 		fields: {},
 	})
 	const [formError, setFormError] = createSignal<string | null>(null)
-	const [choosingIcon, setChoosingIcon] = createSignal(false)
 	const [saving, setSaving] = createSignal(false)
 	const [preview, setPreview] = createSignal<MigrationPreview | null>(null)
 	const [previewChanged, setPreviewChanged] = createSignal(false)
@@ -373,20 +371,8 @@ export function TypeEditor(props: {
 				<fieldset disabled={props.readOnly || saving()} class="stack gap-4">
 					<section class="page-section">
 						<div class="stack gap-4">
-							<div class="row align-start gap-3">
+							<div class="type-settings">
 								<div class="stack gap-1">
-									<span class="label">{m.types_icon()}</span>
-									<Button
-										variant="outline"
-										aria-label={m.types_icon()}
-										aria-expanded={choosingIcon()}
-										onClick={() => setChoosingIcon(!choosingIcon())}
-									>
-										<Icon name={typeIconName(draft.icon)} size={21} />
-										<Icon name="chevron-right" size={14} class="type-chevron" />
-									</Button>
-								</div>
-								<div class="stack grow gap-1">
 									<Label for="type-name">{m.types_name()}</Label>
 									<Input
 										id="type-name"
@@ -399,13 +385,21 @@ export function TypeEditor(props: {
 									/>
 									<ErrorText id="type-name-error" text={errors().meta.name} />
 								</div>
-							</div>
-							<Show when={choosingIcon()}>
 								<IconPicker
 									value={draft.icon}
-									onChange={(i) => setDraft('icon', i)}
+									error={errors().meta.icon}
+									onChange={(name) => {
+										setDraft('icon', name)
+										if (errors().meta.icon) {
+											setErrors((e) => ({
+												...e,
+												meta: { ...e.meta, icon: '' },
+											}))
+											setFormError(null)
+										}
+									}}
 								/>
-							</Show>
+							</div>
 							<div class="type-settings">
 								<div class="stack gap-1">
 									<Label for="type-parent">{m.types_parent()}</Label>
@@ -581,7 +575,6 @@ export function TypeEditor(props: {
 						</Show>
 						<CardTitle>
 							<h2 class="break" id="type-preview-heading">
-								<Icon name={typeIconName(draft.icon)} class="icon-inline" />
 								{draft.name.trim() || m.types_preview()}
 							</h2>
 						</CardTitle>
@@ -618,30 +611,91 @@ function ErrorText(props: { id?: string; text?: string }) {
 	)
 }
 
-function IconPicker(props: { value: string | null; onChange: (v: string) => void }) {
+type IconChoice = { name: TypeIcon; label: () => string }
+
+const iconChoices: IconChoice[] = [
+	{ name: 'box', label: m.types_icon_box },
+	{ name: 'book', label: m.types_icon_book },
+	{ name: 'tool', label: m.types_icon_tool },
+	{ name: 'device-laptop', label: m.types_icon_laptop },
+	{ name: 'shirt', label: m.types_icon_shirt },
+]
+
+function IconPicker(props: {
+	value: string | null
+	error?: string
+	onChange: (name: string | null) => void
+}) {
+	const custom = () => !!props.value && !iconChoices.some((choice) => choice.name === props.value)
+	const [editing, setEditing] = createSignal(custom())
+	let input: HTMLInputElement | undefined
 	return (
-		<fieldset class="stack">
-			<legend class="sr-only">{m.types_icon()}</legend>
-			<div class="cluster gap-1">
-				<For each={TYPE_ICON_KEYS}>
-					{(k) => (
-						<label class="relative" title={k}>
-							<input
-								type="radio"
-								name="type-icon"
-								value={k}
-								class="sr-only icon-choice-input"
-								aria-label={k}
-								checked={props.value === k}
-								onChange={() => props.onChange(k)}
-							/>
-							<span aria-hidden="true" class="icon-choice">
-								<Icon name={TYPE_ICON_NAMES[k]} size={24} />
-							</span>
-						</label>
+		<fieldset class="stack gap-1">
+			<legend class="label">{m.types_icon_picker()}</legend>
+			<div class="row gap-1">
+				<For each={iconChoices}>
+					{(choice: IconChoice) => (
+						<Button
+							size="icon"
+							class="grow"
+							variant={(props.value ?? 'box') === choice.name ? 'default' : 'outline'}
+							aria-pressed={(props.value ?? 'box') === choice.name}
+							aria-label={choice.label()}
+							title={choice.label()}
+							onClick={() => {
+								props.onChange(choice.name)
+								setEditing(false)
+							}}
+						>
+							<Icon name={choice.name} />
+						</Button>
 					)}
 				</For>
+				<Button
+					size="icon"
+					class="grow"
+					variant={custom() ? 'default' : 'outline'}
+					aria-label={m.types_icon()}
+					title={m.types_icon()}
+					aria-expanded={editing()}
+					onClick={() => {
+						setEditing(true)
+						queueMicrotask(() => input?.select())
+					}}
+				>
+					{m.types_icon_custom()}
+				</Button>
 			</div>
+			<Show when={editing()}>
+				<div class="stack gap-1">
+					<div class="split">
+						<Label for="type-icon">{m.types_icon()}</Label>
+						<a
+							class="label link"
+							href="https://tabler.io/icons"
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{m.types_icon_catalogue()}
+						</a>
+					</div>
+					<Input
+						id="type-icon"
+						value={props.value ?? ''}
+						placeholder={m.types_icon_example()}
+						spellcheck={false}
+						autocapitalize="none"
+						autocomplete="off"
+						aria-invalid={!!props.error || undefined}
+						aria-describedby={props.error ? 'type-icon-error' : undefined}
+						onInput={(e) =>
+							props.onChange(e.currentTarget.value.trim().toLowerCase() || null)
+						}
+						ref={input}
+					/>
+					<ErrorText id="type-icon-error" text={props.error} />
+				</div>
+			</Show>
 		</fieldset>
 	)
 }

@@ -11,11 +11,10 @@ import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { ItemListRow, ItemPage } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createMemo, For, type JSX, onCleanup, Show } from 'solid-js'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { Button } from '~/components/ui/button'
-import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { cn } from '~/lib/cn'
-import { typeIconName } from '~/lib/item-types/icons'
 import { statusLabel } from '~/lib/items/labels'
 import type { ItemView } from '~/lib/items/list-search'
 import { itemListQuery } from '~/lib/items/queries'
@@ -30,7 +29,7 @@ function Thumb(props: { row: ItemListRow; class?: string }) {
 			when={props.row.photoId}
 			fallback={
 				<span class={cn('item-thumb item-thumb-glyph', props.class)} aria-hidden="true">
-					<Icon name={typeIconName(props.row.typeIcon)} size={32} />
+					<TypeIcon name={props.row.typeIcon} size={32} />
 				</span>
 			}
 		>
