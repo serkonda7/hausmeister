@@ -1,5 +1,7 @@
 # Hausmeister
-Self-hosted family asset manager. Getting started: [docs/infra-runbook.md](docs/infra-runbook.md).
+Self-hosted family asset manager. [Set up a family URL](docs/infra-runbook.md) on your own domain with `ACCESS_MODE=public`. Family members open an invite in their browser, create an account and can add a passkey. Only the server operator needs to configure hosting.
+
+Existing Tailscale installations stay private by default. [Switch an existing installation](docs/infra-runbook.md#switch-from-tailscale-to-a-family-url) before sharing the new URL.
 
 Run everything in `/opt/hausmeister/deploy`.
 

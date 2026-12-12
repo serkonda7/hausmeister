@@ -41,7 +41,7 @@ cat > /etc/docker/daemon.json <<'CONF'
 CONF
 systemctl restart docker
 
-# Firewall: nothing inbound except SSH (no app port is ever published).
+# Firewall: SSH on the host. Docker publishes 80/443 separately in public mode.
 # Close 22 once Tailscale SSH works: docs/infra-runbook.md step 6.
 ufw default deny incoming
 ufw default allow outgoing

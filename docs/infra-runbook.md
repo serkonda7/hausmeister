@@ -1,8 +1,19 @@
 # Infrastructure runbook
-Sets up `https://hausmeister.<tailnet>.ts.net`, reachable only over Tailscale.
+For browser access from anywhere, use **public** mode. Anyone can reach the login page. Accounts still require an invite. For a private installation, use **tailnet** mode (the default when `ACCESS_MODE` is absent).
+
+Already running Hausmeister? [Switch from Tailscale to a family URL](#switch-from-tailscale-to-a-family-url).
 
 
-## 1. Tailscale
+## 1. Choose access
+
+### Public HTTPS
+
+1. Choose a stable hostname such as `haus.example.org`. After ordering the VPS, point its DNS A record directly to the VPS IPv4 address. Add AAAA only if IPv6 works. Use DNS only, since the app relies on Caddy for client IPs.
+2. Allow inbound TCP 80 and 443 in the provider firewall. Docker publishes these ports for Caddy, even with UFW enabled. Keep port 3000 private.
+3. [Caddy obtains and renews certificates](https://caddyserver.com/docs/automatic-https) and redirects HTTP to HTTPS. Keep its `caddy_data` volume. Skip the tailnet instructions.
+
+### Private Tailscale Serve
+
 1. _DNS_: rename the tailnet now if you want a readable name. It ends up in every URL, QR label and passkey, so it can't change later.
 2. _DNS_: enable **MagicDNS** and **HTTPS Certificates**.
 3. _Access controls_: paste `deploy/host/tailscale-policy.hujson`, replace the example logins, save (tests must pass).
@@ -53,20 +64,25 @@ VPS, in `/opt/hausmeister/deploy`:
 cp .env.example .env && cp .env.backup.example .env.backup && chmod 600 .env .env.backup
 sed -i "s|^AUTH_SECRET=.*|AUTH_SECRET=$(openssl rand -base64 48)|" .env
 sed -i "s|^RESTIC_PASSWORD=.*|RESTIC_PASSWORD=$(openssl rand -base64 32)|" .env.backup
-nano .env          # DOMAIN, TS_AUTHKEY
+nano .env          # public: ACCESS_MODE=public and DOMAIN=haus.example.org (hostname only)
+                   # private: ACCESS_MODE=tailnet, DOMAIN and TS_AUTHKEY
 nano .env.backup   # S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
 mkdir -p data/db data/uploads ts-state && sudo chown -R 1000:1000 data
 ./host/update.sh     # newest release: sets APP_VERSION, pulls the image, starts the stack
-sed -i 's|^TS_AUTHKEY=.*|TS_AUTHKEY=|' .env
-./check-tailnet.sh   # must be all green; the first run can take a minute (update.sh already ran it once)
 ```
 
-Save `.env`, `.env.backup` and `ts-state/` in your password manager. Then create the [first admin](../README.md#first-admin).
+For public access, the update must report `https://<domain>/health OK`. If it fails, check DNS, the firewall and `docker compose logs caddy`. For private access, clear `TS_AUTHKEY` in `.env` after the tailnet check passes.
+
+Save `.env` and `.env.backup` securely, along with `ts-state/` for private installs. Create the [first admin](../README.md#first-admin). In public mode use a unique password of at least 15 characters. Open the site on a phone over mobile data, sign in and add a passkey in the account settings. Send each person their own invite from **Verwaltung → Benutzer**.
 
 
-### Moving an existing stack from Caddy to Tailscale Serve
-`./host/update.sh` removes the old `caddy` container (`--remove-orphans`) and `./check-tailnet.sh` must be green afterwards.
-Then delete the leftover volumes: `docker volume rm hausmeister_caddy_data hausmeister_caddy_config hausmeister_ts_socket`.
+### Switch from Tailscale to a family URL
+
+1. While still private, set and test a unique password of at least 15 characters for every account, starting with your admin. Public mode rejects shorter passwords even on existing accounts. Passkeys and browser cookies from the old hostname will not sign you in on the new one.
+2. Follow [Public HTTPS](#public-https). Back up your data and keep the old `.env` and `ts-state/` for rollback. Revoke outstanding invites before switching.
+3. In `/opt/hausmeister/deploy`, set `ACCESS_MODE=public` and `DOMAIN=haus.example.org` in `.env`, using your hostname. Keep `AUTH_SECRET` and the data directory. Run `./host/update.sh` with a release that includes public mode. It replaces the Tailscale sidecar with Caddy and checks HTTPS.
+4. Sign in over mobile data, register new passkeys, send fresh invites and replace old bookmarks and QR labels. Host-level Tailscale SSH can stay in place for administration.
+5. To revert, restore the private settings and run `docker compose up -d --remove-orphans && ./check-tailnet.sh`. Close public web ports in the provider firewall before rolling back to a release without public mode.
 
 
 ## 5. Backups
@@ -79,7 +95,8 @@ sudo systemctl start hausmeister-backup
 After a day, check B2 _Caps & Alerts → Class C → Today_. If it is near 2,500, raise `sync-interval` in `litestream.yml` (e.g. `30m`).
 
 
-## 6. Close public SSH
+## 6. Optional private SSH for the operator
+Only the operator needs Tailscale for this step. Verify the tailnet policy permits SSH to the host before closing public SSH.
 ```sh
 curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up --ssh --hostname hausmeister-host

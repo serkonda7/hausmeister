@@ -9,15 +9,16 @@
 import { passkey } from '@better-auth/passkey'
 import { APIError, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { verifyPassword } from 'better-auth/crypto'
 import { username } from 'better-auth/plugins/username'
 import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
 import * as schema from '../db/schema'
 import type { Env } from '../env'
 
-// No real minimum: the app is reachable only over the tailnet, so passwords
-// only need to be non-empty.
-export const PASSWORD_MIN_LENGTH = 1
+export function passwordMinLength(mode: Env['ACCESS_MODE']) {
+	return mode === 'public' ? 15 : 1
+}
 export const PASSWORD_MAX_LENGTH = 128
 export const USERNAME_PATTERN = /^[a-z0-9_.]{3,30}$/
 /**
@@ -44,13 +45,14 @@ export const ACCOUNT_DISABLED = 'ACCOUNT_DISABLED'
 
 export type CreateAuthOptions = {
 	db: AppDb
-	env: Pick<Env, 'ORIGIN' | 'BETTER_AUTH_SECRET'>
+	env: Pick<Env, 'ORIGIN' | 'BETTER_AUTH_SECRET' | 'ACCESS_MODE'>
 	/** Defaults to on. */
 	rateLimit?: boolean
 }
 
 export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 	const origin = new URL(env.ORIGIN)
+	const minimum = passwordMinLength(env.ACCESS_MODE)
 	const https = origin.protocol === 'https:'
 	return betterAuth({
 		appName: 'Hausmeister',
@@ -63,7 +65,15 @@ export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 		emailAndPassword: {
 			enabled: true,
 			disableSignUp: true,
-			minPasswordLength: PASSWORD_MIN_LENGTH,
+			minPasswordLength: minimum,
+			// Better Auth applies the minimum to new passwords only. Keep short
+			// legacy credentials from working after a switch to public access.
+			password: {
+				async verify(input) {
+					const valid = await verifyPassword(input)
+					return valid && input.password.length >= minimum
+				},
+			},
 			maxPasswordLength: PASSWORD_MAX_LENGTH,
 		},
 		// /is-username-available would reveal which usernames exist; there is no
@@ -110,7 +120,7 @@ export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 			cookiePrefix: https ? '__Host-hm' : 'hm',
 			defaultCookieAttributes: { secure: https, path: '/', sameSite: 'lax', httpOnly: true },
 			crossSubDomainCookies: { enabled: false },
-			// Tailscale Serve is the only client of the app and sets X-Forwarded-For.
+			// Only the reverse proxy reaches the app and sets X-Forwarded-For.
 			ipAddress: { ipAddressHeaders: ['x-forwarded-for'] },
 			database: { generateId: () => Bun.randomUUIDv7() },
 		},
