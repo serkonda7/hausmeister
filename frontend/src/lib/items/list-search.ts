@@ -155,7 +155,7 @@ export function cleanSearch(s: ItemsSearch): ItemsSearch {
 	if (s.pmin !== undefined) out.pmin = s.pmin
 	if (s.pmax !== undefined) out.pmax = s.pmax
 	if (s.sort && s.sort !== defaultSort(s)) out.sort = s.sort
-	if (s.view && s.view !== 'grid') out.view = s.view
+	if (s.view) out.view = s.view
 	const attr = s.type ? s.attr?.filter(isActiveAttributeFilter) : undefined
 	if (attr?.length) out.attr = attr
 	return out

@@ -4,6 +4,7 @@ import type { Role } from 'backend/src/authz/ctx'
 import { formatDateTime } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
+import { Portal } from 'solid-js/web'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
@@ -66,73 +67,76 @@ export function InviteButton() {
 				<Mail size={18} />
 				{m.admin_users_invite()}
 			</Button>
-			<Modal
-				open={open()}
-				onClose={() => {
-					setOpen(false)
-					setLink(null)
-					setRole('member')
-					setDays('7')
-				}}
-				title={m.invite_create()}
-			>
-				<p class="hint">{m.invite_admin_intro()}</p>
-				<Show when={!link()}>
-					<form class="stack gap-4" onSubmit={onCreate}>
-						<div class="stack">
-							<span id="invite-role" class="label-text">
-								{m.invite_role()}
-							</span>
-							<SegmentedControl
-								name="role"
-								labelledBy="invite-role"
-								options={(['member', 'guest', 'admin'] as const).map((r) => ({
-									value: r,
-									label: roleLabel(r),
-								}))}
-								value={role()}
-								onChange={setRole}
-							/>
-						</div>
-						<div class="stack">
-							<span id="invite-days" class="label-text">
-								{m.invite_expiry()}
-							</span>
-							<SegmentedControl
-								name="days"
-								labelledBy="invite-days"
-								options={EXPIRY_DAYS.map((d) => ({
-									value: String(d),
-									label: String(d),
-								}))}
-								value={days()}
-								onChange={setDays}
-							/>
-						</div>
-						<Button type="submit" disabled={busy()}>
-							{m.invite_create()}
-						</Button>
-					</form>
-				</Show>
-				<Show when={link()}>
-					{(l) => (
-						<div class="soft-box soft-box-primary">
-							<Label for="invite-link">{m.invite_link_label()}</Label>
-							<p class="small">{m.invite_created_once()}</p>
-							<Input
-								id="invite-link"
-								value={l()}
-								readOnly
-								onFocus={(e) => e.currentTarget.select()}
-								class="mono small"
-							/>
-							<Button variant="outline" class="self-start" onClick={copy}>
-								{m.invite_copy()}
+			{/* Keep the native dialog in a stable DOM parent when its content changes. */}
+			<Portal>
+				<Modal
+					open={open()}
+					onClose={() => {
+						setOpen(false)
+						setLink(null)
+						setRole('member')
+						setDays('7')
+					}}
+					title={m.invite_create()}
+				>
+					<p class="hint">{m.invite_admin_intro()}</p>
+					<Show when={!link()}>
+						<form class="stack gap-4" onSubmit={onCreate}>
+							<div class="stack">
+								<span id="invite-role" class="label-text">
+									{m.invite_role()}
+								</span>
+								<SegmentedControl
+									name="role"
+									labelledBy="invite-role"
+									options={(['member', 'guest', 'admin'] as const).map((r) => ({
+										value: r,
+										label: roleLabel(r),
+									}))}
+									value={role()}
+									onChange={setRole}
+								/>
+							</div>
+							<div class="stack">
+								<span id="invite-days" class="label-text">
+									{m.invite_expiry()}
+								</span>
+								<SegmentedControl
+									name="days"
+									labelledBy="invite-days"
+									options={EXPIRY_DAYS.map((d) => ({
+										value: String(d),
+										label: String(d),
+									}))}
+									value={days()}
+									onChange={setDays}
+								/>
+							</div>
+							<Button type="submit" disabled={busy()}>
+								{m.invite_create()}
 							</Button>
-						</div>
-					)}
-				</Show>
-			</Modal>
+						</form>
+					</Show>
+					<Show when={link()}>
+						{(l) => (
+							<div class="soft-box soft-box-primary">
+								<Label for="invite-link">{m.invite_link_label()}</Label>
+								<p class="small">{m.invite_created_once()}</p>
+								<Input
+									id="invite-link"
+									value={l()}
+									readOnly
+									onFocus={(e) => e.currentTarget.select()}
+									class="mono small"
+								/>
+								<Button variant="outline" class="self-start" onClick={copy}>
+									{m.invite_copy()}
+								</Button>
+							</div>
+						)}
+					</Show>
+				</Modal>
+			</Portal>
 		</>
 	)
 }
