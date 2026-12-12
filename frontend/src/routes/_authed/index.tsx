@@ -17,13 +17,14 @@ import { transferOverviewQuery } from '~/lib/transfers/queries'
 const MINE: SearchItemsInput = { mine: true, sort: 'updated_desc', limit: 6 }
 const RECENT: SearchItemsInput = { sort: 'updated_desc', limit: 6 }
 const LOW: SearchItemsInput = { lowStock: true, sort: 'name_asc', limit: 6 }
-const WARRANTY: SearchItemsInput = { warrantyEnding: true, sort: 'name_asc', limit: 6 }
+const UPCOMING_DATES: SearchItemsInput = { upcomingDates: true, sort: 'name_asc', limit: 6 }
 
 export const Route = createFileRoute('/_authed/')({
 	// Loader warms the Query cache; the component reads via useQuery.
 	loader: ({ context }) => {
 		const qc = context.queryClient
-		const lists = context.user?.role === 'guest' ? [RECENT, LOW] : [MINE, RECENT, LOW, WARRANTY]
+		const lists =
+			context.user?.role === 'guest' ? [RECENT, LOW] : [MINE, RECENT, LOW, UPCOMING_DATES]
 		return Promise.all([
 			qc.ensureQueryData(loanOverviewQuery()),
 			qc.ensureQueryData(transferOverviewQuery()),
@@ -180,11 +181,11 @@ function Home() {
 
 			<Show when={!isGuest()}>
 				<Teaser
-					id="home-warranty"
-					title={m.home_warranty_ending()}
-					input={WARRANTY}
+					id="home-upcoming-dates"
+					title={m.home_upcoming_dates()}
+					input={UPCOMING_DATES}
 					hideWhenEmpty
-					more={moreLink({ warranty: true }, m.home_show_all())}
+					more={moreLink({ upcomingDates: true }, m.home_show_all())}
 					empty={null}
 				/>
 			</Show>

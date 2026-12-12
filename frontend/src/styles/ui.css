@@ -330,9 +330,6 @@
 .combobox-invalid {
 	--combobox-border: var(--destructive);
 }
-.color-input-invalid {
-	--color-input-border: var(--destructive);
-}
 /* Inside the 1px border the whole control is one control height. */
 .segmented-control-segment {
 	min-height: calc(var(--control-height) - 2px);

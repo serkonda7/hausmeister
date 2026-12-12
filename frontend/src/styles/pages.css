@@ -247,8 +247,6 @@
 	inset: 0;
 }
 .type-indent {
-	align-self: stretch;
-	border-left: 2px solid var(--border);
 	width: var(--space-3);
 	@media (min-width: 40rem) {
 		width: var(--space-5);

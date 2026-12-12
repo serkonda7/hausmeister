@@ -7,7 +7,7 @@
 //  - update / archive / delete: admin always; a member only for a type they
 //    created and only while no "other user's items" use it. An item of the type
 //    or any subtype counts as another user's unless it was created by the member
-//    AND is owned by the member or the household. Group-owned items and items
+//    AND is owned by the member or the household. Items
 //    whose creator was deleted (created_by NULL) count as other users' items.
 //  - guests change nothing.
 

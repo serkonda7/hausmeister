@@ -35,7 +35,7 @@ export type ItemAuthFields = Pick<Item, 'id' | 'ownerKind' | 'ownerId' | 'visibi
  * A grant as the rules need it. Pass the grants of the one item being resolved;
  * a grant that carries an `itemId` of a different item is ignored (never counted).
  */
-export type GrantRef = Pick<ItemGrant, 'principalKind' | 'principalId' | 'level'> & {
+export type GrantRef = Pick<ItemGrant, 'principalId' | 'level'> & {
 	itemId?: string
 }
 
@@ -52,7 +52,7 @@ export function grantLevel(
 	let lvl: Level = 'none'
 	for (const g of grants) {
 		if (itemId !== undefined && g.itemId !== undefined && g.itemId !== itemId) continue
-		if (g.principalKind === 'user' && g.principalId === ctx.userId) lvl = maxLevel(lvl, g.level)
+		if (g.principalId === ctx.userId) lvl = maxLevel(lvl, g.level)
 	}
 	return lvl
 }

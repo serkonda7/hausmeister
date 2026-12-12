@@ -56,7 +56,6 @@ export function ItemSharing(props: {
 			() =>
 				rpc.items.setGrant({
 					itemId: props.itemId,
-					principalKind: 'user',
 					principalId: t,
 					level: level(),
 				}),
@@ -75,7 +74,6 @@ export function ItemSharing(props: {
 			() =>
 				rpc.items.setGrant({
 					itemId: props.itemId,
-					principalKind: g.principalKind,
 					principalId: g.principalId,
 					level: l,
 				}),
@@ -89,7 +87,6 @@ export function ItemSharing(props: {
 			() =>
 				rpc.items.removeGrant({
 					itemId: props.itemId,
-					principalKind: g.principalKind,
 					principalId: g.principalId,
 				}),
 			{ success: m.item_share_removed({ name: g.name }) },

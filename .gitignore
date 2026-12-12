@@ -7,7 +7,6 @@ frontend/src/routeTree.gen.ts
 !.env.backup.example
 data/
 deploy/data/
-deploy/ts-state/
 packages/shared/src/paraglide/
 packages/shared/project.inlang/cache/
 .turbo/

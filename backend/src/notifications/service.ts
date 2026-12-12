@@ -1,5 +1,4 @@
-// The in-app inbox: low stock, loan requests and answers, ownership transfers.
-// Written by the stock, loans and transfers services inside their transactions; v1.2 sends the same notices as Web Push.
+// In-app notices for stock, loans, transfers and date reminders are written in the caller’s transaction.
 //
 // Who hears about an item:
 //   ownerAudience    the people the item belongs to: its user owner, or for household items every active admin and member (low stock).

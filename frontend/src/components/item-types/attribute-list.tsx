@@ -1,5 +1,5 @@
 // Read-only display of an item's attributes, with legacy values under "Alte Felder".
-// A warranty field (packages/shared/src/warranty.ts) says when the warranty is about to end or has ended.
+// Highlight upcoming and past dates with reminders enabled.
 
 import { isoDayInBerlin } from 'shared/src/format'
 import {
@@ -10,7 +10,7 @@ import {
 } from 'shared/src/item-types/display'
 import { type FieldDefinition, isMultiple } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
-import { warrantyState } from 'shared/src/warranty'
+import { reminderState } from 'shared/src/reminders'
 import { For, Show } from 'solid-js'
 import { Pill } from '~/components/ui/pill'
 import { usePickerUsers } from './pickers'
@@ -51,21 +51,19 @@ export function AttributeList(props: {
 	const parts = () => splitAttributes(props.fields, shown())
 	const text = (e: { field?: FieldDefinition; value: unknown }) =>
 		e.field ? formatAttributeValue(e.field, e.value, resolvers()) : formatUnknown(e.value)
-	const swatch = (e: { field?: FieldDefinition; value: unknown }) =>
-		e.field?.kind === 'color' && typeof e.value === 'string' ? e.value : undefined
-	const warranty = (e: { field?: FieldDefinition; value: unknown }) => {
+	const reminder = (e: { field?: FieldDefinition; value: unknown }) => {
 		const f = e.field
-		if (f?.kind !== 'date' || !f.warranty || f.hidden) return null
-		const st = warrantyState(e.value, isoDayInBerlin())
+		if (f?.kind !== 'date' || !f.reminder || f.hidden) return null
+		const st = reminderState(e.value, isoDayInBerlin())
 		if (!st || st.state === 'active') return null
-		if (st.state === 'expired') return { text: m.warranty_expired(), urgent: false }
+		if (st.state === 'expired') return { text: m.reminder_expired(), urgent: false }
 		return {
 			text:
 				st.daysLeft === 0
-					? m.warranty_ends_today()
+					? m.reminder_due_today()
 					: st.daysLeft === 1
-						? m.warranty_ends_tomorrow()
-						: m.warranty_ends_in({ count: st.daysLeft }),
+						? m.reminder_due_tomorrow()
+						: m.reminder_due_in({ count: st.daysLeft }),
 			urgent: true,
 		}
 	}
@@ -77,13 +75,6 @@ export function AttributeList(props: {
 					<>
 						<dt class="hint">{e.label}</dt>
 						<dd class="row break">
-							<Show when={swatch(e)}>
-								<span
-									class="swatch"
-									style={{ 'background-color': swatch(e) }}
-									aria-hidden="true"
-								/>
-							</Show>
 							<Show
 								when={e.field?.kind === 'url' && typeof e.value === 'string'}
 								fallback={text(e)}
@@ -97,7 +88,7 @@ export function AttributeList(props: {
 									{e.value as string}
 								</a>
 							</Show>
-							<Show when={warranty(e)}>
+							<Show when={reminder(e)}>
 								{(w) => (
 									<Pill variant={w().urgent ? 'accent' : 'neutral'}>
 										{w().text}

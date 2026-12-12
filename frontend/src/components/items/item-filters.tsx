@@ -267,9 +267,9 @@ export function ItemFilterControls(props: Props) {
 				/>
 				<Checkbox
 					class="control-row"
-					label={m.items_filter_warranty()}
-					checked={!!s().warranty}
-					onChange={(on: boolean) => set({ warranty: on || undefined })}
+					label={m.items_filter_upcoming_dates()}
+					checked={!!s().upcomingDates}
+					onChange={(on: boolean) => set({ upcomingDates: on || undefined })}
 				/>
 			</Group>
 
@@ -539,10 +539,10 @@ export function ActiveFilterChips(props: Props) {
 				label: m.items_filter_low_stock(),
 				remove: () => patchSearch(s(), { low: undefined }),
 			})
-		if (s().warranty)
+		if (s().upcomingDates)
 			out.push({
-				label: m.items_filter_warranty(),
-				remove: () => patchSearch(s(), { warranty: undefined }),
+				label: m.items_filter_upcoming_dates(),
+				remove: () => patchSearch(s(), { upcomingDates: undefined }),
 			})
 		for (const t of s().tag ?? []) {
 			const tag = f?.tags.find((x) => x.id === t)

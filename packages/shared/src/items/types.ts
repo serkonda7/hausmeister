@@ -89,7 +89,6 @@ export type ItemPage = {
 export type PickedItem = { id: string; name: string; shortCode: string | null; typeName: string }
 
 export type GrantRow = {
-	principalKind: 'user'
 	principalId: string
 	name: string
 	level: GrantLevel
@@ -103,7 +102,7 @@ export type ItemPermissions = {
 	canManage: boolean
 	/** Direct owner change: admin, or the item's direct user owner. */
 	canChangeOwner: boolean
-	/** Offer the item to another user or group (manage). */
+	/** Offer the item to another user (manage). */
 	canTransfer: boolean
 }
 

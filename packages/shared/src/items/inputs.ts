@@ -11,7 +11,6 @@ import {
 	ITEM_STATUSES,
 	LOCATION_KINDS,
 	OWNER_KINDS,
-	PRINCIPAL_KINDS,
 	SEARCH_PAGE_MAX,
 	STOCK_ADJUST_REASONS,
 	TAG_NAME_MAX,
@@ -162,7 +161,6 @@ export type SetVisibilityInput = typeof setVisibilityInput.infer
 
 export const principalInput = type({
 	itemId: idSchema,
-	principalKind: type.enumerated(...PRINCIPAL_KINDS),
 	principalId: idSchema,
 })
 export const setGrantInput = principalInput.merge({ level: type.enumerated(...GRANT_LEVELS) })
@@ -270,8 +268,8 @@ export const searchFiltersInput = type({
 	'priceMax?': 'number.safe & number.integer >= 0',
 	/** Only items whose quantity is below their min_quantity. */
 	'lowStock?': 'boolean',
-	/** Only items whose warranty ends within the next WARRANTY_NOTICE_DAYS days, today included (packages/shared/src/warranty.ts). */
-	'warrantyEnding?': 'boolean',
+	/** Only items with a reminder date within the next REMINDER_NOTICE_DAYS days, today included (packages/shared/src/reminders.ts). */
+	'upcomingDates?': 'boolean',
 })
 export type SearchFilters = typeof searchFiltersInput.infer
 

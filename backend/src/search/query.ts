@@ -28,7 +28,6 @@ import {
 	sql,
 } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
-import { formatSizeValue } from 'shared/src/item-types/display'
 import { activeFields, isMultiple } from 'shared/src/item-types/fields'
 import {
 	type EffectiveField,
@@ -63,7 +62,7 @@ import type {
 } from 'shared/src/items/types'
 import { normalizeSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
-import { addDays, WARRANTY_NOTICE_DAYS } from 'shared/src/warranty'
+import { addDays, REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
 import {
 	moneyVisibleWhere,
 	ownedItemsWhere,
@@ -78,7 +77,7 @@ import { loadTypes } from '../item-types/service'
 import { ItemsError, parseInput } from '../items/errors'
 import { visibleItemIds } from '../items/placement'
 import { locationSubtreeIds, visibleLocationIds } from '../locations/visibility'
-import { loadWarrantyKeys, warrantyEndsBetweenWhere } from '../warranty/reminders'
+import { loadReminderFields, reminderBetweenWhere } from '../reminders/dates'
 import { itemsFts } from './fts'
 
 // --- Search text -----------------------------------------------------------------
@@ -138,7 +137,7 @@ export type Dim =
 	| 'attributes'
 	| 'price'
 	| 'lowStock'
-	| 'warranty'
+	| 'upcomingDates'
 	| 'exclude'
 
 type Conditions = Map<Dim, SQL>
@@ -166,20 +165,13 @@ function attributeCondition(field: EffectiveField, f: AttributeFilter): SQL | un
 		}
 		return parts.length ? and(...parts) : undefined
 	}
-	const sub = field.kind === 'measure' || field.kind === 'size' ? '.value' : ''
+	const sub = field.kind === 'measure' ? '.value' : ''
 	const ex = sql`json_extract(${items.attributes}, ${jsonPath(field.key, sub)})`
 	if (values.length) {
 		if (textual) {
 			parts.push(
 				sql`lower(${ex}) in (${sql.join(
 					values.map((v) => sql`${String(v).toLowerCase()}`),
-					sql`, `,
-				)})`,
-			)
-		} else if (field.kind === 'size') {
-			parts.push(
-				sql`${ex} in (${sql.join(
-					values.map((v) => sql`${String(v)}`),
 					sql`, `,
 				)})`,
 			)
@@ -291,14 +283,14 @@ export function buildConditions(
 			'lowStock',
 			sql`${items.minQuantity} is not null and ${items.quantity} < ${items.minQuantity}`,
 		)
-	if (f.warrantyEnding) {
+	if (f.upcomingDates) {
 		const today = isoDayInBerlin()
-		const w = warrantyEndsBetweenWhere(
-			loadWarrantyKeys(db),
+		const upcoming = reminderBetweenWhere(
+			loadReminderFields(db),
 			today,
-			addDays(today, WARRANTY_NOTICE_DAYS),
+			addDays(today, REMINDER_NOTICE_DAYS),
 		)
-		conds.set('warranty', w ?? FALSE)
+		conds.set('upcomingDates', upcoming ?? FALSE)
 	}
 	if (opts.excludeIds?.length) conds.set('exclude', notInArray(items.id, opts.excludeIds))
 	return { conds, text }
@@ -608,7 +600,7 @@ export function pickItems(
 
 // --- Facets ------------------------------------------------------------------------------
 
-const VALUE_KINDS = new Set(['select', 'multiselect', 'boolean', 'size', 'user', 'color'])
+const VALUE_KINDS = new Set(['select', 'multiselect', 'boolean', 'user'])
 const RANGE_KINDS = new Set(['integer', 'decimal', 'measure', 'date'])
 
 /**
@@ -768,14 +760,13 @@ export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): Sear
 
 function valueFacet(db: DbOrTx, field: EffectiveField, where: SQL): AttributeFacet {
 	const multi = field.kind === 'multiselect' || isMultiple(field)
-	const sub = field.kind === 'size' ? '.value' : ''
 	const rows = multi
 		? db.all<{ v: string | number; n: number }>(sql`
         select je.value as v, count(*) as n from ${items}, json_each(${items.attributes}, ${jsonPath(field.key)}) je
         where ${where} group by je.value order by n desc limit 50`)
 		: db.all<{ v: string | number; n: number }>(sql`
-        select json_extract(${items.attributes}, ${jsonPath(field.key, sub)}) as v, count(*) as n from ${items}
-        where ${where} and json_extract(${items.attributes}, ${jsonPath(field.key, sub)}) is not null
+        select json_extract(${items.attributes}, ${jsonPath(field.key)}) as v, count(*) as n from ${items}
+        where ${where} and json_extract(${items.attributes}, ${jsonPath(field.key)}) is not null
         group by v order by n desc limit 50`)
 	let userNames = new Map<string, string>()
 	if (field.kind === 'user') {
@@ -797,8 +788,8 @@ function valueFacet(db: DbOrTx, field: EffectiveField, where: SQL): AttributeFac
 		if (field.kind === 'boolean') {
 			value = r.v === 1
 			label = value ? m.field_yes() : m.field_no()
-		} else if (field.kind === 'size') label = formatSizeValue(String(r.v))
-		else if (field.kind === 'user') label = userNames.get(String(r.v)) ?? m.field_unknown_user()
+		} else if (field.kind === 'user')
+			label = userNames.get(String(r.v)) ?? m.field_unknown_user()
 		return { value, label, count: r.n }
 	})
 	if (field.kind === 'select' || field.kind === 'multiselect')

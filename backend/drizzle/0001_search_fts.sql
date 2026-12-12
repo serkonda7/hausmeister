@@ -14,6 +14,3 @@ CREATE VIRTUAL TABLE `items_fts` USING fts5(
 	attrs,
 	tokenize = 'trigram remove_diacritics 1'
 );
---> statement-breakpoint
--- The household settings singleton (settings.id = 1).
-INSERT OR IGNORE INTO `settings` (`id`) VALUES (1);

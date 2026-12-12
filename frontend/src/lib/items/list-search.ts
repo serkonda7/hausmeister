@@ -20,7 +20,7 @@ import { flag, id, listOf, oneOf } from '~/lib/search-params'
 export const ITEM_VIEWS = ['grid', 'list'] as const
 export type ItemView = (typeof ITEM_VIEWS)[number]
 
-/** An owner filter as a URL token: "household", "user:<id>" or "group:<id>". */
+/** An owner filter as a URL token: "household" or "user:<id>". */
 export type OwnerToken = string
 
 export type ItemsSearch = {
@@ -33,8 +33,8 @@ export type ItemsSearch = {
 	mine?: boolean
 	gone?: boolean
 	low?: boolean
-	/** Warranty ends within the next 30 days (packages/shared/src/warranty.ts). */
-	warranty?: boolean
+	/** A reminder date falls within the next 30 days (packages/shared/src/reminders.ts). */
+	upcomingDates?: boolean
 	/** Neither a location nor a container ("noch nicht weggeräumt"). Wins over `loc`. */
 	unplaced?: boolean
 	/** Price range in euros (inclusive); the server only matches prices the caller may see. */
@@ -47,7 +47,7 @@ export type ItemsSearch = {
 }
 
 const ownerTokenParam = (raw: unknown) =>
-	typeof raw === 'string' && /^(household|(user|group):[^\s:]{1,64})$/.test(raw) ? raw : undefined
+	typeof raw === 'string' && /^(household|user:[^\s:]{1,64})$/.test(raw) ? raw : undefined
 
 /** Euros in the URL: 12, "12.5" or "12,50"; rounded to cents, 0..1e10. */
 function euros(raw: unknown): number | undefined {
@@ -98,7 +98,7 @@ const UNSET: Record<keyof ItemsSearch, undefined> = {
 	mine: undefined,
 	gone: undefined,
 	low: undefined,
-	warranty: undefined,
+	upcomingDates: undefined,
 	unplaced: undefined,
 	pmin: undefined,
 	pmax: undefined,
@@ -127,7 +127,7 @@ export function parseItemsSearch(raw: Record<string, unknown>): ItemsSearch {
 		mine: flag(raw.mine),
 		gone: flag(raw.gone),
 		low: flag(raw.low),
-		warranty: flag(raw.warranty),
+		upcomingDates: flag(raw.upcomingDates),
 		unplaced: flag(raw.unplaced),
 		pmin: euros(raw.pmin),
 		pmax: euros(raw.pmax),
@@ -151,7 +151,7 @@ export function cleanSearch(s: ItemsSearch): ItemsSearch {
 	if (s.mine) out.mine = true
 	if (s.gone && !s.status?.length) out.gone = true
 	if (s.low) out.low = true
-	if (s.warranty) out.warranty = true
+	if (s.upcomingDates) out.upcomingDates = true
 	if (s.pmin !== undefined) out.pmin = s.pmin
 	if (s.pmax !== undefined) out.pmax = s.pmax
 	if (s.sort && s.sort !== defaultSort(s)) out.sort = s.sort
@@ -215,7 +215,7 @@ export function toSearchFilters(s: ItemsSearch): SearchFilters {
 	else if (s.gone) f.includeGone = true
 	if (s.tag?.length) f.tagIds = s.tag
 	if (s.low) f.lowStock = true
-	if (s.warranty) f.warrantyEnding = true
+	if (s.upcomingDates) f.upcomingDates = true
 	const attr = s.type ? (s.attr ?? []).filter(isActiveAttributeFilter) : []
 	if (attr.length) f.attributes = attr
 	return f
@@ -237,7 +237,7 @@ export function activeFilterCount(s: ItemsSearch): number {
 		(s.mine ? 1 : 0) +
 		(s.gone ? 1 : 0) +
 		(s.low ? 1 : 0) +
-		(s.warranty ? 1 : 0) +
+		(s.upcomingDates ? 1 : 0) +
 		(s.type ? (s.attr ?? []).filter(isActiveAttributeFilter).length : 0)
 	)
 }

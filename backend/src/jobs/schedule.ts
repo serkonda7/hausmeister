@@ -1,6 +1,6 @@
 // Wall-clock times in Europe/Berlin for recurring jobs (reminders at 08:00), independent of the server's TZ and correct across daylight saving changes.
 import { isoDayInBerlin } from 'shared/src/format'
-import { addDays } from 'shared/src/warranty'
+import { addDays } from 'shared/src/reminders'
 
 const PARTS = new Intl.DateTimeFormat('en-US', {
 	timeZone: 'Europe/Berlin',

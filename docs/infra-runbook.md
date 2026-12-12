@@ -62,16 +62,6 @@ The update must report `https://<domain>/health OK`. If it fails, check DNS, the
 
 Save `.env` and `.env.backup` securely. Create the [first admin](../README.md#first-admin). Use a unique password of at least 12 characters. Open the site on a phone over mobile data, sign in and add a passkey in the account settings. Send each person their own invite from **Verwaltung → Benutzer**.
 
-### Switch from Tailscale to a family URL
-
-This release exposes the login page publicly through Caddy; it no longer supports private Tailscale access. Prepare before upgrading:
-
-1. While the existing installation is still private, set and test a unique password of at least 12 characters for every account, starting with your admin. Revoke outstanding invites.
-2. Back up the database and uploads, and securely save the existing `.env`, `.env.backup` and `ts-state/` for rollback. Note the current release tag.
-3. Follow [Public HTTPS](#1-public-https) to set up DNS and firewall access. In `/opt/hausmeister/deploy/.env`, set `DOMAIN` to the new hostname. Keep `AUTH_SECRET` and the data directory; remove the obsolete `ACCESS_MODE` and `TS_AUTHKEY` entries.
-4. Run `./host/update.sh` with the new release. It replaces the sidecar with Caddy and checks HTTPS. Verify the login over mobile data, register new passkeys, send fresh invites, and replace old bookmarks and QR labels. Passkeys and cookies are tied to the old hostname.
-5. To roll back, close public web ports, restore the saved `.env` and `ts-state/`, and follow the [rollback instructions](../README.md#roll-back) using the previous release tag. Restore a pre-migration database snapshot if required.
-
 ## 5. Backups
 ```sh
 sudo host/install-timers.sh

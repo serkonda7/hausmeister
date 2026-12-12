@@ -138,14 +138,6 @@
 .unit-select {
 	width: 7rem;
 }
-.size-system {
-	flex: 1 1 12rem;
-	min-width: 0;
-}
-.size-value {
-	flex: 1 1 7rem;
-	min-width: 0;
-}
 
 /* Item search suggestions under an input (src/components/item-types/pickers.tsx). */
 .suggest-list {

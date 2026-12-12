@@ -1,4 +1,4 @@
-// Fills the local dev database with a example household in German: users,
+// Fills the local dev database with an example household in German: users,
 // locations, tags, items, stock movements, loans, transfers, relations,
 // notifications and a little history. Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
@@ -31,7 +31,9 @@ import {
 } from '../src/db/schema'
 import { getEnv } from '../src/env'
 import { recordItemEvent } from '../src/history/record'
+import { seedStarterTemplates } from '../src/item-types/seed'
 import { createItem } from '../src/items/service'
+import { sampleItemTypes } from './sample-item-types'
 
 const DEV_PASSWORD = 'hausmeister-dev'
 const SEEDED_ACTION = 'dev_data.seeded'
@@ -88,15 +90,6 @@ async function seed(db: AppDb, force: boolean) {
 	const ctx: AuthCtx = { userId: adminUser.id, role: 'admin' }
 
 	// --- Catalog: locations and tags -----------------------------------------
-	const locId = (name: string) => {
-		const row = db
-			.select({ id: locations.id })
-			.from(locations)
-			.where(eq(locations.name, name))
-			.get()
-		if (!row) throw new Error(`seed-dev-data: missing location "${name}"`)
-		return row.id
-	}
 	const ensureLocation = (name: string, kind: string, parentId: string | null) => {
 		const existing = db
 			.select({ id: locations.id })
@@ -110,7 +103,11 @@ async function seed(db: AppDb, force: boolean) {
 			.run()
 		return id
 	}
-	const attic = ensureLocation('Dachboden', 'other', locId('OG'))
+	const upstairs = ensureLocation('OG', 'floor', null)
+	const maxRoom = ensureLocation('Zimmer Max', 'room', upstairs)
+	const annaRoom = ensureLocation('Zimmer Anna', 'room', upstairs)
+	const wardrobe = ensureLocation('Kleiderschrank', 'furniture', annaRoom)
+	const attic = ensureLocation('Dachboden', 'other', upstairs)
 	const basement = ensureLocation('Keller', 'floor', null)
 	const workbench = ensureLocation('Werkbank', 'furniture', basement)
 	const kitchen = ensureLocation('Küche', 'room', null)
@@ -137,13 +134,26 @@ async function seed(db: AppDb, force: boolean) {
 		if (!tag) db.insert(tags).values({ id: uuid(), name, color }).run()
 	}
 
+	seedStarterTemplates(db)
+	for (const type of sampleItemTypes) {
+		const existing = db
+			.select({ id: itemTypes.id })
+			.from(itemTypes)
+			.where(eq(itemTypes.name, type.name))
+			.get()
+		if (!existing)
+			db.insert(itemTypes)
+				.values({ ...type, createdBy: adminUser.id })
+				.run()
+	}
+
 	const typeId = (name: string) => {
 		const row = db
 			.select({ id: itemTypes.id })
 			.from(itemTypes)
 			.where(eq(itemTypes.name, name))
 			.get()
-		if (!row) throw new Error(`seed-dev-data: missing item type "${name}". Start the app once.`)
+		if (!row) throw new Error(`seed-dev-data: missing item type "${name}".`)
 		return row.id
 	}
 
@@ -162,7 +172,7 @@ async function seed(db: AppDb, force: boolean) {
 			input: {
 				name: 'Der kleine Prinz',
 				description: 'Gebundenes Exemplar mit Lesenzeichen, ein Geschenk von Oma Hilde.',
-				locationId: locId('Zimmer Max'),
+				locationId: maxRoom,
 				quantity: 1,
 				condition: 'Gut',
 				status: 'available',
@@ -186,7 +196,7 @@ async function seed(db: AppDb, force: boolean) {
 			input: {
 				name: 'Der Löwe, die Hexe und der Kleiderschrank',
 				description: 'Erster Band von Die Chroniken von Narnia.',
-				locationId: locId('Zi Anna'),
+				locationId: annaRoom,
 				condition: 'Gelesen',
 				tags: ['Bücher', 'Kinder'],
 				attributes: {
@@ -204,7 +214,7 @@ async function seed(db: AppDb, force: boolean) {
 			type: 'Buch',
 			input: {
 				name: "Grimm's Hausmärchen",
-				locationId: locId('Zi Anna'),
+				locationId: annaRoom,
 				status: 'available',
 				tags: ['Bücher', 'Kinder'],
 				attributes: {
@@ -461,15 +471,13 @@ async function seed(db: AppDb, force: boolean) {
 				description: 'Gefütterte Parkajacke, gehört Max.',
 				owner: { ownerKind: 'user', ownerId: max.id },
 				visibility: 'private',
-				locationId: locId('Kleiderschrank'),
+				locationId: wardrobe,
 				priceCents: 8999,
 				acquiredOn: isoInDays(-430),
 				condition: 'Gut',
 				tags: ['Kleidung', 'Winter', 'wichtig'],
 				attributes: {
 					category: 'Jacke',
-					size: { system: 'clothing_letter', value: 'L' },
-					color: '#1a3f6b',
 					season: ['Herbst', 'Winter'],
 					fits: [max.id],
 				},
@@ -481,14 +489,12 @@ async function seed(db: AppDb, force: boolean) {
 			input: {
 				name: 'Kinderschuh Gr. 28',
 				description: 'Zu klein geworden, zum Verschenken gedacht.',
-				locationId: locId('Kleiderschrank'),
+				locationId: wardrobe,
 				status: 'outgrown',
 				condition: 'Gut',
 				tags: ['Kleidung', 'Kinder'],
 				attributes: {
 					category: 'Schuhe',
-					size: { system: 'shoe_eu', value: '28' },
-					color: '#cc5500',
 					season: ['Frühling', 'Herbst'],
 				},
 			},
@@ -498,13 +504,11 @@ async function seed(db: AppDb, force: boolean) {
 			type: 'Kleidung',
 			input: {
 				name: 'Wollpullover burgunder',
-				locationId: locId('Kleiderschrank'),
+				locationId: wardrobe,
 				condition: 'Gut',
 				tags: ['Kleidung', 'Winter'],
 				attributes: {
 					category: 'Oberteil',
-					size: { system: 'clothing_letter', value: 'M' },
-					color: '#7a1f2b',
 					season: ['Herbst', 'Winter'],
 					fits: [anna.id],
 				},
@@ -518,7 +522,7 @@ async function seed(db: AppDb, force: boolean) {
 				description: 'Arbeitslaptop von Max, mit Ladecase.',
 				owner: { ownerKind: 'user', ownerId: max.id },
 				visibility: 'private',
-				locationId: locId('Zimmer Max'),
+				locationId: maxRoom,
 				status: 'in_use',
 				priceCents: 65000,
 				acquiredOn: isoInDays(-800),
@@ -539,7 +543,7 @@ async function seed(db: AppDb, force: boolean) {
 				name: 'Tablet iPad (9. Generation)',
 				owner: { ownerKind: 'user', ownerId: max.id },
 				visibility: 'private',
-				locationId: locId('Zi Anna'),
+				locationId: annaRoom,
 				priceCents: 34900,
 				acquiredOn: isoInDays(-500),
 				condition: 'Sehr gut',
@@ -588,7 +592,7 @@ async function seed(db: AppDb, force: boolean) {
 			input: {
 				name: 'Kamera Canon EOS 200D',
 				description: 'Soll an Anna übergehen, die Übergabe steht noch aus.',
-				locationId: locId('Zimmer Max'),
+				locationId: maxRoom,
 				priceCents: 42900,
 				acquiredOn: isoInDays(-950),
 				condition: 'Gut',
@@ -763,7 +767,6 @@ async function seed(db: AppDb, force: boolean) {
 				itemId: byKey.get('kamera')!,
 				fromOwnerKind: 'household',
 				fromOwnerId: null,
-				toOwnerKind: 'user',
 				toOwnerId: anna.id,
 				status: 'pending',
 				note: 'Anna übernimmt die Kamera und kümmert sich um die Fotos.',
@@ -774,7 +777,6 @@ async function seed(db: AppDb, force: boolean) {
 				itemId: byKey.get('maerchen')!,
 				fromOwnerKind: 'household',
 				fromOwnerId: null,
-				toOwnerKind: 'user',
 				toOwnerId: gast.id,
 				status: 'declined',
 				note: 'Gast möchte die Märchen nicht besitzen.',

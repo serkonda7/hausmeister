@@ -20,7 +20,6 @@ export const OWNER_KINDS = ['household', 'user'] as const
 export const VISIBILITIES = ['household', 'private'] as const
 export const TRACKING_MODES = ['individual', 'stock'] as const
 export const GRANT_LEVELS = ['view', 'use', 'edit', 'manage'] as const
-export const PRINCIPAL_KINDS = ['user'] as const
 export const ATTACHMENT_KINDS = ['photo', 'receipt', 'manual', 'other'] as const
 export const ITEM_STATUSES = [
 	'available',
@@ -45,9 +44,6 @@ export const LOAN_STATUSES = [
 ] as const
 /** pending → accepted | declined | cancelled; an admin may force a pending one (forced). */
 export const TRANSFER_STATUSES = ['pending', 'accepted', 'declined', 'forced', 'cancelled'] as const
-// Closed offers retain their original participants for the audit trail.
-const TRANSFER_FROM_KINDS = [...OWNER_KINDS, 'group'] as const
-const TRANSFER_TO_KINDS = ['user', 'group'] as const
 /** Item relations, read "from <kind> to": the bag fits the vacuum, the battery is an accessory of the drill, the bit is part of the set, the new kettle replaces the old one. */
 export const ITEM_RELATION_KINDS = ['fits', 'accessory_of', 'part_of', 'replaces'] as const
 /** Why a stock quantity changed (stock_moves.reason). */
@@ -303,14 +299,12 @@ export const itemGrants = sqliteTable(
 		itemId: text('item_id')
 			.notNull()
 			.references(() => items.id, { onDelete: 'cascade' }),
-		principalKind: text('principal_kind', { enum: PRINCIPAL_KINDS }).notNull(),
 		principalId: text('principal_id').notNull(),
 		level: text('level', { enum: GRANT_LEVELS }).notNull(),
 	},
 	(t) => [
-		primaryKey({ columns: [t.itemId, t.principalKind, t.principalId] }),
-		index('item_grants_principal_idx').on(t.principalKind, t.principalId),
-		check('item_grants_principal_kind', inList('principal_kind', PRINCIPAL_KINDS)),
+		primaryKey({ columns: [t.itemId, t.principalId] }),
+		index('item_grants_principal_idx').on(t.principalId),
 		check('item_grants_level', inList('level', GRANT_LEVELS)),
 	],
 )
@@ -466,9 +460,8 @@ export const transfers = sqliteTable(
 		itemId: text('item_id')
 			.notNull()
 			.references(() => items.id, { onDelete: 'cascade' }),
-		fromOwnerKind: text('from_owner_kind', { enum: TRANSFER_FROM_KINDS }).notNull(),
+		fromOwnerKind: text('from_owner_kind', { enum: OWNER_KINDS }).notNull(),
 		fromOwnerId: text('from_owner_id'),
-		toOwnerKind: text('to_owner_kind', { enum: TRANSFER_TO_KINDS }).notNull(),
 		toOwnerId: text('to_owner_id').notNull(),
 		status: text('status', { enum: TRANSFER_STATUSES }).notNull().default('pending'),
 		note: text('note'),
@@ -479,14 +472,9 @@ export const transfers = sqliteTable(
 	},
 	(t) => [
 		uniqueIndex('transfers_pending_idx').on(t.itemId).where(sql`status = 'pending'`),
-		index('transfers_to_idx').on(t.toOwnerKind, t.toOwnerId, t.status),
-		check(
-			'transfers_pending_owner_kinds',
-			sql`status <> 'pending' OR (from_owner_kind <> 'group' AND to_owner_kind = 'user')`,
-		),
+		index('transfers_to_idx').on(t.toOwnerId, t.status),
 		check('transfers_status', inList('status', TRANSFER_STATUSES)),
-		check('transfers_to_kind', inList('to_owner_kind', TRANSFER_TO_KINDS)),
-		check('transfers_from_kind', inList('from_owner_kind', TRANSFER_FROM_KINDS)),
+		check('transfers_from_kind', inList('from_owner_kind', OWNER_KINDS)),
 	],
 )
 

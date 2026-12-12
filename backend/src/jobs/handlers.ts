@@ -3,7 +3,7 @@
 // handlers here.
 import { addAttachmentJobs } from '../attachments/jobs'
 import { getBlobStore } from '../attachments/storage'
-import { addWarrantyJobs } from '../warranty/reminders'
+import { addDateReminderJobs } from '../reminders/dates'
 import { jobRegistry } from './worker'
 
 let done = false
@@ -13,5 +13,5 @@ export function registerAllJobHandlers() {
 	done = true
 	const registry = jobRegistry()
 	addAttachmentJobs(registry, getBlobStore)
-	addWarrantyJobs(registry)
+	addDateReminderJobs(registry)
 }

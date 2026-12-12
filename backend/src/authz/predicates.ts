@@ -24,10 +24,7 @@ export function ownedItemsWhere(ctx: AuthCtx, table: ItemsTableLike = items): SQ
 
 /** A direct grant gives the caller at least `min`. */
 function grantAtLeastWhere(ctx: AuthCtx, min: VisibleLevel, t: ItemsTableLike): SQL {
-	const principal = and(
-		eq(itemGrants.principalKind, 'user'),
-		eq(itemGrants.principalId, ctx.userId),
-	)
+	const principal = eq(itemGrants.principalId, ctx.userId)
 	// Resolve the caller's grants once per statement using the principal index.
 	// item_id is NOT NULL, so IN preserves the boolean predicate.
 	return sql`${t.id} in (select ${itemGrants.itemId} from ${itemGrants} where ${inArray(

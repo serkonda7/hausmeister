@@ -1,8 +1,4 @@
-// Seeds the starter templates exactly once per instance, without a schema
-// change: an `events` row with action TEMPLATES_SEEDED_ACTION is the marker.
-//  - marker present          -> do nothing (deleted templates never come back)
-//  - no marker, no types yet -> insert the templates, write the marker
-//  - no marker, types exist  -> not a fresh instance: only write the marker
+// The seed event keeps deleted starter templates from returning on restart.
 import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
 import { events, itemTypes } from '../db/schema'
@@ -19,24 +15,21 @@ export function seedStarterTemplates(db: AppDb): boolean {
 			.where(eq(events.action, TEMPLATES_SEEDED_ACTION))
 			.get()
 		if (marker) return false
-		const anyType = tx.select({ id: itemTypes.id }).from(itemTypes).limit(1).get()
 		const ids = new Map<string, string>()
-		if (!anyType) {
-			for (const t of STARTER_TEMPLATES) {
-				const row = tx
-					.insert(itemTypes)
-					.values({
-						name: t.name,
-						icon: t.icon,
-						tracking: t.tracking,
-						parentId: t.parentKey ? (ids.get(t.parentKey) ?? null) : null,
-						fields: t.fields,
-						createdBy: null,
-					})
-					.returning({ id: itemTypes.id })
-					.get()
-				ids.set(t.key, row.id)
-			}
+		for (const t of STARTER_TEMPLATES) {
+			const row = tx
+				.insert(itemTypes)
+				.values({
+					name: t.name,
+					icon: t.icon,
+					tracking: t.tracking,
+					parentId: t.parentKey ? (ids.get(t.parentKey) ?? null) : null,
+					fields: t.fields,
+					createdBy: null,
+				})
+				.returning({ id: itemTypes.id })
+				.get()
+			ids.set(t.key, row.id)
 		}
 		tx.insert(events)
 			.values({

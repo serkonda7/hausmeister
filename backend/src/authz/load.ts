@@ -27,7 +27,6 @@ function loadGrants(db: AppDb, ctx: AuthCtx, itemIds: readonly string[]) {
 		const rows = db
 			.select({
 				itemId: itemGrants.itemId,
-				principalKind: itemGrants.principalKind,
 				principalId: itemGrants.principalId,
 				level: itemGrants.level,
 			})
@@ -35,7 +34,6 @@ function loadGrants(db: AppDb, ctx: AuthCtx, itemIds: readonly string[]) {
 			.where(
 				and(
 					inArray(itemGrants.itemId, ids.slice(i, i + CHUNK)),
-					eq(itemGrants.principalKind, 'user'),
 					eq(itemGrants.principalId, ctx.userId),
 				),
 			)

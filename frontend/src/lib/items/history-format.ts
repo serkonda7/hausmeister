@@ -47,10 +47,7 @@ const SKIP = new Set([
 	'reason',
 	'removed',
 	'converted',
-	'principalKind',
 	'principalId',
-	'principalName',
-	'ownerName',
 	'attachmentId',
 	'kind',
 	'originalName',
@@ -94,12 +91,9 @@ function ownerName(
 	ctx: HistoryContext,
 	kind: JsonValue | undefined,
 	id: JsonValue | undefined,
-	historicalName: JsonValue | undefined,
 ): string {
 	if (kind === 'household' || (kind === undefined && empty(id))) return m.items_owner_household()
 	if (typeof id !== 'string') return NONE
-	if (typeof historicalName === 'string') return historicalName
-	if (kind === 'group') return m.items_owner_unknown()
 	return ctx.names.users[id] ?? m.items_owner_unknown()
 }
 
@@ -203,11 +197,7 @@ export function formatHistoryEntry(e: HistoryEntry, ctx: HistoryContext): Format
 	let summary: string | null = null
 	if (e.action === 'item.grant_set' || e.action === 'item.grant_removed') {
 		const id = typeof d.principalId === 'string' ? d.principalId : ''
-		const name =
-			typeof d.principalName === 'string'
-				? d.principalName
-				: ((d.principalKind === 'user' ? ctx.names.users[id] : undefined) ??
-					m.items_owner_unknown())
+		const name = ctx.names.users[id] ?? m.items_owner_unknown()
 		summary = m.item_history_grant({ name })
 	} else if (e.action === 'attachment.added' || e.action === 'attachment.removed') {
 		summary = typeof d.originalName === 'string' && d.originalName ? d.originalName : null
@@ -260,12 +250,11 @@ export function formatHistoryEntry(e: HistoryEntry, ctx: HistoryContext): Format
 	if (owner.length) {
 		const kind = Object.fromEntries(owner).ownerKind as Change | undefined
 		const oid = Object.fromEntries(owner).ownerId as Change | undefined
-		const names = isChange(d.ownerName) ? d.ownerName : undefined
 		lines.push({
 			key: 'owner',
 			label: labelFor('owner', ctx),
-			from: ownerName(ctx, kind?.from, oid?.from, names?.from),
-			to: ownerName(ctx, kind?.to, oid?.to, names?.to),
+			from: ownerName(ctx, kind?.from, oid?.from),
+			to: ownerName(ctx, kind?.to, oid?.to),
 		})
 	}
 	for (const [k, c] of list) {

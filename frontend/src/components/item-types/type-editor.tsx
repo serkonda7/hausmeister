@@ -9,7 +9,7 @@ import { Link, useBlocker } from '@tanstack/solid-router'
 import { type } from 'arktype'
 import type { ItemTypeSummary, MigrationPreview } from 'backend/src/item-types/service'
 import { parseDecimalDe } from 'shared/src/format'
-import { fieldKindLabel, sizeSystemLabel } from 'shared/src/item-types/display'
+import { fieldKindLabel } from 'shared/src/item-types/display'
 import {
 	activeFields,
 	blankField,
@@ -19,8 +19,6 @@ import {
 	ISBN_LOOKUPS,
 	type IsbnLookup,
 	MULTIPLE_KINDS,
-	SIZE_SYSTEMS,
-	type SizeSystem,
 } from 'shared/src/item-types/fields'
 import { TYPE_ICON_KEYS } from 'shared/src/item-types/icons'
 import { type EffectiveField, flattenTree, type TreeNode } from 'shared/src/item-types/tree'
@@ -30,8 +28,8 @@ import {
 	type TrackingMode,
 } from 'shared/src/item-types/type-input'
 import { m } from 'shared/src/paraglide/messages'
+import { REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
 import { generateShortCode } from 'shared/src/short-code'
-import { WARRANTY_NOTICE_DAYS } from 'shared/src/warranty'
 import {
 	createEffect,
 	createMemo,
@@ -671,6 +669,12 @@ function NumberOption(props: {
 	)
 }
 
+function editorKindFor(kind: FieldKind) {
+	if (kind === 'integer') return 'decimal'
+	if (kind === 'multiselect') return 'select'
+	return kind
+}
+const editorKinds = FIELD_KINDS.filter((kind) => editorKindFor(kind) === kind)
 const kindHelp = {
 	text: m.types_kind_text_hint,
 	longtext: m.types_kind_longtext_hint,
@@ -684,8 +688,6 @@ const kindHelp = {
 	url: m.types_kind_url_hint,
 	isbn: m.types_kind_isbn_hint,
 	barcode: m.types_kind_barcode_hint,
-	color: m.types_kind_color_hint,
-	size: m.types_kind_size_hint,
 	user: m.types_kind_user_hint,
 	item: m.types_kind_item_hint,
 } as const
@@ -707,14 +709,24 @@ function FieldEditor(props: {
 		props.onChange(next as FieldDefinition)
 	}
 	const any = () => def() as Record<string, unknown> & FieldDefinition
+	const editorKind = () => editorKindFor(def().kind)
+	const setInteger = (on: boolean) => {
+		const d = def()
+		if (d.kind !== 'decimal' && d.kind !== 'integer') return
+		// Keep the same set of allowed whole numbers when bounds are fractional.
+		patch({
+			kind: on ? 'integer' : 'decimal',
+			min: on && d.min !== undefined ? Math.ceil(d.min) : d.min,
+			max: on && d.max !== undefined ? Math.floor(d.max) : d.max,
+		})
+	}
 	const changeKind = (kind: FieldKind) => {
+		if (kind === editorKind()) return
 		const d = def()
 		const fresh = blankField(kind, d.key, d.label) as Record<string, unknown>
 		if (d.required && kind !== 'boolean') fresh.required = true
 		if (d.help) fresh.help = d.help
 		if ('multiple' in d && d.multiple && MULTIPLE_KINDS.includes(kind)) fresh.multiple = true
-		if ((kind === 'select' || kind === 'multiselect') && 'options' in d)
-			fresh.options = [...d.options]
 		props.onChange(fresh as FieldDefinition)
 	}
 	const id = (s: string) => `${uid()}-${s}`
@@ -817,13 +829,13 @@ function FieldEditor(props: {
 						<div class="stack gap-1 span-2">
 							<Checkbox
 								class="control-row"
-								label={m.types_field_warranty()}
-								checked={d.warranty === true}
-								onChange={(on: boolean) => patch({ warranty: on || undefined })}
+								label={m.types_field_reminder()}
+								checked={d.reminder === true}
+								onChange={(on: boolean) => patch({ reminder: on || undefined })}
 							/>
 							<p class="fine-print">
-								{m.types_field_warranty_hint({
-									days: String(WARRANTY_NOTICE_DAYS),
+								{m.types_field_reminder_hint({
+									days: String(REMINDER_NOTICE_DAYS),
 								})}
 							</p>
 						</div>
@@ -865,30 +877,6 @@ function FieldEditor(props: {
 											: cur.filter((x) => x !== l)
 										patch({ lookup: next.length ? next : undefined })
 									}}
-								/>
-							)}
-						</For>
-					</fieldset>
-				)
-			case 'size':
-				return (
-					<fieldset class="stack gap-1">
-						<legend class="label-text">{m.types_field_systems()}</legend>
-						<For each={[...SIZE_SYSTEMS]}>
-							{(s: SizeSystem) => (
-								<Checkbox
-									class="control-row"
-									label={sizeSystemLabel(s)}
-									checked={d.systems.includes(s)}
-									onChange={(on: boolean) =>
-										patch({
-											systems: on
-												? SIZE_SYSTEMS.filter(
-														(x) => x === s || d.systems.includes(x),
-													)
-												: d.systems.filter((x) => x !== s),
-										})
-									}
 								/>
 							)}
 						</For>
@@ -948,8 +936,8 @@ function FieldEditor(props: {
 							class="field-kind"
 							previewAtCursor
 							describedBy={id('kind-hint')}
-							value={def().kind}
-							options={FIELD_KINDS.map((k) => ({
+							value={editorKind()}
+							options={editorKinds.map((k) => ({
 								value: k,
 								label: fieldKindLabel(k),
 								preview: () => <p class="small">{kindHelp[k]()}</p>,
@@ -985,6 +973,24 @@ function FieldEditor(props: {
 									checked={def().required === true}
 									onChange={(on: boolean) => patch({ required: on || undefined })}
 								/>
+								<Show when={editorKind() === 'decimal'}>
+									<Checkbox
+										class="control-row"
+										label={m.types_field_integer_only()}
+										checked={def().kind === 'integer'}
+										onChange={setInteger}
+									/>
+								</Show>
+								<Show when={editorKind() === 'select'}>
+									<Checkbox
+										class="control-row"
+										label={m.field_kind_multiselect()}
+										checked={def().kind === 'multiselect'}
+										onChange={(on) =>
+											patch({ kind: on ? 'multiselect' : 'select' })
+										}
+									/>
+								</Show>
 								<Show when={MULTIPLE_KINDS.includes(def().kind)}>
 									<Checkbox
 										class="control-row"

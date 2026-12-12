@@ -661,7 +661,6 @@ function grantRows(db: DbOrTx, itemId: string): GrantRow[] {
 	)
 	return rows
 		.map((g) => ({
-			principalKind: g.principalKind,
 			principalId: g.principalId,
 			level: g.level,
 			name: us.get(g.principalId)?.n ?? m.items_owner_unknown(),
@@ -692,7 +691,6 @@ export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): Grant
 		}
 		const key = and(
 			eq(itemGrants.itemId, input.itemId),
-			eq(itemGrants.principalKind, input.principalKind),
 			eq(itemGrants.principalId, input.principalId),
 		)
 		const prev = tx.select({ level: itemGrants.level }).from(itemGrants).where(key).get()
@@ -704,7 +702,6 @@ export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): Grant
 			action: 'item.grant_set',
 			itemId: input.itemId,
 			diff: {
-				principalKind: input.principalKind,
 				principalId: input.principalId,
 				level: { from: prev?.level ?? null, to: input.level },
 			},
@@ -719,7 +716,6 @@ export function removeItemGrant(db: AppDb, ctx: AuthCtx, raw: RemoveGrantInput):
 		requireItem(tx, ctx, input.itemId, 'manage')
 		const key = and(
 			eq(itemGrants.itemId, input.itemId),
-			eq(itemGrants.principalKind, input.principalKind),
 			eq(itemGrants.principalId, input.principalId),
 		)
 		const prev = tx.select({ level: itemGrants.level }).from(itemGrants).where(key).get()
@@ -730,7 +726,6 @@ export function removeItemGrant(db: AppDb, ctx: AuthCtx, raw: RemoveGrantInput):
 			action: 'item.grant_removed',
 			itemId: input.itemId,
 			diff: {
-				principalKind: input.principalKind,
 				principalId: input.principalId,
 				level: { from: prev.level, to: null },
 			},

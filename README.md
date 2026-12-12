@@ -1,8 +1,6 @@
 # Hausmeister
 Self-hosted family asset manager. [Set up a family URL](docs/infra-runbook.md) on your own domain. Family members open an invite in their browser, create an account and can add a passkey. Only the server operator needs to configure hosting.
 
-Already running a private installation? Follow the [migration guide](docs/infra-runbook.md#switch-from-tailscale-to-a-family-url) before upgrading.
-
 Run everything in `/opt/hausmeister/deploy`.
 
 ## Update

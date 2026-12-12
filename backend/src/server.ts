@@ -18,7 +18,7 @@ function start() {
 	const db = getDb()
 	// Starter item types, once per instance; see item-types/seed.ts.
 	seedStarterTemplates(db)
-	// Starter-type upgrade and search index check (search/ready.ts) before the first request.
+	// Search index check (search/ready.ts) before the first request.
 	itemsDb()
 	// First admin (README "First admin"): while there are no users at all, print a fresh one-time admin invite link. Nothing is printed afterwards.
 	const link = ensureBootstrapInvite(db, env.ORIGIN)

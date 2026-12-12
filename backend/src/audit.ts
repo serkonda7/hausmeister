@@ -13,11 +13,6 @@ export type AuditAction =
 	| 'user.disabled'
 	| 'user.enabled'
 	| 'user.password_reset'
-	| 'group.created'
-	| 'group.renamed'
-	| 'group.deleted'
-	| 'group.member_added'
-	| 'group.member_removed'
 	// Item events from backend/src/attachments (diff: { attachmentId, kind, originalName }).
 	| 'attachment.added'
 	| 'attachment.removed'

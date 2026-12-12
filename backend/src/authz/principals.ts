@@ -9,7 +9,7 @@ export type Owner =
 	| { ownerKind: 'household'; ownerId: null }
 	| { ownerKind: 'user'; ownerId: string }
 
-export type PrincipalInput = Pick<ItemGrant, 'principalKind' | 'principalId'>
+export type PrincipalInput = Pick<ItemGrant, 'principalId'>
 
 export type PrincipalError =
 	| 'OWNER_KIND_INVALID'
@@ -64,12 +64,11 @@ export function validateOwner(db: AppDb, input: OwnerInput): Checked<Owner> {
  */
 export function validateGrantPrincipal(db: AppDb, input: PrincipalInput): Checked<PrincipalInput> {
 	if (!input.principalId) return { ok: false, error: 'ID_REQUIRED' }
-	if (input.principalKind !== 'user') return { ok: false, error: 'OWNER_KIND_INVALID' }
 	const err = checkUser(db, input.principalId, true)
 	return err
 		? { ok: false, error: err }
 		: {
 				ok: true,
-				value: { principalKind: input.principalKind, principalId: input.principalId },
+				value: { principalId: input.principalId },
 			}
 }

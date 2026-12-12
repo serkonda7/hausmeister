@@ -39,15 +39,9 @@ const userName = (db: DbOrTx, id: string) =>
 	db.select({ n: users.displayName }).from(users).where(eq(users.id, id)).get()?.n ??
 	m.history_unknown_actor()
 
-type UserTransfer = Transfer & { fromOwnerKind: Item['ownerKind']; toOwnerKind: 'user' }
+const isRecipient = (ctx: AuthCtx, t: Transfer) => t.toOwnerId === ctx.userId
 
-function isUserTransfer(t: Transfer): t is UserTransfer {
-	return t.fromOwnerKind !== 'group' && t.toOwnerKind === 'user'
-}
-
-const isRecipient = (ctx: AuthCtx, t: UserTransfer) => t.toOwnerId === ctx.userId
-
-function actionsFor(ctx: AuthCtx, t: UserTransfer, level: Level): TransferActions {
+function actionsFor(ctx: AuthCtx, t: Transfer, level: Level): TransferActions {
 	const pending = t.status === 'pending'
 	const recipient = isRecipient(ctx, t)
 	return {
@@ -58,13 +52,13 @@ function actionsFor(ctx: AuthCtx, t: UserTransfer, level: Level): TransferAction
 	}
 }
 
-type Loaded = { t: UserTransfer; item: Item; level: Level }
+type Loaded = { t: Transfer; item: Item; level: Level }
 
 /** TRANSFER_NOT_FOUND unless the caller is involved (recipient, starter) or manages the item. */
 function loadTransfer(db: DbOrTx, ctx: AuthCtx, transferId: string): Loaded {
 	const t = db.select().from(transfers).where(eq(transfers.id, transferId)).get()
 	const item = t && db.select().from(items).where(eq(items.id, t.itemId)).get()
-	if (!t || !isUserTransfer(t) || !item) throw new ItemsError(404, 'TRANSFER_NOT_FOUND')
+	if (!t || !item) throw new ItemsError(404, 'TRANSFER_NOT_FOUND')
 	const level = itemLevels(asDb(db), ctx, [item]).get(item.id) ?? 'none'
 	if (!isRecipient(ctx, t) && t.createdBy !== ctx.userId && !atLeast(level, 'manage'))
 		throw new ItemsError(404, 'TRANSFER_NOT_FOUND')
@@ -115,7 +109,6 @@ export function startTransfer(
 				itemId: item.id,
 				fromOwnerKind: item.ownerKind,
 				fromOwnerId: item.ownerId,
-				toOwnerKind: to.ownerKind,
 				toOwnerId: to.ownerId,
 				note: input.note ?? null,
 				createdBy: ctx.userId,
@@ -163,7 +156,7 @@ export function startTransfer(
 function complete(
 	tx: DbOrTx,
 	ctx: AuthCtx,
-	t: UserTransfer,
+	t: Transfer,
 	item: Item,
 	status: 'accepted' | 'forced',
 ) {
@@ -174,7 +167,7 @@ function complete(
 			.run()
 		return false
 	}
-	writeVersioned(tx, item.id, item.version, { ownerKind: t.toOwnerKind, ownerId: t.toOwnerId })
+	writeVersioned(tx, item.id, item.version, { ownerKind: 'user', ownerId: t.toOwnerId })
 	tx.update(transfers)
 		.set({ status, resolvedBy: ctx.userId, resolvedAt: new Date() })
 		.where(eq(transfers.id, t.id))
@@ -186,7 +179,7 @@ function complete(
 		diff: {
 			...ownerDiff(
 				{ kind: item.ownerKind, id: item.ownerId },
-				{ kind: t.toOwnerKind, id: t.toOwnerId },
+				{ kind: 'user', id: t.toOwnerId },
 			),
 			reason: status === 'forced' ? 'transfer_forced' : 'transfer',
 			transferId: t.id,
@@ -240,7 +233,7 @@ export function forceTransfer(db: AppDb, ctx: AuthCtx, raw: { transferId: string
 	if (!ok) stale()
 }
 
-function close(tx: DbOrTx, ctx: AuthCtx, t: UserTransfer, status: 'declined' | 'cancelled'): void {
+function close(tx: DbOrTx, ctx: AuthCtx, t: Transfer, status: 'declined' | 'cancelled'): void {
 	tx.update(transfers)
 		.set({ status, resolvedBy: ctx.userId, resolvedAt: new Date() })
 		.where(eq(transfers.id, t.id))
@@ -253,7 +246,7 @@ function close(tx: DbOrTx, ctx: AuthCtx, t: UserTransfer, status: 'declined' | '
 			transferId: t.id,
 			...ownerDiff(
 				{ kind: t.fromOwnerKind, id: t.fromOwnerId },
-				{ kind: t.toOwnerKind, id: t.toOwnerId },
+				{ kind: 'user', id: t.toOwnerId },
 			),
 		},
 	})
@@ -300,7 +293,7 @@ export function cancelTransfer(db: AppDb, ctx: AuthCtx, raw: { transferId: strin
 
 // --- Reads -------------------------------------------------------------------------
 
-function toRows(db: AppDb, ctx: AuthCtx, list: UserTransfer[]): TransferListRow[] {
+function toRows(db: AppDb, ctx: AuthCtx, list: Transfer[]): TransferListRow[] {
 	if (list.length === 0) return []
 	const its = db
 		.select({
@@ -324,7 +317,7 @@ function toRows(db: AppDb, ctx: AuthCtx, list: UserTransfer[]): TransferListRow[
 	const levels = itemLevels(db, ctx, its)
 	const owners = [
 		...list.map((t) => ({ ownerKind: t.fromOwnerKind, ownerId: t.fromOwnerId })),
-		...list.map((t) => ({ ownerKind: t.toOwnerKind, ownerId: t.toOwnerId })),
+		...list.map((t) => ({ ownerKind: 'user' as const, ownerId: t.toOwnerId })),
 	]
 	const ref = ownerRefs(db, owners)
 	const starterIds = [...new Set(list.flatMap((t) => (t.createdBy ? [t.createdBy] : [])))]
@@ -346,7 +339,7 @@ function toRows(db: AppDb, ctx: AuthCtx, list: UserTransfer[]): TransferListRow[
 			id: t.id,
 			itemId: t.itemId,
 			from: ref({ ownerKind: t.fromOwnerKind, ownerId: t.fromOwnerId }),
-			to: ref({ ownerKind: t.toOwnerKind, ownerId: t.toOwnerId }),
+			to: ref({ ownerKind: 'user', ownerId: t.toOwnerId }),
 			note: t.note,
 			createdBy: t.createdBy
 				? { id: t.createdBy, name: starters.get(t.createdBy) ?? m.history_unknown_actor() }
@@ -377,7 +370,7 @@ export function getItemTransfer(db: AppDb, ctx: AuthCtx, itemId: string): Transf
 		.from(transfers)
 		.where(and(eq(transfers.itemId, itemId), eq(transfers.status, 'pending')))
 		.get()
-	if (!t || !isUserTransfer(t)) return null
+	if (!t) return null
 	if (!atLeast(level, 'manage') && !isRecipient(ctx, t) && t.createdBy !== ctx.userId) return null
 	const [row] = toRows(db, ctx, [t])
 	if (!row) return null
@@ -386,7 +379,7 @@ export function getItemTransfer(db: AppDb, ctx: AuthCtx, itemId: string): Transf
 }
 
 export function getTransferOverview(db: AppDb, ctx: AuthCtx): TransferOverview {
-	const toMe = and(eq(transfers.toOwnerKind, 'user'), eq(transfers.toOwnerId, ctx.userId)) as SQL
+	const toMe = eq(transfers.toOwnerId, ctx.userId)
 	const list = (where: SQL) =>
 		db
 			.select()
@@ -394,11 +387,8 @@ export function getTransferOverview(db: AppDb, ctx: AuthCtx): TransferOverview {
 			.where(and(eq(transfers.status, 'pending'), where))
 			.orderBy(asc(transfers.createdAt), asc(transfers.id))
 			.all()
-			.filter(isUserTransfer)
 	return {
 		incoming: toRows(db, ctx, list(toMe)),
-		outgoing: toRows(db, ctx, list(eq(transfers.createdBy, ctx.userId) as SQL)).filter(
-			(r) => !r.toMe,
-		),
+		outgoing: toRows(db, ctx, list(eq(transfers.createdBy, ctx.userId))).filter((r) => !r.toMe),
 	}
 }

@@ -41,7 +41,7 @@ export class HttpError extends Error {
 
 /**
  * Resolves the AuthCtx for a set of request headers: valid session and an
- * active (not disabled) user, with role and group memberships loaded.
+ * active (not disabled) user, with role loaded.
  */
 export async function authCtxFromHeaders(
 	headers: Headers,
