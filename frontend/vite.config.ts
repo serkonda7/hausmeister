@@ -30,7 +30,7 @@ function htmlMessages(): Plugin {
 	}
 }
 
-/** Writes .br and .gz next to every compressible file of the build; the backend picks one by Accept-Encoding (Tailscale Serve passes encoded responses through). */
+/** Writes .br and .gz next to every compressible file of the build; the backend picks one by Accept-Encoding. */
 function precompress(): Plugin {
 	let outDir = ''
 	return {

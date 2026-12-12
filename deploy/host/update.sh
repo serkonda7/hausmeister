@@ -4,7 +4,7 @@
 # then check HTTPS. Nothing is built here: CI publishes the image on tag push.
 #   ./host/update.sh          newest release (v* tag)
 #   ./host/update.sh v1.2.0   that release (also how to roll back)
-# Expects /opt/hausmeister to be a git checkout; .env, data/ and ts-state/ are
+# Expects /opt/hausmeister to be a git checkout; .env and data/ are
 # ignored by git and stay in place.
 set -euo pipefail
 # The pre-release update.sh re-runs its successor with --skip-pull: treat it as "newest release".
@@ -54,11 +54,7 @@ docker compose pull app
 echo "== up"
 docker compose up -d --remove-orphans
 echo "== check"
-if docker compose config --services | grep -qx caddy; then
-  domain=$(docker compose exec -T caddy printenv DOMAIN)
-  curl -fsS --retry 12 --retry-delay 5 --retry-all-errors --max-time 10 "https://$domain/health" \
-    | jq -e '.ok == true' >/dev/null
-  echo "https://$domain/health OK"
-else
-  ./check-tailnet.sh
-fi
+domain=$(docker compose exec -T caddy printenv DOMAIN)
+curl -fsS --retry 12 --retry-delay 5 --retry-all-errors --max-time 10 "https://$domain/health" \
+  | jq -e '.ok == true' >/dev/null
+echo "https://$domain/health OK"

@@ -3,10 +3,9 @@
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import { getDb } from '../db/client'
-import { getEnv } from '../env'
 import { clientIp, createRateLimiter } from '../http/rate-limit'
 import { procedure } from '../rpc/procedure'
-import { passwordMinLength } from './auth'
+import { PASSWORD_MIN_LENGTH } from './auth'
 import { getAuth, HttpError } from './context'
 import { acceptInvite, inviteStatus } from './invites'
 
@@ -24,7 +23,7 @@ export const invitesRpc = {
 	get: procedure({ public: true, input: type({ token }) }, ({ data, c }) => {
 		throttle(lookups, c.req.raw.headers)
 		const invite = inviteStatus(getDb(), data.token)
-		return invite ? { ...invite, minLength: passwordMinLength(getEnv().ACCESS_MODE) } : null
+		return invite ? { ...invite, minLength: PASSWORD_MIN_LENGTH } : null
 	}),
 
 	/**

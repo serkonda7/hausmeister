@@ -7,7 +7,6 @@ import { type } from 'arktype'
 const DEV_SECRET = 'dev-only-insecure-secret-change-me-0123456789'
 
 const schema = type({
-	ACCESS_MODE: "'tailnet' | 'public' = 'tailnet'",
 	NODE_ENV: "'development' | 'production' | 'test' = 'development'",
 	ORIGIN: type('string.url')
 		.pipe((v) => new URL(v).origin)

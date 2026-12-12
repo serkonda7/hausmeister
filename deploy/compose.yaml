@@ -1,22 +1,29 @@
 # Hausmeister production stack. Run from /opt/hausmeister/deploy.
 name: hausmeister
 
-# Existing installations stay private until explicitly switched.
-include:
-  - compose.${ACCESS_MODE:-tailnet}.yaml
-
 services:
   app:
     # Built by CI on tag push; ./host/update.sh sets APP_VERSION to the release tag.
     image: ghcr.io/serkonda7/hausmeister:${APP_VERSION:?set APP_VERSION in .env (a release tag, e.g. v1.0.0; ./host/update.sh does this)}
     environment:
-      ACCESS_MODE: ${ACCESS_MODE:-tailnet}
       ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
       DATABASE_PATH: /data/db/app.sqlite
       UPLOAD_DIR: /data/uploads
       BETTER_AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (openssl rand -base64 48)}
       ISBN_LOOKUP: ${ISBN_LOOKUP:-on}
     volumes: ["./data:/data"]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
     restart: unless-stopped
 
   litestream:
@@ -41,3 +48,4 @@ services:
 
 volumes:
   restic_cache: {}
+  caddy_data: {}

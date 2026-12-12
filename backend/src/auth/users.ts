@@ -5,9 +5,8 @@ import { and, eq } from 'drizzle-orm'
 import type { AuthCtx, Role } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { accounts, sessions, type User, users } from '../db/schema'
-import { getEnv } from '../env'
 import { reindexItemsReferencingUser } from '../search/indexer'
-import { PASSWORD_MAX_LENGTH, passwordMinLength, USERNAME_PATTERN } from './auth'
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_PATTERN } from './auth'
 
 export class UserInputError extends Error {
 	constructor(
@@ -56,8 +55,7 @@ export function validateDisplayName(displayName: string): string {
 }
 
 export function validatePassword(password: string) {
-	if (password.length < passwordMinLength(getEnv().ACCESS_MODE))
-		throw new UserInputError('PASSWORD_TOO_SHORT')
+	if (password.length < PASSWORD_MIN_LENGTH) throw new UserInputError('PASSWORD_TOO_SHORT')
 	if (password.length > PASSWORD_MAX_LENGTH) throw new UserInputError('PASSWORD_TOO_LONG')
 }
 

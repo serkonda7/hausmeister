@@ -271,7 +271,7 @@
   "types_error_fix_fields": "Bitte die markierten Felder korrigieren.",
   "auth_error_username_invalid": "Benutzername: 3–30 Zeichen, nur Kleinbuchstaben, Ziffern, Punkt und Unterstrich.",
   "auth_error_username_taken": "Dieser Benutzername ist schon vergeben.",
-  "auth_error_password_too_short": "Bitte gib ein Passwort ein. Bei öffentlichem Zugriff sind mindestens 15 Zeichen erforderlich.",
+  "auth_error_password_too_short": "Das Passwort muss mindestens 12 Zeichen lang sein.",
   "auth_error_password_too_long": "Das Passwort darf höchstens 128 Zeichen lang sein.",
   "auth_error_display_name": "Bitte einen Anzeigenamen mit höchstens 60 Zeichen angeben.",
   "auth_error_rate_limited": "Zu viele Versuche. Bitte warte ein paar Minuten.",

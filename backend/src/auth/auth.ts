@@ -9,16 +9,13 @@
 import { passkey } from '@better-auth/passkey'
 import { APIError, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { verifyPassword } from 'better-auth/crypto'
 import { username } from 'better-auth/plugins/username'
 import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
 import * as schema from '../db/schema'
 import type { Env } from '../env'
 
-export function passwordMinLength(mode: Env['ACCESS_MODE']) {
-	return mode === 'public' ? 15 : 1
-}
+export const PASSWORD_MIN_LENGTH = 12
 export const PASSWORD_MAX_LENGTH = 128
 export const USERNAME_PATTERN = /^[a-z0-9_.]{3,30}$/
 /**
@@ -45,14 +42,13 @@ export const ACCOUNT_DISABLED = 'ACCOUNT_DISABLED'
 
 export type CreateAuthOptions = {
 	db: AppDb
-	env: Pick<Env, 'ORIGIN' | 'BETTER_AUTH_SECRET' | 'ACCESS_MODE'>
+	env: Pick<Env, 'ORIGIN' | 'BETTER_AUTH_SECRET'>
 	/** Defaults to on. */
 	rateLimit?: boolean
 }
 
 export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 	const origin = new URL(env.ORIGIN)
-	const minimum = passwordMinLength(env.ACCESS_MODE)
 	const https = origin.protocol === 'https:'
 	return betterAuth({
 		appName: 'Hausmeister',
@@ -65,15 +61,7 @@ export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 		emailAndPassword: {
 			enabled: true,
 			disableSignUp: true,
-			minPasswordLength: minimum,
-			// Better Auth applies the minimum to new passwords only. Keep short
-			// legacy credentials from working after a switch to public access.
-			password: {
-				async verify(input) {
-					const valid = await verifyPassword(input)
-					return valid && input.password.length >= minimum
-				},
-			},
+			minPasswordLength: PASSWORD_MIN_LENGTH,
 			maxPasswordLength: PASSWORD_MAX_LENGTH,
 		},
 		// /is-username-available would reveal which usernames exist; there is no
