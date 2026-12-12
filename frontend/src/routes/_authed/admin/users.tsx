@@ -12,7 +12,6 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { InviteButton, PendingInvites } from '~/components/admin/invites'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Card } from '~/components/ui/card'
 import { Combobox } from '~/components/ui/combobox'
 import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
@@ -86,13 +85,13 @@ function UsersPage() {
 
 	return (
 		<div class="stack gap-4">
-			<div class="split">
+			<header class="page-header split">
 				<h1 class="page-title row">
 					{m.admin_nav_users()} <Pill variant="neutral">{users.data?.length}</Pill>
 				</h1>
 				<InviteButton />
-			</div>
-			<Card>
+			</header>
+			<div>
 				<div class="user-toolbar split gap-3">
 					<SearchBar
 						ariaLabel={m.admin_users_search()}
@@ -190,7 +189,7 @@ function UsersPage() {
 						</For>
 					</ul>
 				</Show>
-			</Card>
+			</div>
 			<PendingInvites />
 			<ResetPasswordDialog user={resetFor()} onClose={() => setResetFor(null)} />
 			<ReassignDialog

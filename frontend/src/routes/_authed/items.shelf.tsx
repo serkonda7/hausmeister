@@ -158,12 +158,12 @@ function ShelfPage() {
 	return (
 		<div class="stack gap-4">
 			<ItemPageBreadcrumbs current={m.shelf_title()} />
-			<div class="stack gap-1">
+			<header class="page-header stack gap-1">
 				<h1 class="page-title">{m.shelf_title()}</h1>
 				<p class="hint">{m.shelf_intro()}</p>
-			</div>
+			</header>
 
-			<div class="panel gap-4">
+			<div class="stack gap-4">
 				<div class="columns">
 					<div class="stack">
 						<label for="shelf-type" class="label-text">
@@ -198,7 +198,7 @@ function ShelfPage() {
 				<CameraScanner paused={false} onCode={add} />
 			</Show>
 			<form
-				class="stack"
+				class="page-section"
 				noValidate
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -230,7 +230,7 @@ function ShelfPage() {
 				</p>
 			</Show>
 
-			<section class="stack" aria-labelledby="shelf-list-h">
+			<section class="page-section" aria-labelledby="shelf-list-h">
 				<h2 id="shelf-list-h" class="section-title">
 					{m.shelf_list({ count: created() })}
 				</h2>
@@ -238,7 +238,7 @@ function ShelfPage() {
 					<ul class="stack" aria-live="polite">
 						<For each={entries}>
 							{(e: Entry) => (
-								<li class="panel panel-tight gap-1" data-testid="shelf-entry">
+								<li class="stack list-row gap-1" data-testid="shelf-entry">
 									<div class="cluster">
 										<span class="grow break">
 											<Show

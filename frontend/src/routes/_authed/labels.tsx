@@ -105,8 +105,10 @@ function LabelsPage() {
 	return (
 		<div class="stack gap-4">
 			<div class="stack gap-4 no-print">
-				<h1 class="page-title">{m.labels_title()}</h1>
-				<p class="hint">{m.labels_intro()}</p>
+				<header class="page-header stack gap-1">
+					<h1 class="page-title">{m.labels_title()}</h1>
+					<p class="hint">{m.labels_intro()}</p>
+				</header>
 				<div class="stack">
 					<span id="label-format" class="label-text">
 						{m.labels_format()}
@@ -151,7 +153,7 @@ function LabelsPage() {
 						</p>
 					</div>
 				</Show>
-				<div class="columns">
+				<div class="columns divided-top">
 					<div class="stack">
 						<label for="label-items" class="label-text">
 							{m.labels_items()}

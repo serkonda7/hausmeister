@@ -43,12 +43,6 @@
 		grid-column: 1 / -1;
 	}
 }
-.type-fields > .card-header {
-	padding: var(--space-3);
-}
-.type-fields > .card-content {
-	padding: 0 var(--space-3) var(--space-3);
-}
 /* One line per inherited or hidden field. */
 .field-summary {
 	display: flex;

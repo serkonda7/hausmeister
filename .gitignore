@@ -11,3 +11,4 @@ deploy/ts-state/
 packages/shared/src/paraglide/
 packages/shared/project.inlang/cache/
 .turbo/
+.tanstack/

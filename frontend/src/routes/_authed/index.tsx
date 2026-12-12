@@ -44,7 +44,7 @@ function Teaser(props: {
 	const [total, setTotal] = createSignal<number>()
 	return (
 		<section
-			class="stack gap-3"
+			class="page-section"
 			aria-labelledby={props.id}
 			hidden={props.hideWhenEmpty && total() === 0}
 		>
@@ -68,10 +68,10 @@ function Teaser(props: {
 
 const LOANS_SHOWN = 3
 
-function LoanTeaser(props: { id: string; title: string; rows: LoanListRow[] }) {
+function LoanTeaser(props: { id: string; title: string; rows: LoanListRow[]; framed?: boolean }) {
 	return (
 		<Show when={props.rows.length}>
-			<section class="stack gap-3" aria-labelledby={props.id}>
+			<section class="page-section" aria-labelledby={props.id}>
 				<div class="cluster align-baseline">
 					<h2 id={props.id} class="push-left section-title">
 						{props.title} ({props.rows.length})
@@ -84,7 +84,7 @@ function LoanTeaser(props: { id: string; title: string; rows: LoanListRow[] }) {
 				</div>
 				<ul class="stack">
 					<For each={props.rows.slice(0, LOANS_SHOWN)}>
-						{(l) => <LoanListCard loan={l} />}
+						{(l) => <LoanListCard loan={l} framed={props.framed} />}
 					</For>
 				</ul>
 			</section>
@@ -107,41 +107,42 @@ function Home() {
 	const [q, setQ] = createSignal('')
 
 	return (
-		<div class="stack gap-6">
-			<form
-				class="stack"
-				onSubmit={(e) => {
-					e.preventDefault()
-					const text = q().trim()
-					void navigate({ to: '/items', search: (text ? { q: text } : {}) as never })
-				}}
-			>
-				<div class="row">
-					<SearchBar
-						class="grow"
-						placeholder={m.items_search_placeholder()}
-						value={q()}
-						onInput={setQ}
-					/>
-					<Button type="submit" size="lg">
-						{m.items_search_submit()}
-					</Button>
-				</div>
-			</form>
+		<div class="stack gap-4">
+			<header class="page-header stack gap-4">
+				<form
+					class="stack"
+					onSubmit={(e) => {
+						e.preventDefault()
+						const text = q().trim()
+						void navigate({ to: '/items', search: (text ? { q: text } : {}) as never })
+					}}
+				>
+					<div class="row">
+						<SearchBar
+							class="grow"
+							placeholder={m.items_search_placeholder()}
+							value={q()}
+							onInput={setQ}
+						/>
+						<Button type="submit" size="lg">
+							{m.items_search_submit()}
+						</Button>
+					</div>
+				</form>
 
-			<div class="quick-actions">
-				<Show when={!isGuest()}>
-					<Link to="/items/new" class={buttonVariants({ size: 'lg' })}>
-						+ {m.home_quick_add()}
+				<div class="quick-actions">
+					<Show when={!isGuest()}>
+						<Link to="/items/new" class={buttonVariants({ size: 'lg' })}>
+							+ {m.home_quick_add()}
+						</Link>
+					</Show>
+					<Link to="/scan" class={buttonVariants({ size: 'lg', variant: 'secondary' })}>
+						{m.home_scan()}
 					</Link>
-				</Show>
-				<Link to="/scan" class={buttonVariants({ size: 'lg', variant: 'secondary' })}>
-					{m.home_scan()}
-				</Link>
-			</div>
-
+				</div>
+			</header>
 			<Show when={transfers.data?.incoming.length}>
-				<section class="stack gap-3" aria-labelledby="home-transfers">
+				<section class="page-section" aria-labelledby="home-transfers">
 					<h2 id="home-transfers" class="section-title">
 						{m.transfers_group_incoming()}
 					</h2>
@@ -152,11 +153,13 @@ function Home() {
 			</Show>
 			<LoanTeaser
 				id="home-requests"
+				framed
 				title={m.loans_group_requests()}
 				rows={loans.data?.requests ?? []}
 			/>
 			<LoanTeaser
 				id="home-lent"
+				framed
 				title={m.loans_group_lent_out()}
 				rows={loans.data?.lentOut ?? []}
 			/>

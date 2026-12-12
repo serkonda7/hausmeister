@@ -193,7 +193,7 @@ export function ItemRelationsSection(props: { itemId: string; itemName: string }
 	})
 	return (
 		<Show when={q.data && (q.data.relations.length || q.data.canAdd)}>
-			<section class="panel" aria-labelledby="item-relations">
+			<section class="page-section" aria-labelledby="item-relations">
 				<div class="cluster">
 					<h2 id="item-relations" class="push-left section-title">
 						{m.relations_title()}

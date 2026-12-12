@@ -240,7 +240,7 @@ export function TransferBanner(props: { itemId: string; itemName: string }) {
 export function TransferCard(props: { t: TransferListRow }) {
 	const it = () => props.t.item
 	return (
-		<li class="panel panel-tight gap-2" data-testid="transfer">
+		<li class="stack list-row gap-2" data-testid="transfer">
 			<TransferBody
 				t={props.t}
 				itemName={it().name}

@@ -7,7 +7,6 @@ import { createSignal, For, Show } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -146,13 +145,11 @@ export function PendingInvites() {
 	const pending = useQuery(() => adminInvitesQuery())
 	const refresh = () => qc.invalidateQueries({ queryKey: adminInvitesQuery().queryKey })
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>
-					<h2>{m.invite_pending_title()}</h2>
-				</CardTitle>
-			</CardHeader>
-			<CardContent>
+		<section class="page-section">
+			<header class="stack gap-1">
+				<h2 class="section-title">{m.invite_pending_title()}</h2>
+			</header>
+			<div>
 				<Show
 					when={(pending.data ?? []).length > 0}
 					fallback={<p class="hint">{m.invite_pending_empty()}</p>}
@@ -160,7 +157,7 @@ export function PendingInvites() {
 					<ul class="stack" aria-label={m.invite_pending_title()}>
 						<For each={pending.data}>
 							{(inv) => (
-								<li class="cluster box-row">
+								<li class="cluster list-row">
 									<div class="push-left stack gap-half">
 										<span class="medium">{roleLabel(inv.role)}</span>
 										<span class="fine-print">
@@ -197,7 +194,7 @@ export function PendingInvites() {
 						</For>
 					</ul>
 				</Show>
-			</CardContent>
-		</Card>
+			</div>
+		</section>
 	)
 }

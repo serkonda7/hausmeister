@@ -184,7 +184,7 @@ export function ItemResults(props: {
 	return (
 		<div class="stack gap-3">
 			<Show when={props.showCount}>
-				<div class="hint result-count" role="status" aria-live="polite">
+				<div class="hint result-count divided-top" role="status" aria-live="polite">
 					<Show when={first()}>
 						{(p) => (
 							<>

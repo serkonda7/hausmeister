@@ -117,7 +117,7 @@ function ItemsPage() {
 		// `stack` caps its column at the viewport: the sort select's intrinsic
 		// width would otherwise widen the whole page on a phone.
 		<div class="stack gap-4">
-			<div class="cluster">
+			<header class="page-header cluster">
 				<h1 class="push-left page-title">{m.nav_items()}</h1>
 				<Show when={!isGuest()}>
 					<Link
@@ -128,7 +128,7 @@ function ItemsPage() {
 						+ {m.items_add()}
 					</Link>
 				</Show>
-			</div>
+			</header>
 
 			<form
 				class="row"

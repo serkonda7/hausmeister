@@ -125,7 +125,7 @@
 	align-items: baseline;
 }
 
-/* Section below a thin line inside a card. */
+/* Separate a group without changing its layout. */
 .divided-top {
 	border-top: 1px solid var(--border);
 	padding-top: var(--space-3);
@@ -186,4 +186,25 @@
 }
 .pad-bottom-sm {
 	padding-bottom: var(--space-2);
+}
+
+.page-header {
+	min-block-size: calc(2.5rem + var(--space-3) + 1px);
+	padding-bottom: var(--space-3);
+	border-bottom: 1px solid var(--border);
+	align-content: center;
+	overflow-wrap: anywhere;
+}
+.page-section {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-3);
+}
+.page-section:not(:first-child, .page-header + *) {
+	border-top: 1px solid var(--border);
+	padding-top: var(--space-4);
+}
+.list-row + .list-row {
+	border-top: 1px solid var(--border);
+	padding-top: var(--space-3);
 }

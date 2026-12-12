@@ -6,7 +6,6 @@ import { createSignal, For, Show } from 'solid-js'
 import { logout } from '~/components/app-shell'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { showToast } from '~/components/ui/toast'
@@ -24,27 +23,27 @@ export const Route = createFileRoute('/_authed/account')({
 function AccountPage() {
 	return (
 		<div class="stack gap-4">
-			<h1 class="page-title">{m.account_title()}</h1>
-			<ProfileCard />
-			<PasswordCard />
-			<PasskeysCard />
-			<Card>
-				<CardHeader>
-					<CardTitle>
-						<h2>{m.account_signout_title()}</h2>
-					</CardTitle>
-				</CardHeader>
-				<CardContent>
+			<header class="page-header">
+				<h1 class="page-title">{m.account_title()}</h1>
+			</header>
+			<ProfileSection />
+			<PasswordSection />
+			<PasskeysSection />
+			<section class="page-section">
+				<header class="stack gap-1">
+					<h2 class="section-title">{m.account_signout_title()}</h2>
+				</header>
+				<div>
 					<Button variant="outline" onClick={logout}>
 						{m.nav_logout()}
 					</Button>
-				</CardContent>
-			</Card>
+				</div>
+			</section>
 		</div>
 	)
 }
 
-function ProfileCard() {
+function ProfileSection() {
 	const ctx = Route.useRouteContext()
 	const router = useRouter()
 	const qc = useQueryClient()
@@ -67,16 +66,12 @@ function ProfileCard() {
 	}
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>
-					<h2>{m.account_profile()}</h2>
-				</CardTitle>
-				<CardDescription>
-					{m.account_username({ username: ctx().user.username })}
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
+		<section class="page-section">
+			<header class="stack gap-1">
+				<h2 class="section-title">{m.account_profile()}</h2>
+				<p class="hint">{m.account_username({ username: ctx().user.username })}</p>
+			</header>
+			<div>
 				<form class="stack gap-3" onSubmit={onSubmit}>
 					<div class="stack">
 						<Label for="displayName">{m.auth_display_name()}</Label>
@@ -93,12 +88,12 @@ function ProfileCard() {
 						{m.common_save()}
 					</Button>
 				</form>
-			</CardContent>
-		</Card>
+			</div>
+		</section>
 	)
 }
 
-function PasswordCard() {
+function PasswordSection() {
 	const ctx = Route.useRouteContext()
 	const [error, setError] = createSignal<string | null>(null)
 	const [pending, setPending] = createSignal(false)
@@ -141,13 +136,11 @@ function PasswordCard() {
 	}
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>
-					<h2>{m.account_password_title()}</h2>
-				</CardTitle>
-			</CardHeader>
-			<CardContent>
+		<section class="page-section">
+			<header class="stack gap-1">
+				<h2 class="section-title">{m.account_password_title()}</h2>
+			</header>
+			<div>
 				<form class="stack gap-3" onSubmit={onSubmit}>
 					{/* Lets password managers attach the new password to the right account. */}
 					<input
@@ -197,12 +190,12 @@ function PasswordCard() {
 						{m.account_password_submit()}
 					</Button>
 				</form>
-			</CardContent>
-		</Card>
+			</div>
+		</section>
 	)
 }
 
-function PasskeysCard() {
+function PasskeysSection() {
 	const qc = useQueryClient()
 	const list = useQuery(() => myPasskeysQuery())
 	const [adding, setAdding] = createSignal(false)
@@ -250,14 +243,12 @@ function PasskeysCard() {
 	}
 
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>
-					<h2>{m.account_passkeys_title()}</h2>
-				</CardTitle>
-				<CardDescription>{m.account_passkeys_intro()}</CardDescription>
-			</CardHeader>
-			<CardContent class="stack gap-4">
+		<section class="page-section">
+			<header class="stack gap-1">
+				<h2 class="section-title">{m.account_passkeys_title()}</h2>
+				<p class="hint">{m.account_passkeys_intro()}</p>
+			</header>
+			<div class="stack gap-4">
 				<Show
 					when={(list.data ?? []).length > 0}
 					fallback={<p class="hint">{m.account_passkeys_empty()}</p>}
@@ -267,7 +258,7 @@ function PasskeysCard() {
 							{(pk) => {
 								const label = () => pk.name || m.account_passkey_unnamed()
 								return (
-									<li class="panel panel-tight gap-2">
+									<li class="stack list-row gap-2">
 										<Show
 											when={renaming() === pk.id}
 											fallback={
@@ -344,7 +335,7 @@ function PasskeysCard() {
 						</Button>
 					</div>
 				</form>
-			</CardContent>
-		</Card>
+			</div>
+		</section>
 	)
 }

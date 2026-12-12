@@ -25,7 +25,7 @@ export const Route = createFileRoute('/_authed/loans')({
 function LoanGroup(props: { id: string; title: string; rows: LoanListRow[]; empty?: JSX.Element }) {
 	return (
 		<Show when={props.rows.length || props.empty}>
-			<section class="stack gap-3" aria-labelledby={props.id}>
+			<section class="page-section" aria-labelledby={props.id}>
 				<h2 id={props.id} class="section-title">
 					{props.title}
 				</h2>
@@ -42,7 +42,7 @@ function LoanGroup(props: { id: string; title: string; rows: LoanListRow[]; empt
 function TransferGroup(props: { id: string; title: string; rows: TransferListRow[] }) {
 	return (
 		<Show when={props.rows.length}>
-			<section class="stack gap-3" aria-labelledby={props.id}>
+			<section class="page-section" aria-labelledby={props.id}>
 				<h2 id={props.id} class="section-title">
 					{props.title}
 				</h2>
@@ -67,15 +67,15 @@ function LoansPage() {
 		!tq.data.incoming.length &&
 		!tq.data.outgoing.length
 	return (
-		<div class="stack gap-6">
-			<div class="cluster">
+		<div class="stack gap-4">
+			<header class="page-header cluster">
 				<h1 class="push-left page-title">{m.loans_title()}</h1>
 				<Show when={ctx().user.role !== 'guest'}>
 					<Link to="/contacts" class="link small">
 						{m.contacts_title()}
 					</Link>
 				</Show>
-			</div>
+			</header>
 			<Show when={q.isError}>
 				<p role="alert" class="error-text">
 					{actionErrorText(q.error)}

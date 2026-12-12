@@ -237,14 +237,14 @@ function EditForm(props: { initial: ItemDetail }) {
 
 	return (
 		<div class="stack gap-4">
-			<div class="cluster">
+			<header class="page-header cluster">
 				<h1 class="grow break page-title">
 					{m.item_edit_title({ name: snapshot().base.name })}
 				</h1>
 				<Link to="/items/$itemId" params={{ itemId: id }} class="link small">
 					{m.common_cancel()}
 				</Link>
-			</div>
+			</header>
 
 			<Show when={conflict()}>
 				{(c) => (
@@ -313,7 +313,7 @@ function EditForm(props: { initial: ItemDetail }) {
 					stock={props.initial.type.tracking === 'stock'}
 				/>
 				<Show when={active.length}>
-					<section class="stack gap-3" aria-labelledby="edit-attrs-h">
+					<section class="page-section" aria-labelledby="edit-attrs-h">
 						<h2 id="edit-attrs-h" class="medium">
 							{m.item_type_fields({ type: props.initial.type.name })}
 						</h2>

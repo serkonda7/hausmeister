@@ -105,7 +105,7 @@ function Section(props: {
 	actions?: JSX.Element
 }) {
 	return (
-		<section class="panel" aria-labelledby={props.id}>
+		<section class="page-section" aria-labelledby={props.id}>
 			<div class="cluster">
 				<h2 id={props.id} class="push-left section-title">
 					{props.title}
@@ -153,7 +153,7 @@ function ItemView(props: { detail: ItemDetail }) {
 					<ItemBreadcrumbs path={d().path} />
 				</div>
 			</Show>
-			<header class="stack">
+			<header class="page-header stack">
 				<div class="cluster align-start">
 					<h1 id="item-title" class="grow break page-title">
 						{it().name}

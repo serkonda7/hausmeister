@@ -284,12 +284,12 @@ function NewItemPage() {
 	return (
 		<div class="stack gap-4">
 			<ItemPageBreadcrumbs current={m.item_new_title()} />
-			<div class="row">
+			<header class="page-header cluster">
 				<h1 class="page-title">{m.item_new_title()}</h1>
 				<Link to="/items" class="push-right link small">
 					{m.common_cancel()}
 				</Link>
-			</div>
+			</header>
 
 			<Show when={created()}>
 				{(c) => (
@@ -348,7 +348,7 @@ function NewItemPage() {
 					/>
 				</Show>
 
-				<section class="stack" aria-labelledby="new-photos-h">
+				<section class="page-section" aria-labelledby="new-photos-h">
 					<h2 id="new-photos-h" class="label-text">
 						{m.attachments_photos()}
 					</h2>
@@ -512,7 +512,7 @@ function NewItemPage() {
 							}
 						>
 							{(t) => (
-								<section class="stack gap-3" aria-labelledby="new-attrs-h">
+								<section class="page-section" aria-labelledby="new-attrs-h">
 									<h2 id="new-attrs-h" class="medium">
 										{m.item_type_fields({ type: t().name })}
 									</h2>

@@ -103,7 +103,7 @@ export function ItemSharing(props: {
 				<ul class="stack" aria-label={m.item_share_list()}>
 					<For each={props.grants}>
 						{(g) => (
-							<li class="cluster box-row">
+							<li class="cluster list-row">
 								<span class="grow break">
 									{g.name}
 									<Show when={g.isGuest}>

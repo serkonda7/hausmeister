@@ -100,6 +100,10 @@
 	}
 }
 .label-preview {
+	@media screen {
+		border-top: 1px solid var(--border);
+		padding-top: var(--space-4);
+	}
 	overflow-x: auto;
 	@media print {
 		overflow: visible;

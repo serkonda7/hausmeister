@@ -447,13 +447,6 @@
 	padding: var(--space-3);
 }
 
-/* One bordered list entry (shares, invites). */
-.box-row {
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	padding: var(--space-2);
-}
-
 /* Link button inside running text. */
 .inline-link-button {
 	height: auto;

@@ -326,13 +326,11 @@ export function TypeEditor(props: {
 				}}
 			>
 				<fieldset disabled={props.readOnly || saving()} class="stack gap-4">
-					<Card>
-						<CardHeader>
-							<CardTitle>
-								<h2>{m.types_basic()}</h2>
-							</CardTitle>
-						</CardHeader>
-						<CardContent class="stack gap-4">
+					<section class="page-section">
+						<header class="stack gap-1">
+							<h2 class="section-title">{m.types_basic()}</h2>
+						</header>
+						<div class="stack gap-4">
 							<div class="row align-start gap-3">
 								<div class="stack gap-1">
 									<span class="label">{m.types_icon()}</span>
@@ -399,16 +397,14 @@ export function TypeEditor(props: {
 									</p>
 								</div>
 							</div>
-						</CardContent>
-					</Card>
+						</div>
+					</section>
 
-					<Card class="type-fields">
-						<CardHeader>
-							<CardTitle>
-								<h2>{m.types_fields()}</h2>
-							</CardTitle>
-						</CardHeader>
-						<CardContent class="stack gap-2">
+					<section class="page-section">
+						<header class="stack gap-1">
+							<h2 class="section-title">{m.types_fields()}</h2>
+						</header>
+						<div class="stack gap-2">
 							<ErrorText text={errors().meta.fields} />
 							<Show when={activeFields(inherited()).length}>
 								<ul class="stack">
@@ -540,8 +536,8 @@ export function TypeEditor(props: {
 									</ul>
 								</section>
 							</Show>
-						</CardContent>
-					</Card>
+						</div>
+					</section>
 				</fieldset>
 
 				<Show when={!props.readOnly}>

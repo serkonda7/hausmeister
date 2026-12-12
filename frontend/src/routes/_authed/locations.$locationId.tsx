@@ -107,7 +107,7 @@ function LocationView(props: { loc: LocationDetail }) {
 				</ol>
 			</nav>
 
-			<header class="stack">
+			<header class="page-header stack">
 				<h1 class="break page-title">{l().name}</h1>
 				<div class="cluster small">
 					<Show when={l().kind}>
@@ -168,7 +168,7 @@ function LocationView(props: { loc: LocationDetail }) {
 				<DeleteLocationButton location={l()} isAdmin={ctx().user.role === 'admin'} />
 			</div>
 
-			<section class="panel" aria-labelledby="loc-children">
+			<section class="page-section" aria-labelledby="loc-children">
 				<h2 id="loc-children" class="section-title">
 					{m.locations_children()}
 				</h2>
@@ -183,7 +183,7 @@ function LocationView(props: { loc: LocationDetail }) {
 				</Show>
 			</section>
 
-			<section class="stack gap-3" aria-labelledby="loc-items">
+			<section class="page-section" aria-labelledby="loc-items">
 				<div class="cluster">
 					<h2 id="loc-items" class="push-left section-title">
 						{m.locations_items_here()}

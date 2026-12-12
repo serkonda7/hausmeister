@@ -59,14 +59,14 @@ function ScanPage() {
 
 	return (
 		<div class="stack gap-4">
-			<div class="cluster">
+			<header class="page-header cluster">
 				<h1 class="push-left page-title">{m.scan_title()}</h1>
 				<Show when={canAdd()}>
 					<Link to="/items/shelf" class="link small">
 						{m.shelf_link()}
 					</Link>
 				</Show>
-			</div>
+			</header>
 
 			<Show when={support() === 'yes'}>
 				<CameraScanner paused={!!result() || busy()} onCode={(raw) => void lookup(raw)} />
@@ -100,7 +100,7 @@ function ScanPage() {
 				)}
 			</Show>
 
-			<form class="stack" noValidate onSubmit={onTyped}>
+			<form class="page-section" noValidate onSubmit={onTyped}>
 				<label for="scan-code" class="label-text">
 					{m.scan_code_label()}
 				</label>

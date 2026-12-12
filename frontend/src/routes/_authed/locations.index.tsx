@@ -7,7 +7,6 @@ import { m } from 'shared/src/paraglide/messages'
 import { Show } from 'solid-js'
 import { CreateLocationForm } from '~/components/locations/location-forms'
 import { LocationTree } from '~/components/locations/location-tree'
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Pill } from '~/components/ui/pill'
 import { itemFacetsQuery, locationsQuery } from '~/lib/items/queries'
 
@@ -29,7 +28,9 @@ function LocationsPage() {
 	const canWrite = () => ctx().user.role !== 'guest'
 	return (
 		<div class="stack gap-4">
-			<h1 class="page-title">{m.nav_locations()}</h1>
+			<header class="page-header">
+				<h1 class="page-title">{m.nav_locations()}</h1>
+			</header>
 			<Show when={facets.data?.unplacedCount}>
 				{(n) => (
 					<Link to="/items" search={{ unplaced: true }} class="unplaced-link focus-ring">
@@ -46,23 +47,17 @@ function LocationsPage() {
 					</p>
 				}
 			>
-				<Card>
-					<CardContent class="pad-top">
-						<LocationTree nodes={tree.data ?? []} label={m.nav_locations()} />
-					</CardContent>
-				</Card>
+				<LocationTree nodes={tree.data ?? []} label={m.nav_locations()} />
 			</Show>
 			<Show when={canWrite()}>
-				<Card>
-					<CardHeader>
-						<CardTitle>
-							<h2>{m.locations_new_top()}</h2>
-						</CardTitle>
-					</CardHeader>
-					<CardContent>
+				<section class="page-section">
+					<header class="stack gap-1">
+						<h2 class="section-title">{m.locations_new_top()}</h2>
+					</header>
+					<div>
 						<CreateLocationForm parentId={null} idPrefix="loc-new" />
-					</CardContent>
-				</Card>
+					</div>
+				</section>
 			</Show>
 		</div>
 	)

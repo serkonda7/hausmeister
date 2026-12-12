@@ -6,7 +6,6 @@ import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { trackingLabel } from '~/components/item-types/type-editor'
 import { buttonVariants } from '~/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader } from '~/components/ui/card'
 import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
@@ -41,19 +40,19 @@ function TypesPage() {
 	const results = createMemo(() => matchingTypes(types.data ?? [], search().trim().toLowerCase()))
 	const canCreate = () => ctx().user.role !== 'guest'
 	return (
-		<Card>
-			<CardHeader class="split align-start gap-3">
+		<div class="stack gap-4">
+			<header class="page-header split">
 				<div class="stack gap-1">
 					<h1 class="page-title">{m.types_title()}</h1>
-					<CardDescription>{m.types_intro()}</CardDescription>
+					<p class="hint">{m.types_intro()}</p>
 				</div>
 				<Show when={canCreate()}>
 					<Link to="/admin/types/new" class={buttonVariants()}>
 						<Icon name="plus" size={18} /> {m.types_new()}
 					</Link>
 				</Show>
-			</CardHeader>
-			<CardContent class="stack gap-2">
+			</header>
+			<div class="stack gap-2">
 				<Show when={types.data?.length} fallback={<p class="hint">{m.types_empty()}</p>}>
 					<SearchBar
 						class="full-width"
@@ -97,8 +96,8 @@ function TypesPage() {
 						</table>
 					</Show>
 				</Show>
-			</CardContent>
-		</Card>
+			</div>
+		</div>
 	)
 }
 

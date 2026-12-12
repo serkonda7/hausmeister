@@ -183,6 +183,7 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 
 /** A loan as a card: who, how much, until when, status, note, actions. */
 export function LoanCard(props: {
+	framed?: boolean
 	loan: LoanRow
 	itemName: string
 	title?: JSX.Element
@@ -191,7 +192,10 @@ export function LoanCard(props: {
 }) {
 	const l = () => props.loan
 	return (
-		<li class="panel panel-tight gap-2" data-testid="loan">
+		<li
+			class={props.framed ? 'stack card gap-2 loan-card' : 'stack list-row gap-2'}
+			data-testid="loan"
+		>
 			<Show when={props.title}>{props.title}</Show>
 			<div class="cluster">
 				<span class="grow break">
@@ -220,10 +224,11 @@ export function LoanCard(props: {
 }
 
 /** A loan of the overview, with a link to its item (when visible). */
-export function LoanListCard(props: { loan: LoanListRow }) {
+export function LoanListCard(props: { loan: LoanListRow; framed?: boolean }) {
 	const it = () => props.loan.item
 	return (
 		<LoanCard
+			framed={props.framed}
 			loan={props.loan}
 			itemName={it().name}
 			stock={props.loan.quantity !== 1}

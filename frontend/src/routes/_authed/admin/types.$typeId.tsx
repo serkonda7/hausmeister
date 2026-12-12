@@ -68,7 +68,7 @@ function EditTypePage() {
 				const t = () => type.data!
 				return (
 					<div class="stack gap-4">
-						<div class="split">
+						<header class="page-header split">
 							<div class="cluster grow">
 								<h1 class="page-title break grow">
 									<Icon name={typeIconName(t().icon)} class="icon-inline" />
@@ -123,7 +123,7 @@ function EditTypePage() {
 									</DropdownMenu>
 								</Show>
 							</div>
-						</div>
+						</header>
 
 						<Switch>
 							<Match when={t().editBlock === 'guest'}>
