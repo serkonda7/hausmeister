@@ -98,8 +98,6 @@ function principalText(detail: string): string {
 			return m.items_error_principal_user_disabled()
 		case 'USER_IS_GUEST':
 			return m.items_error_principal_user_guest()
-		case 'GROUP_NOT_FOUND':
-			return m.items_error_principal_group_not_found()
 		default:
 			return m.items_error_principal_invalid()
 	}

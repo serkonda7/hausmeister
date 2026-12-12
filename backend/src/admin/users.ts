@@ -8,7 +8,7 @@ import { HttpError, requireRole } from '../auth/context'
 import { endUserSessions, hashNewPassword, storePasswordHash } from '../auth/users'
 import type { AuthCtx, Role } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { groupMembers, groups, users } from '../db/schema'
+import { users } from '../db/schema'
 
 export type AdminUserRow = {
 	id: string
@@ -19,7 +19,6 @@ export type AdminUserRow = {
 	createdAt: Date
 	/** Latest session refresh (day precision, Better Auth refreshes daily); null if none. */
 	lastActiveAt: Date | null
-	groups: string[]
 }
 
 export function listUsers(db: AppDb, ctx: AuthCtx): AdminUserRow[] {
@@ -39,14 +38,6 @@ export function listUsers(db: AppDb, ctx: AuthCtx): AdminUserRow[] {
 		.from(users)
 		.orderBy(asc(users.displayName))
 		.all()
-	const memberships = db
-		.select({ userId: groupMembers.userId, name: groups.name })
-		.from(groupMembers)
-		.innerJoin(groups, eq(groups.id, groupMembers.groupId))
-		.orderBy(asc(groups.name))
-		.all()
-	const byUser = new Map<string, string[]>()
-	for (const m of memberships) byUser.set(m.userId, [...(byUser.get(m.userId) ?? []), m.name])
 	return rows.map((r) => ({
 		id: r.id,
 		username: r.username,
@@ -55,7 +46,6 @@ export function listUsers(db: AppDb, ctx: AuthCtx): AdminUserRow[] {
 		disabled: r.disabledAt !== null,
 		createdAt: r.createdAt,
 		lastActiveAt: r.lastActive === null ? null : new Date(r.lastActive),
-		groups: byUser.get(r.id) ?? [],
 	}))
 }
 
@@ -155,14 +145,4 @@ export async function resetUserPassword(
 			diff: { userId: target.id, username: target.username },
 		})
 	})
-}
-
-/** Users for pickers (admin → groups): active and disabled, sorted by name. */
-export function listUserOptions(db: AppDb, ctx: AuthCtx) {
-	requireRole(ctx, 'admin')
-	return db
-		.select({ id: users.id, displayName: users.displayName, username: users.username })
-		.from(users)
-		.orderBy(asc(users.displayName))
-		.all()
 }

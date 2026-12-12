@@ -29,6 +29,7 @@ export {
 	type ItemsTableLike,
 	itemsAtLeastWhere,
 	moneyVisibleWhere,
+	ownedItemsWhere,
 	visibleItemsWhere,
 } from './predicates'
 export {

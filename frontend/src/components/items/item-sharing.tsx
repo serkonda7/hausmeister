@@ -1,4 +1,4 @@
-// "Teilen": an item's grants for users and groups (manage only). The server
+// "Teilen": an item's grants for users (manage only). The server
 // caps guests at `use` (GRANT_ABOVE_CEILING) and validates principals.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
@@ -30,28 +30,20 @@ export function ItemSharing(props: {
 	const [busy, setBusy] = createSignal(false)
 
 	const refresh = () => qc.invalidateQueries({ queryKey: ['items'] })
-	const isGuestToken = (t: string) =>
-		t.startsWith('user:') &&
-		principals.data?.users.find((u) => `user:${u.id}` === t)?.role === 'guest'
+	const isGuest = (id: string) =>
+		principals.data?.users.find((u) => u.id === id)?.role === 'guest'
 
 	const candidates = createMemo(() => {
-		const taken = new Set(props.grants.map((g) => `${g.principalKind}:${g.principalId}`))
-		const ownerToken =
-			props.owner.kind === 'household' ? '' : `${props.owner.kind}:${props.owner.id}`
-		const groups = (principals.data?.groups ?? [])
-			.map((g) => ({ token: `group:${g.id}`, label: m.item_owner_group({ name: g.name }) }))
-			.filter((o) => !taken.has(o.token) && o.token !== ownerToken)
-		const users = (principals.data?.users ?? [])
-			.filter((u) => u.id !== props.meId)
+		const taken = new Set(props.grants.map((g) => g.principalId))
+		return (principals.data?.users ?? [])
+			.filter((u) => u.id !== props.meId && u.id !== props.owner.id && !taken.has(u.id))
 			.map((u) => ({
-				token: `user:${u.id}`,
+				value: u.id,
 				label:
 					u.role === 'guest'
 						? m.item_share_guest({ name: u.displayName })
 						: u.displayName,
 			}))
-			.filter((o) => !taken.has(o.token) && o.token !== ownerToken)
-		return { groups, users }
 	})
 	const levelsFor = (guest: boolean) => (guest ? GUEST_LEVELS : GRANT_LEVELS)
 
@@ -59,14 +51,13 @@ export function ItemSharing(props: {
 		e.preventDefault()
 		const t = target()
 		if (!t) return
-		const [kind, id] = [t.slice(0, t.indexOf(':')), t.slice(t.indexOf(':') + 1)]
 		setBusy(true)
 		const r = await runAction(
 			() =>
 				rpc.items.setGrant({
 					itemId: props.itemId,
-					principalKind: kind as 'user' | 'group',
-					principalId: id,
+					principalKind: 'user',
+					principalId: t,
 					level: level(),
 				}),
 			{ success: m.item_share_added() },
@@ -114,9 +105,7 @@ export function ItemSharing(props: {
 						{(g) => (
 							<li class="cluster box-row">
 								<span class="grow break">
-									{g.principalKind === 'group'
-										? m.item_owner_group({ name: g.name })
-										: g.name}
+									{g.name}
 									<Show when={g.isGuest}>
 										<span class="fine-print"> · {m.role_guest()}</span>
 									</Show>
@@ -151,22 +140,11 @@ export function ItemSharing(props: {
 					<Combobox
 						id={`share-${props.itemId}-who`}
 						value={target()}
-						options={[
-							...candidates().groups.map((o) => ({
-								value: o.token,
-								label: o.label,
-								detail: m.item_share_groups(),
-							})),
-							...candidates().users.map((o) => ({
-								value: o.token,
-								label: o.label,
-								detail: m.item_share_people(),
-							})),
-						]}
+						options={candidates()}
 						placeholder={m.item_share_pick()}
 						onChange={(t) => {
 							setTarget(t)
-							if (isGuestToken(t) && !GUEST_LEVELS.includes(level())) setLevel('use')
+							if (isGuest(t) && !GUEST_LEVELS.includes(level())) setLevel('use')
 						}}
 						required
 					/>
@@ -177,7 +155,7 @@ export function ItemSharing(props: {
 					</span>
 					<SegmentedControl
 						labelledBy={`share-${props.itemId}-level`}
-						options={levelsFor(isGuestToken(target())).map((l) => ({
+						options={levelsFor(isGuest(target())).map((l) => ({
 							value: l,
 							label: levelLabel(l),
 						}))}
@@ -189,7 +167,7 @@ export function ItemSharing(props: {
 					{m.item_share_add()}
 				</Button>
 			</form>
-			<Show when={isGuestToken(target())}>
+			<Show when={isGuest(target())}>
 				<p class="hint">{m.items_error_grant_above_ceiling()}</p>
 			</Show>
 		</div>

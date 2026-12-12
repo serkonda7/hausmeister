@@ -12,7 +12,6 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { SearchBar } from '~/components/ui/search-bar'
 import { itemListQuery } from '~/lib/items/queries'
 import { loanOverviewQuery } from '~/lib/loans/queries'
-import { myProfileQuery } from '~/lib/session-query'
 import { transferOverviewQuery } from '~/lib/transfers/queries'
 
 const MINE: SearchItemsInput = { mine: true, sort: 'updated_desc', limit: 6 }
@@ -26,7 +25,6 @@ export const Route = createFileRoute('/_authed/')({
 		const qc = context.queryClient
 		const lists = context.user?.role === 'guest' ? [RECENT, LOW] : [MINE, RECENT, LOW, WARRANTY]
 		return Promise.all([
-			qc.ensureQueryData(myProfileQuery()),
 			qc.ensureQueryData(loanOverviewQuery()),
 			qc.ensureQueryData(transferOverviewQuery()),
 			...lists.map((i) => qc.ensureInfiniteQueryData(itemListQuery(i))),
@@ -103,7 +101,6 @@ const moreLink = (search: Record<string, unknown>, label: string) => (
 function Home() {
 	const ctx = Route.useRouteContext()
 	const navigate = useNavigate()
-	const profile = useQuery(() => myProfileQuery())
 	const loans = useQuery(() => loanOverviewQuery())
 	const transfers = useQuery(() => transferOverviewQuery())
 	const isGuest = () => ctx().user.role === 'guest'
@@ -111,20 +108,7 @@ function Home() {
 
 	return (
 		<div class="stack gap-6">
-			<div class="stack gap-1">
-				<h1 class="page-title">{m.home_greeting({ name: ctx().user.displayName })}</h1>
-				<Show when={profile.data}>
-					{(p) => (
-						<div class="cluster hint">
-							<span>
-								{p().groups.length
-									? m.home_groups({ groups: p().groups.join(', ') })
-									: m.home_no_groups()}
-							</span>
-						</div>
-					)}
-				</Show>
-			</div>
+			<h1 class="page-title">{m.home_greeting({ name: ctx().user.displayName })}</h1>
 
 			<form
 				class="stack"

@@ -187,16 +187,16 @@ export function setAttributeFilter(s: ItemsSearch, f: AttributeFilter): ItemsSea
 
 export function parseOwnerToken(
 	t: OwnerToken,
-): { ownerKind: 'household' } | { ownerKind: 'user' | 'group'; ownerId: string } | null {
+): { ownerKind: 'household' } | { ownerKind: 'user'; ownerId: string } | null {
 	if (t === 'household') return { ownerKind: 'household' }
 	const i = t.indexOf(':')
 	const kind = t.slice(0, i)
 	const ownerId = t.slice(i + 1)
-	if ((kind === 'user' || kind === 'group') && ownerId) return { ownerKind: kind, ownerId }
+	if (kind === 'user' && ownerId) return { ownerKind: kind, ownerId }
 	return null
 }
 
-export const ownerToken = (o: { kind: 'household' | 'user' | 'group'; id: string | null }) =>
+export const ownerToken = (o: { kind: 'household' | 'user'; id: string | null }) =>
 	o.kind === 'household' ? 'household' : `${o.kind}:${o.id}`
 
 /** Filters for rpc.search.facets and the list (no sort, cursor or view). */

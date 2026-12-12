@@ -160,23 +160,12 @@ export function updateDisplayName(db: AppDb, userId: string, raw: string): strin
 	return displayName
 }
 
-/**
- * Loads role and group memberships for an active user.
- * Returns null for unknown or disabled users.
- */
+/** Returns the role of an active user, or null. */
 export function loadAuthCtx(db: AppDb, userId: string): AuthCtx | null {
-	// Every authenticated request comes through here. Bun caches the prepared
-	// statement on this connection, while role and membership are read afresh.
-	const rows = db.$client
-		.query<{ role: Role; groupId: string | null }, [string]>(`
-		select u.role, g.group_id as groupId from users u
-		left join group_members g on g.user_id = u.id
-		where u.id = ? and u.disabled_at is null
-	`)
-		.all(userId)
-	const user = rows[0]
-	if (!user) return null
-	const groupIds = new Set<string>()
-	for (const { groupId } of rows) if (groupId !== null) groupIds.add(groupId)
-	return { userId, role: user.role, groupIds }
+	const user = db.$client
+		.query<{ role: Role }, [string]>(
+			'SELECT role FROM users WHERE id = ? AND disabled_at IS NULL',
+		)
+		.get(userId)
+	return user ? { userId, role: user.role } : null
 }

@@ -39,31 +39,20 @@ export type GrantRef = Pick<ItemGrant, 'principalKind' | 'principalId' | 'level'
 	itemId?: string
 }
 
-/** True when ctx owns the item directly or through one of its groups. */
 export function ownsItem(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
-	if (item.ownerId == null) return false
-	return (
-		(item.ownerKind === 'user' && item.ownerId === ctx.userId) ||
-		(item.ownerKind === 'group' && ctx.groupIds.has(item.ownerId))
-	)
+	return item.ownerKind === 'user' && item.ownerId === ctx.userId
 }
 
-/**
- * The highest level any of the grants gives ctx (directly or via a group it is
- * a member of). Not capped by the role ceiling; `itemLevel` does that.
- */
+/** The highest direct grant, before applying the role ceiling. */
 export function grantLevel(
-	ctx: Pick<AuthCtx, 'userId' | 'groupIds'>,
+	ctx: Pick<AuthCtx, 'userId'>,
 	grants: readonly GrantRef[],
 	itemId?: string,
 ): Level {
 	let lvl: Level = 'none'
 	for (const g of grants) {
 		if (itemId !== undefined && g.itemId !== undefined && g.itemId !== itemId) continue
-		const applies =
-			(g.principalKind === 'user' && g.principalId === ctx.userId) ||
-			(g.principalKind === 'group' && ctx.groupIds.has(g.principalId))
-		if (applies) lvl = maxLevel(lvl, g.level)
+		if (g.principalKind === 'user' && g.principalId === ctx.userId) lvl = maxLevel(lvl, g.level)
 	}
 	return lvl
 }
@@ -92,8 +81,8 @@ export function itemLevel(ctx: AuthCtx, item: ItemAuthFields, grants: readonly G
 export const canSeeMoney = (lvl: Level): boolean => atLeast(lvl, 'edit')
 
 /**
- * Who may change an item's owner directly, without the new owner accepting: an admin, or the item's direct user owner; a group-owned item only an admin.
- * Everyone else with `manage` offers a transfer instead (server/transfers), or a grantee or group co-member could take the item and lock the owner out.
+ * Who may change an item's owner directly, without the new owner accepting: an admin, or the item's direct user owner.
+ * Everyone else with `manage` offers a transfer instead (server/transfers), or a grantee could take the item and lock the owner out.
  * Which owners may be picked is checked separately.
  */
 export function canChangeOwner(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {

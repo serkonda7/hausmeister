@@ -57,8 +57,7 @@ export function createApp(opts: { publicDir?: string } = {}) {
 	app.route('/api/rpc', rpcRoutes)
 
 	app.get('/api/v1/me', requireAuth(), (c) => {
-		const { userId, role, groupIds } = c.var.ctx
-		return c.json({ userId, role, groupIds: [...groupIds] })
+		return c.json(c.var.ctx)
 	})
 
 	// Multipart `file` + `kind` (one file). 201 { attachment } or { error: "ATTACHMENTS_…" | … }.

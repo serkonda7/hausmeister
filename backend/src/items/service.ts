@@ -66,7 +66,6 @@ import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import {
 	attachments,
-	groups,
 	type Item,
 	itemGrants,
 	items,
@@ -137,12 +136,11 @@ function validateAttributes(
 	return r.attributes
 }
 
-/** Members may give items to themselves, the household or their own groups; admins to anyone valid. */
+/** Members may give items to themselves or the household; admins to anyone valid. */
 function assertOwnerAllowed(ctx: AuthCtx, owner: Owner) {
 	if (ctx.role === 'admin') return
 	if (owner.ownerKind === 'household') return
 	if (owner.ownerKind === 'user' && owner.ownerId === ctx.userId) return
-	if (owner.ownerKind === 'group' && ctx.groupIds.has(owner.ownerId)) return
 	throw new ItemsError(403, 'OWNER_NOT_ALLOWED')
 }
 
@@ -586,9 +584,9 @@ export function changeItemType(
 
 /**
  * Only an admin or the item's direct user owner may change the owner
- * (`canChangeOwner`): `manage` from a grant or a shared group is not enough.
- * The owner may give it to the household or one of their groups; an admin to
- * any active non-guest user or any group. Becoming household-owned makes the
+ * (`canChangeOwner`): `manage` from a grant is not enough.
+ * The owner may give it to the household. An admin may assign it to
+ * any active non-guest user. Becoming household-owned makes the
  * item household-visible (it cannot be private).
  */
 export function changeItemOwner(
@@ -650,8 +648,7 @@ export function setItemVisibility(
 
 function grantRows(db: DbOrTx, itemId: string): GrantRow[] {
 	const rows = db.select().from(itemGrants).where(eq(itemGrants.itemId, itemId)).all()
-	const uids = rows.filter((g) => g.principalKind === 'user').map((g) => g.principalId)
-	const gids = rows.filter((g) => g.principalKind === 'group').map((g) => g.principalId)
+	const uids = rows.map((g) => g.principalId)
 	const us = new Map(
 		uids.length
 			? db
@@ -662,25 +659,13 @@ function grantRows(db: DbOrTx, itemId: string): GrantRow[] {
 					.map((u) => [u.id, u])
 			: [],
 	)
-	const gs = new Map(
-		gids.length
-			? db
-					.select({ id: groups.id, n: groups.name })
-					.from(groups)
-					.where(inArray(groups.id, gids))
-					.all()
-					.map((g) => [g.id, g.n])
-			: [],
-	)
 	return rows
 		.map((g) => ({
 			principalKind: g.principalKind,
 			principalId: g.principalId,
 			level: g.level,
-			name:
-				(g.principalKind === 'user' ? us.get(g.principalId)?.n : gs.get(g.principalId)) ??
-				m.items_owner_unknown(),
-			isGuest: g.principalKind === 'user' && us.get(g.principalId)?.role === 'guest',
+			name: us.get(g.principalId)?.n ?? m.items_owner_unknown(),
+			isGuest: us.get(g.principalId)?.role === 'guest',
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
 }
@@ -697,7 +682,7 @@ export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): Grant
 		requireItem(tx, ctx, input.itemId, 'manage')
 		const r = validateGrantPrincipal(asDb(tx), input)
 		if (!r.ok) throw new ItemsError(422, 'GRANT_INVALID', r.error)
-		if (input.principalKind === 'user' && !atLeast('use', input.level)) {
+		if (!atLeast('use', input.level)) {
 			const u = tx
 				.select({ role: users.role })
 				.from(users)

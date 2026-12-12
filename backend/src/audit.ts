@@ -1,4 +1,4 @@
-// Event log writer for app-level (non-item) actions: invites, users, groups.
+// Event log writer for app-level (non-item) actions: invites and users.
 // Rows go to `events` with item_id NULL. A diff must never carry secrets
 // (passwords, tokens, hashes); recordEvent refuses such keys so a mistake
 // fails loudly instead of leaking into the log.

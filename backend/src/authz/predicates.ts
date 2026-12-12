@@ -18,28 +18,16 @@ export type ItemsTableLike = {
 const TRUE = sql`1 = 1`
 const FALSE = sql`1 = 0`
 
-/** ctx owns the item directly or through a group. Never NULL (owner_kind is NOT NULL). */
-function ownsWhere(ctx: AuthCtx, t: ItemsTableLike): SQL {
-	const gids = [...ctx.groupIds]
-	const mine = and(eq(t.ownerKind, 'user'), eq(t.ownerId, ctx.userId)) as SQL
-	if (gids.length === 0) return mine
-	return or(mine, and(eq(t.ownerKind, 'group'), inArray(t.ownerId, gids))) as SQL
+export function ownedItemsWhere(ctx: AuthCtx, table: ItemsTableLike = items): SQL {
+	return and(eq(table.ownerKind, 'user'), eq(table.ownerId, ctx.userId)) as SQL
 }
 
-/** Some grant on the item gives ctx (directly or via a group) at least `min`. */
+/** A direct grant gives the caller at least `min`. */
 function grantAtLeastWhere(ctx: AuthCtx, min: VisibleLevel, t: ItemsTableLike): SQL {
-	const gids = [...ctx.groupIds]
-	const toMe = and(eq(itemGrants.principalKind, 'user'), eq(itemGrants.principalId, ctx.userId))
-	const principal =
-		gids.length === 0
-			? toMe
-			: or(
-					toMe,
-					and(
-						eq(itemGrants.principalKind, 'group'),
-						inArray(itemGrants.principalId, gids),
-					),
-				)
+	const principal = and(
+		eq(itemGrants.principalKind, 'user'),
+		eq(itemGrants.principalId, ctx.userId),
+	)
 	// Resolve the caller's grants once per statement using the principal index.
 	// item_id is NOT NULL, so IN preserves the boolean predicate.
 	return sql`${t.id} in (select ${itemGrants.itemId} from ${itemGrants} where ${inArray(
@@ -70,7 +58,7 @@ export function itemsAtLeastWhere(
 		// Someone else's item with household visibility: view.
 		if (atLeast('view', min)) parts.push(eq(table.visibility, 'household'))
 	}
-	parts.push(ownsWhere(ctx, table), grantAtLeastWhere(ctx, min, table))
+	parts.push(ownedItemsWhere(ctx, table), grantAtLeastWhere(ctx, min, table))
 	return sql`(${or(...parts)})`
 }
 

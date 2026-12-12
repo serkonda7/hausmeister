@@ -78,9 +78,6 @@
 }
 
 /* Admin pages. */
-.member-pick {
-	min-width: 12rem;
-}
 .invite-form {
 	@media (min-width: 40rem) {
 		grid-template-columns: 1fr 1fr auto;

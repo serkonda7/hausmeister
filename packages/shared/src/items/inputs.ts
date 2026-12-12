@@ -35,7 +35,7 @@ const record = type('Record<string, unknown>').narrow(
 
 export const ownerInput = type({
 	ownerKind: type.enumerated(...OWNER_KINDS),
-	/** users.id / groups.id; omit or null for the household. */
+	/** users.id; omit or null for the household. */
 	'ownerId?': idSchema.or('null'),
 })
 export type OwnerInputData = typeof ownerInput.infer
@@ -245,7 +245,7 @@ export const searchFiltersInput = type({
 	'typeId?': idSchema,
 	/** Any of these owners. */
 	'owners?': ownerInput.array().atMostLength(50),
-	/** Owned by me directly or through one of my groups. */
+	/** Owned by me. */
 	'mine?': 'boolean',
 	'locationId?': idSchema,
 	/** subtree (default): the location and all sub-locations, items in containers included.

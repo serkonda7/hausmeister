@@ -30,7 +30,7 @@ function useTransferWrite() {
 	}
 }
 
-/** Manage: offer the item to another user or group. Hidden while an offer is pending. */
+/** Manage: offer the item to another user. Hidden while an offer is pending. */
 export function TransferAction(props: { detail: ItemDetail; user: SessionUser }) {
 	const write = useTransferWrite()
 	const pending = useQuery(() => itemTransferQuery(props.detail.item.id))
@@ -43,29 +43,25 @@ export function TransferAction(props: { detail: ItemDetail; user: SessionUser })
 	const options = createMemo(() => {
 		const d = props.detail
 		const direct = d.permissions.canChangeOwner
-		const cur = `${d.owner.kind}:${d.owner.id}`
+		const ownerId = d.owner.id
 		const out: { token: string; label: string }[] = []
 		for (const u of people.data?.users ?? [])
-			if (u.role !== 'guest' && `user:${u.id}` !== cur && (direct || u.id !== props.user.id))
-				out.push({ token: `user:${u.id}`, label: u.displayName })
-		for (const g of people.data?.groups ?? [])
-			if (`group:${g.id}` !== cur && (direct || !g.member))
-				out.push({ token: `group:${g.id}`, label: m.item_owner_group({ name: g.name }) })
+			if (u.role !== 'guest' && u.id !== ownerId && (direct || u.id !== props.user.id))
+				out.push({ token: u.id, label: u.displayName })
 		return out
 	})
 
 	async function submit() {
 		const t = target()
 		if (!t) return setError(m.transfers_error_pick())
-		const i = t.indexOf(':')
 		setBusy(true)
 		const r = await write(
 			() =>
 				rpc.transfers.start({
 					itemId: props.detail.item.id,
 					to: {
-						ownerKind: t.slice(0, i) as 'user' | 'group',
-						ownerId: t.slice(i + 1),
+						ownerKind: 'user',
+						ownerId: t,
 					},
 					note: note().trim() || null,
 				}),

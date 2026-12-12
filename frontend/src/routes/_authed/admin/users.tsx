@@ -101,13 +101,6 @@ function UsersPage() {
 														})
 													: m.admin_users_no_session()}
 											</span>
-											<Show when={u.groups.length > 0}>
-												<span>
-													{m.admin_users_groups({
-														groups: u.groups.join(', '),
-													})}
-												</span>
-											</Show>
 										</div>
 										<div class="cluster">
 											<SegmentedControl

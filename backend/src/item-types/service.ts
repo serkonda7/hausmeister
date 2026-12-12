@@ -125,7 +125,6 @@ const blockingItemsFor = (userId: string) =>
 	or(
 		isNull(items.createdBy),
 		ne(items.createdBy, userId),
-		eq(items.ownerKind, 'group'),
 		and(eq(items.ownerKind, 'user'), ne(items.ownerId, userId)),
 	)
 

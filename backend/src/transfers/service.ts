@@ -1,18 +1,18 @@
-// Ownership transfers: gifts and hand-me-downs between people and groups, with the new owner's consent.
+// Ownership transfers: gifts and hand-me-downs between people, with the new owner's consent.
 //
-//   start    manage on the item. Target: an active non-guest user or a group, not the current owner.
-//            Someone who is neither an admin nor the item's direct user owner (a manage grantee, a co-member of the owning group) may not offer it to themselves or to one of their own groups: that would take the item from its owner.
+//   start    manage on the item. Target: an active non-guest user, not the current owner.
+//            Someone who is neither an admin nor the item's direct user owner may not offer it to themselves.
 //            One pending transfer per item.
 //   accept / decline
-//            the new owner: that user, or any member of that group.
+//            the recipient.
 //            They need not see the item yet (it was offered to them on purpose), so the offer shows its name; accepting fails as TRANSFER_STALE (and the offer is withdrawn) when the owner changed in the meantime.
 //   cancel   whoever started it, or anyone with manage on the item.
 //   force    admins: completes a pending transfer without waiting.
-// Visibility stays as it is (a user or group may own private items).
+// Visibility stays as it is (users may own private items).
 // Grants and loans are kept.
 // Every step is an item event; the owner change itself is item.owner_changed with reason "transfer".
 // The owners hear about offers started by someone else; the new owner and the starter about the outcome.
-import { and, asc, eq, inArray, or, type SQL } from 'drizzle-orm'
+import { and, asc, eq, inArray, type SQL } from 'drizzle-orm'
 import { m } from 'shared/src/paraglide/messages'
 import {
 	type StartTransferInput,
@@ -26,15 +26,7 @@ import {
 import { atLeast, canChangeOwner, itemLevels, type Level, validateOwner } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import {
-	groupMembers,
-	type Item,
-	items,
-	itemTypes,
-	type Transfer,
-	transfers,
-	users,
-} from '../db/schema'
+import { type Item, items, itemTypes, type Transfer, transfers, users } from '../db/schema'
 import { recordItemEvent } from '../history/record'
 import { requireItem, writeVersioned } from '../items/access'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
@@ -47,26 +39,15 @@ const userName = (db: DbOrTx, id: string) =>
 	db.select({ n: users.displayName }).from(users).where(eq(users.id, id)).get()?.n ??
 	m.history_unknown_actor()
 
-function membersOf(db: DbOrTx, groupId: string): string[] {
-	return db
-		.select({ u: groupMembers.userId })
-		.from(groupMembers)
-		.where(eq(groupMembers.groupId, groupId))
-		.all()
-		.map((r) => r.u)
+type UserTransfer = Transfer & { fromOwnerKind: Item['ownerKind']; toOwnerKind: 'user' }
+
+function isUserTransfer(t: Transfer): t is UserTransfer {
+	return t.fromOwnerKind !== 'group' && t.toOwnerKind === 'user'
 }
 
-/** The users behind an owner (household: nobody in particular). */
-function peopleOf(db: DbOrTx, kind: Item['ownerKind'], id: string | null): string[] {
-	if (kind === 'user' && id) return [id]
-	if (kind === 'group' && id) return membersOf(db, id)
-	return []
-}
+const isRecipient = (ctx: AuthCtx, t: UserTransfer) => t.toOwnerId === ctx.userId
 
-const isRecipient = (ctx: AuthCtx, t: Pick<Transfer, 'toOwnerKind' | 'toOwnerId'>) =>
-	t.toOwnerKind === 'user' ? t.toOwnerId === ctx.userId : ctx.groupIds.has(t.toOwnerId)
-
-function actionsFor(ctx: AuthCtx, t: Transfer, level: Level): TransferActions {
+function actionsFor(ctx: AuthCtx, t: UserTransfer, level: Level): TransferActions {
 	const pending = t.status === 'pending'
 	const recipient = isRecipient(ctx, t)
 	return {
@@ -77,13 +58,13 @@ function actionsFor(ctx: AuthCtx, t: Transfer, level: Level): TransferActions {
 	}
 }
 
-type Loaded = { t: Transfer; item: Item; level: Level }
+type Loaded = { t: UserTransfer; item: Item; level: Level }
 
 /** TRANSFER_NOT_FOUND unless the caller is involved (recipient, starter) or manages the item. */
 function loadTransfer(db: DbOrTx, ctx: AuthCtx, transferId: string): Loaded {
 	const t = db.select().from(transfers).where(eq(transfers.id, transferId)).get()
 	const item = t && db.select().from(items).where(eq(items.id, t.itemId)).get()
-	if (!t || !item) throw new ItemsError(404, 'TRANSFER_NOT_FOUND')
+	if (!t || !isUserTransfer(t) || !item) throw new ItemsError(404, 'TRANSFER_NOT_FOUND')
 	const level = itemLevels(asDb(db), ctx, [item]).get(item.id) ?? 'none'
 	if (!isRecipient(ctx, t) && t.createdBy !== ctx.userId && !atLeast(level, 'manage'))
 		throw new ItemsError(404, 'TRANSFER_NOT_FOUND')
@@ -106,7 +87,7 @@ const ownerDiff = (
 	ownerId: { from: from.id, to: to.id },
 })
 
-/** Manage: offers the item to a user or group. Returns { transferId }. */
+/** Manage: offers the item to a user. Returns { transferId }. */
 export function startTransfer(
 	db: AppDb,
 	ctx: AuthCtx,
@@ -117,13 +98,11 @@ export function startTransfer(
 		const { item } = requireItem(tx, ctx, input.itemId, 'manage')
 		const checked = validateOwner(asDb(tx), input.to)
 		if (!checked.ok) throw new ItemsError(422, 'OWNER_INVALID', checked.error)
-		const to = checked.value as { ownerKind: 'user' | 'group'; ownerId: string }
+		const to = input.to
 		if (to.ownerKind === item.ownerKind && to.ownerId === item.ownerId)
 			throw new ItemsError(422, 'TRANSFER_SAME_OWNER')
-		const toSelf =
-			(to.ownerKind === 'user' && to.ownerId === ctx.userId) ||
-			(to.ownerKind === 'group' && ctx.groupIds.has(to.ownerId))
-		if (toSelf && !canChangeOwner(ctx, item)) throw new ItemsError(403, 'TRANSFER_TO_SELF')
+		if (to.ownerId === ctx.userId && !canChangeOwner(ctx, item))
+			throw new ItemsError(403, 'TRANSFER_TO_SELF')
 		const pending = tx
 			.select({ id: transfers.id })
 			.from(transfers)
@@ -157,13 +136,13 @@ export function startTransfer(
 		})
 		const actorName = userName(tx, ctx.userId)
 		notify(tx, {
-			userIds: peopleOf(tx, to.ownerKind, to.ownerId),
+			userIds: [to.ownerId],
 			exclude: ctx.userId,
 			kind: 'transfer.requested',
 			itemId: item.id,
 			payload: { transferId: t.id, actorName, itemName: item.name },
 		})
-		const owners = peopleOf(tx, item.ownerKind, item.ownerId)
+		const owners = item.ownerId ? [item.ownerId] : []
 		if (!owners.includes(ctx.userId))
 			notify(tx, {
 				userIds: owners,
@@ -184,7 +163,7 @@ export function startTransfer(
 function complete(
 	tx: DbOrTx,
 	ctx: AuthCtx,
-	t: Transfer,
+	t: UserTransfer,
 	item: Item,
 	status: 'accepted' | 'forced',
 ) {
@@ -250,7 +229,7 @@ export function forceTransfer(db: AppDb, ctx: AuthCtx, raw: { transferId: string
 		const done = complete(tx, ctx, t, item, 'forced')
 		if (done)
 			notify(tx, {
-				userIds: peopleOf(tx, t.toOwnerKind, t.toOwnerId),
+				userIds: [t.toOwnerId],
 				exclude: ctx.userId,
 				kind: 'transfer.accepted',
 				itemId: item.id,
@@ -261,7 +240,7 @@ export function forceTransfer(db: AppDb, ctx: AuthCtx, raw: { transferId: string
 	if (!ok) stale()
 }
 
-function close(tx: DbOrTx, ctx: AuthCtx, t: Transfer, status: 'declined' | 'cancelled'): void {
+function close(tx: DbOrTx, ctx: AuthCtx, t: UserTransfer, status: 'declined' | 'cancelled'): void {
 	tx.update(transfers)
 		.set({ status, resolvedBy: ctx.userId, resolvedAt: new Date() })
 		.where(eq(transfers.id, t.id))
@@ -289,7 +268,7 @@ function close(tx: DbOrTx, ctx: AuthCtx, t: Transfer, status: 'declined' | 'canc
 		})
 	if (status === 'cancelled')
 		notify(tx, {
-			userIds: peopleOf(tx, t.toOwnerKind, t.toOwnerId),
+			userIds: [t.toOwnerId],
 			exclude: ctx.userId,
 			kind: 'transfer.cancelled',
 			itemId: t.itemId,
@@ -321,7 +300,7 @@ export function cancelTransfer(db: AppDb, ctx: AuthCtx, raw: { transferId: strin
 
 // --- Reads -------------------------------------------------------------------------
 
-function toRows(db: AppDb, ctx: AuthCtx, list: Transfer[]): TransferListRow[] {
+function toRows(db: AppDb, ctx: AuthCtx, list: UserTransfer[]): TransferListRow[] {
 	if (list.length === 0) return []
 	const its = db
 		.select({
@@ -398,7 +377,7 @@ export function getItemTransfer(db: AppDb, ctx: AuthCtx, itemId: string): Transf
 		.from(transfers)
 		.where(and(eq(transfers.itemId, itemId), eq(transfers.status, 'pending')))
 		.get()
-	if (!t) return null
+	if (!t || !isUserTransfer(t)) return null
 	if (!atLeast(level, 'manage') && !isRecipient(ctx, t) && t.createdBy !== ctx.userId) return null
 	const [row] = toRows(db, ctx, [t])
 	if (!row) return null
@@ -407,13 +386,7 @@ export function getItemTransfer(db: AppDb, ctx: AuthCtx, itemId: string): Transf
 }
 
 export function getTransferOverview(db: AppDb, ctx: AuthCtx): TransferOverview {
-	const gids = [...ctx.groupIds]
-	const toMe = or(
-		and(eq(transfers.toOwnerKind, 'user'), eq(transfers.toOwnerId, ctx.userId)),
-		gids.length
-			? and(eq(transfers.toOwnerKind, 'group'), inArray(transfers.toOwnerId, gids))
-			: undefined,
-	) as SQL
+	const toMe = and(eq(transfers.toOwnerKind, 'user'), eq(transfers.toOwnerId, ctx.userId)) as SQL
 	const list = (where: SQL) =>
 		db
 			.select()
@@ -421,6 +394,7 @@ export function getTransferOverview(db: AppDb, ctx: AuthCtx): TransferOverview {
 			.where(and(eq(transfers.status, 'pending'), where))
 			.orderBy(asc(transfers.createdAt), asc(transfers.id))
 			.all()
+			.filter(isUserTransfer)
 	return {
 		incoming: toRows(db, ctx, list(toMe)),
 		outgoing: toRows(db, ctx, list(eq(transfers.createdBy, ctx.userId) as SQL)).filter(

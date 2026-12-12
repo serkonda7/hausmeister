@@ -64,19 +64,15 @@ import type {
 import { normalizeSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
 import { addDays, WARRANTY_NOTICE_DAYS } from 'shared/src/warranty'
-import { moneyVisibleWhere, serializeItemsForCtx, visibleItemsWhere } from '../authz'
+import {
+	moneyVisibleWhere,
+	ownedItemsWhere,
+	serializeItemsForCtx,
+	visibleItemsWhere,
+} from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import {
-	attachments,
-	groups,
-	items,
-	itemTags,
-	itemTypes,
-	locations,
-	tags,
-	users,
-} from '../db/schema'
+import { attachments, items, itemTags, itemTypes, locations, tags, users } from '../db/schema'
 import { decodeCursor as decodeJsonCursor, encodeCursor as encodeJsonCursor } from '../encoding'
 import { loadTypes } from '../item-types/service'
 import { ItemsError, parseInput } from '../items/errors'
@@ -148,14 +144,6 @@ export type Dim =
 type Conditions = Map<Dim, SQL>
 
 const FALSE = sql`1 = 0`
-
-function ownedByCtx(ctx: AuthCtx): SQL {
-	const gids = [...ctx.groupIds]
-	const mine = and(eq(items.ownerKind, 'user'), eq(items.ownerId, ctx.userId)) as SQL
-	return gids.length
-		? (or(mine, and(eq(items.ownerKind, 'group'), inArray(items.ownerId, gids))) as SQL)
-		: mine
-}
 
 const jsonPath = (key: string, sub = '') => `$."${key}"${sub}`
 const scalar = (v: string | number | boolean) => (typeof v === 'boolean' ? (v ? 1 : 0) : v)
@@ -250,7 +238,7 @@ export function buildConditions(
 			) as SQL,
 		)
 	}
-	if (f.mine) conds.set('mine', ownedByCtx(ctx))
+	if (f.mine) conds.set('mine', ownedItemsWhere(ctx))
 	if (f.unplaced) {
 		conds.set('location', and(isNull(items.locationId), isNull(items.containerItemId)) as SQL)
 	} else if (f.locationId) {
@@ -413,16 +401,13 @@ export const listColumns = {
 		order by ${attachments.sort}, ${attachments.createdAt}, ${attachments.id} limit 1)`,
 }
 
-/** Display names for owners (users, groups, the household). */
+/** Display names for owners (users and the household). */
 export function ownerRefs(
 	db: DbOrTx,
 	owners: readonly { ownerKind: OwnerRef['kind']; ownerId: string | null }[],
 ): (o: { ownerKind: OwnerRef['kind']; ownerId: string | null }) => OwnerRef {
 	const userIds = [
 		...new Set(owners.filter((o) => o.ownerKind === 'user').map((o) => o.ownerId!)),
-	]
-	const groupIds = [
-		...new Set(owners.filter((o) => o.ownerKind === 'group').map((o) => o.ownerId!)),
 	]
 	const un = new Map(
 		userIds.length
@@ -434,25 +419,11 @@ export function ownerRefs(
 					.map((r) => [r.id, r.n])
 			: [],
 	)
-	const gn = new Map(
-		groupIds.length
-			? db
-					.select({ id: groups.id, n: groups.name })
-					.from(groups)
-					.where(inArray(groups.id, groupIds))
-					.all()
-					.map((r) => [r.id, r.n])
-			: [],
-	)
 	const hh = owners.some((o) => o.ownerKind === 'household') ? m.items_owner_household() : ''
 	return (o) => ({
 		kind: o.ownerKind,
 		id: o.ownerId,
-		name:
-			o.ownerKind === 'household'
-				? hh
-				: ((o.ownerKind === 'user' ? un.get(o.ownerId!) : gn.get(o.ownerId!)) ??
-					m.items_owner_unknown()),
+		name: o.ownerKind === 'household' ? hh : (un.get(o.ownerId!) ?? m.items_owner_unknown()),
 	})
 }
 
