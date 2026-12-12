@@ -6,7 +6,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { trackingLabel } from '~/components/item-types/type-editor'
 import { buttonVariants } from '~/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader } from '~/components/ui/card'
 import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
@@ -44,9 +44,7 @@ function TypesPage() {
 		<Card>
 			<CardHeader class="split align-start gap-3">
 				<div class="stack gap-1">
-					<CardTitle>
-						<h2>{m.types_title()}</h2>
-					</CardTitle>
+					<h1 class="page-title">{m.types_title()}</h1>
 					<CardDescription>{m.types_intro()}</CardDescription>
 				</div>
 				<Show when={canCreate()}>
@@ -55,7 +53,7 @@ function TypesPage() {
 					</Link>
 				</Show>
 			</CardHeader>
-			<CardContent class="stack gap-4">
+			<CardContent class="stack gap-2">
 				<Show when={types.data?.length} fallback={<p class="hint">{m.types_empty()}</p>}>
 					<SearchBar
 						class="full-width"
@@ -72,7 +70,31 @@ function TypesPage() {
 							</p>
 						}
 					>
-						<TypeTree nodes={results()} canCreate={canCreate()} />
+						<table class="type-table">
+							<thead class="hint">
+								<tr>
+									<th scope="col">{m.types_name()}</th>
+									<th scope="col" title={m.types_own_fields()}>
+										<Icon name="list" size={18} />
+										<span>{m.types_own_fields()}</span>
+									</th>
+									<Show when={results()[0]?.itemCount !== null}>
+										<th scope="col" title={m.labels_items()}>
+											<Icon name="box" size={18} />
+											<span>{m.labels_items()}</span>
+										</th>
+									</Show>
+									<Show when={canCreate()}>
+										<th scope="col">
+											<span class="sr-only">{m.types_new()}</span>
+										</th>
+									</Show>
+								</tr>
+							</thead>
+							<tbody>
+								<TypeRows nodes={results()} canCreate={canCreate()} depth={0} />
+							</tbody>
+						</table>
 					</Show>
 				</Show>
 			</CardContent>
@@ -80,23 +102,26 @@ function TypesPage() {
 	)
 }
 
-function TypeTree(props: { nodes: TypeNode[]; canCreate: boolean }) {
+function TypeRows(props: { nodes: TypeNode[]; canCreate: boolean; depth: number }) {
 	return (
-		<ul class="stack">
-			<For each={props.nodes}>
-				{(n) => (
-					<li class="stack">
-						<div class="type-row">
-							<Link
-								to="/admin/types/$typeId"
-								params={{ typeId: n.id }}
-								class="type-link grow row gap-3 focus-ring"
-							>
-								<span class="type-symbol">
-									<Icon name={typeIconName(n.icon)} size={22} />
-								</span>
-								<span class="grow stack gap-1">
-									<span class="cluster">
+		<For each={props.nodes}>
+			{(n) => (
+				<>
+					<tr class="type-row">
+						<th scope="row">
+							<div class="row gap-0">
+								<For each={Array.from({ length: props.depth }, (_, i) => i)}>
+									{() => <span class="type-indent" />}
+								</For>
+								<Link
+									to="/admin/types/$typeId"
+									params={{ typeId: n.id }}
+									class="type-link grow row gap-2 focus-ring"
+								>
+									<span class="type-symbol">
+										<Icon name={typeIconName(n.icon)} size={18} />
+									</span>
+									<span class="grow cluster gap-1">
 										<span class="medium break">{n.name}</span>
 										<Show when={n.archivedAt}>
 											<Pill variant="neutral">
@@ -109,17 +134,28 @@ function TypeTree(props: { nodes: TypeNode[]; canCreate: boolean }) {
 											</Pill>
 										</Show>
 									</span>
-									<span class="hint">
-										{m.types_fields_count({ count: String(n.fieldCount) })}
-										<Show when={n.itemCount !== null}>
-											{' · '}
-											{m.types_items_count({ count: String(n.itemCount) })}
-										</Show>
-									</span>
-								</span>
-								<Icon name="chevron-right" size={18} />
-							</Link>
-							<Show when={props.canCreate}>
+								</Link>
+							</div>
+						</th>
+						<td>{n.fieldCount}</td>
+						<Show when={n.itemCount !== null}>
+							<td class="type-items">
+								<Link
+									to="/items"
+									search={{ type: n.id }}
+									class="link focus-ring"
+									title={m.items_filter_type_hint()}
+									aria-label={m.types_show_items({
+										name: n.name,
+										count: String(n.itemCount),
+									})}
+								>
+									{n.itemCount}
+								</Link>
+							</td>
+						</Show>
+						<Show when={props.canCreate}>
+							<td>
 								<Link
 									to="/admin/types/new"
 									search={{ parent: n.id }}
@@ -129,16 +165,18 @@ function TypeTree(props: { nodes: TypeNode[]; canCreate: boolean }) {
 								>
 									<Icon name="plus" size={18} />
 								</Link>
-							</Show>
-						</div>
-						<Show when={n.children.length}>
-							<div class="type-children">
-								<TypeTree nodes={n.children} canCreate={props.canCreate} />
-							</div>
+							</td>
 						</Show>
-					</li>
-				)}
-			</For>
-		</ul>
+					</tr>
+					<Show when={n.children.length}>
+						<TypeRows
+							nodes={n.children}
+							canCreate={props.canCreate}
+							depth={props.depth + 1}
+						/>
+					</Show>
+				</>
+			)}
+		</For>
 	)
 }

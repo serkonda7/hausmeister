@@ -70,10 +70,10 @@ function EditTypePage() {
 					<div class="stack gap-4">
 						<div class="split">
 							<div class="cluster grow">
-								<h2 class="section-title break grow">
+								<h1 class="page-title break grow">
 									<Icon name={typeIconName(t().icon)} class="icon-inline" />
 									{t().name}
-								</h2>
+								</h1>
 								<Show when={t().archivedAt}>
 									<Pill variant="neutral">{m.types_archived_badge()}</Pill>
 								</Show>

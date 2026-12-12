@@ -8,7 +8,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
+import { Card, CardContent } from '~/components/ui/card'
 import { Combobox } from '~/components/ui/combobox'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -65,13 +65,7 @@ function TagsPage() {
 
 	return (
 		<div class="stack gap-4">
-			<Card>
-				<CardHeader>
-					<CardTitle>
-						<h2>{m.admin_nav_tags()}</h2>
-					</CardTitle>
-				</CardHeader>
-			</Card>
+			<h1 class="page-title">{m.admin_nav_tags()}</h1>
 			<Show
 				when={(tags.data ?? []).length > 0}
 				fallback={<p class="hint">{m.admin_tags_empty()}</p>}
@@ -139,7 +133,7 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 							style={{ 'background-color': tag().color ?? 'transparent' }}
 							aria-hidden="true"
 						/>
-						<h3 class="push-left section-title">{tag().name}</h3>
+						<h2 class="push-left section-title">{tag().name}</h2>
 						<span class="hint">{m.admin_tags_count({ count: tag().count })}</span>
 					</div>
 

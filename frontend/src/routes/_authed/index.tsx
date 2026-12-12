@@ -108,8 +108,6 @@ function Home() {
 
 	return (
 		<div class="stack gap-6">
-			<h1 class="page-title">{m.home_greeting({ name: ctx().user.displayName })}</h1>
-
 			<form
 				class="stack"
 				onSubmit={(e) => {
@@ -118,13 +116,9 @@ function Home() {
 					void navigate({ to: '/items', search: (text ? { q: text } : {}) as never })
 				}}
 			>
-				<span aria-hidden="true" class="label-text">
-					{m.home_search_label()}
-				</span>
 				<div class="row">
 					<SearchBar
 						class="grow"
-						ariaLabel={m.home_search_label()}
 						placeholder={m.items_search_placeholder()}
 						value={q()}
 						onInput={setQ}

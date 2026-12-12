@@ -165,34 +165,103 @@
 		justify-self: start;
 	}
 }
-.type-row {
-	display: flex;
-	align-items: center;
-	border-bottom: 1px solid var(--border);
-	padding-right: var(--space-1);
+.type-table {
+	width: 100%;
+
+	th {
+		font-weight: inherit;
+		text-align: left;
+	}
+
+	td,
+	thead th:not(:first-child) {
+		width: 1%;
+		padding-inline: var(--space-1);
+		text-align: center;
+		white-space: nowrap;
+	}
+
+	td {
+		font-variant-numeric: tabular-nums;
+		color: var(--muted-foreground);
+	}
+
+	thead th {
+		padding-block: var(--space-1);
+	}
+
+	thead .icon {
+		margin-inline: auto;
+	}
+
+	@media (min-width: 40rem) {
+		thead .icon {
+			display: none;
+		}
+
+		thead th[title] {
+			padding-inline: var(--space-3);
+		}
+	}
+
+	@media (width < 40rem) {
+		thead th[title] span {
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			position: absolute;
+			clip-path: inset(50%);
+		}
+
+		.type-symbol {
+			display: none;
+		}
+	}
 }
-.type-link {
-	padding: var(--space-2);
-	border-radius: var(--radius-md);
-	&:hover {
+.type-row {
+	position: relative;
+	border-bottom: 1px solid var(--border);
+
+	/* Leave the item count and subtype action above the type link. */
+	td:has(a) {
+		position: relative;
+		z-index: 1;
+	}
+
+	&:has(.type-link:hover) > :is(th, td:first-of-type) {
 		background: var(--accent);
 	}
+}
+.type-link::after,
+.type-items a::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.type-indent {
+	align-self: stretch;
+	border-left: 2px solid var(--border);
+	width: var(--space-3);
+	@media (min-width: 40rem) {
+		width: var(--space-5);
+	}
+}
+.type-link {
+	min-height: var(--control-height);
+	padding: var(--space-1);
+}
+.type-items:has(a:hover) {
+	background: var(--accent);
+	border-radius: var(--radius-md);
 }
 .type-symbol {
 	display: grid;
 	place-items: center;
 	flex: none;
-	width: var(--control-height);
-	height: var(--control-height);
+	width: var(--control-height-sm);
+	height: var(--control-height-sm);
 	border-radius: var(--radius-md);
 	background: var(--muted);
-}
-.type-children {
-	border-left: 2px solid var(--border);
-	padding-left: var(--space-3);
-	@media (min-width: 40rem) {
-		padding-left: var(--space-5);
-	}
 }
 
 .contact-links {

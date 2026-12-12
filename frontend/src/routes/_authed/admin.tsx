@@ -33,7 +33,6 @@ function AdminLayout() {
 	return (
 		<div class="stack gap-4">
 			<AdminBreadcrumbs />
-			<h1 class="page-title">{m.admin_nav_title()}</h1>
 			<nav aria-label={m.admin_nav_sections()} class="admin-tabs">
 				<ul>
 					<For each={sections()}>

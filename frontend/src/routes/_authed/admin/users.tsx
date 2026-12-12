@@ -87,9 +87,9 @@ function UsersPage() {
 	return (
 		<div class="stack gap-4">
 			<div class="split">
-				<h2 class="section-title row">
+				<h1 class="page-title row">
 					{m.admin_nav_users()} <Pill variant="neutral">{users.data?.length}</Pill>
-				</h2>
+				</h1>
 				<InviteButton />
 			</div>
 			<Card>

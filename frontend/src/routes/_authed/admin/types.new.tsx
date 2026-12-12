@@ -26,7 +26,7 @@ function NewTypePage() {
 	const types = useQuery(() => itemTypesQuery())
 	return (
 		<div class="stack gap-4">
-			<h2 class="section-title">{m.types_new_title()}</h2>
+			<h1 class="page-title">{m.types_new_title()}</h1>
 			<Show when={types.data}>
 				{(tree) => (
 					<TypeEditor
