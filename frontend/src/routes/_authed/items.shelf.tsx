@@ -14,6 +14,7 @@ import { createStore } from 'solid-js/store'
 import { typeOptions } from '~/components/item-types/type-options'
 import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
+import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
@@ -155,6 +156,7 @@ function ShelfPage() {
 
 	return (
 		<div class="stack gap-4">
+			<ItemPageBreadcrumbs current={m.shelf_title()} />
 			<div class="stack gap-1">
 				<h1 class="page-title">{m.shelf_title()}</h1>
 				<p class="hint">{m.shelf_intro()}</p>

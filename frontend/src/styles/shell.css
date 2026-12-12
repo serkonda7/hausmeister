@@ -225,6 +225,9 @@ body {
 		padding: 0;
 	}
 }
+.shell-main-wide {
+	max-width: none;
+}
 
 .tabbar {
 	position: fixed;

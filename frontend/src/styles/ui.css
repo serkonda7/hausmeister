@@ -6,6 +6,11 @@
 	outline-offset: 2px;
 }
 
+/* Inputs show their focus indicator in place of the border, not as a second outline. */
+:where(.input, .textarea):focus-visible {
+	outline-offset: -2px;
+}
+
 .btn {
 	display: inline-flex;
 	align-items: center;

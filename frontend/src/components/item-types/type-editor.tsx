@@ -5,6 +5,7 @@
 
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
+import { Link, useBlocker } from '@tanstack/solid-router'
 import { type } from 'arktype'
 import type { ItemTypeSummary, MigrationPreview } from 'backend/src/item-types/service'
 import { parseDecimalDe } from 'shared/src/format'
@@ -31,9 +32,17 @@ import {
 } from 'shared/src/item-types/type-input'
 import { m } from 'shared/src/paraglide/messages'
 import { WARRANTY_NOTICE_DAYS } from 'shared/src/warranty'
-import { createMemo, createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	type JSX,
+	Show,
+} from 'solid-js'
 import { createStore, produce, unwrap } from 'solid-js/store'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Checkbox } from '~/components/ui/checkbox'
 import { Combobox } from '~/components/ui/combobox'
@@ -49,6 +58,7 @@ import { itemTypeErrorMessage } from '~/lib/item-types/errors'
 import { TYPE_ICON_NAMES, typeIconName } from '~/lib/item-types/icons'
 import { itemTypeQuery } from '~/lib/item-types/queries'
 import { rpc } from '~/lib/rpc'
+import { runAction } from '~/lib/run-action'
 import { AttributesPreviewForm } from './attribute-fields'
 import { typeOptions } from './type-options'
 
@@ -92,7 +102,7 @@ export function TypeEditor(props: {
 		tracking: props.initial.tracking,
 		parentId: props.initial.parentId,
 		keyTouched: props.mode === 'edit',
-		fields: props.initial.fields.map(
+		fields: structuredClone(unwrap(props.initial.fields)).map(
 			(def): DraftField => ({
 				uid: nextUid(),
 				saved: props.mode === 'edit',
@@ -109,10 +119,29 @@ export function TypeEditor(props: {
 		fields: {},
 	})
 	const [formError, setFormError] = createSignal<string | null>(null)
+	const [choosingIcon, setChoosingIcon] = createSignal(false)
+	const [editingKey, setEditingKey] = createSignal(false)
 	const [saving, setSaving] = createSignal(false)
 	const [preview, setPreview] = createSignal<MigrationPreview | null>(null)
 	const [previewChanged, setPreviewChanged] = createSignal(false)
 
+	// Compare only persisted data. Expanding or reordering back to the original state is harmless.
+	const snapshot = () =>
+		JSON.stringify([
+			draft.name,
+			draft.key,
+			draft.icon,
+			draft.tracking,
+			draft.parentId,
+			draft.fields.map((f) => f.def),
+		])
+	const [saved, setSaved] = createSignal(snapshot())
+	const [pendingInput, setPendingInput] = createSignal(false)
+	const dirty = () => !props.readOnly && (pendingInput() || snapshot() !== saved())
+	useBlocker({
+		shouldBlockFn: () => dirty() && !window.confirm(m.item_leave_confirm()),
+		enableBeforeUnload: dirty,
+	})
 	const parentQuery = useQuery(() => ({
 		...itemTypeQuery(draft.parentId ?? ''),
 		enabled: !!draft.parentId,
@@ -165,7 +194,11 @@ export function TypeEditor(props: {
 	}
 
 	const setDef = (uid: string, def: FieldDefinition) =>
-		setDraft('fields', (f) => f.uid === uid, 'def', def)
+		setDraft(
+			'fields',
+			(f) => f.uid === uid,
+			(f) => ({ ...f, def }),
+		)
 
 	function moveTo(from: number, to: number) {
 		if (from < 0 || to < 0 || from === to) return
@@ -210,15 +243,31 @@ export function TypeEditor(props: {
 		for (const f of draft.fields)
 			if (inherited().some((i) => i.key === f.def.key))
 				addFieldError(f.uid, m.types_error_key_collision({ key: f.def.key }))
+		if (props.mode === 'create' && flattenTree(props.tree).some((t) => t.key === draft.key))
+			meta.key = m.types_error_key_taken()
+		if (meta.key) setEditingKey(true)
 		setErrors({ meta, fields: fieldErrors })
-		return !invalid && Object.keys(fieldErrors).length === 0
+		return !invalid && !meta.key && Object.keys(fieldErrors).length === 0
 	}
 
 	async function save(confirmAffected?: number) {
 		setFormError(null)
 		if (!validate()) {
 			setFormError(m.types_error_fix_fields())
+			queueMicrotask(() => {
+				const target = document.querySelector<HTMLElement>(
+					'.type-editor [aria-invalid=true], .field-editor-invalid input, .type-editor [role=alert]',
+				)
+				target?.scrollIntoView({ block: 'center' })
+				target?.focus({ preventScroll: true })
+			})
 			return
+		}
+
+		const onError = (err: unknown) => {
+			setPreview(null)
+			setFormError(itemTypeErrorMessage(err))
+			return true
 		}
 		setSaving(true)
 		try {
@@ -230,13 +279,22 @@ export function TypeEditor(props: {
 				fields: payloadFields(),
 			}
 			if (props.mode === 'create') {
-				const r = await rpc.itemTypes.create({ key: draft.key, ...base })
+				const r = await runAction(() => rpc.itemTypes.create({ key: draft.key, ...base }), {
+					onError,
+				})
+				if (!r) return
+				setPendingInput(false)
+				setSaved(snapshot())
 				await queryClient.invalidateQueries({ queryKey: ['item-types'] })
 				showToast({ title: m.types_created(), variant: 'success' })
 				props.onSaved(r.id)
 				return
 			}
-			const r = await rpc.itemTypes.update({ id: props.typeId!, ...base, confirmAffected })
+			const r = await runAction(
+				() => rpc.itemTypes.update({ id: props.typeId!, ...base, confirmAffected }),
+				{ onError },
+			)
+			if (!r) return
 			if (r.status === 'confirm') {
 				setPreviewChanged(confirmAffected !== undefined)
 				setPreview(r.preview)
@@ -244,6 +302,9 @@ export function TypeEditor(props: {
 			}
 			setPreview(null)
 			setDraft('fields', (f) => !f.saved, 'saved', true)
+			setDraft('name', draft.name.trim())
+			setPendingInput(false)
+			setSaved(snapshot())
 			await queryClient.invalidateQueries({ queryKey: ['item-types'] })
 			showToast({
 				title: r.migratedItems
@@ -252,8 +313,6 @@ export function TypeEditor(props: {
 				variant: 'success',
 			})
 			props.onSaved(props.typeId!)
-		} catch (err) {
-			setFormError(itemTypeErrorMessage(err))
 		} finally {
 			setSaving(false)
 		}
@@ -268,52 +327,60 @@ export function TypeEditor(props: {
 			<form
 				class="stack gap-4"
 				noValidate
+				onInput={() => setPendingInput(true)}
+				onFocusOut={() => setPendingInput(false)}
 				onSubmit={(e) => {
 					e.preventDefault()
 					void save()
 				}}
 			>
-				<fieldset disabled={props.readOnly} class="stack gap-4">
+				<fieldset disabled={props.readOnly || saving()} class="stack gap-4">
 					<Card>
-						<CardContent class="stack gap-4 pad-top">
-							<div class="stack">
-								<Label for="type-name">{m.types_name()}</Label>
-								<Input
-									id="type-name"
-									value={draft.name}
-									aria-invalid={!!errors().meta.name || undefined}
-									aria-describedby={
-										errors().meta.name ? 'type-name-error' : undefined
-									}
-									onInput={(e) => {
-										setDraft('name', e.currentTarget.value)
-										if (props.mode === 'create' && !draft.keyTouched)
-											setDraft('key', suggestKey(e.currentTarget.value))
-									}}
-								/>
-								<ErrorText id="type-name-error" text={errors().meta.name} />
+						<CardHeader>
+							<CardTitle>
+								<h2>{m.types_basic()}</h2>
+							</CardTitle>
+						</CardHeader>
+						<CardContent class="stack gap-4">
+							<div class="row align-start gap-3">
+								<div class="stack gap-1">
+									<span class="label">{m.types_icon()}</span>
+									<Button
+										variant="outline"
+										aria-label={m.types_icon()}
+										aria-expanded={choosingIcon()}
+										onClick={() => setChoosingIcon(!choosingIcon())}
+									>
+										<Icon name={typeIconName(draft.icon)} size={21} />
+										<Icon name="chevron-right" size={14} class="type-chevron" />
+									</Button>
+								</div>
+								<div class="stack grow gap-1">
+									<Label for="type-name">{m.types_name()}</Label>
+									<Input
+										id="type-name"
+										value={draft.name}
+										aria-invalid={!!errors().meta.name || undefined}
+										aria-describedby={
+											errors().meta.name ? 'type-name-error' : undefined
+										}
+										onInput={(e) => {
+											setDraft('name', e.currentTarget.value)
+											if (props.mode === 'create' && !draft.keyTouched)
+												setDraft('key', suggestKey(e.currentTarget.value))
+										}}
+									/>
+									<ErrorText id="type-name-error" text={errors().meta.name} />
+								</div>
 							</div>
-							<div class="stack">
-								<Label for="type-key">{m.types_key()}</Label>
-								<Input
-									id="type-key"
-									value={draft.key}
-									readOnly={props.mode === 'edit'}
-									autocapitalize="none"
-									spellcheck={false}
-									aria-invalid={!!errors().meta.key || undefined}
-									aria-describedby="type-key-help"
-									onInput={(e) => {
-										setDraft({ key: e.currentTarget.value, keyTouched: true })
-									}}
+							<Show when={choosingIcon()}>
+								<IconPicker
+									value={draft.icon}
+									onChange={(i) => setDraft('icon', i)}
 								/>
-								<p id="type-key-help" class="hint">
-									{m.types_key_help()}
-								</p>
-								<ErrorText text={errors().meta.key} />
-							</div>
-							<div class="columns">
-								<div class="stack">
+							</Show>
+							<div class="type-settings">
+								<div class="stack gap-1">
 									<Label for="type-parent">{m.types_parent()}</Label>
 									<Combobox
 										id="type-parent"
@@ -322,14 +389,15 @@ export function TypeEditor(props: {
 										emptyLabel={m.types_parent_none()}
 										onChange={(v) => setDraft('parentId', v || null)}
 									/>
+									<p class="fine-print">{m.types_intro()}</p>
 								</div>
-								<div class="stack">
-									<span id="type-tracking" class="label-text">
+								<div class="stack gap-1">
+									<span id="type-tracking" class="label">
 										{m.types_tracking()}
 									</span>
 									<SegmentedControl
 										labelledBy="type-tracking"
-										class="self-start"
+										class="type-tracking"
 										options={TRACKING_MODES.map((t) => ({
 											value: t,
 											label: trackingLabel(t),
@@ -337,20 +405,77 @@ export function TypeEditor(props: {
 										value={draft.tracking}
 										onChange={(t) => setDraft('tracking', t)}
 									/>
+									<p class="fine-print">
+										{draft.tracking === 'stock'
+											? m.types_stock_hint()
+											: m.types_single_hint()}
+									</p>
 								</div>
 							</div>
-							<IconPicker value={draft.icon} onChange={(i) => setDraft('icon', i)} />
+
+							<Show
+								when={props.mode === 'create' && !props.readOnly}
+								fallback={
+									<p class="hint">
+										{m.types_key()} · <code>{draft.key}</code>
+									</p>
+								}
+							>
+								<div class="stack gap-1">
+									<button
+										type="button"
+										class="row type-key-toggle focus-ring"
+										aria-expanded={editingKey()}
+										onClick={() => setEditingKey(!editingKey())}
+									>
+										<Icon name="chevron-right" size={14} class="type-chevron" />
+										<span>{m.types_key()}</span>
+										<code class="truncate">
+											{draft.key || m.types_key_auto()}
+										</code>
+									</button>
+									<Show when={editingKey()}>
+										<Label class="sr-only" for="type-key">
+											{m.types_key()}
+										</Label>
+										<Input
+											id="type-key"
+											value={draft.key}
+											autocapitalize="none"
+											spellcheck={false}
+											aria-invalid={!!errors().meta.key || undefined}
+											aria-describedby={
+												errors().meta.key
+													? 'type-key-error'
+													: 'type-key-help'
+											}
+											onInput={(e) => {
+												setDraft({
+													key: e.currentTarget.value,
+													keyTouched: true,
+												})
+											}}
+										/>
+
+										<p id="type-key-help" class="fine-print">
+											{m.types_key_help()}
+										</p>
+										<ErrorText id="type-key-error" text={errors().meta.key} />
+									</Show>
+								</div>
+							</Show>
 						</CardContent>
 					</Card>
 
-					<Card>
+					<Card class="type-fields">
 						<CardHeader>
 							<CardTitle>
 								<h2>{m.types_fields()}</h2>
 							</CardTitle>
 						</CardHeader>
-						<CardContent class="stack gap-3">
-							<Show when={inherited().length}>
+						<CardContent class="stack gap-2">
+							<ErrorText text={errors().meta.fields} />
+							<Show when={activeFields(inherited()).length}>
 								<ul class="stack">
 									<For each={activeFields(inherited())}>
 										{(f: EffectiveField) => (
@@ -375,12 +500,13 @@ export function TypeEditor(props: {
 							<Show when={!visible().length}>
 								<p class="hint">{m.types_no_fields()}</p>
 							</Show>
-							<ol class="stack gap-3">
+							<ol class="stack gap-2">
 								<For each={visible()}>
 									{(f, i) => (
 										<li>
 											<FieldEditor
 												field={f}
+												readOnly={props.readOnly}
 												position={i() + 1}
 												isFirst={i() === 0}
 												isLast={i() === visible().length - 1}
@@ -436,11 +562,11 @@ export function TypeEditor(props: {
 									)}
 								</For>
 							</ol>
-							<div>
+							<Show when={!props.readOnly}>
 								<Button variant="outline" onClick={addField}>
-									+ {m.types_add_field()}
+									<Icon name="plus" size={16} /> {m.types_add_field()}
 								</Button>
-							</div>
+							</Show>
 							<Show when={hidden().length}>
 								<section
 									class="stack divided-top"
@@ -483,16 +609,24 @@ export function TypeEditor(props: {
 					</Card>
 				</fieldset>
 
-				<Show when={formError()}>
-					<p role="alert" class="error-text medium">
-						{formError()}
-					</p>
-				</Show>
 				<Show when={!props.readOnly}>
-					<div class="save-bar save-bar-sticky">
-						<Button type="submit" class="full-width-mobile" disabled={saving()}>
-							{m.common_save()}
-						</Button>
+					<div class="stack save-bar save-bar-sticky">
+						<Show when={formError()}>
+							<p role="alert" tabindex="-1" class="error-text medium">
+								{formError()}
+							</p>
+						</Show>
+						<div class="split">
+							<Link to="/admin/types" class={buttonVariants({ variant: 'ghost' })}>
+								{m.common_cancel()}
+							</Link>
+							<Button
+								type="submit"
+								disabled={saving() || (props.mode === 'edit' && !dirty())}
+							>
+								{props.mode === 'create' ? m.types_create() : m.common_save()}
+							</Button>
+						</div>
 					</div>
 				</Show>
 			</form>
@@ -500,15 +634,23 @@ export function TypeEditor(props: {
 			<aside class="type-editor-preview" aria-labelledby="type-preview-heading">
 				<Card>
 					<CardHeader>
+						<Show when={draft.name.trim()}>
+							<p class="hint">{m.types_preview()}</p>
+						</Show>
 						<CardTitle>
-							<h2 id="type-preview-heading">
+							<h2 class="break" id="type-preview-heading">
 								<Icon name={typeIconName(draft.icon)} class="icon-inline" />
-								{m.types_preview()}: {draft.name}
+								{draft.name.trim() || m.types_preview()}
 							</h2>
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<AttributesPreviewForm fields={effective()} />
+						<Show
+							when={activeFields(effective()).length}
+							fallback={<p class="hint">{m.types_preview_empty()}</p>}
+						>
+							<AttributesPreviewForm fields={effective()} />
+						</Show>
 					</CardContent>
 				</Card>
 			</aside>
@@ -537,7 +679,7 @@ function ErrorText(props: { id?: string; text?: string }) {
 function IconPicker(props: { value: string | null; onChange: (v: string) => void }) {
 	return (
 		<fieldset class="stack">
-			<legend class="label-text">{m.types_icon()}</legend>
+			<legend class="sr-only">{m.types_icon()}</legend>
 			<div class="cluster gap-1">
 				<For each={TYPE_ICON_KEYS}>
 					{(k) => (
@@ -585,8 +727,28 @@ function NumberOption(props: {
 	)
 }
 
+const kindHelp = {
+	text: m.types_kind_text_hint,
+	longtext: m.types_kind_longtext_hint,
+	integer: m.types_kind_integer_hint,
+	decimal: m.types_kind_decimal_hint,
+	measure: m.types_kind_measure_hint,
+	boolean: m.types_kind_boolean_hint,
+	date: m.types_kind_date_hint,
+	select: m.types_kind_select_hint,
+	multiselect: m.types_kind_multiselect_hint,
+	url: m.types_kind_url_hint,
+	isbn: m.types_kind_isbn_hint,
+	barcode: m.types_kind_barcode_hint,
+	color: m.types_kind_color_hint,
+	size: m.types_kind_size_hint,
+	user: m.types_kind_user_hint,
+	item: m.types_kind_item_hint,
+} as const
+
 function FieldEditor(props: {
 	field: DraftField
+	readOnly?: boolean
 	position: number
 	isFirst: boolean
 	isLast: boolean
@@ -617,6 +779,17 @@ function FieldEditor(props: {
 	}
 	const id = (s: string) => `${uid()}-${s}`
 	const headingId = createUniqueId()
+	const [expanded, setExpanded] = createSignal(!props.field.saved || !!props.readOnly)
+	const isText = () => def().kind === 'text' || def().kind === 'longtext'
+	const [more, setMore] = createSignal(
+		!!props.readOnly || !!def().help || any().maxLength !== undefined,
+	)
+	createEffect(() => {
+		if (props.errors?.length) {
+			setExpanded(true)
+			setMore(true)
+		}
+	})
 
 	const optionsBlock = (): JSX.Element => {
 		const d = def()
@@ -797,103 +970,165 @@ function FieldEditor(props: {
 			class={cn('field-editor', !!props.errors?.length && 'field-editor-invalid')}
 			aria-labelledby={headingId}
 		>
-			<div class="split align-start">
-				<h3 id={headingId} class="subheading pad-top-sm">
-					{m.types_field_number({ n: String(props.position), label: def().label })}
+			<div class="row">
+				<h3 id={headingId} class="grow">
+					<button
+						type="button"
+						class="field-toggle row focus-ring"
+						aria-expanded={expanded()}
+						onClick={() => setExpanded(!expanded())}
+					>
+						<Icon name="chevron-right" size={16} />
+						<span class="medium break">
+							{expanded()
+								? m.types_field_heading({ n: String(props.position) })
+								: m.types_field_number({
+										n: String(props.position),
+										label: def().label,
+									})}
+						</span>
+						<Show when={!expanded()}>
+							<span class="hint">
+								{fieldKindLabel(def().kind)}
+								{def().required && <> · {m.types_field_required()}</>}
+							</span>
+						</Show>
+					</button>
 				</h3>
-				<div class="row gap-1">
-					<Button
-						id={id('up')}
-						variant="ghost"
-						size="icon"
-						aria-label={m.types_move_up({ label: def().label })}
-						disabled={props.isFirst}
-						onClick={() => props.onMove(-1)}
-					>
-						<Icon name="arrow-up" size={16} />
-					</Button>
-					<Button
-						id={id('down')}
-						variant="ghost"
-						size="icon"
-						aria-label={m.types_move_down({ label: def().label })}
-						disabled={props.isLast}
-						onClick={() => props.onMove(1)}
-					>
-						<Icon name="arrow-down" size={16} />
-					</Button>
-				</div>
+				<Show when={!props.readOnly && !(props.isFirst && props.isLast)}>
+					<div class="row gap-1">
+						<Button
+							id={id('up')}
+							variant="ghost"
+							size="icon"
+							aria-label={m.types_move_up({ label: def().label })}
+							disabled={props.isFirst}
+							onClick={() => props.onMove(-1)}
+						>
+							<Icon name="arrow-up" size={16} />
+						</Button>
+						<Button
+							id={id('down')}
+							variant="ghost"
+							size="icon"
+							aria-label={m.types_move_down({ label: def().label })}
+							disabled={props.isLast}
+							onClick={() => props.onMove(1)}
+						>
+							<Icon name="arrow-down" size={16} />
+						</Button>
+					</div>
+				</Show>
 			</div>
-			<div class="columns gap-3">
-				<div class="stack gap-1">
-					<Label for={id('label')}>{m.types_field_label()}</Label>
-					<Input
-						id={id('label')}
-						value={def().label}
-						onInput={(e) => props.onLabel(e.currentTarget.value)}
-					/>
-				</div>
-				<div class="stack gap-1">
-					<Label for={id('kind')}>{m.types_field_kind()}</Label>
-					<Combobox
-						id={id('kind')}
-						value={def().kind}
-						options={FIELD_KINDS.map((k) => ({ value: k, label: fieldKindLabel(k) }))}
-						onChange={(k) => k && changeKind(k as FieldKind)}
-					/>
-				</div>
-				<div class="stack gap-1">
-					<Label for={id('key')}>{m.types_field_key()}</Label>
-					<Input
-						id={id('key')}
-						value={def().key}
-						readOnly={props.field.saved}
-						autocapitalize="none"
-						spellcheck={false}
-						aria-describedby={props.field.saved ? id('key-help') : undefined}
-						onInput={(e) => props.onKey(e.currentTarget.value)}
-					/>
-					<Show when={props.field.saved}>
-						<p id={id('key-help')} class="fine-print">
-							{m.types_field_key_locked()}
+			<Show when={expanded()}>
+				<div class="field-columns">
+					<div class="stack gap-1">
+						<Label for={id('label')}>{m.types_field_label()}</Label>
+						<Input
+							id={id('label')}
+							value={def().label}
+							onInput={(e) => props.onLabel(e.currentTarget.value)}
+						/>
+					</div>
+					<div class="stack gap-1">
+						<Label for={id('kind')}>{m.types_field_kind()}</Label>
+						<Combobox
+							id={id('kind')}
+							class="field-kind"
+							previewAtCursor
+							describedBy={id('kind-hint')}
+							value={def().kind}
+							options={FIELD_KINDS.map((k) => ({
+								value: k,
+								label: fieldKindLabel(k),
+								preview: () => <p class="small">{kindHelp[k]()}</p>,
+							}))}
+							onChange={(k) => k && changeKind(k as FieldKind)}
+						/>
+						<p id={id('kind-hint')} class="fine-print" aria-live="polite">
+							{kindHelp[def().kind]()}
 						</p>
+					</div>
+				</div>
+				<Show when={!isText()}>{optionsBlock()}</Show>
+				<Show when={def().kind !== 'boolean'}>
+					<div class="cluster field-flags">
+						<Checkbox
+							class="control-row"
+							label={m.types_field_required()}
+							checked={def().required === true}
+							onChange={(on: boolean) => patch({ required: on || undefined })}
+						/>
+						<Show when={MULTIPLE_KINDS.includes(def().kind)}>
+							<Checkbox
+								class="control-row"
+								label={m.types_field_multiple()}
+								checked={any().multiple === true}
+								onChange={(on: boolean) => patch({ multiple: on || undefined })}
+							/>
+						</Show>
+					</div>
+				</Show>
+				<div class="field-footer split">
+					<button
+						type="button"
+						class="row type-key-toggle focus-ring"
+						aria-expanded={more()}
+						onClick={() => setMore(!more())}
+					>
+						<Icon name="chevron-right" size={14} class="type-chevron" />
+						{m.types_field_more()}
+					</button>
+					<Show when={!props.readOnly}>
+						<Button
+							variant="ghost"
+							size="sm"
+							class="push-right"
+							onClick={() => props.onHide()}
+						>
+							{props.field.saved ? m.types_hide() : m.types_remove_field()}
+						</Button>
 					</Show>
 				</div>
-				<div class="stack gap-1">
-					<Label for={id('help')}>{m.types_field_help()}</Label>
-					<Input
-						id={id('help')}
-						value={def().help ?? ''}
-						onChange={(e) => patch({ help: e.currentTarget.value.trim() || undefined })}
-					/>
-				</div>
-			</div>
-			{optionsBlock()}
-			<div class="cluster field-flags">
-				<Show when={def().kind !== 'boolean'}>
-					<Checkbox
-						class="control-row"
-						label={m.types_field_required()}
-						checked={def().required === true}
-						onChange={(on: boolean) => patch({ required: on || undefined })}
-					/>
+				<Show when={more()}>
+					<div class="field-columns">
+						<div class="stack gap-1">
+							<Label for={id('help')}>{m.types_field_help()}</Label>
+							<Input
+								id={id('help')}
+								value={def().help ?? ''}
+								onChange={(e) =>
+									patch({ help: e.currentTarget.value.trim() || undefined })
+								}
+							/>
+						</div>
+						<Show when={isText()}>{optionsBlock()}</Show>
+					</div>
+					<Show
+						when={!props.field.saved}
+						fallback={
+							<p class="hint">
+								{m.types_field_key()} · <code>{def().key}</code>
+							</p>
+						}
+					>
+						<div class="stack gap-1">
+							<Label for={id('key')}>{m.types_field_key()}</Label>
+							<Input
+								id={id('key')}
+								value={def().key}
+								autocapitalize="none"
+								spellcheck={false}
+								onInput={(e) => props.onKey(e.currentTarget.value)}
+							/>
+						</div>
+					</Show>
 				</Show>
-				<Show when={MULTIPLE_KINDS.includes(def().kind)}>
-					<Checkbox
-						class="control-row"
-						label={m.types_field_multiple()}
-						checked={any().multiple === true}
-						onChange={(on: boolean) => patch({ multiple: on || undefined })}
-					/>
+				<Show when={props.errors?.length}>
+					<ul class="stack gap-1 error-text medium">
+						<For each={props.errors}>{(e) => <li>{e}</li>}</For>
+					</ul>
 				</Show>
-				<Button variant="ghost" size="sm" class="push-right" onClick={() => props.onHide()}>
-					{props.field.saved ? m.types_hide() : m.types_remove_field()}
-				</Button>
-			</div>
-			<Show when={props.errors?.length}>
-				<ul class="stack gap-1 error-text medium">
-					<For each={props.errors}>{(e) => <li>{e}</li>}</For>
-				</ul>
 			</Show>
 		</section>
 	)
@@ -928,7 +1163,7 @@ function MigrationDialog(props: {
 				})}
 			</p>
 			<Show when={props.changed}>
-				<p role="alert" class="error-text medium">
+				<p role="alert" tabindex="-1" class="error-text medium">
 					{m.types_migration_changed()}
 				</p>
 			</Show>

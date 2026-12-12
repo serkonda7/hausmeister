@@ -57,7 +57,7 @@ export function AttributeFields(props: AttributeFieldsProps) {
 	const base = () => props.name ?? 'attributes'
 	const idOf = (key: string) => `${props.idPrefix ?? 'attr'}-${key}`
 	return (
-		<div class="stack gap-4">
+		<div class="stack gap-4 attribute-fields">
 			<For each={activeFields(props.fields)}>
 				{(field) => (
 					<props.form.Field
@@ -165,21 +165,31 @@ function FieldRow(props: {
 		<Show
 			when={isGroupInput(props.field)}
 			fallback={
-				<div class="stack">
+				<div class="stack attribute-field">
 					<Show when={props.field.kind !== 'boolean'}>
 						<label for={props.id} class="label-text">
 							{labelText()}
 						</label>
 					</Show>
-					{input()}
-					{footer()}
+					<div class="stack attribute-field-control">
+						{input()}
+						{footer()}
+					</div>
 				</div>
 			}
 		>
-			<fieldset class="stack" aria-describedby={describedBy()}>
-				<legend class="label-text">{labelText()}</legend>
-				{input()}
-				{footer()}
+			<fieldset
+				class="stack attribute-field"
+				aria-labelledby={`${props.id}-label`}
+				aria-describedby={describedBy()}
+			>
+				<span id={`${props.id}-label`} class="label-text">
+					{labelText()}
+				</span>
+				<div class="stack attribute-field-control">
+					{input()}
+					{footer()}
+				</div>
 			</fieldset>
 		</Show>
 	)
@@ -201,7 +211,7 @@ export function AttributesPreviewForm(props: {
 	}))
 	return (
 		<form
-			class="stack gap-4"
+			class="stack gap-4 attributes-preview-form"
 			noValidate
 			onSubmit={(e) => {
 				e.preventDefault()

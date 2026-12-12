@@ -4,17 +4,50 @@
    preview column from 64rem. */
 .type-editor {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	overflow-wrap: anywhere;
 	gap: var(--space-4);
 	@media (min-width: 64rem) {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 		align-items: start;
 	}
 }
+.type-settings {
+	display: grid;
+	align-items: start;
+	gap: var(--space-4);
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
 .type-editor-preview {
+	container-type: inline-size;
 	@media (min-width: 64rem) {
 		position: sticky;
 		top: calc(var(--topbar-height) + var(--space-6));
 	}
+}
+.type-editor-preview .attributes-preview-form,
+.type-editor-preview .attribute-fields,
+.type-editor-preview .attribute-field,
+.type-editor-preview .attribute-field-control {
+	row-gap: var(--space-2);
+}
+@container (min-width: 22rem) {
+	.type-editor-preview .attribute-field {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+		align-items: start;
+	}
+	.type-editor-preview .attribute-field > .label-text {
+		text-align: right;
+	}
+	.type-editor-preview .attribute-field-control:only-child {
+		grid-column: 1 / -1;
+	}
+}
+.type-fields > .card-header {
+	padding: var(--space-3);
+}
+.type-fields > .card-content {
+	padding: 0 var(--space-3) var(--space-3);
 }
 /* One line per inherited or hidden field. */
 .field-summary {
@@ -24,7 +57,7 @@
 	justify-content: space-between;
 	gap: var(--space-2);
 	border-radius: var(--radius-md);
-	padding: var(--space-2) var(--space-3);
+	padding: var(--space-1) var(--space-2);
 	font-size: var(--text-sm);
 }
 .field-summary-inherited {
@@ -35,13 +68,35 @@
 }
 .field-editor {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-3);
+	row-gap: var(--space-2);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
-	padding: var(--space-3);
+	padding: var(--space-2);
 }
 .field-editor-invalid {
 	border-color: var(--destructive);
+}
+.field-columns {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	gap: var(--space-3);
+	row-gap: var(--space-2);
+}
+.field-editor .columns {
+	row-gap: var(--space-2);
+}
+.field-kind .combobox-preview {
+	max-width: min(19rem, 100vw - var(--space-6));
+}
+.field-kind .combobox-preview:not(.combobox-preview-cursor) {
+	inset: auto 0 calc(100% + var(--space-1)) auto;
+	max-width: 100%;
+}
+.field-footer {
+	border-top: 1px solid var(--border);
+	padding-top: var(--space-2);
 }
 .field-flags {
 	column-gap: var(--space-6);
@@ -119,4 +174,50 @@
 	&[aria-selected="true"] {
 		background: var(--accent);
 	}
+}
+
+.type-disclosure > summary {
+	cursor: pointer;
+	font-weight: 500;
+	padding-block: var(--space-2);
+}
+.field-toggle {
+	min-height: var(--control-height);
+	& > svg {
+		flex: none;
+	}
+	& > .hint {
+		margin-left: auto;
+		text-align: right;
+	}
+	width: 100%;
+	text-align: left;
+	cursor: pointer;
+	&[aria-expanded="true"] > svg {
+		transform: rotate(90deg);
+	}
+}
+
+.type-tracking .segmented-control-option {
+	flex: 1;
+}
+.type-tracking .segmented-control-segment {
+	flex: 1;
+	padding-inline: var(--space-2);
+}
+.type-key-toggle {
+	color: var(--muted-foreground);
+	font-size: var(--text-sm);
+	cursor: pointer;
+	min-height: var(--control-height);
+	text-align: left;
+	&:hover {
+		color: var(--foreground);
+	}
+	& > code {
+		font-family: inherit;
+	}
+}
+[aria-expanded="true"] > .type-chevron {
+	transform: rotate(90deg);
 }

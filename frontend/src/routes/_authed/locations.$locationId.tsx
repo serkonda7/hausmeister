@@ -100,7 +100,9 @@ function LocationView(props: { loc: LocationDetail }) {
 						<span aria-hidden="true" class="muted">
 							›
 						</span>
-						<span class="break">{l().name}</span>
+						<span aria-current="page" class="break">
+							{l().name}
+						</span>
 					</li>
 				</ol>
 			</nav>

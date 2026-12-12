@@ -167,16 +167,25 @@
 }
 .type-row {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--space-1) var(--space-3);
-	min-height: 3.5rem;
-	border: 1px solid var(--border);
+	border-bottom: 1px solid var(--border);
+	padding-right: var(--space-1);
+}
+.type-link {
+	padding: var(--space-2);
 	border-radius: var(--radius-md);
-	padding: var(--space-2) var(--space-3);
 	&:hover {
 		background: var(--accent);
 	}
+}
+.type-symbol {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: var(--control-height);
+	height: var(--control-height);
+	border-radius: var(--radius-md);
+	background: var(--muted);
 }
 .type-children {
 	border-left: 2px solid var(--border);

@@ -27,6 +27,7 @@ import {
 } from '~/components/items/item-form'
 import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
+import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { TypeChoice } from '~/components/items/type-choice'
 import { VisibilityChoice } from '~/components/items/visibility-choice'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -282,6 +283,7 @@ function NewItemPage() {
 
 	return (
 		<div class="stack gap-4">
+			<ItemPageBreadcrumbs current={m.item_new_title()} />
 			<div class="row">
 				<h1 class="page-title">{m.item_new_title()}</h1>
 				<Link to="/items" class="push-right link small">

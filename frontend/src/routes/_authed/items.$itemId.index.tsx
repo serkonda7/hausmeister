@@ -148,12 +148,12 @@ function ItemView(props: { detail: ItemDetail }) {
 
 	return (
 		<article class="stack gap-4" aria-labelledby="item-title">
+			<Show when={d().path.length}>
+				<div class="small">
+					<ItemBreadcrumbs path={d().path} />
+				</div>
+			</Show>
 			<header class="stack">
-				<Show when={d().path.length}>
-					<div class="small">
-						<ItemBreadcrumbs path={d().path} />
-					</div>
-				</Show>
 				<div class="cluster align-start">
 					<h1 id="item-title" class="grow break page-title">
 						{it().name}
