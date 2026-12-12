@@ -1,4 +1,3 @@
-import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import type { Role } from 'backend/src/authz/ctx'
 import { formatDateTime } from 'shared/src/format'
@@ -7,6 +6,7 @@ import { createSignal, For, Show } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
+import { Combobox } from '~/components/ui/combobox'
 import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -17,8 +17,6 @@ import { roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
-const EXPIRY_DAYS = [1, 3, 7, 14, 30]
-
 const Mail = iconOf('mail')
 
 export function InviteButton() {
@@ -27,8 +25,6 @@ export function InviteButton() {
 
 	const [link, setLink] = createSignal<string | null>(null)
 	const [busy, setBusy] = createSignal(false)
-	const [role, setRole] = createSignal<Role>('member')
-	const [days, setDays] = createSignal('7')
 	const refresh = () => qc.invalidateQueries({ queryKey: adminInvitesQuery().queryKey })
 
 	async function onCreate(e: SubmitEvent) {
@@ -73,42 +69,34 @@ export function InviteButton() {
 					onClose={() => {
 						setOpen(false)
 						setLink(null)
-						setRole('member')
-						setDays('7')
 					}}
 					title={m.invite_create()}
 				>
 					<p class="hint">{m.invite_admin_intro()}</p>
-					<Show when={!link()}>
+					<Show when={open() && !link()}>
 						<form class="stack gap-4" onSubmit={onCreate}>
-							<div class="stack">
-								<span id="invite-role" class="label-text">
-									{m.invite_role()}
-								</span>
-								<SegmentedControl
+							<div class="invite-fields">
+								<Label for="invite-role">{m.invite_role()}</Label>
+								<Combobox
+									id="invite-role"
 									name="role"
-									labelledBy="invite-role"
+									defaultValue="member"
+									required
 									options={(['member', 'guest', 'admin'] as const).map((r) => ({
 										value: r,
 										label: roleLabel(r),
 									}))}
-									value={role()}
-									onChange={setRole}
 								/>
-							</div>
-							<div class="stack">
-								<span id="invite-days" class="label-text">
-									{m.invite_expiry()}
-								</span>
-								<SegmentedControl
+								<Label for="invite-days">{m.invite_expiry()}</Label>
+								<Input
+									id="invite-days"
 									name="days"
-									labelledBy="invite-days"
-									options={EXPIRY_DAYS.map((d) => ({
-										value: String(d),
-										label: String(d),
-									}))}
-									value={days()}
-									onChange={setDays}
+									type="number"
+									min={1}
+									max={30}
+									step={1}
+									value={7}
+									required
 								/>
 							</div>
 							<Button type="submit" disabled={busy()}>

@@ -26,11 +26,11 @@ import { TYPE_ICON_KEYS } from 'shared/src/item-types/icons'
 import { type EffectiveField, flattenTree, type TreeNode } from 'shared/src/item-types/tree'
 import {
 	createItemTypeInput,
-	suggestKey,
 	TRACKING_MODES,
 	type TrackingMode,
 } from 'shared/src/item-types/type-input'
 import { m } from 'shared/src/paraglide/messages'
+import { generateShortCode } from 'shared/src/short-code'
 import { WARRANTY_NOTICE_DAYS } from 'shared/src/warranty'
 import {
 	createEffect,
@@ -70,7 +70,7 @@ export type TypeDraft = {
 	fields: FieldDefinition[]
 }
 
-type DraftField = { uid: string; saved: boolean; keyTouched: boolean; def: FieldDefinition }
+type DraftField = { uid: string; saved: boolean; def: FieldDefinition }
 
 export const trackingLabel = (t: TrackingMode) =>
 	t === 'stock' ? m.types_tracking_stock() : m.types_tracking_individual()
@@ -103,7 +103,6 @@ export function TypeEditor(props: {
 			(def): DraftField => ({
 				uid: nextUid(),
 				saved: props.mode === 'edit',
-				keyTouched: true,
 				def,
 			}),
 		),
@@ -158,26 +157,16 @@ export function TypeEditor(props: {
 	})
 
 	const typeNames = createMemo(() => new Map(flattenTree(props.tree).map((n) => [n.id, n.name])))
-	function uniqueKey(base: string, exceptUid?: string) {
-		const taken = new Set([
-			...inherited().map((f) => f.key),
-			...draft.fields.filter((f) => f.uid !== exceptUid).map((f) => f.def.key),
-		])
-		const b = base || 'field'
-		let k = b
-		for (let i = 2; taken.has(k); i++) k = `${b.slice(0, 44)}_${i}`
-		return k
-	}
 
 	function addField() {
+		// Subtypes may define the same label. Keep identity independent of the label.
+		const key = `f_${generateShortCode(20).toLowerCase()}`
 		const label = m.types_new_field_label()
-		const key = uniqueKey(suggestKey(label) || 'field')
 		setDraft('fields', (l) => [
 			...l,
 			{
 				uid: nextUid(),
 				saved: false,
-				keyTouched: false,
 				def: blankField('text', key, label),
 			},
 		])
@@ -236,7 +225,7 @@ export function TypeEditor(props: {
 		}
 		for (const f of draft.fields)
 			if (inherited().some((i) => i.key === f.def.key))
-				addFieldError(f.uid, m.types_error_key_collision({ key: f.def.key }))
+				addFieldError(f.uid, m.types_error_key_collision())
 		setErrors({ meta, fields: fieldErrors })
 		return !invalid && Object.keys(fieldErrors).length === 0
 	}
@@ -312,6 +301,64 @@ export function TypeEditor(props: {
 	const visible = () => draft.fields.filter((f) => !f.def.hidden)
 	const hidden = () => draft.fields.filter((f) => f.def.hidden)
 	const indexOf = (uid: string) => draft.fields.findIndex((f) => f.uid === uid)
+	let fieldList!: HTMLOListElement
+	const [drag, setDrag] = createSignal<{ from: number; to: number }>()
+
+	function reorder(from: number, to: number) {
+		const fields = visible()
+		const source = fields[from]
+		const target = fields[to]
+		if (source && target) moveTo(indexOf(source.uid), indexOf(target.uid))
+	}
+
+	function dragHandle(field: DraftField, index: () => number) {
+		return (
+			<Show when={!props.readOnly && visible().length > 1}>
+				<Button
+					class="field-grip"
+					variant="ghost"
+					size="icon"
+					aria-label={m.types_move_field({
+						label: field.def.label,
+						n: String(index() + 1),
+					})}
+					onPointerDown={(e) => {
+						if (!e.isPrimary || e.button !== 0) return
+						e.currentTarget.setPointerCapture(e.pointerId)
+						setDrag({ from: index(), to: index() })
+					}}
+					onPointerMove={(e) => {
+						if (!drag() || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+						const from = index()
+						let to = 0
+						for (const row of fieldList.children) {
+							const rect = row.getBoundingClientRect()
+							if (e.clientY < rect.top + rect.height / 2) break
+							to++
+						}
+						// The insertion gap shifts by one when the source is removed.
+						setDrag({ from, to: to > from ? to - 1 : to })
+					}}
+					onPointerUp={(e) => {
+						const drop = drag()
+						if (!drop || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+						setDrag(undefined)
+						reorder(drop.from, drop.to)
+					}}
+					onLostPointerCapture={() => setDrag(undefined)}
+					onKeyDown={(e) => {
+						if (e.key === 'Escape') setDrag(undefined)
+						if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+						e.preventDefault()
+						reorder(index(), index() + (e.key === 'ArrowUp' ? -1 : 1))
+						e.currentTarget.focus()
+					}}
+				>
+					<Icon name="grip-vertical" size={18} />
+				</Button>
+			</Show>
+		)
+	}
 
 	return (
 		<div class="type-editor">
@@ -327,9 +374,6 @@ export function TypeEditor(props: {
 			>
 				<fieldset disabled={props.readOnly || saving()} class="stack gap-4">
 					<section class="page-section">
-						<header class="stack gap-1">
-							<h2 class="section-title">{m.types_basic()}</h2>
-						</header>
 						<div class="stack gap-4">
 							<div class="row align-start gap-3">
 								<div class="stack gap-1">
@@ -400,10 +444,8 @@ export function TypeEditor(props: {
 						</div>
 					</section>
 
-					<section class="page-section">
-						<header class="stack gap-1">
-							<h2 class="section-title">{m.types_fields()}</h2>
-						</header>
+					<section class="page-section type-fields">
+						<h2 class="section-title">{m.types_fields()}</h2>
 						<div class="stack gap-2">
 							<ErrorText text={errors().meta.fields} />
 							<Show when={activeFields(inherited()).length}>
@@ -414,8 +456,7 @@ export function TypeEditor(props: {
 												<span>
 													<span class="medium">{f.label}</span>{' '}
 													<span class="muted">
-														· {fieldKindLabel(f.kind)} ·{' '}
-														<code>{f.key}</code>
+														· {fieldKindLabel(f.kind)}
 													</span>
 												</span>
 												<Pill variant="neutral">
@@ -431,52 +472,25 @@ export function TypeEditor(props: {
 							<Show when={!visible().length}>
 								<p class="hint">{m.types_no_fields()}</p>
 							</Show>
-							<ol class="stack gap-2">
+							<ol ref={fieldList} class="stack field-list">
 								<For each={visible()}>
 									{(f, i) => (
-										<li>
+										<li
+											classList={{
+												'field-dragging': drag()?.from === i(),
+												'field-drop-before':
+													drag()?.to === i() && i() < drag()!.from,
+												'field-drop-after':
+													drag()?.to === i() && i() > drag()!.from,
+											}}
+										>
 											<FieldEditor
 												field={f}
 												readOnly={props.readOnly}
 												position={i() + 1}
-												isFirst={i() === 0}
-												isLast={i() === visible().length - 1}
+												handle={dragHandle(f, i)}
 												errors={errors().fields[f.uid]}
 												onChange={(def) => setDef(f.uid, def)}
-												onLabel={(label) => {
-													const def = { ...unwrap(f.def), label }
-													if (!f.saved && !f.keyTouched)
-														def.key = uniqueKey(
-															suggestKey(label),
-															f.uid,
-														)
-													setDef(f.uid, def as FieldDefinition)
-												}}
-												onKey={(key) => {
-													setDraft(
-														'fields',
-														(x) => x.uid === f.uid,
-														'keyTouched',
-														true,
-													)
-													setDef(f.uid, {
-														...unwrap(f.def),
-														key,
-													} as FieldDefinition)
-												}}
-												onMove={(dir) => {
-													// Move past the neighbouring visible field (hidden ones keep their place).
-													const other = visible()[i() + dir]
-													if (other)
-														moveTo(indexOf(f.uid), indexOf(other.uid))
-													queueMicrotask(() =>
-														document
-															.getElementById(
-																`${f.uid}-${dir < 0 ? 'up' : 'down'}`,
-															)
-															?.focus(),
-													)
-												}}
 												onHide={() => {
 													if (f.saved)
 														setDef(f.uid, {
@@ -514,8 +528,7 @@ export function TypeEditor(props: {
 													<span>
 														<span class="medium">{f.def.label}</span>{' '}
 														<span class="muted">
-															· {fieldKindLabel(f.def.kind)} ·{' '}
-															<code>{f.def.key}</code>
+															· {fieldKindLabel(f.def.kind)}
 														</span>
 													</span>
 													<Button
@@ -681,13 +694,9 @@ function FieldEditor(props: {
 	field: DraftField
 	readOnly?: boolean
 	position: number
-	isFirst: boolean
-	isLast: boolean
+	handle: JSX.Element
 	errors?: string[]
 	onChange: (def: FieldDefinition) => void
-	onLabel: (label: string) => void
-	onKey: (key: string) => void
-	onMove: (dir: -1 | 1) => void
 	onHide: () => void
 }) {
 	const uid = () => props.field.uid
@@ -712,14 +721,8 @@ function FieldEditor(props: {
 	const headingId = createUniqueId()
 	const [expanded, setExpanded] = createSignal(!props.field.saved || !!props.readOnly)
 	const isText = () => def().kind === 'text' || def().kind === 'longtext'
-	const [more, setMore] = createSignal(
-		!!props.readOnly || !!def().help || any().maxLength !== undefined,
-	)
 	createEffect(() => {
-		if (props.errors?.length) {
-			setExpanded(true)
-			setMore(true)
-		}
+		if (props.errors?.length) setExpanded(true)
 	})
 
 	const optionsBlock = (): JSX.Element => {
@@ -926,30 +929,7 @@ function FieldEditor(props: {
 						</Show>
 					</button>
 				</h3>
-				<Show when={!props.readOnly && !(props.isFirst && props.isLast)}>
-					<div class="row gap-1">
-						<Button
-							id={id('up')}
-							variant="ghost"
-							size="icon"
-							aria-label={m.types_move_up({ label: def().label })}
-							disabled={props.isFirst}
-							onClick={() => props.onMove(-1)}
-						>
-							<Icon name="arrow-up" size={16} />
-						</Button>
-						<Button
-							id={id('down')}
-							variant="ghost"
-							size="icon"
-							aria-label={m.types_move_down({ label: def().label })}
-							disabled={props.isLast}
-							onClick={() => props.onMove(1)}
-						>
-							<Icon name="arrow-down" size={16} />
-						</Button>
-					</div>
-				</Show>
+				{props.handle}
 			</div>
 			<Show when={expanded()}>
 				<div class="field-columns">
@@ -958,7 +938,7 @@ function FieldEditor(props: {
 						<Input
 							id={id('label')}
 							value={def().label}
-							onInput={(e) => props.onLabel(e.currentTarget.value)}
+							onInput={(e) => patch({ label: e.currentTarget.value })}
 						/>
 					</div>
 					<div class="stack gap-1">
@@ -982,78 +962,52 @@ function FieldEditor(props: {
 					</div>
 				</div>
 				<Show when={!isText()}>{optionsBlock()}</Show>
-				<Show when={def().kind !== 'boolean'}>
-					<div class="cluster field-flags">
-						<Checkbox
-							class="control-row"
-							label={m.types_field_required()}
-							checked={def().required === true}
-							onChange={(on: boolean) => patch({ required: on || undefined })}
+				<div class="field-columns">
+					<div class="stack gap-1">
+						<Label for={id('help')}>{m.types_field_help()}</Label>
+						<Input
+							id={id('help')}
+							value={def().help ?? ''}
+							onChange={(e) =>
+								patch({ help: e.currentTarget.value.trim() || undefined })
+							}
 						/>
-						<Show when={MULTIPLE_KINDS.includes(def().kind)}>
-							<Checkbox
-								class="control-row"
-								label={m.types_field_multiple()}
-								checked={any().multiple === true}
-								onChange={(on: boolean) => patch({ multiple: on || undefined })}
-							/>
+					</div>
+					<Show when={isText()}>{optionsBlock()}</Show>
+				</div>
+				<Show when={!props.readOnly || def().kind !== 'boolean'}>
+					<div class="field-footer split">
+						<Show when={def().kind !== 'boolean'}>
+							<div class="cluster field-flags">
+								<Checkbox
+									class="control-row"
+									label={m.types_field_required()}
+									checked={def().required === true}
+									onChange={(on: boolean) => patch({ required: on || undefined })}
+								/>
+								<Show when={MULTIPLE_KINDS.includes(def().kind)}>
+									<Checkbox
+										class="control-row"
+										label={m.types_field_multiple()}
+										checked={any().multiple === true}
+										onChange={(on: boolean) =>
+											patch({ multiple: on || undefined })
+										}
+									/>
+								</Show>
+							</div>
+						</Show>
+						<Show when={!props.readOnly}>
+							<Button
+								variant="ghost"
+								size="sm"
+								class="push-right"
+								onClick={() => props.onHide()}
+							>
+								{props.field.saved ? m.types_hide() : m.types_remove_field()}
+							</Button>
 						</Show>
 					</div>
-				</Show>
-				<div class="field-footer split">
-					<button
-						type="button"
-						class="row type-key-toggle focus-ring"
-						aria-expanded={more()}
-						onClick={() => setMore(!more())}
-					>
-						<Icon name="chevron-right" size={14} class="type-chevron" />
-						{m.types_field_more()}
-					</button>
-					<Show when={!props.readOnly}>
-						<Button
-							variant="ghost"
-							size="sm"
-							class="push-right"
-							onClick={() => props.onHide()}
-						>
-							{props.field.saved ? m.types_hide() : m.types_remove_field()}
-						</Button>
-					</Show>
-				</div>
-				<Show when={more()}>
-					<div class="field-columns">
-						<div class="stack gap-1">
-							<Label for={id('help')}>{m.types_field_help()}</Label>
-							<Input
-								id={id('help')}
-								value={def().help ?? ''}
-								onChange={(e) =>
-									patch({ help: e.currentTarget.value.trim() || undefined })
-								}
-							/>
-						</div>
-						<Show when={isText()}>{optionsBlock()}</Show>
-					</div>
-					<Show
-						when={!props.field.saved}
-						fallback={
-							<p class="hint">
-								{m.types_field_key()} · <code>{def().key}</code>
-							</p>
-						}
-					>
-						<div class="stack gap-1">
-							<Label for={id('key')}>{m.types_field_key()}</Label>
-							<Input
-								id={id('key')}
-								value={def().key}
-								autocapitalize="none"
-								spellcheck={false}
-								onInput={(e) => props.onKey(e.currentTarget.value)}
-							/>
-						</div>
-					</Show>
 				</Show>
 				<Show when={props.errors?.length}>
 					<ul class="stack gap-1 error-text medium">
@@ -1107,12 +1061,10 @@ function MigrationDialog(props: {
 									{k.removed === 1
 										? m.types_migration_lose_one({
 												label: k.label,
-												key: k.key,
 											})
 										: m.types_migration_lose_other({
 												count: String(k.removed),
 												label: k.label,
-												key: k.key,
 											})}
 								</li>
 							</Show>

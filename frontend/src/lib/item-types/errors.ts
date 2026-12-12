@@ -21,7 +21,7 @@ export function itemTypeErrorMessage(err: unknown): string {
 		case 'HAS_CHILDREN':
 			return m.types_error_has_children()
 		case 'KEY_COLLISION':
-			return m.types_error_key_collision({ key: detail })
+			return m.types_error_key_collision()
 		case 'CYCLE':
 			return m.types_error_cycle()
 		case 'PARENT_NOT_FOUND':

@@ -1,5 +1,12 @@
 /* Blocks of single pages and feature components. */
 
+.invite-fields {
+	display: grid;
+	grid-template-columns: fit-content(40%) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--space-4);
+}
+
 /* Admin sections as tabs on phones (src/routes/_authed/admin.tsx). */
 .admin-tabs {
 	margin-inline: calc(-1 * var(--space-4));
@@ -145,6 +152,7 @@
 	.user-head {
 		display: grid;
 		padding-block: var(--space-2);
+		padding-inline: var(--space-3);
 	}
 	.user-date {
 		display: inline;

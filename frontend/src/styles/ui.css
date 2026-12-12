@@ -1,13 +1,8 @@
 /* Primitives in src/components/ui. */
 
-/* Focus ring shared by every control. */
-:where(.btn, .input, .textarea, .checkbox-box, .focus-ring):focus-visible {
+/* Multi-selects draw focus around the entire control. */
+.combobox-control:has(.combobox-input:focus-visible) {
 	outline: 2px solid var(--ring);
-	outline-offset: 2px;
-}
-
-/* Inputs show their focus indicator in place of the border, not as a second outline. */
-:where(.input, .textarea):focus-visible {
 	outline-offset: -2px;
 }
 
@@ -478,8 +473,7 @@
 	border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
 	border-radius: 9999px;
 	&[aria-pressed="true"] {
-		outline: 2px solid var(--ring);
-		outline-offset: 2px;
+		box-shadow: 0 0 0 2px var(--ring);
 	}
 }
 

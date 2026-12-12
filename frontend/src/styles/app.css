@@ -36,7 +36,7 @@
 	--primary-solid: #047a04;
 	--primary-solid-hover: #036a03;
 	--primary-solid-foreground: #ffffff;
-	/* Hover and current-page fill in the navigation. */
+	/* Fill for highlighted navigation and selected controls. */
 	--primary-tint: #1e3722;
 	--secondary: #2c2e33;
 	--secondary-foreground: var(--foreground);
@@ -101,7 +101,7 @@
 	--nav-sidebar-bg: var(--card);
 	--nav-sidebar-hover-bg: var(--primary-tint);
 	--nav-sidebar-active-bg: var(--primary-tint);
-	--segmented-control-selected-bg: var(--background);
+	--segmented-control-selected-bg: var(--primary-tint);
 }
 
 @media (min-width: 48rem) and (pointer: fine) {

@@ -40,20 +40,3 @@ export type UpdateItemTypeInput = typeof updateItemTypeInput.infer
 
 export const typeIdInput = type({ id: idSchema })
 export const archiveItemTypeInput = type({ id: idSchema, archived: 'boolean' })
-
-const UMLAUTS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' }
-
-/** Suggests a key from a (German) name: "Elektrowerkzeug" -> "elektrowerkzeug". */
-export function suggestKey(name: string): string {
-	const s = name
-		.toLowerCase()
-		.replace(/[äöüß]/g, (c) => UMLAUTS[c] ?? c)
-		.normalize('NFD')
-		.replace(/\p{M}/gu, '')
-		.replace(/[^a-z0-9]+/g, '_')
-		.replace(/^_+|_+$/g, '')
-		.replace(/^[0-9_]+/, '')
-		.slice(0, 48)
-		.replace(/_+$/, '')
-	return s
-}
