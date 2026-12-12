@@ -24,7 +24,7 @@
   "catalog": {
     "@ark/aot": "3.0.6",
     "@better-auth/passkey": "1.7.30",
-    "@inlang/paraglide-js": "3.5.0",
+    "@inlang/paraglide-js": "3.5.1",
     "arktype": "3.0.6",
     "better-auth": "1.7.30",
     "qrcode": "1.5.4",
