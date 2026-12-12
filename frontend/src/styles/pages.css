@@ -78,9 +78,91 @@
 }
 
 /* Admin pages. */
-.invite-form {
-	@media (min-width: 40rem) {
-		grid-template-columns: 1fr 1fr auto;
+.user-toolbar,
+.user-empty,
+.user-actions {
+	padding: var(--space-4);
+}
+.user-toolbar .search-bar {
+	flex: 1 1 17rem;
+	min-width: 0;
+	max-width: 24rem;
+}
+.user-grid {
+	display: grid;
+	align-items: center;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	gap: var(--space-2) var(--space-3);
+	padding: var(--space-3) var(--space-4);
+}
+.user-head,
+.user-date {
+	display: none;
+}
+.user-entry,
+.user-head,
+.user-empty {
+	border-top: 1px solid var(--border);
+}
+.user-entry summary {
+	cursor: pointer;
+	list-style: none;
+	&:hover {
+		background: var(--muted);
+	}
+	&::-webkit-details-marker {
+		display: none;
+	}
+	> .icon {
+		grid-column: 3;
+		grid-row: 1;
+		color: var(--muted-foreground);
+	}
+}
+.user-entry details[open] summary > .icon {
+	transform: rotate(90deg);
+}
+.user-actions,
+.user-head {
+	background: var(--muted);
+}
+.user-initials {
+	display: grid;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 50%;
+	background: var(--primary-tint);
+	color: var(--success);
+}
+.user-meta {
+	grid-column: 1 / -1;
+}
+@media (min-width: 64rem) {
+	.user-grid {
+		grid-template-columns: minmax(0, 2fr) 1fr 1fr 1.2fr 1.125rem;
+	}
+	.user-head {
+		display: grid;
+		padding-block: var(--space-2);
+	}
+	.user-date {
+		display: inline;
+	}
+	.user-date-label {
+		display: none;
+	}
+	.user-meta {
+		display: contents;
+	}
+	.user-status {
+		grid-column: 3;
+		grid-row: 1;
+	}
+
+	.user-entry summary > .icon {
+		grid-area: auto;
+		justify-self: start;
 	}
 }
 .type-row {
