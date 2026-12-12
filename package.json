@@ -13,6 +13,7 @@
     "dev": "turbo run dev",
     "build": "turbo run build",
     "create-admin-invite": "bun run --cwd backend create-admin-invite",
+    "seed:dev": "bun run --cwd backend seed-dev-data",
     "gen": "turbo run gen",
     "lint": "biome check --write",
     "lint:ci": "biome ci",

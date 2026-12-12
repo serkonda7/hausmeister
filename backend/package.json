@@ -7,6 +7,7 @@
     "build": "bun run scripts/build.ts",
     "healthcheck": "bun run scripts/healthcheck.ts",
     "create-admin-invite": "bun run scripts/create-admin-invite.ts",
+    "seed-dev-data": "bun run scripts/seed-dev-data.ts",
     "typecheck": "bun check",
     "db:generate": "bun --bun drizzle-kit generate"
   },
