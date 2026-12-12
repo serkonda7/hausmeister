@@ -26,7 +26,6 @@ export function seedStarterTemplates(db: AppDb): boolean {
 				const row = tx
 					.insert(itemTypes)
 					.values({
-						key: t.key,
 						name: t.name,
 						icon: t.icon,
 						tracking: t.tracking,

@@ -33,7 +33,6 @@ function NewTypePage() {
 						mode="create"
 						tree={tree()}
 						initial={{
-							key: '',
 							name: '',
 							icon: 'box',
 							tracking: 'individual',

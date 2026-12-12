@@ -61,8 +61,9 @@ function ShelfPage() {
 	const qc = useQueryClient()
 	const support = useScanSupport()
 	const types = useQuery(() => itemTypesQuery(false))
+	const candidates = flattenTree(types.data ?? []).filter((t) => t.hasIsbn)
 	const [typeId, setTypeId] = createSignal(
-		search().type ?? flattenTree(types.data ?? []).find((t) => t.key === 'book')?.id ?? '',
+		search().type ?? (candidates.length === 1 ? candidates[0]!.id : ''),
 	)
 	const type = useQuery(() => ({ ...itemTypeQuery(typeId()), enabled: !!typeId() }))
 	const hasIsbn = () =>

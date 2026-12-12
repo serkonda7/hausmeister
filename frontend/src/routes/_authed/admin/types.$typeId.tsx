@@ -1,10 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
-import { Match, Show, Switch } from 'solid-js'
-import { ConfirmButton } from '~/components/confirm-dialog'
+import { createSignal, Match, Show, Switch } from 'solid-js'
+import { ConfirmDialog } from '~/components/confirm-dialog'
 import { TypeEditor } from '~/components/item-types/type-editor'
 import { buttonVariants } from '~/components/ui/button'
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu'
 import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { showToast } from '~/components/ui/toast'
@@ -34,6 +40,7 @@ function EditTypePage() {
 	const type = useQuery(() => itemTypeQuery(params().typeId))
 	const types = useQuery(() => itemTypesQuery())
 	const refresh = () => qc.invalidateQueries({ queryKey: ['item-types'] })
+	const [confirming, setConfirming] = createSignal<'archive' | 'delete' | null>(null)
 
 	async function act(fn: () => Promise<unknown>, success: string, after?: () => void) {
 		const ok = await runAction(
@@ -61,23 +68,61 @@ function EditTypePage() {
 				const t = () => type.data!
 				return (
 					<div class="stack gap-4">
-						<div class="cluster">
-							<h2 class="section-title break">
-								<Icon name={typeIconName(t().icon)} class="icon-inline" />
-								{t().name}
-							</h2>
-							<Show when={t().archivedAt}>
-								<Pill variant="neutral">{m.types_archived_badge()}</Pill>
-							</Show>
-							<Show when={ctx().user.role !== 'guest'}>
-								<Link
-									class={buttonVariants({ variant: 'outline', size: 'sm' })}
-									to="/admin/types/new"
-									search={{ parent: t().id }}
-								>
-									<Icon name="plus" size={16} /> {m.types_subtype()}
-								</Link>
-							</Show>
+						<div class="split">
+							<div class="cluster grow">
+								<h2 class="section-title break grow">
+									<Icon name={typeIconName(t().icon)} class="icon-inline" />
+									{t().name}
+								</h2>
+								<Show when={t().archivedAt}>
+									<Pill variant="neutral">{m.types_archived_badge()}</Pill>
+								</Show>
+							</div>
+							<div class="cluster">
+								<Show when={ctx().user.role !== 'guest'}>
+									<Link
+										class={buttonVariants({ variant: 'outline', size: 'sm' })}
+										to="/admin/types/new"
+										search={{ parent: t().id }}
+									>
+										<Icon name="plus" size={16} /> {m.types_subtype()}
+									</Link>
+								</Show>
+								<Show when={t().canEdit}>
+									<DropdownMenu>
+										<DropdownMenuTrigger
+											variant="ghost"
+											size="icon"
+											aria-label={m.types_manage()}
+											title={m.types_manage()}
+										>
+											<Icon name="dots-vertical" />
+										</DropdownMenuTrigger>
+										<DropdownMenuContent>
+											<DropdownMenuItem
+												onSelect={() => setConfirming('archive')}
+											>
+												<Icon
+													name={
+														t().archivedAt ? 'archive-off' : 'archive'
+													}
+													size={16}
+												/>
+												{t().archivedAt
+													? m.types_unarchive()
+													: m.types_archive()}
+											</DropdownMenuItem>
+											<DropdownMenuItem
+												class="type-menu-danger"
+												onSelect={() => setConfirming('delete')}
+											>
+												<Icon name="trash" size={16} />
+												{m.types_delete()}
+											</DropdownMenuItem>
+										</DropdownMenuContent>
+									</DropdownMenu>
+								</Show>
+							</div>
 						</div>
 
 						<Switch>
@@ -98,7 +143,6 @@ function EditTypePage() {
 							tree={types.data!}
 							readOnly={!t().canEdit}
 							initial={{
-								key: t().key,
 								name: t().name,
 								icon: t().icon,
 								tracking: t().tracking,
@@ -108,50 +152,42 @@ function EditTypePage() {
 							onSaved={() => {}}
 						/>
 						<Show when={t().canEdit}>
-							<details class="type-disclosure">
-								<summary>{m.types_manage()}</summary>
-								<div class="cluster">
-									<ConfirmButton
-										label={
-											t().archivedAt ? m.types_unarchive() : m.types_archive()
-										}
-										question={
-											t().archivedAt
-												? m.types_restore_hint()
-												: m.types_archive_hint()
-										}
-										onConfirm={() =>
-											act(
-												() =>
-													rpc.itemTypes.archive({
-														id: t().id,
-														archived: !t().archivedAt,
-													}),
-												t().archivedAt
-													? m.types_unarchived()
-													: m.types_archived(),
-											)
-										}
-									/>
-									<ConfirmButton
-										label={m.types_delete()}
-										question={m.types_delete_body()}
-										destructive
-										variant="destructive"
-										onConfirm={() =>
-											act(
-												() => rpc.itemTypes.delete({ id: t().id }),
-												m.types_deleted(),
-												() =>
-													navigate({
-														to: '/admin/types',
-														ignoreBlocker: true,
-													}),
-											)
-										}
-									/>
-								</div>
-							</details>
+							<ConfirmDialog
+								open={confirming() === 'archive'}
+								onClose={() => setConfirming(null)}
+								label={t().archivedAt ? m.types_unarchive() : m.types_archive()}
+								question={
+									t().archivedAt ? m.types_restore_hint() : m.types_archive_hint()
+								}
+								onConfirm={() =>
+									act(
+										() =>
+											rpc.itemTypes.archive({
+												id: t().id,
+												archived: !t().archivedAt,
+											}),
+										t().archivedAt ? m.types_unarchived() : m.types_archived(),
+									)
+								}
+							/>
+							<ConfirmDialog
+								open={confirming() === 'delete'}
+								onClose={() => setConfirming(null)}
+								label={m.types_delete()}
+								question={m.types_delete_body()}
+								destructive
+								onConfirm={() =>
+									act(
+										() => rpc.itemTypes.delete({ id: t().id }),
+										m.types_deleted(),
+										() =>
+											navigate({
+												to: '/admin/types',
+												ignoreBlocker: true,
+											}),
+									)
+								}
+							/>
 						</Show>
 					</div>
 				)

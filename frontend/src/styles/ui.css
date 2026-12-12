@@ -399,6 +399,7 @@
 
 /* An icon in running text: sized and aligned to the text around it. */
 .icon-inline {
+	display: inline-block;
 	width: 1.1em;
 	height: 1.1em;
 	margin-inline-end: 0.3em;

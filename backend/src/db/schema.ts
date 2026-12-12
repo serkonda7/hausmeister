@@ -205,7 +205,6 @@ export const itemTypes = sqliteTable(
 		parentId: text('parent_id').references((): AnySQLiteColumn => itemTypes.id, {
 			onDelete: 'restrict',
 		}),
-		key: text('key').notNull().unique(),
 		name: text('name').notNull(),
 		icon: text('icon'),
 		tracking: text('tracking', { enum: TRACKING_MODES }).notNull().default('individual'),

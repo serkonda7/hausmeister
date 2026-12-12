@@ -108,11 +108,11 @@ function NewItemPage() {
 		!!(search().loc || search().container || search().barcode),
 	)
 
-	// A scanned ISBN without a type: the starter type "book" if it exists.
+	// Select a type only when the ISBN-capable choice is unambiguous.
 	createEffect(() => {
 		if (typeId() || search().type || !search().isbn) return
-		const book = flattenTree(types.data ?? []).find((t) => t.key === 'book')
-		if (book) setTypeId(book.id)
+		const candidates = flattenTree(types.data ?? []).filter((t) => t.hasIsbn)
+		if (candidates.length === 1) setTypeId(candidates[0]!.id)
 	})
 	// Remember the last type for the next quick add.
 	createEffect(() => {

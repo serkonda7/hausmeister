@@ -176,10 +176,10 @@
 	}
 }
 
-.type-disclosure > summary {
-	cursor: pointer;
-	font-weight: 500;
-	padding-block: var(--space-2);
+.type-menu-danger,
+.type-menu-danger:hover,
+.type-menu-danger:focus {
+	color: var(--destructive);
 }
 .field-toggle {
 	min-height: var(--control-height);

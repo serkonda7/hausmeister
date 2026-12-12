@@ -2,6 +2,8 @@
 // Keep to plain named imports: the `tablerIcons()` Vite plugin rewrites them to per-icon modules, so dev doesn't load the whole package.
 import {
 	IconAddressBook,
+	IconArchive,
+	IconArchiveOff,
 	IconArmchair,
 	IconArrowDown,
 	IconArrowsExchange,
@@ -28,6 +30,7 @@ import {
 	IconDeviceMobile,
 	IconDeviceTv,
 	IconDoor,
+	IconDotsVertical,
 	IconFileText,
 	IconHammer,
 	IconHome,
@@ -57,6 +60,7 @@ import {
 	IconTags,
 	IconTool,
 	IconToolsKitchen2,
+	IconTrash,
 	IconUser,
 	IconUserCircle,
 	IconX,
@@ -66,6 +70,8 @@ import { Dynamic } from 'solid-js/web'
 
 const ICONS = {
 	'address-book': IconAddressBook,
+	archive: IconArchive,
+	'archive-off': IconArchiveOff,
 	armchair: IconArmchair,
 	'arrow-down': IconArrowDown,
 	'arrow-up': IconArrowUp,
@@ -92,6 +98,7 @@ const ICONS = {
 	'device-mobile': IconDeviceMobile,
 	'device-tv': IconDeviceTv,
 	door: IconDoor,
+	'dots-vertical': IconDotsVertical,
 	'file-text': IconFileText,
 	hammer: IconHammer,
 	home: IconHome,
@@ -121,6 +128,7 @@ const ICONS = {
 	tags: IconTags,
 	tool: IconTool,
 	'tools-kitchen-2': IconToolsKitchen2,
+	trash: IconTrash,
 	user: IconUser,
 	'user-circle': IconUserCircle,
 	x: IconX,

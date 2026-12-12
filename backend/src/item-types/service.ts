@@ -56,7 +56,6 @@ export type ItemTypeErrorCode =
 	| 'IN_USE_BY_OTHERS'
 	| 'HAS_ITEMS'
 	| 'HAS_CHILDREN'
-	| 'KEY_TAKEN'
 	| 'KEY_COLLISION'
 	| 'CYCLE'
 	| 'PARENT_NOT_FOUND'
@@ -80,7 +79,6 @@ export class ItemTypeError extends HttpError {
 export type TypeRecord = {
 	id: string
 	parentId: string | null
-	key: string
 	name: string
 	icon: string | null
 	tracking: TrackingMode
@@ -160,7 +158,6 @@ function assertCanCreate(ctx: AuthCtx) {
 export type ItemTypeSummary = {
 	id: string
 	parentId: string | null
-	key: string
 	name: string
 	icon: string | null
 	tracking: TrackingMode
@@ -168,6 +165,8 @@ export type ItemTypeSummary = {
 	createdBy: string | null
 	/** Own active fields. */
 	fieldCount: number
+	/** Whether this type has an active ISBN field, including inherited fields. */
+	hasIsbn: boolean
 	/** Items of exactly this type; only for admins (null otherwise). */
 	itemCount: number | null
 	canEdit: boolean
@@ -192,17 +191,22 @@ function blockingCountsByType(db: AppDb, userId: string): Map<string, number> {
 	return new Map(rows.map((r) => [r.typeId, r.n]))
 }
 
-function summary(t: TypeRecord, itemCount: number | null, canEdit: boolean): ItemTypeSummary {
+function summary(
+	t: TypeRecord,
+	types: TypeRecord[],
+	itemCount: number | null,
+	canEdit: boolean,
+): ItemTypeSummary {
 	return {
 		id: t.id,
 		parentId: t.parentId,
-		key: t.key,
 		name: t.name,
 		icon: t.icon,
 		tracking: t.tracking,
 		archivedAt: t.archivedAt,
 		createdBy: t.createdBy,
 		fieldCount: t.fields.filter((f) => !f.hidden).length,
+		hasIsbn: resolveFields(types, t.id).some((f) => !f.hidden && f.kind === 'isbn'),
 		itemCount,
 		canEdit,
 	}
@@ -222,7 +226,7 @@ export function listItemTypes(
 		const canEdit =
 			ctx.role === 'admin' ||
 			(blocking !== null && t.createdBy === ctx.userId && blocking.get(t.id) === 0)
-		return summary(t, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
+		return summary(t, types, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
 	})
 	if (opts.includeArchived === false) list = list.filter((t) => !t.archivedAt)
 	return buildTree(list)
@@ -249,7 +253,7 @@ export function getItemType(db: AppDb, ctx: AuthCtx, id: string): ItemTypeDetail
 			: null
 	const block = editBlock(db, ctx, types, t)
 	return {
-		...summary(t, itemCount, block === null),
+		...summary(t, types, itemCount, block === null),
 		editBlock: block,
 		fields: t.fields,
 		effectiveFields: resolveFields(types, id),
@@ -306,7 +310,6 @@ export function createItemType(db: AppDb, ctx: AuthCtx, raw: CreateItemTypeInput
 	const input = parseOrThrow(createItemTypeInput, raw)
 	return db.transaction((tx) => {
 		const types = loadTypes(tx as unknown as AppDb)
-		if (types.some((t) => t.key === input.key)) throw new ItemTypeError(409, 'KEY_TAKEN')
 		assertParent(types, input.parentId)
 		const id = Bun.randomUUIDv7()
 		const now = new Date()
@@ -324,7 +327,6 @@ export function createItemType(db: AppDb, ctx: AuthCtx, raw: CreateItemTypeInput
 		tx.insert(itemTypes)
 			.values({
 				id,
-				key: input.key,
 				name: input.name,
 				icon: input.icon,
 				tracking: input.tracking,
@@ -335,7 +337,6 @@ export function createItemType(db: AppDb, ctx: AuthCtx, raw: CreateItemTypeInput
 			.run()
 		logEvent(tx as unknown as AppDb, ctx.userId, 'item_type.created', {
 			typeId: id,
-			key: input.key,
 			name: input.name,
 			parentId: input.parentId,
 			tracking: input.tracking,
@@ -491,7 +492,6 @@ export function updateItemType(db: AppDb, ctx: AuthCtx, input: UpdateItemTypeInp
 		)
 		logEvent(d, ctx.userId, 'item_type.updated', {
 			typeId: type.id,
-			key: type.key,
 			changes: meta,
 			fields: fieldChanges(type.fields, next.fields),
 			migratedItems: changes.length,
@@ -531,7 +531,6 @@ export function archiveItemType(
 			.run()
 		logEvent(d, ctx.userId, input.archived ? 'item_type.archived' : 'item_type.unarchived', {
 			typeId: t.id,
-			key: t.key,
 		})
 	})
 }
@@ -549,7 +548,6 @@ export function deleteItemType(db: AppDb, ctx: AuthCtx, input: { id: string }): 
 		tx.delete(itemTypes).where(eq(itemTypes.id, t.id)).run()
 		logEvent(d, ctx.userId, 'item_type.deleted', {
 			typeId: t.id,
-			key: t.key,
 			name: t.name,
 			parentId: t.parentId,
 			tracking: t.tracking,

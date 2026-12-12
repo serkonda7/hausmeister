@@ -28,7 +28,7 @@ function matchingTypes(nodes: TypeNode[], term: string): TypeNode[] {
 	if (!term) return nodes
 	return nodes.flatMap((node) => {
 		const children = matchingTypes(node.children, term)
-		return children.length || node.name.toLowerCase().includes(term) || node.key.includes(term)
+		return children.length || node.name.toLowerCase().includes(term)
 			? [{ ...node, children }]
 			: []
 	})

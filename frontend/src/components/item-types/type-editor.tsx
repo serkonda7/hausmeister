@@ -63,7 +63,6 @@ import { AttributesPreviewForm } from './attribute-fields'
 import { typeOptions } from './type-options'
 
 export type TypeDraft = {
-	key: string
 	name: string
 	icon: string | null
 	tracking: TrackingMode
@@ -96,12 +95,10 @@ export function TypeEditor(props: {
 }) {
 	const queryClient = useQueryClient()
 	const [draft, setDraft] = createStore({
-		key: props.initial.key,
 		name: props.initial.name,
 		icon: props.initial.icon,
 		tracking: props.initial.tracking,
 		parentId: props.initial.parentId,
-		keyTouched: props.mode === 'edit',
 		fields: structuredClone(unwrap(props.initial.fields)).map(
 			(def): DraftField => ({
 				uid: nextUid(),
@@ -120,7 +117,6 @@ export function TypeEditor(props: {
 	})
 	const [formError, setFormError] = createSignal<string | null>(null)
 	const [choosingIcon, setChoosingIcon] = createSignal(false)
-	const [editingKey, setEditingKey] = createSignal(false)
 	const [saving, setSaving] = createSignal(false)
 	const [preview, setPreview] = createSignal<MigrationPreview | null>(null)
 	const [previewChanged, setPreviewChanged] = createSignal(false)
@@ -129,7 +125,6 @@ export function TypeEditor(props: {
 	const snapshot = () =>
 		JSON.stringify([
 			draft.name,
-			draft.key,
 			draft.icon,
 			draft.tracking,
 			draft.parentId,
@@ -219,7 +214,6 @@ export function TypeEditor(props: {
 		const fields = payloadFields()
 		const meta: Record<string, string> = {}
 		const r = createItemTypeInput({
-			key: draft.key,
 			name: draft.name,
 			icon: draft.icon,
 			tracking: draft.tracking,
@@ -243,11 +237,8 @@ export function TypeEditor(props: {
 		for (const f of draft.fields)
 			if (inherited().some((i) => i.key === f.def.key))
 				addFieldError(f.uid, m.types_error_key_collision({ key: f.def.key }))
-		if (props.mode === 'create' && flattenTree(props.tree).some((t) => t.key === draft.key))
-			meta.key = m.types_error_key_taken()
-		if (meta.key) setEditingKey(true)
 		setErrors({ meta, fields: fieldErrors })
-		return !invalid && !meta.key && Object.keys(fieldErrors).length === 0
+		return !invalid && Object.keys(fieldErrors).length === 0
 	}
 
 	async function save(confirmAffected?: number) {
@@ -279,7 +270,7 @@ export function TypeEditor(props: {
 				fields: payloadFields(),
 			}
 			if (props.mode === 'create') {
-				const r = await runAction(() => rpc.itemTypes.create({ key: draft.key, ...base }), {
+				const r = await runAction(() => rpc.itemTypes.create(base), {
 					onError,
 				})
 				if (!r) return
@@ -364,11 +355,7 @@ export function TypeEditor(props: {
 										aria-describedby={
 											errors().meta.name ? 'type-name-error' : undefined
 										}
-										onInput={(e) => {
-											setDraft('name', e.currentTarget.value)
-											if (props.mode === 'create' && !draft.keyTouched)
-												setDraft('key', suggestKey(e.currentTarget.value))
-										}}
+										onInput={(e) => setDraft('name', e.currentTarget.value)}
 									/>
 									<ErrorText id="type-name-error" text={errors().meta.name} />
 								</div>
@@ -412,58 +399,6 @@ export function TypeEditor(props: {
 									</p>
 								</div>
 							</div>
-
-							<Show
-								when={props.mode === 'create' && !props.readOnly}
-								fallback={
-									<p class="hint">
-										{m.types_key()} · <code>{draft.key}</code>
-									</p>
-								}
-							>
-								<div class="stack gap-1">
-									<button
-										type="button"
-										class="row type-key-toggle focus-ring"
-										aria-expanded={editingKey()}
-										onClick={() => setEditingKey(!editingKey())}
-									>
-										<Icon name="chevron-right" size={14} class="type-chevron" />
-										<span>{m.types_key()}</span>
-										<code class="truncate">
-											{draft.key || m.types_key_auto()}
-										</code>
-									</button>
-									<Show when={editingKey()}>
-										<Label class="sr-only" for="type-key">
-											{m.types_key()}
-										</Label>
-										<Input
-											id="type-key"
-											value={draft.key}
-											autocapitalize="none"
-											spellcheck={false}
-											aria-invalid={!!errors().meta.key || undefined}
-											aria-describedby={
-												errors().meta.key
-													? 'type-key-error'
-													: 'type-key-help'
-											}
-											onInput={(e) => {
-												setDraft({
-													key: e.currentTarget.value,
-													keyTouched: true,
-												})
-											}}
-										/>
-
-										<p id="type-key-help" class="fine-print">
-											{m.types_key_help()}
-										</p>
-										<ErrorText id="type-key-error" text={errors().meta.key} />
-									</Show>
-								</div>
-							</Show>
 						</CardContent>
 					</Card>
 

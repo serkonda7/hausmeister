@@ -2,7 +2,8 @@
 // An `events` row with action TEMPLATES_UPGRADED_ACTION is the marker, as for the seeding itself (./seed.ts).
 //  - Elektronik: "Garantie bis" (warranty_until) becomes the warranty field (`warranty: true`), so its reminders start.
 //  - Ersatzteil: the "Passt zu" item field (fits) gives way to item relations. Every reference becomes a "fits" relation (item → referenced item, events reason "fits_field"), the value leaves the item's attributes (item.attributes_migrated) and the field is hidden.
-// Only the starter types are touched, found by key, and only while their field still looks as seeded (same key and kind); a type the admins changed differently is left alone.
+// The migration that removed type keys records the old starter-type IDs. Only
+// those types are touched, and only while the field still looks as seeded.
 // Runs from itemsDb() on the first item request (it reindexes, which the startup plugin cannot load).
 import { eq, inArray } from 'drizzle-orm'
 import { diffFields } from 'shared/src/diff'
@@ -16,6 +17,7 @@ import { reindexItems } from '../search/indexer'
 import { loadTypes } from './service'
 
 export const TEMPLATES_UPGRADED_ACTION = 'item_type.templates_upgraded_v1_2'
+export const LEGACY_UPGRADE_TARGETS_ACTION = 'item_type.legacy_upgrade_targets'
 
 export type UpgradeResult = { warranty: boolean; fitsItems: number; fitsRelations: number }
 
@@ -33,10 +35,15 @@ export function upgradeStarterTypes(db: AppDb): UpgradeResult | null {
 		if (marker) return null
 		const result: UpgradeResult = { warranty: false, fitsItems: 0, fitsRelations: 0 }
 		const types = loadTypes(d)
+		const targets = tx
+			.select({ diff: events.diff })
+			.from(events)
+			.where(eq(events.action, LEGACY_UPGRADE_TARGETS_ACTION))
+			.get()?.diff as Record<string, unknown> | undefined
 		const setFields = (id: string, fields: FieldDefinition[]) =>
 			tx.update(itemTypes).set({ fields }).where(eq(itemTypes.id, id)).run()
 
-		const electronics = types.find((t) => t.key === 'electronics')
+		const electronics = types.find((t) => t.id === targets?.electronics)
 		const warranty = electronics?.fields.find((f) => f.key === 'warranty_until')
 		if (electronics && warranty?.kind === 'date' && warranty.warranty === undefined) {
 			setFields(
@@ -46,7 +53,7 @@ export function upgradeStarterTypes(db: AppDb): UpgradeResult | null {
 			result.warranty = true
 		}
 
-		const spare = types.find((t) => t.key === 'spare_part')
+		const spare = types.find((t) => t.id === targets?.spare_part)
 		const fits = spare?.fields.find((f) => f.key === 'fits')
 		if (spare && fits?.kind === 'item' && !fits.hidden) {
 			const typeIds = typeAndDescendantIds(types, spare.id)

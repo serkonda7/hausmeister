@@ -9,8 +9,6 @@ import { isTypeIcon } from './icons'
 export const TRACKING_MODES = ['individual', 'stock'] as const
 export type TrackingMode = (typeof TRACKING_MODES)[number]
 
-export const TYPE_KEY_PATTERN = /^[a-z][a-z0-9_]{0,47}$/
-
 const idSchema = type('1 <= string <= 64')
 
 const nameError = () => m.types_error_name()
@@ -27,10 +25,7 @@ const common = type({
 	fields: fieldListSchema,
 })
 
-export const createItemTypeInput = common.merge({
-	/** Stable English identifier; cannot be changed after creation. */
-	key: type.string.matching(TYPE_KEY_PATTERN, () => m.types_error_key()),
-})
+export const createItemTypeInput = common
 export type CreateItemTypeInput = typeof createItemTypeInput.infer
 
 export const updateItemTypeInput = common.merge({
