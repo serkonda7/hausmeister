@@ -5,7 +5,7 @@ import { createFileRoute, Link } from '@tanstack/solid-router'
 import { formatDateTime } from 'shared/src/format'
 import { notificationText } from 'shared/src/notifications'
 import { m } from 'shared/src/paraglide/messages'
-import { createEffect, For, Show } from 'solid-js'
+import { createEffect, createMemo, For, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Pill } from '~/components/ui/pill'
 import { notificationsQuery } from '~/lib/notification-queries'
@@ -21,7 +21,7 @@ export const Route = createFileRoute('/_authed/notifications')({
 function NotificationsPage() {
 	const qc = useQueryClient()
 	const q = useInfiniteQuery(() => notificationsQuery())
-	const entries = () => q.data?.pages.flatMap((p) => p.entries) ?? []
+	const entries = createMemo(() => q.data?.pages.flatMap((p) => p.entries) ?? [])
 	let marked = false
 	createEffect(() => {
 		if (marked || !q.data || !entries().some((e) => !e.read)) return

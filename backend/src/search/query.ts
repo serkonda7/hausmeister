@@ -33,6 +33,7 @@ import { activeFields, isMultiple } from 'shared/src/item-types/fields'
 import {
 	type EffectiveField,
 	resolveFields,
+	subtreeTotals,
 	typeAndDescendantIds,
 } from 'shared/src/item-types/tree'
 import {
@@ -99,8 +100,12 @@ export function prepareSearchText(q: string | undefined): PreparedText {
 		.split(' ')
 		.filter(Boolean)
 	if (words.length === 0) return { mode: 'all', match: null, short: [] }
-	const long = words.filter((w) => [...w].length >= SEARCH_MIN_FTS)
-	const short = words.filter((w) => [...w].length < SEARCH_MIN_FTS)
+	const long: string[] = []
+	const short: string[] = []
+	for (const word of words) {
+		if ([...word].length >= SEARCH_MIN_FTS) long.push(word)
+		else short.push(word)
+	}
 	if (long.length === 0) return { mode: 'prefix', match: null, short }
 	return { mode: 'fts', match: long.map((w) => `"${w.replaceAll('"', '""')}"`).join(' '), short }
 }
@@ -150,13 +155,6 @@ function ownedByCtx(ctx: AuthCtx): SQL {
 	return gids.length
 		? (or(mine, and(eq(items.ownerKind, 'group'), inArray(items.ownerId, gids))) as SQL)
 		: mine
-}
-
-/** Active effective fields of a type (for attribute filters and facets); null if unknown. */
-function typeFields(db: DbOrTx, typeId: string): EffectiveField[] | null {
-	const types = loadTypes(db as AppDb)
-	if (!types.some((t) => t.id === typeId)) return null
-	return activeFields(resolveFields(types, typeId))
 }
 
 const jsonPath = (key: string, sub = '') => `$."${key}"${sub}`
@@ -214,6 +212,8 @@ function attributeCondition(field: EffectiveField, f: AttributeFilter): SQL | un
 export type BuildOptions = {
 	/** items_fts is joined (relevance sort): MATCH goes into WHERE directly. */
 	joined?: boolean
+	text?: PreparedText
+	types?: ReturnType<typeof loadTypes>
 	excludeIds?: string[]
 }
 
@@ -225,12 +225,14 @@ export function buildConditions(
 	opts: BuildOptions = {},
 ): { conds: Conditions; text: PreparedText } {
 	const conds: Conditions = new Map()
-	const text = prepareSearchText(f.q)
+	const text = opts.text ?? prepareSearchText(f.q)
 	const t = textCondition(text, !!opts.joined)
 	if (t) conds.set('q', t)
 
 	if (f.typeId) {
-		const types = loadTypes(db as AppDb)
+		const types =
+			opts.types ??
+			db.select({ id: itemTypes.id, parentId: itemTypes.parentId }).from(itemTypes).all()
 		const ids = types.some((x) => x.id === f.typeId)
 			? typeAndDescendantIds(types, f.typeId)
 			: []
@@ -275,7 +277,7 @@ export function buildConditions(
 	}
 	if (f.attributes?.length) {
 		if (!f.typeId) throw new ItemsError(422, 'SEARCH_ATTRIBUTE_NEEDS_TYPE')
-		const fields = typeFields(db, f.typeId) ?? []
+		const fields = activeFields(resolveFields(opts.types ?? loadTypes(db), f.typeId))
 		const parts: SQL[] = []
 		for (const af of f.attributes) {
 			const field = fields.find((x) => x.key === af.key)
@@ -316,8 +318,9 @@ export function buildConditions(
 
 /** visibleItemsWhere(ctx) AND every condition except the omitted dimensions. */
 export function whereOf(ctx: AuthCtx, conds: Conditions, omit: readonly Dim[] = []): SQL {
-	const parts = [...conds.entries()].filter(([d]) => !omit.includes(d)).map(([, c]) => c)
-	return and(visibleItemsWhere(ctx), ...parts) as SQL
+	const parts: SQL[] = []
+	for (const [dim, condition] of conds) if (!omit.includes(dim)) parts.push(condition)
+	return and(...parts, visibleItemsWhere(ctx)) as SQL
 }
 
 // --- Sorting and cursors -------------------------------------------------------------
@@ -404,6 +407,10 @@ export const listColumns = {
 	createdAt: items.createdAt,
 	updatedAt: items.updatedAt,
 	version: items.version,
+	// The (item_id, sort) index lets SQLite stop at the first photo.
+	photoId: sql<string | null>`(select ${attachments.id} from ${attachments}
+		where ${attachments.itemId} = ${items.id} and ${attachments.kind} = 'photo'
+		order by ${attachments.sort}, ${attachments.createdAt}, ${attachments.id} limit 1)`,
 }
 
 /** Display names for owners (users, groups, the household). */
@@ -460,21 +467,11 @@ export function tagsOfItems(db: DbOrTx, ids: readonly string[]): Map<string, Tag
 		.where(inArray(itemTags.itemId, [...ids]))
 		.orderBy(asc(tags.name))
 		.all()
-	for (const { itemId, ...t } of rows) out.set(itemId, [...(out.get(itemId) ?? []), t])
-	return out
-}
-
-/** Same order as coverPhotos() in attachments/service.ts (not imported: it pulls in sharp). */
-function firstPhotos(db: DbOrTx, ids: readonly string[]): Map<string, string> {
-	const out = new Map<string, string>()
-	if (ids.length === 0) return out
-	const rows = db
-		.select({ itemId: attachments.itemId, id: attachments.id })
-		.from(attachments)
-		.where(and(inArray(attachments.itemId, [...ids]), eq(attachments.kind, 'photo')))
-		.orderBy(asc(attachments.sort), asc(attachments.createdAt), asc(attachments.id))
-		.all()
-	for (const r of rows) if (!out.has(r.itemId)) out.set(r.itemId, r.id)
+	for (const { itemId, ...t } of rows) {
+		const list = out.get(itemId)
+		if (list) list.push(t)
+		else out.set(itemId, [t])
+	}
 	return out
 }
 
@@ -486,38 +483,26 @@ export function toListRows(
 		typeName: string
 		typeIcon: string | null
 		locationName: string | null
+		photoId: string | null
 	})[],
 ): ItemListRow[] {
 	const ids = rows.map((r) => r.id)
 	const owner = ownerRefs(db, rows)
 	const tagMap = tagsOfItems(db, ids)
-	const photos = firstPhotos(db, ids)
 	const containers = visibleItemIds(
 		db,
 		ctx,
 		rows.map((r) => r.containerItemId),
 	)
-	const extra = new Map(rows.map((r) => [r.id, r]))
-	return serializeItemsForCtx(
-		db as AppDb,
-		ctx,
-		rows.map(({ typeName: _t, typeIcon: _i, locationName: _l, ...src }) => src),
-	).map((s) => {
-		const r = extra.get(s.id)!
-		return {
-			...s,
-			containerItemId:
-				s.containerItemId && containers.has(s.containerItemId) ? s.containerItemId : null,
-			typeName: r.typeName,
-			typeIcon: r.typeIcon,
-			owner: owner(r),
-			locationName: r.locationName,
-			gone: isGoneStatus(r.status),
-			lowStock: r.minQuantity !== null && r.quantity < r.minQuantity,
-			tags: tagMap.get(s.id) ?? [],
-			photoId: photos.get(s.id) ?? null,
-		}
-	})
+	return serializeItemsForCtx(db as AppDb, ctx, rows).map((r) => ({
+		...r,
+		containerItemId:
+			r.containerItemId && containers.has(r.containerItemId) ? r.containerItemId : null,
+		owner: owner(r),
+		gone: isGoneStatus(r.status),
+		lowStock: r.minQuantity !== null && r.quantity < r.minQuantity,
+		tags: tagMap.get(r.id) ?? [],
+	}))
 }
 
 // --- searchItems -----------------------------------------------------------------------
@@ -534,14 +519,20 @@ export function searchItems(
 ): ItemPage {
 	const input = parseInput(searchItemsInput, raw)
 	const limit = input.limit ?? SEARCH_PAGE_DEFAULT
-	const probe = prepareSearchText(input.q)
-	let sort: ItemSort = input.sort ?? (probe.mode === 'fts' ? 'relevance' : 'name_asc')
-	if (sort === 'relevance' && probe.mode !== 'fts') sort = 'name_asc'
+	const text = prepareSearchText(input.q)
+	let sort: ItemSort = input.sort ?? (text.mode === 'fts' ? 'relevance' : 'name_asc')
+	if (sort === 'relevance' && text.mode !== 'fts') sort = 'name_asc'
 	const joined = sort === 'relevance'
 
-	const { conds, text } = buildConditions(db, ctx, input, { joined, excludeIds: opts.excludeIds })
+	const { conds } = buildConditions(db, ctx, input, {
+		joined,
+		text,
+		excludeIds: opts.excludeIds,
+		types: input.attributes?.length && input.typeId ? loadTypes(db) : undefined,
+	})
 	const spec = sortSpec(sort, ctx)
-	const where = [whereOf(ctx, conds)]
+	const filter = whereOf(ctx, conds)
+	const where = [filter]
 	if (input.cursor) {
 		const c = decodeCursor(input.cursor, sort, spec.keys.length)
 		const lhs = sql.join(spec.keys, sql`, `)
@@ -561,7 +552,7 @@ export function searchItems(
 			typeName: itemTypes.name,
 			typeIcon: itemTypes.icon,
 			locationName: locations.name,
-			...keyCols,
+			cursor: keyCols,
 		})
 		.from(items)
 		.$dynamic()
@@ -572,32 +563,27 @@ export function searchItems(
 		.where(and(...where))
 		.orderBy(...spec.keys.map((k) => (spec.dir === 'asc' ? asc(k) : desc(k))))
 		.limit(limit + 1)
-		.all() as unknown as (ListRowSource & {
-		typeName: string
-		typeIcon: string | null
-		locationName: string | null
-		[k: `k${number}`]: string | number | null
-	})[]
+		.all()
 
 	const hasMore = rows.length > limit
-	const page = rows.slice(0, limit)
-	const last = page.at(-1)
+	if (hasMore) rows.pop()
+	const last = rows.at(-1)
 	const nextCursor =
 		hasMore && last
-			? encodeCursor({ s: sort, k: spec.keys.map((_, i) => last[`k${i}`] ?? null) })
+			? encodeCursor({ s: sort, k: spec.keys.map((_, i) => last.cursor[`k${i}`] ?? null) })
 			: null
 
-	// The total uses the IN-subquery form of the text condition (same set).
-	const totalConds = joined ? buildConditions(db, ctx, input, opts).conds : conds
-	const total =
-		db.select({ n: count() }).from(items).where(whereOf(ctx, totalConds)).get()?.n ?? 0
+	// An unpaginated first page already tells us the total. Otherwise count
+	// with the same joins and filters, excluding only the cursor boundary.
+	let total = rows.length
+	if (hasMore || input.cursor) {
+		let counts = db.select({ n: count() }).from(items).$dynamic()
+		if (joined) counts = counts.innerJoin(itemsFts, eq(itemsFts.itemId, items.id))
+		total = counts.where(filter).get()?.n ?? 0
+	}
 
-	const clean = page.map((r) => {
-		const out = { ...r } as Record<string, unknown>
-		for (let i = 0; i < spec.keys.length; i++) delete out[`k${i}`]
-		return out as unknown as (typeof page)[number]
-	})
-	return { items: toListRows(db, ctx, clean), nextCursor, total, sort, mode: text.mode }
+	const page = rows.map(({ cursor: _cursor, ...row }) => row)
+	return { items: toListRows(db, ctx, page), nextCursor, total, sort, mode: text.mode }
 }
 
 /** Item picker (item reference fields): up to 20 visible items, gone ones excluded. */
@@ -607,18 +593,46 @@ export function pickItems(
 	input: { q: string; excludeId?: string },
 ): PickedItem[] {
 	if (normalizeSearchText(input.q).length < 2) return []
-	const page = searchItems(
+	const text = prepareSearchText(input.q)
+	const joined = text.mode === 'fts'
+	const { conds } = buildConditions(
 		db,
 		ctx,
-		{ q: input.q, limit: 20 },
-		{ excludeIds: input.excludeId ? [input.excludeId] : [] },
+		{ q: input.q },
+		{
+			text,
+			joined,
+			excludeIds: input.excludeId ? [input.excludeId] : undefined,
+		},
 	)
-	return page.items.map((r) => ({
-		id: r.id,
-		name: r.name,
-		shortCode: r.shortCode,
-		typeName: r.typeName,
-	}))
+	const sort = sortSpec(joined ? 'relevance' : 'name_asc', ctx)
+	let query = db
+		.select({
+			id: items.id,
+			name: items.name,
+			shortCode: items.shortCode,
+			typeName: itemTypes.name,
+			ownerKind: items.ownerKind,
+			ownerId: items.ownerId,
+			visibility: items.visibility,
+		})
+		.from(items)
+		.$dynamic()
+	if (joined) query = query.innerJoin(itemsFts, eq(itemsFts.itemId, items.id))
+	const rows = query
+		.innerJoin(itemTypes, eq(itemTypes.id, items.typeId))
+		.where(whereOf(ctx, conds))
+		.orderBy(...sort.keys.map((key) => asc(key)))
+		.limit(20)
+		.all()
+	return serializeItemsForCtx(db as AppDb, ctx, rows).map(
+		({ id, name, shortCode, typeName }) => ({
+			id,
+			name,
+			shortCode,
+			typeName,
+		}),
+	)
 }
 
 // --- Facets ------------------------------------------------------------------------------
@@ -633,7 +647,8 @@ const RANGE_KINDS = new Set(['integer', 'decimal', 'measure', 'date'])
  */
 export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): SearchFacets {
 	const input = parseInput(searchFiltersInput, raw)
-	const { conds } = buildConditions(db, ctx, input)
+	const definitions = input.typeId ? loadTypes(db) : undefined
+	const { conds } = buildConditions(db, ctx, input, { types: definitions })
 
 	// Types
 	const typeCounts = new Map(
@@ -645,17 +660,28 @@ export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): Sear
 			.all()
 			.map((r) => [r.id, r.n]),
 	)
-	const allTypes = loadTypes(db as AppDb).filter((t) => !t.archivedAt || typeCounts.has(t.id))
+	const catalog =
+		definitions ??
+		db
+			.select({
+				id: itemTypes.id,
+				parentId: itemTypes.parentId,
+				name: itemTypes.name,
+				icon: itemTypes.icon,
+				archivedAt: itemTypes.archivedAt,
+			})
+			.from(itemTypes)
+			.orderBy(asc(itemTypes.name))
+			.all()
+	const allTypes = catalog.filter((t) => !t.archivedAt || typeCounts.has(t.id))
+	const typeTotals = subtreeTotals(allTypes, typeCounts)
 	const types = allTypes.map((t) => ({
 		id: t.id,
 		parentId: t.parentId,
 		name: t.name,
 		icon: t.icon,
 		count: typeCounts.get(t.id) ?? 0,
-		total: typeAndDescendantIds(allTypes, t.id).reduce(
-			(s, id) => s + (typeCounts.get(id) ?? 0),
-			0,
-		),
+		total: typeTotals.get(t.id)!,
 	}))
 
 	// Owners
@@ -672,15 +698,22 @@ export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): Sear
 	owners.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'de'))
 
 	// Locations
+	// A null location bucket counts only unplaced items, excluding containers.
 	const locCounts = new Map(
 		db
 			.select({ id: items.locationId, n: count() })
 			.from(items)
-			.where(and(whereOf(ctx, conds, ['location']), isNotNull(items.locationId)))
+			.where(
+				and(
+					whereOf(ctx, conds, ['location']),
+					or(isNotNull(items.locationId), isNull(items.containerItemId)),
+				),
+			)
 			.groupBy(items.locationId)
 			.all()
-			.map((r) => [r.id!, r.n]),
+			.map((r) => [r.id, r.n]),
 	)
+	const unplacedCount = locCounts.get(null) ?? 0
 	const visibleLocs = visibleLocationIds(db, ctx)
 	const locRows = db
 		.select({ id: locations.id, parentId: locations.parentId, name: locations.name })
@@ -688,30 +721,12 @@ export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): Sear
 		.orderBy(asc(locations.name))
 		.all()
 		.filter((l) => visibleLocs === null || visibleLocs.has(l.id))
-	const children = new Map<string | null, string[]>()
-	for (const l of locRows) children.set(l.parentId, [...(children.get(l.parentId) ?? []), l.id])
-	const totalOf = (id: string, depth = 0): number =>
-		(locCounts.get(id) ?? 0) +
-		(depth > 100 ? 0 : (children.get(id) ?? []).reduce((s, c) => s + totalOf(c, depth + 1), 0))
+	const locTotals = subtreeTotals(locRows, locCounts)
 	const locs = locRows.map((l) => ({
 		...l,
 		count: locCounts.get(l.id) ?? 0,
-		total: totalOf(l.id),
+		total: locTotals.get(l.id)!,
 	}))
-
-	// Unplaced: neither location nor container
-	const unplacedCount =
-		db
-			.select({ n: count() })
-			.from(items)
-			.where(
-				and(
-					whereOf(ctx, conds, ['location']),
-					isNull(items.locationId),
-					isNull(items.containerItemId),
-				),
-			)
-			.get()?.n ?? 0
 
 	// Tags
 	const tagRows = db
@@ -743,8 +758,8 @@ export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): Sear
 
 	// Attributes of the chosen type
 	let attributeFacets: AttributeFacet[] | null = null
-	if (input.typeId) {
-		const fields = typeFields(db, input.typeId) ?? []
+	if (input.typeId && definitions) {
+		const fields = activeFields(resolveFields(definitions, input.typeId))
 		const where = whereOf(ctx, conds, ['attributes'])
 		attributeFacets = []
 		for (const field of fields) {

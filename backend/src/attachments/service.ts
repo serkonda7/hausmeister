@@ -204,9 +204,10 @@ export function reorderAttachments(
 		if (wanted.size !== input.order.length || input.order.some((id) => !ids.has(id))) {
 			throw new AttachmentError(422, 'ATTACHMENTS_ORDER_INVALID')
 		}
-		const queue = [...input.order]
-		const next = rows.map((r) => (wanted.has(r.id) ? queue.shift()! : r.id))
-		next.forEach((id, i) => {
+		let pos = 0
+		rows.forEach((row, i) => {
+			const id = wanted.has(row.id) ? input.order[pos++]! : row.id
+			if (id === row.id && row.sort === i) return
 			tx.update(attachments)
 				.set({ sort: i })
 				.where(and(eq(attachments.id, id), eq(attachments.itemId, input.itemId)))

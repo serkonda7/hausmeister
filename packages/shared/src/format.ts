@@ -44,14 +44,20 @@ export function formatIsoDay(day: string): string {
 	return formatDate(`${day}T12:00:00Z`)
 }
 
+const numbers = new Map<number, Intl.NumberFormat>()
+const euros = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
+
 export function formatNumber(n: number, maximumFractionDigits = 2): string {
-	return new Intl.NumberFormat('de-DE', { maximumFractionDigits }).format(n)
+	let formatter = numbers.get(maximumFractionDigits)
+	if (!formatter) {
+		formatter = new Intl.NumberFormat('de-DE', { maximumFractionDigits })
+		numbers.set(maximumFractionDigits, formatter)
+	}
+	return formatter.format(n)
 }
 
 export function formatCents(cents: number): string {
-	return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(
-		cents / 100,
-	)
+	return euros.format(cents / 100)
 }
 
 const DECIMAL_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/

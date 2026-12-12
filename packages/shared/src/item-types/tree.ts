@@ -29,23 +29,26 @@ const byId = <T extends TypeNodeLike>(types: readonly T[]) => new Map(types.map(
  * Stops at missing parents and at cycles instead of looping forever.
  */
 export function ancestorIds(types: readonly TypeNodeLike[], typeId: string): string[] {
-	const map = byId(types)
+	return ancestorsOf(byId(types), typeId)
+}
+
+function ancestorsOf(map: ReadonlyMap<string, TypeNodeLike>, typeId: string): string[] {
 	const chain: string[] = []
 	const seen = new Set([typeId])
 	let cur = map.get(typeId)?.parentId ?? null
 	while (cur && !seen.has(cur) && map.has(cur)) {
-		chain.unshift(cur)
+		chain.push(cur)
 		seen.add(cur)
 		cur = map.get(cur)?.parentId ?? null
 	}
-	return chain
+	return chain.reverse()
 }
 
 /** All fields of a type, ancestors' first (root first), then its own; hidden ones included. */
 export function resolveFields(types: readonly TypeNodeLike[], typeId: string): EffectiveField[] {
 	const map = byId(types)
 	const out: EffectiveField[] = []
-	for (const id of [...ancestorIds(types, typeId), typeId]) {
+	for (const id of [...ancestorsOf(map, typeId), typeId]) {
 		const t = map.get(id)
 		if (!t) continue
 		for (const f of t.fields) out.push({ ...f, sourceTypeId: id, inherited: id !== typeId })
@@ -53,8 +56,36 @@ export function resolveFields(types: readonly TypeNodeLike[], typeId: string): E
 	return out
 }
 
+type ParentLink = { id: string; parentId: string | null }
+
+/** Sum each subtree once, from leaves up. Missing parents stop propagation.
+ * A cycle cannot drain its child counts, so it cannot make the loop run forever. */
+export function subtreeTotals(
+	rows: readonly ParentLink[],
+	counts: Pick<ReadonlyMap<string, number>, 'get'>,
+) {
+	const totals = new Map<string, number>()
+	const remaining = new Map<string, number>()
+	for (const { id, parentId } of rows) {
+		totals.set(id, counts.get(id) ?? 0)
+		if (parentId) remaining.set(parentId, (remaining.get(parentId) ?? 0) + 1)
+	}
+	const parents = new Map(rows.map((r) => [r.id, r.parentId]))
+	const ready = rows.filter((r) => !remaining.has(r.id)).map((r) => r.id)
+	while (ready.length) {
+		const id = ready.pop()!
+		const parent = parents.get(id)
+		if (!parent || !totals.has(parent)) continue
+		totals.set(parent, totals.get(parent)! + totals.get(id)!)
+		const left = remaining.get(parent)! - 1
+		remaining.set(parent, left)
+		if (!left) ready.push(parent)
+	}
+	return totals
+}
+
 /** `typeId` plus every descendant id (item filters by "Tool" include subtypes). */
-export function typeAndDescendantIds(types: readonly TypeNodeLike[], typeId: string): string[] {
+export function typeAndDescendantIds(types: readonly ParentLink[], typeId: string): string[] {
 	const children = new Map<string, string[]>()
 	for (const t of types) {
 		if (!t.parentId) continue
@@ -112,7 +143,7 @@ export function validateTypeTree(types: readonly TypeNodeLike[]): TreeProblem[] 
 			continue
 		}
 		const ancestorKeys = new Map<string, string>()
-		for (const aid of ancestorIds(types, t.id))
+		for (const aid of ancestorsOf(map, t.id))
 			for (const f of map.get(aid)?.fields ?? []) ancestorKeys.set(f.key, aid)
 		for (const f of t.fields) {
 			const owner = ancestorKeys.get(f.key)

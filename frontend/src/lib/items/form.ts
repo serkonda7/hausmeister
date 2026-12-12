@@ -111,7 +111,8 @@ export function parseBaseValues(
 	}
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+const same = (a: unknown, b: unknown) =>
+	a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
 /**
  * Keys whose value differs between two snapshots (base values and
@@ -121,8 +122,8 @@ export function changedKeys(
 	before: { base: ItemBaseValues; attributes: Record<string, unknown> },
 	after: { base: ItemBaseValues; attributes: Record<string, unknown> },
 ): { base: (keyof ItemBaseValues)[]; attributes: string[] } {
-	const base = (Object.keys(before.base) as (keyof ItemBaseValues)[]).filter(
-		(k) => !same(before.base[k], after.base[k]),
+	const base = (Object.keys(before.base) as (keyof ItemBaseValues)[]).filter((k) =>
+		k === 'tags' ? !same(before.base.tags, after.base.tags) : before.base[k] !== after.base[k],
 	)
 	const keys = new Set([...Object.keys(before.attributes), ...Object.keys(after.attributes)])
 	const attributes = [...keys].filter((k) => !same(before.attributes[k], after.attributes[k]))

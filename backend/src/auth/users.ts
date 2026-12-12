@@ -1,10 +1,10 @@
 // Server-side account management shared by the invite flow and admin pages.
 // These never go through Better Auth's HTTP endpoints (public sign-up is off).
 import { hashPassword } from 'better-auth/crypto'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { AuthCtx, Role } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { accounts, groupMembers, sessions, type User, users } from '../db/schema'
+import { accounts, sessions, type User, users } from '../db/schema'
 import { reindexItemsReferencingUser } from '../search/indexer'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_PATTERN } from './auth'
 
@@ -165,16 +165,18 @@ export function updateDisplayName(db: AppDb, userId: string, raw: string): strin
  * Returns null for unknown or disabled users.
  */
 export function loadAuthCtx(db: AppDb, userId: string): AuthCtx | null {
-	const user = db
-		.select({ id: users.id, role: users.role })
-		.from(users)
-		.where(and(eq(users.id, userId), isNull(users.disabledAt)))
-		.get()
+	// Every authenticated request comes through here. Bun caches the prepared
+	// statement on this connection, while role and membership are read afresh.
+	const rows = db.$client
+		.query<{ role: Role; groupId: string | null }, [string]>(`
+		select u.role, g.group_id as groupId from users u
+		left join group_members g on g.user_id = u.id
+		where u.id = ? and u.disabled_at is null
+	`)
+		.all(userId)
+	const user = rows[0]
 	if (!user) return null
-	const rows = db
-		.select({ groupId: groupMembers.groupId })
-		.from(groupMembers)
-		.where(eq(groupMembers.userId, userId))
-		.all()
-	return { userId: user.id, role: user.role, groupIds: new Set(rows.map((r) => r.groupId)) }
+	const groupIds = new Set<string>()
+	for (const { groupId } of rows) if (groupId !== null) groupIds.add(groupId)
+	return { userId, role: user.role, groupIds }
 }

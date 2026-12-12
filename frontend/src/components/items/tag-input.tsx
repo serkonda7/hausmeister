@@ -16,12 +16,28 @@ export function TagInput(props: {
 	disabled?: boolean
 }) {
 	const tags = useQuery(() => tagsQuery())
-	const same = (a: string, b: string) => a.toLocaleLowerCase('de') === b.toLocaleLowerCase('de')
+	const key = (name: string) => name.toLocaleLowerCase('de')
+	const catalog = createMemo(() => {
+		const known = new Map<string, string>()
+		const options = (tags.data ?? []).map(({ name }) => {
+			// Keep every visible spelling in the list. Typed input uses the first match.
+			const k = key(name)
+			if (!known.has(k)) known.set(k, name)
+			return { value: name, label: name }
+		})
+		return { known, options }
+	})
 	// Picked names stay in the options so their chips have a label.
 	const options = createMemo(() => {
-		const names = (tags.data ?? []).map((t) => t.name)
-		for (const v of props.value) if (!names.some((n) => same(n, v))) names.push(v)
-		return names.map((name) => ({ value: name, label: name }))
+		const { known, options } = catalog()
+		const extra = new Map<string, string>()
+		for (const v of props.value) {
+			const k = key(v)
+			if (!known.has(k) && !extra.has(k)) extra.set(k, v)
+		}
+		return extra.size
+			? options.concat(Array.from(extra.values(), (name) => ({ value: name, label: name })))
+			: options
 	})
 
 	function change(next: string[]) {
@@ -30,12 +46,16 @@ export function TagInput(props: {
 
 	function add(text: string) {
 		const next = [...props.value]
+		const selected = new Set(next.map(key))
 		for (const raw of text.split(',')) {
 			const name = raw.trim().slice(0, TAG_NAME_MAX)
 			if (!name) continue
 			// An existing tag keeps its spelling.
-			const known = (tags.data ?? []).find((t) => same(t.name, name))?.name ?? name
-			if (!next.some((t) => same(t, known))) next.push(known)
+			const k = key(name)
+			if (selected.has(k)) continue
+			selected.add(k)
+			next.push(catalog().known.get(k) ?? name)
+			if (next.length >= MAX_TAGS) break
 		}
 		change(next)
 	}

@@ -128,14 +128,10 @@ function EditForm(props: { initial: ItemDetail }) {
 
 	const current = (): Snapshot => ({
 		version: snapshot().version,
-		base: unwrap(base),
+		base,
 		attributes: onlyActive(attrValues() ?? {}),
 	})
-	const mine = createMemo(() => {
-		void base.name
-		void JSON.stringify(base)
-		return changedKeys(snapshot(), current())
-	})
+	const mine = createMemo(() => changedKeys(snapshot(), current()))
 	const dirty = () => !saved() && (mine().base.length > 0 || mine().attributes.length > 0)
 
 	useBlocker({
@@ -184,8 +180,10 @@ function EditForm(props: { initial: ItemDetail }) {
 		if (!r) return
 		setSaved(true)
 		setConflict(null)
-		await qc.invalidateQueries({ queryKey: ['items'] })
-		await qc.invalidateQueries({ queryKey: ['tags'] })
+		await Promise.all([
+			qc.invalidateQueries({ queryKey: ['items'] }),
+			qc.invalidateQueries({ queryKey: ['tags'] }),
+		])
 		await navigate({ to: '/items/$itemId', params: { itemId: id } })
 	}
 
@@ -222,7 +220,7 @@ function EditForm(props: { initial: ItemDetail }) {
 		const mineNow = mine()
 		const cur = current()
 		const s = snap(c.latest)
-		const nextBase = { ...s.base, ...pick(cur.base, mineNow.base) } as ItemBaseValues
+		const nextBase = { ...s.base, ...pick(unwrap(cur.base), mineNow.base) } as ItemBaseValues
 		const nextAttrs = { ...s.attributes }
 		for (const k of mineNow.attributes) {
 			if (cur.attributes[k] === undefined) delete nextAttrs[k]

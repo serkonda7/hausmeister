@@ -476,8 +476,10 @@ export function DeleteAction(props: { detail: ItemDetail }) {
 				if (!r) return
 				await navigate({ to: '/items', replace: true })
 				qc.removeQueries({ queryKey: ['items', 'detail', it.id] })
-				await qc.invalidateQueries({ queryKey: ['items'] })
-				await qc.invalidateQueries({ queryKey: ['locations'] })
+				await Promise.all([
+					qc.invalidateQueries({ queryKey: ['items'] }),
+					qc.invalidateQueries({ queryKey: ['locations'] }),
+				])
 			}}
 		/>
 	)

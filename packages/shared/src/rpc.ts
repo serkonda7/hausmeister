@@ -25,19 +25,28 @@ export function encodeRpc(value: unknown): string {
 	})
 }
 
-function isTag(v: object, key: string): boolean {
-	const keys = Object.keys(v)
-	return keys.length === 1 && keys[0] === key
+// Walk only containers after native JSON parsing. A JSON.parse reviver also
+// calls back into JS for every scalar, including every field of a list row.
+function revive(value: unknown): unknown {
+	if (value === null || typeof value !== 'object') return value
+	const obj = value as Record<string, unknown>
+	const keys = Object.keys(obj)
+	for (const key of keys) {
+		const child = obj[key]
+		if (child !== null && typeof child === 'object') obj[key] = revive(child)
+	}
+	if (keys.length === 1) {
+		if (keys[0] === '$date') return new Date(obj.$date as number)
+		if (keys[0] === '$map' && Array.isArray(obj.$map)) return new Map(obj.$map)
+		if (keys[0] === '$set' && Array.isArray(obj.$set)) return new Set(obj.$set)
+	}
+	return value
 }
 
 /** Inverse of encodeRpc; an empty string decodes as undefined. */
 export function decodeRpc(text: string): unknown {
 	if (text === '') return undefined
-	return JSON.parse(text, (_key, v) => {
-		if (v === null || typeof v !== 'object' || Array.isArray(v)) return v
-		if (isTag(v, '$date')) return new Date(v.$date)
-		if (isTag(v, '$map') && Array.isArray(v.$map)) return new Map(v.$map)
-		if (isTag(v, '$set') && Array.isArray(v.$set)) return new Set(v.$set)
-		return v
-	})
+	const value: unknown = JSON.parse(text)
+	// A tag's dollar sign can also be encoded as a Unicode escape.
+	return text.includes('$') || text.includes('\\u0024') ? revive(value) : value
 }

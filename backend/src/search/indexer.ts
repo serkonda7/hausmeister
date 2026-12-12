@@ -18,12 +18,6 @@ import { itemsFts } from './fts'
 
 const CHUNK = 400
 
-function chunks<T>(list: readonly T[]): T[][] {
-	const out: T[][] = []
-	for (let i = 0; i < list.length; i += CHUNK) out.push(list.slice(i, i + CHUNK))
-	return out
-}
-
 export type SearchDocument = { name: string; description: string; tags: string; attrs: string }
 
 /** The four indexed columns of one item. */
@@ -50,7 +44,7 @@ type Resolver = {
 
 function makeResolver(db: DbOrTx): Resolver {
 	const types = db
-		.select()
+		.select({ id: itemTypes.id, parentId: itemTypes.parentId, fields: itemTypes.fields })
 		.from(itemTypes)
 		.all()
 		.map((t) => ({ ...t, fields: parseStoredFields(t.fields) }))
@@ -66,7 +60,7 @@ function makeResolver(db: DbOrTx): Resolver {
 		fieldsOf: (typeId) => {
 			let f = cache.get(typeId)
 			if (!f) {
-				f = types.some((t) => t.id === typeId) ? resolveFields(types, typeId) : []
+				f = resolveFields(types, typeId)
 				cache.set(typeId, f)
 			}
 			return f
@@ -77,20 +71,56 @@ function makeResolver(db: DbOrTx): Resolver {
 
 /** Removes the items from the index (deleted items). */
 export function removeFromIndex(db: DbOrTx, ids: readonly string[]) {
-	for (const part of chunks([...new Set(ids)]))
-		db.delete(itemsFts).where(inArray(itemsFts.itemId, part)).run()
+	if (!ids.length) return
+	// FTS5 cannot index the item_id column. Delete the full set in one scan,
+	// even when it exceeds SQLite's parameter limit.
+	const matches =
+		ids.length === 1
+			? eq(itemsFts.itemId, ids[0]!)
+			: sql`${itemsFts.itemId} in (select value from json_each(${JSON.stringify(ids)}))`
+	db.delete(itemsFts).where(matches).run()
 }
 
 /**
  * (Re)writes the index rows of the given items from their current state, and
  * fixes their name_sort. Ids that no longer exist are removed from the index.
  */
-export function reindexItems(db: DbOrTx, ids: readonly string[], resolver?: Resolver) {
+export function reindexItems(db: DbOrTx, ids: readonly string[]) {
 	const unique = [...new Set(ids)]
-	if (unique.length === 0) return
-	const r = resolver ?? makeResolver(db)
-	for (const part of chunks(unique)) {
-		const rows = db.select().from(items).where(inArray(items.id, part)).all()
+	removeFromIndex(db, unique)
+	indexItems(db, unique)
+}
+
+/** The old rows have already been removed, either individually or by a full rebuild. */
+function indexItems(db: DbOrTx, ids: readonly string[]) {
+	if (!ids.length) return
+	const r = makeResolver(db)
+	const insert = db
+		.insert(itemsFts)
+		.values({
+			itemId: sql.placeholder('itemId'),
+			name: sql.placeholder('name'),
+			description: sql.placeholder('description'),
+			tags: sql.placeholder('tags'),
+			attrs: sql.placeholder('attrs'),
+		})
+		.prepare()
+	for (let i = 0; i < ids.length; i += CHUNK) {
+		const part = ids.slice(i, i + CHUNK)
+		const rows = db
+			.select({
+				id: items.id,
+				typeId: items.typeId,
+				name: items.name,
+				nameSort: items.nameSort,
+				description: items.description,
+				attributes: items.attributes,
+				shortCode: items.shortCode,
+				barcode: items.barcode,
+			})
+			.from(items)
+			.where(inArray(items.id, part))
+			.all()
 		const tagRows = db
 			.select({ itemId: itemTags.itemId, name: tags.name })
 			.from(itemTags)
@@ -98,8 +128,11 @@ export function reindexItems(db: DbOrTx, ids: readonly string[], resolver?: Reso
 			.where(inArray(itemTags.itemId, part))
 			.all()
 		const tagsOf = new Map<string, string[]>()
-		for (const t of tagRows) tagsOf.set(t.itemId, [...(tagsOf.get(t.itemId) ?? []), t.name])
-		db.delete(itemsFts).where(inArray(itemsFts.itemId, part)).run()
+		for (const t of tagRows) {
+			const list = tagsOf.get(t.itemId)
+			if (list) list.push(t.name)
+			else tagsOf.set(t.itemId, [t.name])
+		}
 		for (const it of rows) {
 			const doc = searchDocument(
 				it,
@@ -107,9 +140,7 @@ export function reindexItems(db: DbOrTx, ids: readonly string[], resolver?: Reso
 				r.fieldsOf(it.typeId),
 				r.userName,
 			)
-			db.insert(itemsFts)
-				.values({ itemId: it.id, ...doc })
-				.run()
+			insert.run({ itemId: it.id, ...doc })
 			if (it.nameSort !== doc.name)
 				db.update(items).set({ nameSort: doc.name }).where(eq(items.id, it.id)).run()
 		}
@@ -155,7 +186,7 @@ export function rebuildSearchIndex(db: DbOrTx): number {
 			.from(items)
 			.all()
 			.map((r) => r.id)
-		reindexItems(tx, ids, makeResolver(tx))
+		indexItems(tx, ids)
 		return ids.length
 	})
 }
@@ -165,23 +196,14 @@ export function rebuildSearchIndex(db: DbOrTx): number {
  * rows, duplicates) or some item lacks its name_sort.
  */
 export function searchIndexOutOfStep(db: DbOrTx): boolean {
-	const row = db
-		.select({
-			items: sql<number>`(select count(*) from ${items})`,
-			indexed: sql<number>`(select count(*) from ${itemsFts})`,
-			distinct: sql<number>`(select count(distinct ${itemsFts.itemId}) from ${itemsFts})`,
-			missing: sql<number>`(select count(*) from ${items} where ${items.id} not in (select ${itemsFts.itemId} from ${itemsFts}))`,
-			unsorted: sql<number>`(select count(*) from ${items} where ${items.nameSort} is null)`,
-		})
-		.from(sql`(select 1)`)
-		.get()
-	if (!row) return false
-	return (
-		row.items !== row.indexed ||
-		row.indexed !== row.distinct ||
-		row.missing > 0 ||
-		row.unsorted > 0
-	)
+	// Equal cardinality plus full coverage rules out duplicates and extras.
+	// EXCEPT builds a single set of ids and removes each indexed id from it.
+	const [row] = db.all<{ stale: number }>(sql`
+		select (select count(*) from ${items}) <> (select count(*) from ${itemsFts})
+			or exists (select 1 from ${items} where ${items.nameSort} is null)
+			or exists (select ${items.id} from ${items} except select ${itemsFts.itemId} from ${itemsFts})
+			as stale`)
+	return row?.stale === 1
 }
 
 /** Rebuilds the index when it is out of step. Returns true when it rebuilt. */

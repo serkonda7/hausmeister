@@ -27,10 +27,13 @@ export async function downscaleForUpload(file: File, kind: AttachmentKind): Prom
 		const canvas = document.createElement('canvas')
 		canvas.width = w
 		canvas.height = h
-		const g = canvas.getContext('2d')
-		if (!g) return file
-		g.drawImage(bmp, 0, 0, w, h)
-		bmp.close()
+		try {
+			const g = canvas.getContext('2d', { alpha: false })
+			if (!g) return file
+			g.drawImage(bmp, 0, 0, w, h)
+		} finally {
+			bmp.close()
+		}
 		const blob = await new Promise<Blob | null>((resolve) =>
 			canvas.toBlob(resolve, 'image/jpeg', CLIENT_JPEG_QUALITY),
 		)

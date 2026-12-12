@@ -40,7 +40,9 @@ function grantAtLeastWhere(ctx: AuthCtx, min: VisibleLevel, t: ItemsTableLike): 
 						inArray(itemGrants.principalId, gids),
 					),
 				)
-	return sql`exists (select 1 from ${itemGrants} where ${itemGrants.itemId} = ${t.id} and ${inArray(
+	// Resolve the caller's grants once per statement using the principal index.
+	// item_id is NOT NULL, so IN preserves the boolean predicate.
+	return sql`${t.id} in (select ${itemGrants.itemId} from ${itemGrants} where ${inArray(
 		itemGrants.level,
 		grantLevelsAtLeast(min),
 	)} and ${principal})`
@@ -61,14 +63,14 @@ export function itemsAtLeastWhere(
 	// The ceiling caps everything, grants and ownership alike.
 	if (!atLeast(ROLE_CEILING[ctx.role], min)) return FALSE
 
-	const parts: SQL[] = [ownsWhere(ctx, table)]
+	const parts: SQL[] = []
 	if (ctx.role === 'member') {
 		// Household-owned items: edit (any visibility).
 		if (atLeast('edit', min)) parts.push(eq(table.ownerKind, 'household'))
 		// Someone else's item with household visibility: view.
 		if (atLeast('view', min)) parts.push(eq(table.visibility, 'household'))
 	}
-	parts.push(grantAtLeastWhere(ctx, min, table))
+	parts.push(ownsWhere(ctx, table), grantAtLeastWhere(ctx, min, table))
 	return sql`(${or(...parts)})`
 }
 

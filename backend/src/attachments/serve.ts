@@ -10,10 +10,13 @@ import type { BlobStore } from './storage'
 import { ensureThumbnail } from './thumbs'
 
 const notFound = () =>
-	new Response(JSON.stringify({ error: 'NOT_FOUND' }), {
-		status: 404,
-		headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' },
-	})
+	Response.json(
+		{ error: 'NOT_FOUND' },
+		{
+			status: 404,
+			headers: { 'Cache-Control': 'private, no-store' },
+		},
+	)
 
 /** RFC 6266 / 5987 header value: an ASCII fallback plus the UTF-8 name. */
 export function contentDisposition(type: 'inline' | 'attachment', name: string): string {

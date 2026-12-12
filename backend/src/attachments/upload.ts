@@ -39,13 +39,7 @@ async function readLimited(request: Request, limit: number): Promise<Uint8Array<
 		}
 		chunks.push(value)
 	}
-	const out = new Uint8Array(total)
-	let off = 0
-	for (const c of chunks) {
-		out.set(c, off)
-		off += c.byteLength
-	}
-	return out
+	return Bun.concatArrayBuffers(chunks, total, true)
 }
 
 export async function handleUploadRequest(
@@ -85,7 +79,7 @@ export async function handleUploadRequest(
 			itemId,
 			kind,
 			fileName: file instanceof File ? file.name : null,
-			bytes: new Uint8Array(await file.arrayBuffer()),
+			bytes: await file.bytes(),
 		})
 		return Response.json({ attachment }, { status: 201 })
 	} catch (err) {

@@ -28,12 +28,17 @@ export const flag = (raw: unknown): true | undefined =>
 
 /** One value or a list of them; drops bad and duplicate entries, keeps at most `max`. */
 export function listOf<T>(raw: unknown, max: number, parse: (v: unknown) => T | undefined): T[] {
-	const arr = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]
+	if (raw == null) return []
+	const arr = Array.isArray(raw) ? raw : [raw]
 	const out: T[] = []
+	const seen = new Set<string>()
 	for (const v of arr) {
 		const parsed = parse(v)
-		if (parsed !== undefined && !out.some((x) => JSON.stringify(x) === JSON.stringify(parsed)))
-			out.push(parsed)
+		if (parsed === undefined) continue
+		const key = JSON.stringify(parsed)
+		if (seen.has(key)) continue
+		seen.add(key)
+		out.push(parsed)
 		if (out.length >= max) break
 	}
 	return out

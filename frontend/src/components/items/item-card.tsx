@@ -8,7 +8,7 @@ import { Link } from '@tanstack/solid-router'
 import { fileUrl } from 'shared/src/attachments/rules'
 import { formatCents, formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
-import type { ItemListRow } from 'shared/src/items/types'
+import type { ItemListRow, ItemPage } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createMemo, For, type JSX, onCleanup, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
@@ -118,32 +118,26 @@ export function ItemRowView(props: { row: ItemListRow }) {
 	)
 }
 
-export function ItemGrid(props: { rows: ItemListRow[]; view: ItemView; label: string }) {
+/** Keep a separate keyed list for each page so appending a page doesn't
+ * flatten and reconcile all previously loaded rows. */
+function ItemGrid(props: { pages: ItemPage[]; view: ItemView; label: string }) {
+	const list = () => props.view === 'list'
 	return (
-		<Show
-			when={props.view === 'list'}
-			fallback={
-				<ul class="item-grid" aria-label={props.label} data-testid="item-results">
-					<For each={props.rows}>
+		<ul
+			class={list() ? 'divided' : 'item-grid'}
+			aria-label={props.label}
+			data-testid="item-results"
+		>
+			<For each={props.pages}>
+				{(page) => (
+					<For each={page.items}>
 						{(row) => (
-							<li>
-								<ItemCard row={row} />
-							</li>
+							<li>{list() ? <ItemRowView row={row} /> : <ItemCard row={row} />}</li>
 						)}
 					</For>
-				</ul>
-			}
-		>
-			<ul class="divided" aria-label={props.label} data-testid="item-results">
-				<For each={props.rows}>
-					{(row) => (
-						<li>
-							<ItemRowView row={row} />
-						</li>
-					)}
-				</For>
-			</ul>
-		</Show>
+				)}
+			</For>
+		</ul>
 	)
 }
 
@@ -165,7 +159,7 @@ export function ItemResults(props: {
 	onTotal?: (n: number) => void
 }) {
 	const q = useInfiniteQuery(() => itemListQuery(props.input))
-	const rows = createMemo(() => (q.data?.pages ?? []).flatMap((p) => p.items))
+	const hasRows = createMemo(() => q.data?.pages.some((p) => p.items.length > 0) ?? false)
 	const first = () => q.data?.pages[0]
 	const canLoadMore = () => !props.firstPageOnly && q.hasNextPage
 	createEffect(() => {
@@ -216,9 +210,13 @@ export function ItemResults(props: {
 			<Show when={q.isPending && !q.data}>
 				<p class="hint">{m.common_loading()}</p>
 			</Show>
-			<Show when={q.isSuccess && rows().length === 0}>{props.empty}</Show>
-			<Show when={rows().length > 0}>
-				<ItemGrid rows={rows()} view={props.view ?? 'grid'} label={props.label} />
+			<Show when={q.isSuccess && !hasRows()}>{props.empty}</Show>
+			<Show when={hasRows()}>
+				<ItemGrid
+					pages={q.data?.pages ?? []}
+					view={props.view ?? 'grid'}
+					label={props.label}
+				/>
 			</Show>
 			<Show when={canLoadMore()}>
 				<div ref={sentinel} class="load-more">

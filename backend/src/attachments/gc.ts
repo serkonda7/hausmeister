@@ -8,7 +8,7 @@
 // Two paths: deleting an attachment enqueues "attachments.gc" for its hash;
 // rows removed by an item delete (ON DELETE CASCADE) are found by the daily
 // "attachments.sweep", which walks UPLOAD_DIR.
-import { readdirSync, rmSync, statSync } from 'node:fs'
+import { rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '../db/client'
@@ -44,17 +44,16 @@ export function enqueueBlobGc(db: DbOrTx, sha256s: Iterable<string>) {
 	for (const sha256 of new Set(sha256s)) enqueueJob(db, GC_JOB, { sha256 })
 }
 
-function listFiles(dir: string, depth: number): string[] {
-	let names: string[]
+const storedFiles = new Bun.Glob('[0-9a-f][0-9a-f]/[0-9a-f][0-9a-f]/*')
+const tempFiles = new Bun.Glob('*')
+
+function* listFiles(dir: string, glob: Bun.Glob) {
 	try {
-		names = readdirSync(dir)
-	} catch {
-		return []
+		yield* glob.scanSync({ cwd: dir, absolute: true, onlyFiles: true, dot: true })
+	} catch (err) {
+		// The store creates each directory lazily on its first write.
+		if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err
 	}
-	if (depth === 0) return names.map((n) => join(dir, n))
-	return names
-		.filter((n) => /^[0-9a-f]{2}$/.test(n))
-		.flatMap((n) => listFiles(join(dir, n), depth - 1))
 }
 
 function olderThan(path: string, cutoff: number): boolean {
@@ -85,21 +84,21 @@ export function sweepOrphanBlobs(
 			.map((r) => r.sha256),
 	)
 	const out = { blobs: 0, thumbs: 0, tmp: 0 }
-	for (const path of listFiles(store.root, 2)) {
+	for (const path of listFiles(store.root, storedFiles)) {
 		const name = path.slice(path.lastIndexOf('/') + 1)
 		if (isSha256(name) && !referenced.has(name) && olderThan(path, cutoff)) {
 			rmSync(path, { force: true })
 			out.blobs++
 		}
 	}
-	for (const path of listFiles(join(store.root, 'thumbs'), 2)) {
+	for (const path of listFiles(join(store.root, 'thumbs'), storedFiles)) {
 		const name = path.slice(path.lastIndexOf('/') + 1).replace(/\.webp$/, '')
 		if (isSha256(name) && !referenced.has(name) && olderThan(path, cutoff)) {
 			rmSync(path, { force: true })
 			out.thumbs++
 		}
 	}
-	for (const path of listFiles(store.tmpDir, 0)) {
+	for (const path of listFiles(store.tmpDir, tempFiles)) {
 		if (olderThan(path, cutoff)) {
 			rmSync(path, { force: true })
 			out.tmp++

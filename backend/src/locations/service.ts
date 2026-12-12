@@ -11,7 +11,7 @@
 //    An admin any location: its sub-locations and items move up to the parent
 //    (or to "no location" at the top), each moved item gets an item.moved event.
 import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm'
-import { buildTree } from 'shared/src/item-types/tree'
+import { buildTree, subtreeTotals } from 'shared/src/item-types/tree'
 import { DEFAULT_LOCATION_KIND, type LocationKind } from 'shared/src/items/constants'
 import {
 	type CreateLocationInput,
@@ -53,11 +53,7 @@ function summaries(db: DbOrTx, ctx: AuthCtx): LocationSummary[] {
 			.all()
 			.map((r) => [r.id!, r.n]),
 	)
-	const children = new Map<string | null, string[]>()
-	for (const l of rows) children.set(l.parentId, [...(children.get(l.parentId) ?? []), l.id])
-	const total = (id: string, depth = 0): number =>
-		(counts.get(id) ?? 0) +
-		(depth > 100 ? 0 : (children.get(id) ?? []).reduce((s, c) => s + total(c, depth + 1), 0))
+	const totals = subtreeTotals(rows, counts)
 	return rows.map((l) => ({
 		id: l.id,
 		parentId: l.parentId,
@@ -66,7 +62,7 @@ function summaries(db: DbOrTx, ctx: AuthCtx): LocationSummary[] {
 		shortCode: l.shortCode,
 		notes: l.notes,
 		itemCount: counts.get(l.id) ?? 0,
-		totalCount: total(l.id),
+		totalCount: totals.get(l.id)!,
 	}))
 }
 

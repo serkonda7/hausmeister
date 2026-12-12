@@ -1,58 +1,40 @@
-// Production only: serves the built SPA (frontend/dist, copied to PUBLIC_DIR in the image).
-//  - Files below the directory, with a precompressed .br/.gz twin when the client accepts it (the Vite build writes them).
-//  - /assets/* carry a content hash in their name and are cached for a year; everything else revalidates.
-//  - Any other GET that wants HTML gets index.html, so the router in the browser can render deep links.
-import { existsSync, statSync } from 'node:fs'
-import { extname, join, normalize, resolve, sep } from 'node:path'
+// Production only: the built SPA is fixed for the lifetime of the server.
+// Index the build once, including the .br/.gz twins written by Vite. Bun.file
+// keeps the bodies on disk and lets Bun stream the selected file directly.
+import { extname, join, resolve } from 'node:path'
 import type { MiddlewareHandler } from 'hono'
 
 const IMMUTABLE = 'public, max-age=31536000, immutable'
 
-function isFile(path: string): boolean {
-	try {
-		return statSync(path).isFile()
-	} catch {
-		return false
-	}
-}
-
-function fileResponse(path: string, acceptEncoding: string, cacheControl: string): Response {
-	const type = Bun.file(path).type
-	const headers: Record<string, string> = {
-		'Content-Type': type,
-		'Cache-Control': cacheControl,
-		Vary: 'Accept-Encoding',
-	}
-	for (const [encoding, ext] of [
-		['br', '.br'],
-		['gzip', '.gz'],
-	] as const) {
-		if (acceptEncoding.includes(encoding) && isFile(path + ext)) {
-			return new Response(Bun.file(path + ext), {
-				headers: { ...headers, 'Content-Encoding': encoding },
-			})
-		}
-	}
-	return new Response(Bun.file(path), { headers })
-}
-
 export function serveSpa(dir: string): MiddlewareHandler {
 	const root = resolve(dir)
-	const index = join(root, 'index.html')
-	if (!existsSync(index)) throw new Error(`No built frontend at ${root} (index.html missing).`)
+	const files = new Map<string, Bun.BunFile>()
+	for (const name of new Bun.Glob('**/*').scanSync({ cwd: root, onlyFiles: true, dot: true })) {
+		files.set(`/${name}`, Bun.file(join(root, name)))
+	}
+	const index = files.get('/index.html')
+	if (!index) throw new Error(`No built frontend at ${root} (index.html missing).`)
 
 	return async (c, next) => {
 		if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next()
-		const pathname = decodeURIComponent(new URL(c.req.url).pathname)
-		if (pathname.startsWith('/api/') || pathname.startsWith('/files/')) return next()
-		const acceptEncoding = c.req.header('accept-encoding') ?? ''
-		const path = normalize(join(root, pathname))
-		if ((path === root || path.startsWith(root + sep)) && pathname !== '/' && isFile(path)) {
-			const hashed = pathname.startsWith('/assets/')
-			return fileResponse(path, acceptEncoding, hashed ? IMMUTABLE : 'no-cache')
+		let path = decodeURIComponent(new URL(c.req.url).pathname)
+		if (path.startsWith('/api/') || path.startsWith('/files/')) return next()
+		let file = files.get(path)
+		if (!file) {
+			// A missing chunk after an upgrade should get a 404, never the SPA.
+			if (extname(path) && !path.endsWith('.html')) return next()
+			path = '/index.html'
+			file = index
 		}
-		// Unknown files (a missing chunk after an upgrade, a typo'd asset) stay 404 instead of turning into the page.
-		if (extname(pathname) && !pathname.endsWith('.html')) return next()
-		return fileResponse(index, acceptEncoding, 'no-cache')
+		const headers: Record<string, string> = {
+			'Content-Type': file.type,
+			'Cache-Control': path.startsWith('/assets/') ? IMMUTABLE : 'no-cache',
+			Vary: 'Accept-Encoding',
+		}
+		const accept = c.req.header('accept-encoding') ?? ''
+		const br = accept.includes('br') && files.get(`${path}.br`)
+		const gz = !br && accept.includes('gzip') && files.get(`${path}.gz`)
+		if (br || gz) headers['Content-Encoding'] = br ? 'br' : 'gzip'
+		return new Response(br || gz || file, { headers })
 	}
 }

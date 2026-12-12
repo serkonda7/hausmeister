@@ -5,7 +5,6 @@
 
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { flattenTree } from 'shared/src/item-types/tree'
 import type { LocationNode } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createUniqueId, Show } from 'solid-js'
@@ -23,33 +22,22 @@ export const placementInput = (p: Placement) =>
 		? { containerItemId: p.containerItemId }
 		: { locationId: p.locationId, containerItemId: null }
 
-/** "Garage › Regal 2" for every location id. */
-export function locationLabels(roots: readonly LocationNode[]): Map<string, string> {
-	const out = new Map<string, string>()
-	const walk = (list: readonly LocationNode[], prefix: string) => {
-		for (const n of list) {
-			const label = prefix ? `${prefix} › ${n.name}` : n.name
-			out.set(n.id, label)
-			walk(n.children, label)
-		}
-	}
-	walk(roots, '')
-	return out
-}
-
-/** Combobox options for the location tree, labelled with their path; optionally without a subtree. */
+/** Combobox options in tree order, labelled with their path; optionally skip a whole subtree. */
 export function locationOptions(
 	roots: readonly LocationNode[],
 	excludeSubtreeOf?: string,
 ): ComboboxOption[] {
-	const labels = locationLabels(roots)
-	let flat = flattenTree(roots)
-	if (excludeSubtreeOf) {
-		const skip = new Set<string>([excludeSubtreeOf])
-		for (const n of flat) if (n.parentId && skip.has(n.parentId)) skip.add(n.id)
-		flat = flat.filter((n) => !skip.has(n.id))
+	const options: ComboboxOption[] = []
+	const walk = (list: readonly LocationNode[], prefix: string) => {
+		for (const n of list) {
+			if (n.id === excludeSubtreeOf) continue
+			const label = prefix ? `${prefix} › ${n.name}` : n.name
+			options.push({ value: n.id, label })
+			walk(n.children, label)
+		}
 	}
-	return flat.map((n) => ({ value: n.id, label: labels.get(n.id) ?? n.name }))
+	walk(roots, '')
+	return options
 }
 
 /** Searchable choice over the location tree (labels show the path), for forms and filters. */

@@ -28,13 +28,15 @@ const MAX_PARALLEL = 2
 let running = 0
 const waiting: (() => void)[] = []
 async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
-	if (running >= MAX_PARALLEL) await new Promise<void>((r) => waiting.push(r))
-	running++
+	if (running < MAX_PARALLEL) running++
+	else await new Promise<void>((r) => waiting.push(r))
 	try {
 		return await fn()
 	} finally {
-		running--
-		waiting.shift()?.()
+		// Hand the slot directly to the oldest waiter.
+		const next = waiting.shift()
+		if (next) next()
+		else running--
 	}
 }
 
@@ -130,16 +132,16 @@ async function sanitizeImage(sniffed: SniffedMime, bytes: Uint8Array): Promise<P
 	}
 	try {
 		const out = await pipeline.toBuffer()
-		return { mime, data: new Uint8Array(out.buffer, out.byteOffset, out.byteLength) }
+		return { mime, data: out }
 	} catch (err) {
 		throw decodeError(sniffed, err)
 	}
 }
 
 /** WebP thumbnail of a stored (already sanitized) image. */
-export async function makeThumbnail(stored: Uint8Array): Promise<Uint8Array> {
-	return withSlot(async () => {
-		const out = await sharp(stored, SHARP_INPUT)
+export async function makeThumbnail(stored: string | Uint8Array): Promise<Uint8Array> {
+	return withSlot(() =>
+		sharp(stored, SHARP_INPUT)
 			.rotate()
 			.resize({
 				width: THUMB_EDGE,
@@ -148,9 +150,8 @@ export async function makeThumbnail(stored: Uint8Array): Promise<Uint8Array> {
 				withoutEnlargement: true,
 			})
 			.webp({ quality: 75 })
-			.toBuffer()
-		return new Uint8Array(out.buffer, out.byteOffset, out.byteLength)
-	})
+			.toBuffer(),
+	)
 }
 
 export const hasThumbnail = (mime: string) => isImageMime(mime)

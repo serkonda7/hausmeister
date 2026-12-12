@@ -15,8 +15,8 @@ export function ensureThumbnail(store: BlobStore, sha256: string): Promise<strin
 	let p = inFlight.get(key)
 	if (!p) {
 		p = (async () => {
-			const original = await Bun.file(store.blobPath(sha256)).bytes()
-			await store.putThumb(sha256, await makeThumbnail(original))
+			// Let Sharp open the file once a processing slot is available.
+			await store.putThumb(sha256, await makeThumbnail(store.blobPath(sha256)))
 			return path
 		})().finally(() => inFlight.delete(key))
 		inFlight.set(key, p)

@@ -29,6 +29,7 @@ import {
 	buildTree,
 	type EffectiveField,
 	resolveFields,
+	subtreeTotals,
 	type TreeNode,
 	typeAndDescendantIds,
 	validateTypeTree,
@@ -44,7 +45,7 @@ import {
 import { m } from 'shared/src/paraglide/messages'
 import { HttpError } from '../auth/context'
 import type { AuthCtx } from '../authz/ctx'
-import type { AppDb } from '../db/client'
+import type { AppDb, DbOrTx } from '../db/client'
 import { events, items, itemTypes, users } from '../db/schema'
 import { reindexItemsOfTypes } from '../search/indexer'
 
@@ -90,7 +91,7 @@ export type TypeRecord = {
 	archivedAt: Date | null
 }
 
-export function loadTypes(db: AppDb): TypeRecord[] {
+export function loadTypes(db: DbOrTx): TypeRecord[] {
 	return db
 		.select()
 		.from(itemTypes)
@@ -128,16 +129,6 @@ const blockingItemsFor = (userId: string) =>
 		and(eq(items.ownerKind, 'user'), ne(items.ownerId, userId)),
 	)
 
-function countBlockingItems(db: AppDb, typeIds: string[], userId: string): number {
-	if (typeIds.length === 0) return 0
-	const row = db
-		.select({ n: count() })
-		.from(items)
-		.where(and(inArray(items.typeId, typeIds), blockingItemsFor(userId)))
-		.get()
-	return row?.n ?? 0
-}
-
 export type EditBlock = 'guest' | 'not_creator' | 'in_use_by_others'
 
 function editBlock(db: AppDb, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord): EditBlock | null {
@@ -145,7 +136,13 @@ function editBlock(db: AppDb, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord):
 	if (ctx.role !== 'member') return 'guest'
 	if (t.createdBy !== ctx.userId) return 'not_creator'
 	const ids = typeAndDescendantIds(types, t.id)
-	return countBlockingItems(db, ids, ctx.userId) > 0 ? 'in_use_by_others' : null
+	const blocked = db
+		.select({ id: items.id })
+		.from(items)
+		.where(and(inArray(items.typeId, ids), blockingItemsFor(ctx.userId)))
+		.limit(1)
+		.get()
+	return blocked ? 'in_use_by_others' : null
 }
 
 function assertCanEdit(db: AppDb, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord) {
@@ -196,27 +193,20 @@ function blockingCountsByType(db: AppDb, userId: string): Map<string, number> {
 	return new Map(rows.map((r) => [r.typeId, r.n]))
 }
 
-function summaries(db: AppDb, ctx: AuthCtx, types: TypeRecord[]): ItemTypeSummary[] {
-	const counts = ctx.role === 'admin' ? directItemCounts(db) : null
-	const blocking = ctx.role === 'member' ? blockingCountsByType(db, ctx.userId) : null
-	return types.map((t) => {
-		let canEdit = ctx.role === 'admin'
-		if (blocking && t.createdBy === ctx.userId)
-			canEdit = typeAndDescendantIds(types, t.id).every((id) => !blocking.get(id))
-		return {
-			id: t.id,
-			parentId: t.parentId,
-			key: t.key,
-			name: t.name,
-			icon: t.icon,
-			tracking: t.tracking,
-			archivedAt: t.archivedAt,
-			createdBy: t.createdBy,
-			fieldCount: t.fields.filter((f) => !f.hidden).length,
-			itemCount: counts ? (counts.get(t.id) ?? 0) : null,
-			canEdit,
-		}
-	})
+function summary(t: TypeRecord, itemCount: number | null, canEdit: boolean): ItemTypeSummary {
+	return {
+		id: t.id,
+		parentId: t.parentId,
+		key: t.key,
+		name: t.name,
+		icon: t.icon,
+		tracking: t.tracking,
+		archivedAt: t.archivedAt,
+		createdBy: t.createdBy,
+		fieldCount: t.fields.filter((f) => !f.hidden).length,
+		itemCount,
+		canEdit,
+	}
 }
 
 /** All types as a tree (archived ones included unless `includeArchived` is false). */
@@ -225,7 +215,16 @@ export function listItemTypes(
 	ctx: AuthCtx,
 	opts: { includeArchived?: boolean } = {},
 ): TreeNode<ItemTypeSummary>[] {
-	let list = summaries(db, ctx, loadTypes(db))
+	const types = loadTypes(db)
+	const counts = ctx.role === 'admin' ? directItemCounts(db) : null
+	const blocking =
+		ctx.role === 'member' ? subtreeTotals(types, blockingCountsByType(db, ctx.userId)) : null
+	let list = types.map((t) => {
+		const canEdit =
+			ctx.role === 'admin' ||
+			(blocking !== null && t.createdBy === ctx.userId && blocking.get(t.id) === 0)
+		return summary(t, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
+	})
 	if (opts.includeArchived === false) list = list.filter((t) => !t.archivedAt)
 	return buildTree(list)
 }
@@ -245,11 +244,13 @@ export type ItemTypeDetail = ItemTypeSummary & {
 export function getItemType(db: AppDb, ctx: AuthCtx, id: string): ItemTypeDetail {
 	const types = loadTypes(db)
 	const t = findType(types, id)
-	const summary = summaries(db, ctx, [t])[0]!
+	const itemCount =
+		ctx.role === 'admin'
+			? (db.select({ n: count() }).from(items).where(eq(items.typeId, id)).get()?.n ?? 0)
+			: null
 	const block = editBlock(db, ctx, types, t)
 	return {
-		...summary,
-		canEdit: block === null,
+		...summary(t, itemCount, block === null),
 		editBlock: block,
 		fields: t.fields,
 		effectiveFields: resolveFields(types, id),

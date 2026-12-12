@@ -35,10 +35,15 @@ export function createApp(opts: { publicDir?: string } = {}) {
 		} else {
 			await next()
 		}
-		// Some responses (e.g. a proxied fetch) have immutable headers.
-		c.res = new Response(c.res.body, c.res)
+		// Keep Bun.file responses intact. Only a response with immutable
+		// headers (e.g. from fetch) needs a new wrapper around its body.
+		try {
+			c.res.headers.set('X-Content-Type-Options', 'nosniff')
+		} catch {
+			c.res = new Response(c.res.body, c.res)
+			c.res.headers.set('X-Content-Type-Options', 'nosniff')
+		}
 		const h = c.res.headers
-		h.set('X-Content-Type-Options', 'nosniff')
 		h.set('Referrer-Policy', 'same-origin')
 		h.set('X-Frame-Options', 'DENY')
 		// HSTS without includeSubDomains/preload.

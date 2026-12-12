@@ -63,13 +63,16 @@ export const Route = createFileRoute('/_authed/items/new')({
 	beforeLoad: ({ context }) => {
 		if (context.user.role === 'guest') throw notFound()
 	},
-	loader: ({ context }) =>
-		Promise.all([
+	loaderDeps: ({ search }) => ({ type: search.type }),
+	loader: ({ context, deps }) => {
+		if (deps.type) void context.queryClient.prefetchQuery(itemTypeQuery(deps.type))
+		return Promise.all([
 			context.queryClient.ensureQueryData(itemTypesQuery(false)),
 			context.queryClient.ensureQueryData(locationsQuery()),
 			context.queryClient.ensureQueryData(principalsQuery()),
 			context.queryClient.ensureQueryData(tagsQuery()),
-		]),
+		])
+	},
 	head: () => ({ meta: [{ title: `${m.item_new_title()} · ${m.app_name()}` }] }),
 	component: NewItemPage,
 })
@@ -115,7 +118,7 @@ function NewItemPage() {
 		if (typeId() || search().type || search().isbn) return
 		try {
 			const last = localStorage.getItem(LAST_TYPE_KEY)
-			if (last && JSON.stringify(types.data ?? []).includes(`"id":"${last}"`)) setTypeId(last)
+			if (last && flattenTree(types.data ?? []).some((t) => t.id === last)) setTypeId(last)
 		} catch {
 			// storage unavailable: no preselection
 		}
@@ -231,9 +234,11 @@ function NewItemPage() {
 			// ignore
 		}
 		setCreated({ id: r.id })
-		await qc.invalidateQueries({ queryKey: ['items'] })
-		await qc.invalidateQueries({ queryKey: ['locations'] })
-		await qc.invalidateQueries({ queryKey: ['tags'] })
+		await Promise.all([
+			qc.invalidateQueries({ queryKey: ['items'] }),
+			qc.invalidateQueries({ queryKey: ['locations'] }),
+			qc.invalidateQueries({ queryKey: ['tags'] }),
+		])
 		await uploadAll()
 	}
 
