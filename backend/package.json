@@ -5,7 +5,6 @@
   "scripts": {
     "dev": "PORT=3001 HOST=127.0.0.1 bun --watch src/server.ts",
     "build": "bun run scripts/build.ts",
-    "start": "bun run src/server.ts",
     "healthcheck": "bun run scripts/healthcheck.ts",
     "create-admin-invite": "bun run scripts/create-admin-invite.ts",
     "typecheck": "bun check",

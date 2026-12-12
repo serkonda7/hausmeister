@@ -76,6 +76,8 @@ export default defineConfig(({ command }) => ({
 			project: '../packages/shared/project.inlang',
 			outdir: '../packages/shared/src/paraglide',
 			strategy: ['baseLocale'],
+			// Match shared:gen in dev so Vite leaves Bun's watched runtime untouched.
+			isServer: command === 'serve' ? "typeof window === 'undefined'" : undefined,
 			// Plain files in dev and build alike: the backend imports the same output (bun runs and bundles it without this plugin).
 			// Builds get one module per message, so each chunk carries only the strings it uses (the first load then needs a few dozen of ~1000).
 			// Dev keeps one module per locale: a thousand message modules would be a thousand requests per page load.

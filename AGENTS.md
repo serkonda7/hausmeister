@@ -14,7 +14,7 @@ Self-hosted family asset manager. Bun workspaces, Solid SPA, Hono RPC, Drizzle o
 - Search with `codegraph explore "<query>"` or `codegraph_explore` before grep.
 - Pin dependencies with `bun add --exact` in the importing workspace. Share versions via the root catalog (`catalog:`).
 - Run `bun run dev` from the root (Vite :3000, backend :3001). `bun run gen` regenerates routes and Paraglide. Never edit `frontend/src/routeTree.gen.ts` or `packages/shared/src/paraglide/`.
-- **Run `bun run check` before finishing.** It runs lint and typechecks. `bun run lint` writes fixes.
+- **Run `bun run lint:ci` and `bun run typecheck` before finishing.** `bun run lint` writes fixes.
 - No automated application tests. Reproduce or smoke-test changed behavior and report gaps. Inspect UI changes at narrow and wide widths when browser access is available.
 
 ## API and security
