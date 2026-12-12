@@ -1,7 +1,7 @@
 # Hausmeister
 Self-hosted family asset manager. Bun workspaces, Solid SPA, Hono RPC, Drizzle on SQLite, Better Auth.
 
-## Working style (AGENTS.md)
+## Working style
 - When I push back, judge on the merits.
   Defend your reasoning if it holds, investigate if unsure, name exact mistake if wrong.
 - If you hit obstacle, change approach inside the task scope, keep going.

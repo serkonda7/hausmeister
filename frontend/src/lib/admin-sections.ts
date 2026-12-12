@@ -18,7 +18,6 @@ const ADMIN: readonly Role[] = ['admin']
 
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
 	{ to: '/admin/users', label: m.admin_nav_users, icon: 'user', roles: ADMIN },
-	{ to: '/admin/invites', label: m.admin_nav_invites, icon: 'mail', roles: ADMIN },
 	{ to: '/admin/groups', label: m.admin_nav_groups, icon: 'users-group', roles: ADMIN },
 	{ to: '/admin/types', label: m.admin_nav_types, icon: 'category', roles: ['admin', 'member'] },
 	{ to: '/admin/tags', label: m.admin_nav_tags, icon: 'tags', roles: ADMIN },

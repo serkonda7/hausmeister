@@ -87,7 +87,7 @@ function main(argv: string[]) {
 	const admins = activeAdminCount(db)
 	if (admins > 0 && !force) {
 		fail(
-			`${admins} active admin(s) exist. Invite people from the app (Verwaltung → Einladungen), or pass --force for recovery.`,
+			`${admins} active admin(s) exist. Invite people from the app (Verwaltung → Benutzer), or pass --force for recovery.`,
 			2,
 		)
 	}

@@ -9,6 +9,7 @@ import { itemsErrorText } from 'shared/src/items/errors'
 import type { ReassignItemsInput } from 'shared/src/items/inputs'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
+import { InviteManagement } from '~/components/admin/invites'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent } from '~/components/ui/card'
@@ -18,7 +19,7 @@ import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { showToast } from '~/components/ui/toast'
-import { adminUsersQuery } from '~/lib/admin-queries'
+import { adminInvitesQuery, adminUsersQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
 import { roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
@@ -28,7 +29,11 @@ const ROLES: Role[] = ['admin', 'member', 'guest']
 
 export const Route = createFileRoute('/_authed/admin/users')({
 	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/users'),
-	loader: ({ context }) => context.queryClient.ensureQueryData(adminUsersQuery()),
+	loader: ({ context }) =>
+		Promise.all([
+			context.queryClient.ensureQueryData(adminUsersQuery()),
+			context.queryClient.ensureQueryData(adminInvitesQuery()),
+		]),
 	head: () => ({ meta: [{ title: `${m.admin_nav_users()} · ${m.app_name()}` }] }),
 	component: UsersPage,
 })
@@ -63,7 +68,8 @@ function UsersPage() {
 	}
 
 	return (
-		<div class="stack gap-3">
+		<div class="stack gap-4">
+			<h2 class="section-title">{m.admin_nav_users()}</h2>
 			<ul class="stack gap-3" aria-label={m.admin_nav_users()}>
 				<For each={users.data}>
 					{(u) => {
@@ -158,6 +164,7 @@ function UsersPage() {
 					}}
 				</For>
 			</ul>
+			<InviteManagement />
 			<ResetPasswordDialog user={resetFor()} onClose={() => setResetFor(null)} />
 			<ReassignDialog
 				user={reassignFor()}

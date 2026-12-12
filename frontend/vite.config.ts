@@ -61,6 +61,8 @@ function precompress(): Plugin {
 
 export default defineConfig(({ command }) => ({
 	server: {
+		// SSH port forwards target IPv4 loopback even when localhost resolves to ::1 first.
+		host: '127.0.0.1',
 		port: 3000,
 		strictPort: true,
 		proxy: Object.fromEntries(BACKEND_PATHS.map((path) => [path, BACKEND])),

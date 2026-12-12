@@ -26,7 +26,7 @@ rm -f data/db/app.sqlite-wal data/db/app.sqlite-shm
 docker compose logs app | grep bootstrap
 ```
 
-Open the invite link (valid 24 h, new on each restart) and create the account. Invite others under **Verwaltung → Einladungen**.
+Open the invite link (valid 24 h, new on each restart) and create the account. Invite others under **Verwaltung → Benutzer**.
 
 
 ## Locked out
