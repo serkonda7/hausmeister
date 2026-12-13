@@ -72,7 +72,7 @@ function PriceFilter(props: {
 		return v === null || v < 0 ? undefined : v
 	}
 	return (
-		<fieldset class="stack">
+		<fieldset class="stack gap-1">
 			<legend class="subheading">{m.items_filter_price()}</legend>
 			<div class="grid-2">
 				<label class="stack gap-1 small">
@@ -131,50 +131,80 @@ export function ItemFilterControls(props: Props) {
 	const tags = () => props.facets?.tags ?? []
 
 	return (
-		<div class="stack gap-5">
-			<div class="stack">
-				<label for="filter-type" class="subheading">
-					{m.item_field_type()}
-				</label>
-				<Combobox
-					id="filter-type"
-					value={s().type ?? ''}
-					options={types().map((t) => ({
-						value: t.id,
-						label: t.name,
-						detail: [t.path, formatNumber(t.total)],
-					}))}
-					emptyLabel={m.items_filter_all_types()}
-					onChange={(v) => set({ type: v || undefined })}
-				/>
-				<p class="fine-print">{m.items_filter_type_hint()}</p>
-			</div>
-
-			<Show when={props.facets?.attributes?.length}>
-				<Group title={m.items_filter_attributes()}>
-					<div class="stack gap-4">
-						<For each={props.facets?.attributes ?? []}>
-							{(f) => (
-								<AttributeFilterControl
-									facet={f}
-									value={s().attr?.find((a) => a.key === f.key)}
-									onChange={(a) => props.onChange(setAttributeFilter(s(), a))}
-								/>
-							)}
-						</For>
+		<div class="stack gap-3">
+			<div class="columns">
+				<div class="stack gap-1">
+					<label for="filter-type" class="subheading">
+						{m.item_field_type()}
+					</label>
+					<Combobox
+						id="filter-type"
+						value={s().type ?? ''}
+						options={types().map((t) => ({
+							value: t.id,
+							label: t.name,
+							detail: [t.path, formatNumber(t.total)],
+						}))}
+						emptyLabel={m.items_filter_all_types()}
+						onChange={(v) => set({ type: v || undefined })}
+					/>
+					<p class="fine-print">{m.items_filter_type_hint()}</p>
+				</div>
+				<Show when={tags().length}>
+					<div class="stack gap-1">
+						<label for="filter-tags" class="subheading">
+							{m.item_field_tags()}
+						</label>
+						<MultiCombobox
+							id="filter-tags"
+							describedBy="filter-tags-hint"
+							values={s().tag ?? []}
+							options={tags().map((t) => ({
+								value: t.id,
+								label: t.name,
+								detail: formatNumber(t.count),
+							}))}
+							placeholder={m.items_filter_any()}
+							onChange={(tag) => set({ tag: tag.length ? tag : undefined })}
+						/>
+						<p id="filter-tags-hint" class="fine-print">
+							{m.items_filter_tags_hint()}
+						</p>
 					</div>
-				</Group>
-			</Show>
-
-			<Show when={props.showOwnership}>
-				<Checkbox
-					class="control-row"
-					label={m.items_filter_mine()}
-					checked={!!s().mine}
-					onChange={(on: boolean) => set({ mine: on || undefined })}
-				/>
-				<Show when={owners().length}>
-					<div class="stack">
+				</Show>
+				<Show when={locations().length || props.facets?.unplacedCount || s().unplaced}>
+					<div class="stack gap-1">
+						<label for="filter-location" class="subheading">
+							{m.item_field_location()}
+						</label>
+						<Combobox
+							id="filter-location"
+							value={s().unplaced ? UNPLACED : (s().loc ?? '')}
+							options={[
+								{
+									value: UNPLACED,
+									label: m.items_filter_unplaced(),
+									detail: ['', formatNumber(props.facets?.unplacedCount ?? 0)],
+								},
+								...locations().map((l) => ({
+									value: l.id,
+									label: l.name,
+									detail: [l.path, formatNumber(l.total)],
+								})),
+							]}
+							emptyLabel={m.items_filter_all_locations()}
+							onChange={(v) =>
+								set(
+									v === UNPLACED
+										? { unplaced: true, loc: undefined }
+										: { unplaced: undefined, loc: v || undefined },
+								)
+							}
+						/>
+					</div>
+				</Show>
+				<Show when={props.showOwnership && owners().length}>
+					<div class="stack gap-1">
 						<label for="filter-owner" class="subheading">
 							{m.item_field_owner()}
 						</label>
@@ -191,72 +221,51 @@ export function ItemFilterControls(props: Props) {
 						/>
 					</div>
 				</Show>
-			</Show>
-
-			<Show when={locations().length || props.facets?.unplacedCount || s().unplaced}>
-				<div class="stack">
-					<label for="filter-location" class="subheading">
-						{m.item_field_location()}
-					</label>
-					<Combobox
-						id="filter-location"
-						value={s().unplaced ? UNPLACED : (s().loc ?? '')}
-						options={[
-							{
-								value: UNPLACED,
-								label: m.items_filter_unplaced(),
-								detail: ['', formatNumber(props.facets?.unplacedCount ?? 0)],
-							},
-							...locations().map((l) => ({
-								value: l.id,
-								label: l.name,
-								detail: [l.path, formatNumber(l.total)],
-							})),
-						]}
-						emptyLabel={m.items_filter_all_locations()}
-						onChange={(v) =>
-							set(
-								v === UNPLACED
-									? { unplaced: true, loc: undefined }
-									: { unplaced: undefined, loc: v || undefined },
-							)
+				<Group title={m.item_field_status()}>
+					<MultiCombobox
+						ariaLabel={m.item_field_status()}
+						values={s().status ?? []}
+						options={statuses().map((st) => ({
+							value: st.status,
+							label: statusLabel(st.status),
+							detail: formatNumber(st.count),
+						}))}
+						placeholder={m.items_filter_any()}
+						onChange={(status) =>
+							set({ status: status.length ? (status as ItemStatus[]) : undefined })
 						}
 					/>
-				</div>
-			</Show>
+					<Show when={!s().status?.length}>
+						<Checkbox
+							class="control-row"
+							label={m.items_filter_include_gone()}
+							checked={!!s().gone}
+							onChange={(on: boolean) => set({ gone: on || undefined })}
+						/>
+					</Show>
+				</Group>
 
-			<Show
-				when={
-					props.facets?.priceAvailable || s().pmin !== undefined || s().pmax !== undefined
-				}
-			>
-				<PriceFilter
-					min={s().pmin}
-					max={s().pmax}
-					onChange={(pmin, pmax) => set({ pmin, pmax })}
-				/>
-			</Show>
-
-			<Group title={m.item_field_status()}>
-				<MultiCombobox
-					ariaLabel={m.item_field_status()}
-					values={s().status ?? []}
-					options={statuses().map((st) => ({
-						value: st.status,
-						label: statusLabel(st.status),
-						detail: formatNumber(st.count),
-					}))}
-					placeholder={m.items_filter_any()}
-					onChange={(status) =>
-						set({ status: status.length ? (status as ItemStatus[]) : undefined })
+				<Show
+					when={
+						props.facets?.priceAvailable ||
+						s().pmin !== undefined ||
+						s().pmax !== undefined
 					}
-				/>
-				<Show when={!s().status?.length}>
+				>
+					<PriceFilter
+						min={s().pmin}
+						max={s().pmax}
+						onChange={(pmin, pmax) => set({ pmin, pmax })}
+					/>
+				</Show>
+			</div>
+			<div class="cluster">
+				<Show when={props.showOwnership}>
 					<Checkbox
 						class="control-row"
-						label={m.items_filter_include_gone()}
-						checked={!!s().gone}
-						onChange={(on: boolean) => set({ gone: on || undefined })}
+						label={m.items_filter_mine()}
+						checked={!!s().mine}
+						onChange={(on: boolean) => set({ mine: on || undefined })}
 					/>
 				</Show>
 				<Checkbox
@@ -271,29 +280,21 @@ export function ItemFilterControls(props: Props) {
 					checked={!!s().upcomingDates}
 					onChange={(on: boolean) => set({ upcomingDates: on || undefined })}
 				/>
-			</Group>
-
-			<Show when={tags().length}>
-				<div class="stack">
-					<label for="filter-tags" class="subheading">
-						{m.item_field_tags()}
-					</label>
-					<MultiCombobox
-						id="filter-tags"
-						describedBy="filter-tags-hint"
-						values={s().tag ?? []}
-						options={tags().map((t) => ({
-							value: t.id,
-							label: t.name,
-							detail: formatNumber(t.count),
-						}))}
-						placeholder={m.items_filter_any()}
-						onChange={(tag) => set({ tag: tag.length ? tag : undefined })}
-					/>
-					<p id="filter-tags-hint" class="fine-print">
-						{m.items_filter_tags_hint()}
-					</p>
-				</div>
+			</div>
+			<Show when={props.facets?.attributes?.length}>
+				<Group title={m.items_filter_attributes()}>
+					<div class="columns gap-3">
+						<For each={props.facets?.attributes ?? []}>
+							{(f) => (
+								<AttributeFilterControl
+									facet={f}
+									value={s().attr?.find((a) => a.key === f.key)}
+									onChange={(a) => props.onChange(setAttributeFilter(s(), a))}
+								/>
+							)}
+						</For>
+					</div>
+				</Group>
 			</Show>
 		</div>
 	)
@@ -324,7 +325,7 @@ function AttributeFilterControl(props: {
 			}
 		>
 			{(vals) => (
-				<div class="stack">
+				<div class="stack gap-1">
 					<label for={id()} class="label-text">
 						{f().label}
 					</label>
@@ -383,7 +384,7 @@ function RangeFilter(props: {
 			: ''
 	const base = () => `filter-attr-${props.facet.key}`
 	return (
-		<fieldset class="stack">
+		<fieldset class="stack gap-1">
 			<legend class="label-text">
 				{props.facet.label}
 				<Show when={props.facet.unit}> ({props.facet.unit})</Show>

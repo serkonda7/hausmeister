@@ -94,7 +94,7 @@
 }
 
 .filters-modal {
-	--modal-width: 36rem;
+	--modal-width: 44rem;
 }
 /* Active filter chips may shrink to the row width. */
 .chip-item {
