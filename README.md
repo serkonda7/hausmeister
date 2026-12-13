@@ -1,7 +1,7 @@
 # Hausmeister
-Self-hosted family asset manager. [Set up a family URL](docs/infra-runbook.md) on your own domain. Family members can accept an invite with [Google](docs/infra-runbook.md#optional-google-login) or a username and password. Anyone can add a passkey. Only the server operator needs to configure hosting.
+Self-hosted family asset manager.
 
-Run everything in `/opt/hausmeister/deploy`.
+Run all commands in `/opt/hausmeister/deploy`.
 
 ## Update
 ```sh
