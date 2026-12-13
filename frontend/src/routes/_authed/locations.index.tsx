@@ -15,8 +15,10 @@ import { SearchBar } from '~/components/ui/search-bar'
 import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
 import { itemFacetsQuery, locationsQuery } from '~/lib/items/queries'
 import { matchingTree } from '~/lib/matching-tree'
+import { flag } from '~/lib/search-params'
 
 export const Route = createFileRoute('/_authed/locations/')({
+	validateSearch: (raw): { create?: true } => ({ create: flag(raw.create) }),
 	loader: ({ context }) =>
 		Promise.all([
 			context.queryClient.ensureQueryData(locationsQuery()),
@@ -34,7 +36,16 @@ function LocationsPage() {
 	const canWrite = () => ctx().user.role !== 'guest'
 	const [search, setSearch] = createSignal('')
 	const results = createMemo(() => matchingTree(tree.data ?? [], search().trim().toLowerCase()))
-	const [creation, setCreation] = createSignal<{ parent: LocationNode | null }>()
+	const params = Route.useSearch()
+	const navigate = Route.useNavigate()
+	const [localCreation, setCreation] = createSignal<{ parent: LocationNode | null }>()
+	const creation = createMemo(() =>
+		canWrite() && params().create ? { parent: null } : localCreation(),
+	)
+	function closeCreation() {
+		setCreation(undefined)
+		if (params().create) void navigate({ search: {}, replace: true, resetScroll: false })
+	}
 	const create = (parent: LocationNode | null) => setCreation({ parent })
 	return (
 		<div class="stack gap-4">
@@ -114,7 +125,7 @@ function LocationsPage() {
 				{({ parent }) => (
 					<Modal
 						open
-						onClose={() => setCreation(undefined)}
+						onClose={closeCreation}
 						title={
 							parent
 								? m.locations_subplace_of({ name: parent.name })
@@ -125,7 +136,7 @@ function LocationsPage() {
 							parentId={parent?.id ?? null}
 							idPrefix="loc-new"
 							onCreated={() => {
-								setCreation(undefined)
+								closeCreation()
 								setSearch('')
 							}}
 						/>

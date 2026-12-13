@@ -102,7 +102,7 @@ function MainNav(props: { user: SessionUser; collapsed?: boolean; class?: string
 				// Modified clicks keep the browser's behaviour (new tab, window).
 				if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return
 				event.preventDefault()
-				void navigate({ to: href as '/' })
+				void navigate({ href })
 			}}
 		/>
 	)
@@ -297,7 +297,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	// A tap on an entry navigates; the drawer then gets out of the way.
 	createEffect(
 		on(
-			() => location().pathname,
+			() => location().href,
 			() => setMenuOpen(false),
 			{ defer: true },
 		),

@@ -28,7 +28,12 @@ const ITEMS: NavEntry = {
 	icon: 'package',
 	add: { to: '/items/new', label: m.nav_add_item, roles: WRITERS },
 }
-const LOCATIONS: NavEntry = { to: '/locations', label: m.nav_locations, icon: 'map-pin' }
+const LOCATIONS: NavEntry = {
+	to: '/locations',
+	label: m.nav_locations,
+	icon: 'map-pin',
+	add: { to: '/locations?create=true', label: m.locations_new_top, roles: WRITERS },
+}
 const SCAN: NavEntry = { to: '/scan', label: m.nav_scan, icon: 'scan' }
 
 export const NAV_GROUPS: readonly NavGroup[] = [

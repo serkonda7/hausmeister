@@ -88,7 +88,9 @@ export function CreateLocationForm(props: {
 	}
 	return (
 		<form
-			class={props.onCreated ? 'stack gap-4' : 'inline-form location-form'}
+			class={
+				props.onCreated ? 'stack gap-4 location-modal-form' : 'inline-form location-form'
+			}
 			onSubmit={onSubmit}
 		>
 			<div class="stack">
@@ -99,6 +101,7 @@ export function CreateLocationForm(props: {
 					maxLength={80}
 					required
 					autocomplete="off"
+					data-protonpass-ignore="true"
 				/>
 			</div>
 			<div class="stack">
