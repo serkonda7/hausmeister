@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/solid-router'
 import { errorCode, errorText } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, Match, Show, Switch } from 'solid-js'
+import { GoogleButton } from '~/components/google-button'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
@@ -11,7 +12,7 @@ import { roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
 
 type InviteState =
-	| { kind: 'valid'; role: Parameters<typeof roleLabel>[0]; minLength: number }
+	| { kind: 'valid'; role: Parameters<typeof roleLabel>[0]; minLength: number; google: boolean }
 	| { kind: 'invalid' }
 
 const inviteQuery = (token: string) =>
@@ -91,6 +92,13 @@ function InvitePage() {
 									</p>
 								</CardHeader>
 								<CardContent>
+									<Show when={inv().google}>
+										<div class="stack gap-2">
+											<GoogleButton invite={params().token} />
+											<p class="fine-print">{m.google_invite_hint()}</p>
+										</div>
+										<div class="divider">{m.login_or()}</div>
+									</Show>
 									<form class="stack gap-4" onSubmit={onSubmit}>
 										<div class="stack">
 											<Label for="displayName">{m.auth_display_name()}</Label>

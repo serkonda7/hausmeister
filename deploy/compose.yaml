@@ -10,7 +10,13 @@ services:
       DATABASE_PATH: /data/db/app.sqlite
       UPLOAD_DIR: /data/uploads
       BETTER_AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (openssl rand -base64 48)}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       ISBN_LOOKUP: ${ISBN_LOOKUP:-on}
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=128m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     volumes: ["./data:/data"]
     restart: unless-stopped
 

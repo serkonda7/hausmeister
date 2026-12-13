@@ -4,6 +4,8 @@
 import { m } from './paraglide/messages'
 
 const TEXT: Record<string, () => string> = {
+	GOOGLE_FAILED: m.google_failed,
+	SESSION_NOT_FRESH: m.google_recent_login,
 	USERNAME_INVALID: m.auth_error_username_invalid,
 	USERNAME_TAKEN: m.auth_error_username_taken,
 	PASSWORD_TOO_SHORT: m.auth_error_password_too_short,

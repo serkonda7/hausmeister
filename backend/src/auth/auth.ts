@@ -1,10 +1,10 @@
 // Better Auth configuration.
 //  - username + password, no email; public sign-up is impossible
 //    (emailAndPassword.disableSignUp + /sign-up/* disabled). Accounts are
-//    created only server-side via createUserWithPassword() (invite flow).
+//    created only server-side when claiming an invite.
 //  - passkeys with RP ID = hostname of ORIGIN; registration needs a session.
 //  - production (https ORIGIN): host-only `__Host-` cookies, Secure, Path=/, SameSite=Lax.
-//  - disabled users: session creation is refused (covers password and passkey).
+//  - disabled users: session creation is refused (all login methods).
 //  - per-username lockout wraps the HTTP handler (./handler.ts, ./lockout.ts).
 import { passkey } from '@better-auth/passkey'
 import { APIError, betterAuth } from 'better-auth'
@@ -14,6 +14,7 @@ import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'
 import * as schema from '../db/schema'
 import type { Env } from '../env'
+import { googleProvider } from './google'
 
 export const PASSWORD_MIN_LENGTH = 12
 export const PASSWORD_MAX_LENGTH = 128
@@ -42,9 +43,15 @@ export const ACCOUNT_DISABLED = 'ACCOUNT_DISABLED'
 
 export type CreateAuthOptions = {
 	db: AppDb
-	env: Pick<Env, 'ORIGIN' | 'BETTER_AUTH_SECRET'>
+	env: Pick<Env, 'ORIGIN' | 'BETTER_AUTH_SECRET' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'>
 	/** Defaults to on. */
 	rateLimit?: boolean
+}
+
+// Explicit links use Better Auth's account writer. The provider subject is sufficient for login.
+async function discardGoogleTokens<T extends { providerId?: string }>(account: T) {
+	if (account.providerId !== 'google') return
+	return { data: { ...account, accessToken: null, refreshToken: null, idToken: null } }
 }
 
 export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
@@ -58,6 +65,19 @@ export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 		trustedOrigins: [origin.origin],
 		telemetry: { enabled: false },
 		database: drizzleAdapter(db, { provider: 'sqlite', schema, usePlural: true }),
+		socialProviders:
+			env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+				? { google: googleProvider(db, env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET) }
+				: {},
+		onAPIError: { errorURL: `${origin.origin}/login` },
+		account: {
+			// Only the explicit, authenticated link flow may bind a provider.
+			// Local auth emails are synthetic. Never match accounts by email.
+			accountLinking: { disableImplicitLinking: true, allowDifferentEmails: true },
+			updateAccountOnSignIn: false,
+			// Better Auth encrypts state (including the invite) in a short-lived HttpOnly cookie.
+			storeStateStrategy: 'cookie',
+		},
 		emailAndPassword: {
 			enabled: true,
 			disableSignUp: true,
@@ -98,6 +118,8 @@ export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 			max: 100,
 			customRules: {
 				'/sign-in/username': { window: 60, max: 5 },
+				'/callback/google': { window: 60, max: 20 },
+				'/passkey/generate-authenticate-options': { window: 60, max: 20 },
 				'/passkey/verify-authentication': { window: 60, max: 10 },
 				'/change-password': { window: 60, max: 5 },
 			},
@@ -113,6 +135,10 @@ export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 			database: { generateId: () => Bun.randomUUIDv7() },
 		},
 		databaseHooks: {
+			account: {
+				create: { before: discardGoogleTokens },
+				update: { before: discardGoogleTokens },
+			},
 			session: {
 				create: {
 					before: async (session) => {

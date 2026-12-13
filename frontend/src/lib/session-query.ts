@@ -16,3 +16,17 @@ export const myPasskeysQuery = () =>
 		queryKey: ['me', 'passkeys'],
 		queryFn: () => rpc.auth.passkeys(),
 	})
+
+export const googleEnabledQuery = () =>
+	queryOptions({
+		queryKey: ['google-enabled'],
+		queryFn: () => rpcGet('auth', 'googleEnabled'),
+		retry: false,
+		staleTime: 60_000,
+	})
+
+export const loginMethodsQuery = () =>
+	queryOptions({
+		queryKey: ['me', 'login-methods'],
+		queryFn: () => rpc.auth.loginMethods(),
+	})

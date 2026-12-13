@@ -5,6 +5,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
 import { logout } from '~/components/app-shell'
 import { ConfirmButton } from '~/components/confirm-dialog'
+import { GoogleButton } from '~/components/google-button'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -12,22 +13,68 @@ import { showToast } from '~/components/ui/toast'
 import { authClient } from '~/lib/auth-client'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
-import { myPasskeysQuery, sessionQuery } from '~/lib/session-query'
+import { str } from '~/lib/search-params'
+import { loginMethodsQuery, myPasskeysQuery, sessionQuery } from '~/lib/session-query'
 
 export const Route = createFileRoute('/_authed/account')({
-	loader: ({ context }) => context.queryClient.ensureQueryData(myPasskeysQuery()),
+	validateSearch: (raw): { error?: string } => ({ error: str(raw.error, 100) }),
+	loader: ({ context }) =>
+		Promise.all([
+			context.queryClient.ensureQueryData(myPasskeysQuery()),
+			context.queryClient.ensureQueryData(loginMethodsQuery()),
+		]),
 	head: () => ({ meta: [{ title: `${m.account_title()} · ${m.app_name()}` }] }),
 	component: AccountPage,
 })
 
 function AccountPage() {
+	const methods = useQuery(loginMethodsQuery)
+	const search = Route.useSearch()
+	const qc = useQueryClient()
+	async function unlink() {
+		if (await runAction(() => rpc.auth.unlinkGoogle()))
+			await qc.invalidateQueries({ queryKey: loginMethodsQuery().queryKey })
+	}
 	return (
 		<div class="stack gap-4">
 			<header class="page-header">
 				<h1 class="page-title">{m.account_title()}</h1>
 			</header>
 			<ProfileSection />
-			<PasswordSection />
+			<Show when={methods.data?.enabled || methods.data?.google}>
+				<section class="page-section">
+					<header class="stack gap-1">
+						<h2 class="section-title">{m.google_account()}</h2>
+						<p class="hint">
+							{methods.data?.google ? m.google_linked() : m.google_link_hint()}
+						</p>
+					</header>
+					<div>
+						<Show when={search().error}>
+							<p role="alert" class="error-text">
+								{m.google_link_failed()}
+							</p>
+						</Show>
+						<Show
+							when={!methods.data?.google}
+							fallback={
+								<Show when={methods.data?.password}>
+									<ConfirmButton
+										label={m.google_unlink()}
+										question={m.google_unlink_confirm()}
+										onConfirm={unlink}
+									/>
+								</Show>
+							}
+						>
+							<GoogleButton link />
+						</Show>
+					</div>
+				</section>
+			</Show>
+			<Show when={methods.data?.password}>
+				<PasswordSection />
+			</Show>
 			<PasskeysSection />
 			<section class="page-section">
 				<header class="stack gap-1">

@@ -1,5 +1,5 @@
 # Hausmeister
-Self-hosted family asset manager. [Set up a family URL](docs/infra-runbook.md) on your own domain. Family members open an invite in their browser, create an account and can add a passkey. Only the server operator needs to configure hosting.
+Self-hosted family asset manager. [Set up a family URL](docs/infra-runbook.md) on your own domain. Family members can accept an invite with [Google](docs/infra-runbook.md#optional-google-login) or a username and password. Anyone can add a passkey. Only the server operator needs to configure hosting.
 
 Run everything in `/opt/hausmeister/deploy`.
 
@@ -23,10 +23,10 @@ rm -f data/db/app.sqlite-wal data/db/app.sqlite-shm
 
 ## First admin
 ```sh
-docker compose logs app | grep bootstrap
+docker compose exec app bun run create-admin-invite --hours 1
 ```
 
-Open the invite link (valid 24 h, new on each restart) and create the account. Invite others under **Verwaltung → Benutzer**.
+Open the one-time link in a private browser window within an hour. Production keeps this link out of startup logs. Create the first admin with a unique password and add a passkey so you can still administer the instance during a Google outage. Invite others under **Verwaltung → Benutzer**. Revoke any leftover admin invites there.
 
 
 ## Locked out
@@ -34,4 +34,4 @@ Open the invite link (valid 24 h, new on each restart) and create the account. I
 docker compose exec app bun run create-admin-invite --force   # also: --role member|guest, --hours N
 ```
 
-Open the link and reset the old account under **Verwaltung → Benutzer**.
+Open the link and reset the old account under **Verwaltung → Benutzer**. A reset also works for a Google-only account. It sets a local password and ends active sessions. Existing passkeys and Google links remain valid. Disable a compromised account until its sign-in methods are secure.

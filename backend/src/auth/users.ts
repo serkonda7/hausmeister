@@ -38,8 +38,7 @@ export type PreparedUser = {
 	role: Role
 	email: string | null
 	locale: string
-	passwordHash: string
-}
+} & ({ passwordHash: string } | { googleSubject: string })
 
 export const DISPLAY_NAME_MAX_LENGTH = 60
 
@@ -77,7 +76,7 @@ export async function prepareUser(input: CreateUserInput): Promise<PreparedUser>
 }
 
 /**
- * Inserts a prepared user plus its password credential. Synchronous, so it
+ * Inserts a prepared user plus its login method. Synchronous, so it
  * can run inside a caller's transaction (the invite flow claims the invite in
  * the same transaction). Throws UserInputError("USERNAME_TAKEN").
  */
@@ -105,7 +104,11 @@ export function insertPreparedUser(tx: DbOrTx, p: PreparedUser): User {
 		.returning()
 		.get()
 	tx.insert(accounts)
-		.values({ userId: id, accountId: id, providerId: 'credential', password: p.passwordHash })
+		.values(
+			'googleSubject' in p
+				? { userId: id, accountId: p.googleSubject, providerId: 'google' }
+				: { userId: id, accountId: id, providerId: 'credential', password: p.passwordHash },
+		)
 		.run()
 	return user
 }

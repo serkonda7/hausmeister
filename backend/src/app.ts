@@ -10,6 +10,7 @@
 //
 // Cross-site writes are rejected (http/csrf.ts) and every answer gets the security headers, HTML additionally the CSP.
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { serveAttachment } from './attachments/serve'
 import { getBlobStore } from './attachments/storage'
 import { handleUploadRequest } from './attachments/upload'
@@ -45,12 +46,29 @@ export function createApp(opts: { publicDir?: string } = {}) {
 			c.res.headers.set('X-Content-Type-Options', 'nosniff')
 		}
 		const h = c.res.headers
-		h.set('Referrer-Policy', 'same-origin')
+		h.set('Referrer-Policy', 'no-referrer')
+		if (
+			(c.req.path.startsWith('/api/') && !h.has('Cache-Control')) ||
+			c.req.path.startsWith('/invite/')
+		) {
+			h.set('Cache-Control', 'no-store')
+		}
 		h.set('X-Frame-Options', 'DENY')
 		// HSTS without includeSubDomains/preload.
 		if (env.ORIGIN.startsWith('https://'))
 			h.set('Strict-Transport-Security', 'max-age=31536000')
 		if (env.isProduction) applyCsp(h)
+	})
+
+	// Keep public JSON requests small, including chunked bodies. Uploads have their own cap.
+	const smallBody = bodyLimit({
+		maxSize: 64 * 1024,
+		onError: (c) => c.json({ error: 'PAYLOAD_TOO_LARGE' }, 413),
+	})
+	app.use('/api/auth/*', smallBody)
+	app.use('/api/rpc/:path', (c, next) => {
+		const key = c.req.param('path').split('.')[0]
+		return key === 'auth' || key === 'invites' ? smallBody(c, next) : next()
 	})
 
 	app.on(['GET', 'POST'], '/api/auth/*', (c) => getAuthHandler()(c.req.raw))

@@ -10,7 +10,7 @@ import type { AppDb } from '../db/client'
 import { invites, users } from '../db/schema'
 import { randomToken } from '../encoding'
 import { HttpError, requireRole } from './context'
-import { insertPreparedUser, prepareUser } from './users'
+import { insertPreparedUser, type PreparedUser, prepareUser } from './users'
 
 export const INVITE_DEFAULT_DAYS = 7
 export const INVITE_MAX_DAYS = 30
@@ -165,7 +165,17 @@ export async function acceptInvite(db: AppDb, input: AcceptInviteInput, now = ()
 	if (!inviteStatus(db, input.token, now())) throw new InviteInvalidError()
 	// Role is set from the claimed row below; "guest" is only a placeholder here.
 	const prepared = await prepareUser({ ...input, role: 'guest' })
-	const tokenHash = hashInviteToken(input.token)
+	return claimInvite(db, input.token, prepared, now)
+}
+
+/** Recheck expiry and single use at the point of account creation, including after OAuth. */
+export function claimInvite(
+	db: AppDb,
+	token: string,
+	prepared: PreparedUser,
+	now = () => new Date(),
+) {
+	const tokenHash = hashInviteToken(token)
 	return db.transaction((tx) => {
 		const at = now()
 		const claimed = tx
@@ -181,7 +191,7 @@ export async function acceptInvite(db: AppDb, input: AcceptInviteInput, now = ()
 			.returning({ id: invites.id, role: invites.role })
 			.get()
 		if (!claimed) throw new InviteInvalidError()
-		// Throws USERNAME_TAKEN, which rolls back the claim as well.
+		// Any conflict on username or provider identity rolls back the claim as well.
 		const user = insertPreparedUser(tx, { ...prepared, role: claimed.role })
 		tx.update(invites).set({ acceptedBy: user.id }).where(eq(invites.id, claimed.id)).run()
 		recordEvent(tx, {
@@ -199,7 +209,7 @@ export async function acceptInvite(db: AppDb, input: AcceptInviteInput, now = ()
 }
 
 /**
- * First-admin bootstrap (README "First admin"): while the instance has no
+ * Development-only bootstrap: while the instance has no
  * users at all, replace any earlier unused bootstrap invites with a fresh
  * admin invite and return its link (printed to the server log at startup).
  * Returns null once any user exists.

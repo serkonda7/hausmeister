@@ -6,6 +6,7 @@ import type { Role } from '../authz/ctx'
 import { getDb } from '../db/client'
 import { passkeys, users } from '../db/schema'
 import { procedure } from '../rpc/procedure'
+import { googleRpc } from './google-rpc'
 import { updateDisplayName } from './users'
 
 export type SessionUser = {
@@ -16,6 +17,7 @@ export type SessionUser = {
 }
 
 export const authRpc = {
+	...googleRpc,
 	/** The signed-in, active user, or null. Safe to call when signed out. Also GET: index.html preloads it. */
 	session: procedure({ public: true, get: true }, ({ ctx }): SessionUser | null => {
 		if (!ctx) return null

@@ -138,7 +138,11 @@ export const accounts = sqliteTable(
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 	},
-	(t) => [index('accounts_user_idx').on(t.userId)],
+	(t) => [
+		index('accounts_user_idx').on(t.userId),
+		uniqueIndex('accounts_provider_subject').on(t.providerId, t.accountId),
+		uniqueIndex('accounts_google_user').on(t.userId).where(sql`${t.providerId} = 'google'`),
+	],
 )
 
 export const verifications = sqliteTable(

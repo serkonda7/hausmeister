@@ -1,6 +1,6 @@
 // Server entry: `bun src/server.ts` in development, the bundled dist/server.js in the image.
 // Fails fast on bad configuration and applies pending DB migrations before the first request is served.
-// On a fresh instance it also prints the first-admin invite link.
+// On a fresh development instance it also prints the first-admin invite link.
 import { MAX_BODY_BYTES } from 'shared/src/attachments/rules'
 import { createApp } from './app'
 import { ensureBootstrapInvite } from './auth/invites'
@@ -20,8 +20,8 @@ function start() {
 	seedStarterTemplates(db)
 	// Search index check (search/ready.ts) before the first request.
 	itemsDb()
-	// First admin (README "First admin"): while there are no users at all, print a fresh one-time admin invite link. Nothing is printed afterwards.
-	const link = ensureBootstrapInvite(db, env.ORIGIN)
+	// Production uses the operator CLI. Keep one-time admin links out of server logs.
+	const link = !env.isProduction && ensureBootstrapInvite(db, env.ORIGIN)
 	if (link) {
 		console.log(
 			`[bootstrap] No users yet. Create the first admin (link valid 24 h, usable once):\n[bootstrap] ${link}`,

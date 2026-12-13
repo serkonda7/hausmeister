@@ -13,7 +13,9 @@ const schema = type({
 		.default('http://localhost:3000'),
 	DATABASE_PATH: "string > 0 = './data/db/app.sqlite'",
 	UPLOAD_DIR: "string > 0 = './data/uploads'",
-	/** Compose passes unset optionals as "" (e.g. `${SMTP_URL:-}`); treat that as missing. */
+	/** Compose passes unset optionals as ""; treat that as missing. */
+	'GOOGLE_CLIENT_ID?': type('string').pipe((v) => v.trim() || undefined),
+	'GOOGLE_CLIENT_SECRET?': type('string').pipe((v) => v.trim() || undefined),
 	'BETTER_AUTH_SECRET?': type('string').pipe((v) => v || undefined),
 	PORT: type('string').pipe(Number).to('number.safe & number.integer > 0').default('3000'),
 	HOST: "string > 0 = '0.0.0.0'",
@@ -44,8 +46,19 @@ function parseEnv(source: Record<string, string | undefined>): Env {
 		}
 		secret = DEV_SECRET
 	}
-	if (isProduction && secret.length < 32) {
-		throw new Error('BETTER_AUTH_SECRET must be at least 32 characters.')
+	if (
+		isProduction &&
+		(!e.ORIGIN.startsWith('https://') || source.ORIGIN?.replace(/\/$/, '') !== e.ORIGIN)
+	) {
+		throw new Error('Production ORIGIN must be an explicit HTTPS origin without a path.')
+	}
+	if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) {
+		throw new Error('Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET or neither.')
+	}
+	if (isProduction && (secret.trim() === DEV_SECRET || secret.trim().length < 32)) {
+		throw new Error(
+			'BETTER_AUTH_SECRET must be a private random secret of at least 32 characters.',
+		)
 	}
 	return { ...e, BETTER_AUTH_SECRET: secret, isProduction }
 }
