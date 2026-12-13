@@ -106,7 +106,7 @@ export const itemsRpc = {
 		reassignUserItems(itemsDb(), ctx, data),
 	),
 
-	/** Admin/member: owner and grantee candidates (users, groups) for the item pickers. */
+	/** Admin/member: owner and grantee candidates for the item pickers. */
 	principals: procedure({ roles: ['admin', 'member'] }, ({ ctx }) =>
 		listPrincipals(itemsDb(), ctx),
 	),

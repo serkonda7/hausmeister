@@ -47,7 +47,6 @@ const SKIP = new Set([
 	'reason',
 	'removed',
 	'converted',
-	'principalKind',
 	'principalId',
 	'attachmentId',
 	'kind',
@@ -95,12 +94,7 @@ function ownerName(
 ): string {
 	if (kind === 'household' || (kind === undefined && empty(id))) return m.items_owner_household()
 	if (typeof id !== 'string') return NONE
-	return (
-		(kind === 'group' ? ctx.names.groups[id] : ctx.names.users[id]) ??
-		ctx.names.users[id] ??
-		ctx.names.groups[id] ??
-		m.items_owner_unknown()
-	)
+	return ctx.names.users[id] ?? m.items_owner_unknown()
 }
 
 function labelFor(key: string, ctx: HistoryContext): string {
@@ -203,9 +197,7 @@ export function formatHistoryEntry(e: HistoryEntry, ctx: HistoryContext): Format
 	let summary: string | null = null
 	if (e.action === 'item.grant_set' || e.action === 'item.grant_removed') {
 		const id = typeof d.principalId === 'string' ? d.principalId : ''
-		const name =
-			(d.principalKind === 'group' ? ctx.names.groups[id] : ctx.names.users[id]) ??
-			m.items_owner_unknown()
+		const name = ctx.names.users[id] ?? m.items_owner_unknown()
 		summary = m.item_history_grant({ name })
 	} else if (e.action === 'attachment.added' || e.action === 'attachment.removed') {
 		summary = typeof d.originalName === 'string' && d.originalName ? d.originalName : null

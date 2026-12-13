@@ -41,7 +41,7 @@ function prune(
 }
 
 /**
- * Client IP for throttling. Tailscale Serve is the only client of the app in production and sets X-Forwarded-For, like Better Auth's config assumes.
+ * Client IP for throttling. The production reverse proxy sets X-Forwarded-For.
  */
 export function clientIp(headers: Headers): string {
 	return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'

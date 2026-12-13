@@ -8,16 +8,17 @@ import { formatDate } from 'shared/src/format'
 import { itemsErrorText } from 'shared/src/items/errors'
 import type { ReassignItemsInput } from 'shared/src/items/inputs'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, For, Show } from 'solid-js'
-import { InviteManagement } from '~/components/admin/invites'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import { InviteButton, PendingInvites } from '~/components/admin/invites'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Card, CardContent } from '~/components/ui/card'
 import { Combobox } from '~/components/ui/combobox'
+import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
+import { SearchBar } from '~/components/ui/search-bar'
 import { showToast } from '~/components/ui/toast'
 import { adminInvitesQuery, adminUsersQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
@@ -25,6 +26,7 @@ import { roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
+const Chevron = iconOf('chevron-right')
 const ROLES: Role[] = ['admin', 'member', 'guest']
 
 export const Route = createFileRoute('/_authed/admin/users')({
@@ -67,104 +69,128 @@ function UsersPage() {
 		await refresh()
 	}
 
+	const [search, setSearch] = createSignal('')
+	const [status, setStatus] = createSignal<'all' | 'active' | 'disabled'>('all')
+	const filtered = createMemo(() => {
+		const term = search().trim().toLowerCase()
+		return users.data?.filter(
+			(u) =>
+				(status() === 'all' || u.disabled === (status() === 'disabled')) &&
+				(!term ||
+					[u.displayName, `@${u.username}`].some((value) =>
+						value.toLowerCase().includes(term),
+					)),
+		)
+	})
+
 	return (
 		<div class="stack gap-4">
-			<h2 class="section-title">{m.admin_nav_users()}</h2>
-			<ul class="stack gap-3" aria-label={m.admin_nav_users()}>
-				<For each={users.data}>
-					{(u) => {
-						const self = () => u.id === ctx().user.id
-						return (
-							<li>
-								<Card aria-label={u.displayName}>
-									<CardContent class="stack gap-3 pad-top">
-										<div class="cluster">
-											<span class="semibold">{u.displayName}</span>
-											<span class="hint">@{u.username}</span>
-											<Show when={self()}>
-												<Pill variant="neutral">{m.admin_users_you()}</Pill>
-											</Show>
-											<Pill
-												variant="neutral"
-												tone={u.disabled ? 'destructive' : undefined}
-											>
-												{u.disabled
-													? m.admin_users_disabled_badge()
-													: m.admin_users_active()}
-											</Pill>
-										</div>
-										<div class="stack gap-1 hint">
-											<span>
-												{u.lastActiveAt
-													? m.admin_users_last_active({
-															date: formatDate(u.lastActiveAt),
-														})
-													: m.admin_users_no_session()}
-											</span>
-											<Show when={u.groups.length > 0}>
-												<span>
-													{m.admin_users_groups({
-														groups: u.groups.join(', '),
+			<header class="page-header split">
+				<h1 class="page-title row">
+					{m.admin_nav_users()} <Pill variant="neutral">{users.data?.length}</Pill>
+				</h1>
+				<InviteButton />
+			</header>
+			<div>
+				<div class="user-toolbar split gap-3">
+					<SearchBar
+						ariaLabel={m.admin_users_search()}
+						placeholder={m.admin_users_search()}
+						value={search()}
+						onInput={setSearch}
+					/>
+					<SegmentedControl
+						ariaLabel={m.admin_users_status()}
+						options={[
+							{ value: 'all', label: m.items_filter_any() },
+							{ value: 'active', label: m.admin_users_active() },
+							{ value: 'disabled', label: m.admin_users_disabled_badge() },
+						]}
+						value={status()}
+						onChange={setStatus}
+					/>
+				</div>
+				<Show
+					when={filtered()?.length}
+					fallback={
+						<p class="user-empty hint" role="status">
+							{m.common_no_matches()}
+						</p>
+					}
+				>
+					<div class="user-grid user-head fine-print medium" aria-hidden="true">
+						<span>{m.admin_nav_users()}</span>
+						<span>{m.invite_role()}</span>
+						<span>{m.admin_users_status()}</span>
+						<span>{m.admin_users_activity()}</span>
+					</div>
+					<ul aria-label={m.admin_nav_users()}>
+						<For each={filtered()}>
+							{(u) => {
+								const self = () => u.id === ctx().user.id
+								return (
+									<li class="user-entry">
+										<details>
+											<UserSummary user={u} self={self()} />
+											<div class="user-actions cluster gap-3">
+												<SegmentedControl
+													ariaLabel={m.admin_users_role_label({
+														name: u.displayName,
 													})}
-												</span>
-											</Show>
-										</div>
-										<div class="cluster">
-											<SegmentedControl
-												ariaLabel={m.admin_users_role_label({
-													name: u.displayName,
-												})}
-												options={ROLES.map((r) => ({
-													value: r,
-													label: roleLabel(r),
-												}))}
-												value={u.role}
-												onChange={(r) => changeRole(u, r)}
-											/>
-											<Button
-												variant="outline"
-												onClick={() => setResetFor(u)}
-											>
-												{m.admin_users_reset_password()}
-											</Button>
-											<Button
-												variant="outline"
-												onClick={() => setReassignFor(u)}
-											>
-												{m.admin_users_reassign_action()}
-											</Button>
-											<Show
-												when={u.disabled}
-												fallback={
-													<Show when={!self()}>
-														<ConfirmButton
-															label={m.admin_users_disable()}
-															question={m.admin_users_disable_confirm(
-																{ name: u.displayName },
-															)}
-															destructive
-															size="default"
-															onConfirm={() => setDisabled(u, true)}
-														/>
-													</Show>
-												}
-											>
+													options={ROLES.map((r) => ({
+														value: r,
+														label: roleLabel(r),
+													}))}
+													value={u.role}
+													onChange={(r) => changeRole(u, r)}
+												/>
 												<Button
 													variant="outline"
-													onClick={() => setDisabled(u, false)}
+													onClick={() => setResetFor(u)}
 												>
-													{m.admin_users_enable()}
+													{m.admin_users_reset_password()}
 												</Button>
-											</Show>
-										</div>
-									</CardContent>
-								</Card>
-							</li>
-						)
-					}}
-				</For>
-			</ul>
-			<InviteManagement />
+												<Button
+													variant="outline"
+													onClick={() => setReassignFor(u)}
+												>
+													{m.admin_users_reassign_action()}
+												</Button>
+												<Show
+													when={u.disabled}
+													fallback={
+														<Show when={!self()}>
+															<ConfirmButton
+																label={m.admin_users_disable()}
+																question={m.admin_users_disable_confirm(
+																	{ name: u.displayName },
+																)}
+																destructive
+																size="default"
+																onConfirm={() =>
+																	setDisabled(u, true)
+																}
+															/>
+														</Show>
+													}
+												>
+													<Button
+														variant="outline"
+														onClick={() => setDisabled(u, false)}
+													>
+														{m.admin_users_enable()}
+													</Button>
+												</Show>
+											</div>
+										</details>
+									</li>
+								)
+							}}
+						</For>
+					</ul>
+				</Show>
+			</div>
+			<PendingInvites />
 			<ResetPasswordDialog user={resetFor()} onClose={() => setResetFor(null)} />
 			<ReassignDialog
 				user={reassignFor()}
@@ -173,6 +199,57 @@ function UsersPage() {
 				refresh={refresh}
 			/>
 		</div>
+	)
+}
+
+function UserSummary(props: { user: AdminUserRow; self: boolean }) {
+	return (
+		<summary class="user-grid small">
+			<span class="row gap-3">
+				<span class="user-initials semibold" aria-hidden="true">
+					{props.user.displayName
+						.trim()
+						.split(/\s+/)
+						.slice(0, 2)
+						.map((part) => Array.from(part)[0])
+						.join('')
+						.toUpperCase()}
+				</span>
+				<span class="stack gap-0 grow">
+					<span class="cluster gap-2 semibold">
+						<span class="break">{props.user.displayName}</span>
+						<Show when={props.self}>
+							<Pill variant="neutral">{m.admin_users_you()}</Pill>
+						</Show>
+					</span>
+					<span class="hint break">@{props.user.username}</span>
+				</span>
+			</span>
+
+			<span class="user-status">
+				<Pill variant="neutral" tone={props.user.disabled ? 'destructive' : 'success'}>
+					{props.user.disabled ? m.admin_users_disabled_badge() : m.admin_users_active()}
+				</Pill>
+			</span>
+			<span class="split user-meta gap-1">
+				<span>{roleLabel(props.user.role)}</span>
+				<span class="user-activity hint">
+					{props.user.lastActiveAt ? (
+						<>
+							<span class="user-date">{formatDate(props.user.lastActiveAt)}</span>
+							<span class="user-date-label">
+								{m.admin_users_last_active({
+									date: formatDate(props.user.lastActiveAt),
+								})}
+							</span>
+						</>
+					) : (
+						m.admin_users_no_session()
+					)}
+				</span>
+			</span>
+			<Chevron size={18} />
+		</summary>
 	)
 }
 

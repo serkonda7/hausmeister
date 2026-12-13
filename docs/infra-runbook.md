@@ -1,13 +1,12 @@
 # Infrastructure runbook
-Sets up `https://hausmeister.<tailnet>.ts.net`, reachable only over Tailscale.
+Anyone can reach the login page. Accounts still require an invite.
 
 
-## 1. Tailscale
-1. _DNS_: rename the tailnet now if you want a readable name. It ends up in every URL, QR label and passkey, so it can't change later.
-2. _DNS_: enable **MagicDNS** and **HTTPS Certificates**.
-3. _Access controls_: paste `deploy/host/tailscale-policy.hujson`, replace the example logins, save (tests must pass).
-4. _Settings → Keys_: generate an auth key: not reusable, pre-approved, tag `tag:hausmeister`, expiry 1 day.
-5. _Machines_: delete any old `hausmeister` node.
+## 1. Public HTTPS
+
+1. Choose a stable hostname such as `haus.example.org`. After ordering the VPS, point its DNS A record directly to the VPS IPv4 address. Add AAAA only if IPv6 works. Use DNS only, since the app relies on Caddy for client IPs.
+2. Allow inbound TCP 80 and 443 in the provider firewall. Docker publishes these ports for Caddy, even with UFW enabled. Keep port 3000 private.
+3. [Caddy obtains and renews certificates](https://caddyserver.com/docs/automatic-https) and redirects HTTP to HTTPS. Keep its `caddy_data` volume.
 
 
 ## 2. VPS
@@ -53,21 +52,33 @@ VPS, in `/opt/hausmeister/deploy`:
 cp .env.example .env && cp .env.backup.example .env.backup && chmod 600 .env .env.backup
 sed -i "s|^AUTH_SECRET=.*|AUTH_SECRET=$(openssl rand -base64 48)|" .env
 sed -i "s|^RESTIC_PASSWORD=.*|RESTIC_PASSWORD=$(openssl rand -base64 32)|" .env.backup
-nano .env          # DOMAIN, TS_AUTHKEY
+nano .env          # DOMAIN=haus.example.org (hostname only)
 nano .env.backup   # S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY
-mkdir -p data/db data/uploads ts-state && sudo chown -R 1000:1000 data
+mkdir -p data/db data/uploads && sudo chown -R 1000:1000 data && chmod 700 data
 ./host/update.sh     # newest release: sets APP_VERSION, pulls the image, starts the stack
-sed -i 's|^TS_AUTHKEY=.*|TS_AUTHKEY=|' .env
-./check-tailnet.sh   # must be all green; the first run can take a minute (update.sh already ran it once)
 ```
 
-Save `.env`, `.env.backup` and `ts-state/` in your password manager. Then create the [first admin](../README.md#first-admin).
+The update must report `https://<domain>/health OK`. If it fails, check DNS, the firewall and `docker compose logs caddy`.
 
+Save `.env` and `.env.backup` securely. Create the [first admin](../README.md#first-admin). Use a unique password of at least 12 characters. Open the site on a phone over mobile data, sign in and add a passkey in the account settings. Send each person their own invite from **Verwaltung → Benutzer**.
 
-### Moving an existing stack from Caddy to Tailscale Serve
-`./host/update.sh` removes the old `caddy` container (`--remove-orphans`) and `./check-tailnet.sh` must be green afterwards.
-Then delete the leftover volumes: `docker volume rm hausmeister_caddy_data hausmeister_caddy_config hausmeister_ts_socket`.
+### Optional Google login
 
+Leave both Google settings empty for local passwords and passkeys only. Set up a local admin first.
+
+1. In [Google Cloud](https://console.cloud.google.com/auth/clients), configure the consent screen for your household. Create a **Web application** OAuth client. For personal Google accounts use an external audience and add family members as test users while testing. Enable two-step verification on Google accounts, especially for admins.
+2. Register exactly `https://haus.example.org/api/auth/callback/google` as the authorized redirect URI, replacing the hostname with your `DOMAIN`. Use the same public HTTPS origin throughout. See [Better Auth's Google setup](https://www.better-auth.com/docs/authentication/google).
+3. Put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server's private `deploy/.env`. Keep `AUTH_SECRET` unchanged. Apply the change with `docker compose up -d app`. Setting just one Google value prevents startup.
+4. Send a new member their own short-lived invitation privately. Anyone who has the link can claim its role. **Mit Google registrieren** uses the Google display name and assigns a local username without creating a password. Test sign-out and **Mit Google anmelden** in a second browser. A Google account without a link or invite must remain signed out.
+5. Existing users sign in as usual, then choose **Mein Konto → Google-Konto verbinden** within ten minutes. Select the intended Google account on shared devices. A match on email alone never grants access. The app associates the [Google subject identifier](https://developers.google.com/identity/openid-connect/openid-connect) with one local user and discards provider tokens.
+
+To disconnect Google, sign in again and select **Verbindung trennen**. This option requires a local password. An admin can set one under **Verwaltung → Benutzer**. Before turning Google off for the whole instance, verify each member has a working alternative. Clear both variables and run `docker compose up -d app`. Existing links are preserved if you turn it back on.
+
+### Before sharing the URL
+
+- Keep the app behind Caddy. Only the proxy should supply forwarded client IPs. After updating an existing Caddyfile, run `docker compose up -d --force-recreate caddy` to refresh its bind mount. Leave request logging off or redact invite paths and callback queries.
+- Check `docker compose ps`, then run `curl -fsS https://haus.example.org/health` with your hostname. Check the HTTPS certificate and the HTTP redirect. Verify `/api/v1/me` returns 401 when signed out. The app uses one process for its in-memory login limits.
+- Complete the restore drill below before storing family data. Monitor disk space, failed backup timers and HTTPS availability. Repeat the checks after upgrades.
 
 ## 5. Backups
 ```sh
@@ -77,12 +88,3 @@ sudo systemctl start hausmeister-backup
 ```
 
 After a day, check B2 _Caps & Alerts → Class C → Today_. If it is near 2,500, raise `sync-interval` in `litestream.yml` (e.g. `30m`).
-
-
-## 6. Close public SSH
-```sh
-curl -fsSL https://tailscale.com/install.sh | sh
-sudo tailscale up --ssh --hostname hausmeister-host
-```
-
-From a tailnet device: `ssh admin@hausmeister-host`. If that works, run `sudo ufw delete allow OpenSSH` there.

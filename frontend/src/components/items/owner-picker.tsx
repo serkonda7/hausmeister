@@ -1,6 +1,5 @@
 // Owner choice for the item form and the "change owner" action. Members may
-// pick the household, themselves and their own groups; admins any active
-// non-guest user and any group (the server checks again: OWNER_NOT_ALLOWED).
+// pick themselves or the household. Admins can pick any active non-guest user (the server checks again: OWNER_NOT_ALLOWED).
 import { useQuery } from '@tanstack/solid-query'
 import type { SessionUser } from 'backend/src/auth/rpc'
 import type { OwnerKind } from 'shared/src/items/types'
@@ -15,9 +14,8 @@ export const ownerValueToken = (v: OwnerValue) =>
 	v.ownerKind === 'household' ? 'household' : `${v.ownerKind}:${v.ownerId}`
 
 export function tokenToOwner(t: string): OwnerValue {
-	if (t === 'household' || !t.includes(':')) return { ownerKind: 'household', ownerId: null }
-	const [kind, id] = [t.slice(0, t.indexOf(':')), t.slice(t.indexOf(':') + 1)]
-	return { ownerKind: kind === 'group' ? 'group' : 'user', ownerId: id }
+	if (t.startsWith('user:')) return { ownerKind: 'user', ownerId: t.slice(5) }
+	return { ownerKind: 'household', ownerId: null }
 }
 
 export function OwnerSelect(props: {
@@ -53,9 +51,6 @@ export function OwnerSelect(props: {
 						? m.item_owner_me({ name: u.displayName })
 						: u.displayName,
 			})
-		for (const g of q.data?.groups ?? [])
-			if (isAdmin || g.member)
-				out.push({ token: `group:${g.id}`, label: m.item_owner_group({ name: g.name }) })
 		const cur = ownerValueToken(props.value)
 		if (!out.some((o) => o.token === cur))
 			out.push({ token: cur, label: props.currentName ?? m.items_owner_unknown() })

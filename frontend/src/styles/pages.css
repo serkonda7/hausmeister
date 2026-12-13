@@ -1,5 +1,12 @@
 /* Blocks of single pages and feature components. */
 
+.invite-fields {
+	display: grid;
+	grid-template-columns: fit-content(40%) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--space-4);
+}
+
 /* Admin sections as tabs on phones (src/routes/_authed/admin.tsx). */
 .admin-tabs {
 	margin-inline: calc(-1 * var(--space-4));
@@ -78,33 +85,201 @@
 }
 
 /* Admin pages. */
-.member-pick {
-	min-width: 12rem;
+.user-toolbar,
+.user-empty,
+.user-actions {
+	padding-block: var(--space-3);
 }
-.invite-form {
-	@media (min-width: 40rem) {
-		grid-template-columns: 1fr 1fr auto;
+.user-toolbar .search-bar {
+	flex: 1 1 17rem;
+	min-width: 0;
+	max-width: 24rem;
+}
+.user-grid {
+	display: grid;
+	align-items: center;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	gap: var(--space-2) var(--space-3);
+	padding-block: var(--space-3);
+}
+.user-head,
+.user-date {
+	display: none;
+}
+.user-entry,
+.user-head,
+.user-empty {
+	border-top: 1px solid var(--border);
+}
+.user-entry summary {
+	cursor: pointer;
+	list-style: none;
+	&:hover {
+		background: var(--muted);
+	}
+	&::-webkit-details-marker {
+		display: none;
+	}
+	> .icon {
+		grid-column: 3;
+		grid-row: 1;
+		color: var(--muted-foreground);
 	}
 }
-.type-row {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--space-1) var(--space-3);
-	min-height: 3.5rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	padding: var(--space-2) var(--space-3);
-	&:hover {
+.user-entry details[open] summary > .icon {
+	transform: rotate(90deg);
+}
+.user-actions,
+.user-head {
+	background: var(--muted);
+}
+.user-initials {
+	display: grid;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 50%;
+	background: var(--primary-tint);
+	color: var(--success);
+}
+.user-meta {
+	grid-column: 1 / -1;
+}
+@media (min-width: 64rem) {
+	.user-grid {
+		grid-template-columns: minmax(0, 2fr) 1fr 1fr 1.2fr 1.125rem;
+	}
+	.user-head {
+		display: grid;
+		padding-block: var(--space-2);
+		padding-inline: var(--space-3);
+	}
+	.user-date {
+		display: inline;
+	}
+	.user-date-label {
+		display: none;
+	}
+	.user-meta {
+		display: contents;
+	}
+	.user-status {
+		grid-column: 3;
+		grid-row: 1;
+	}
+
+	.user-entry summary > .icon {
+		grid-area: auto;
+		justify-self: start;
+	}
+}
+.tree-table,
+.admin-table {
+	width: 100%;
+
+	th {
+		font-weight: inherit;
+		text-align: left;
+	}
+
+	td,
+	thead th:not(:first-child) {
+		width: 1%;
+		padding-inline: var(--space-1);
+		text-align: center;
+		white-space: nowrap;
+	}
+
+	td {
+		font-variant-numeric: tabular-nums;
+		color: var(--muted-foreground);
+	}
+
+	thead th {
+		padding-block: var(--space-1);
+	}
+
+	thead .icon {
+		margin-inline: auto;
+	}
+
+	@media (min-width: 40rem) {
+		thead .icon {
+			display: none;
+		}
+
+		thead th[title] {
+			padding-inline: var(--space-3);
+		}
+	}
+
+	@media (width < 40rem) {
+		thead th[title] span {
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			position: absolute;
+			clip-path: inset(50%);
+		}
+
+		.tree-symbol {
+			display: none;
+		}
+	}
+}
+.tag-name {
+	overflow-wrap: anywhere;
+}
+.admin-table tbody tr {
+	border-bottom: 1px solid var(--border);
+}
+.admin-items {
+	position: relative;
+	min-width: var(--control-height);
+}
+.tree-row {
+	position: relative;
+
+	/* Leave the item count and child action above the row link. */
+	td:has(a, button) {
+		position: relative;
+		z-index: 1;
+	}
+
+	&:has(.tree-link:hover) > :is(th, td:first-of-type) {
 		background: var(--accent);
 	}
 }
-.type-children {
-	border-left: 2px solid var(--border);
-	padding-left: var(--space-3);
+.tree-link::after,
+.tree-items a::after,
+.admin-items a::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+.tree-indent {
+	width: var(--space-3);
 	@media (min-width: 40rem) {
-		padding-left: var(--space-5);
+		width: var(--space-5);
 	}
+}
+.tree-link {
+	min-height: var(--control-height);
+	padding: var(--space-1);
+}
+.tree-items:has(a:hover),
+.admin-items:has(a:hover) {
+	background: var(--accent);
+	border-radius: var(--radius-md);
+}
+.tree-symbol {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: var(--control-height-sm);
+	height: var(--control-height-sm);
+	border-radius: var(--radius-md);
+	background: var(--muted);
 }
 
 .contact-links {
@@ -156,4 +331,15 @@
 	font-size: 1.125rem;
 	line-height: 1.75rem;
 	text-transform: uppercase;
+}
+
+.loan-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+	gap: var(--space-3);
+}
+
+.loan-card {
+	overflow-wrap: anywhere;
+	padding: var(--space-3);
 }

@@ -7,29 +7,23 @@ import { Modal } from '~/components/ui/modal'
  * A button that asks before it acts:
  *   <ConfirmButton label="Löschen" question="Wirklich löschen?" onConfirm={…} destructive />
  */
-export function ConfirmButton(props: {
+type ConfirmProps = {
 	label: string
 	question: string
 	confirmLabel?: string
 	onConfirm: () => unknown
 	destructive?: boolean
-	size?: 'sm' | 'default'
-	variant?: 'outline' | 'ghost' | 'destructive'
-	ariaLabel?: string
-	children?: JSX.Element
-}) {
+}
+
+export function ConfirmButton(
+	props: ConfirmProps & {
+		size?: 'sm' | 'default'
+		variant?: 'outline' | 'ghost' | 'destructive'
+		ariaLabel?: string
+		children?: JSX.Element
+	},
+) {
 	const [open, setOpen] = createSignal(false)
-	const [busy, setBusy] = createSignal(false)
-	const questionId = createUniqueId()
-	async function confirm() {
-		setBusy(true)
-		try {
-			await props.onConfirm()
-		} finally {
-			setBusy(false)
-			setOpen(false)
-		}
-	}
 	return (
 		<>
 			<Button
@@ -40,30 +34,56 @@ export function ConfirmButton(props: {
 			>
 				{props.children ?? props.label}
 			</Button>
-			<Modal
+			<ConfirmDialog
+				label={props.label}
+				question={props.question}
+				confirmLabel={props.confirmLabel}
+				onConfirm={props.onConfirm}
+				destructive={props.destructive}
 				open={open()}
 				onClose={() => setOpen(false)}
-				title={props.label}
-				describedBy={questionId}
-				footer={
-					<>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
-						<Button
-							variant={props.destructive ? 'destructive' : 'default'}
-							disabled={busy()}
-							onClick={confirm}
-						>
-							{props.confirmLabel ?? props.label}
-						</Button>
-					</>
-				}
-			>
-				<p id={questionId} class="hint">
-					{props.question}
-				</p>
-			</Modal>
+			/>
 		</>
+	)
+}
+
+/** A confirmation dialog for actions whose trigger is provided by the caller. */
+export function ConfirmDialog(props: ConfirmProps & { open: boolean; onClose: () => void }) {
+	const [busy, setBusy] = createSignal(false)
+	const questionId = createUniqueId()
+	async function confirm() {
+		setBusy(true)
+		try {
+			await props.onConfirm()
+		} finally {
+			setBusy(false)
+			props.onClose()
+		}
+	}
+	return (
+		<Modal
+			open={props.open}
+			onClose={props.onClose}
+			title={props.label}
+			describedBy={questionId}
+			footer={
+				<>
+					<Button variant="outline" onClick={props.onClose}>
+						{m.common_cancel()}
+					</Button>
+					<Button
+						variant={props.destructive ? 'destructive' : 'default'}
+						disabled={busy()}
+						onClick={confirm}
+					>
+						{props.confirmLabel ?? props.label}
+					</Button>
+				</>
+			}
+		>
+			<p id={questionId} class="hint">
+				{props.question}
+			</p>
+		</Modal>
 	)
 }

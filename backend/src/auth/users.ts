@@ -38,8 +38,7 @@ export type PreparedUser = {
 	role: Role
 	email: string | null
 	locale: string
-	passwordHash: string
-}
+} & ({ passwordHash: string } | { googleSubject: string })
 
 export const DISPLAY_NAME_MAX_LENGTH = 60
 
@@ -77,7 +76,7 @@ export async function prepareUser(input: CreateUserInput): Promise<PreparedUser>
 }
 
 /**
- * Inserts a prepared user plus its password credential. Synchronous, so it
+ * Inserts a prepared user plus its login method. Synchronous, so it
  * can run inside a caller's transaction (the invite flow claims the invite in
  * the same transaction). Throws UserInputError("USERNAME_TAKEN").
  */
@@ -105,7 +104,11 @@ export function insertPreparedUser(tx: DbOrTx, p: PreparedUser): User {
 		.returning()
 		.get()
 	tx.insert(accounts)
-		.values({ userId: id, accountId: id, providerId: 'credential', password: p.passwordHash })
+		.values(
+			'googleSubject' in p
+				? { userId: id, accountId: p.googleSubject, providerId: 'google' }
+				: { userId: id, accountId: id, providerId: 'credential', password: p.passwordHash },
+		)
 		.run()
 	return user
 }
@@ -160,23 +163,12 @@ export function updateDisplayName(db: AppDb, userId: string, raw: string): strin
 	return displayName
 }
 
-/**
- * Loads role and group memberships for an active user.
- * Returns null for unknown or disabled users.
- */
+/** Returns the role of an active user, or null. */
 export function loadAuthCtx(db: AppDb, userId: string): AuthCtx | null {
-	// Every authenticated request comes through here. Bun caches the prepared
-	// statement on this connection, while role and membership are read afresh.
-	const rows = db.$client
-		.query<{ role: Role; groupId: string | null }, [string]>(`
-		select u.role, g.group_id as groupId from users u
-		left join group_members g on g.user_id = u.id
-		where u.id = ? and u.disabled_at is null
-	`)
-		.all(userId)
-	const user = rows[0]
-	if (!user) return null
-	const groupIds = new Set<string>()
-	for (const { groupId } of rows) if (groupId !== null) groupIds.add(groupId)
-	return { userId, role: user.role, groupIds }
+	const user = db.$client
+		.query<{ role: Role }, [string]>(
+			'SELECT role FROM users WHERE id = ? AND disabled_at IS NULL',
+		)
+		.get(userId)
+	return user ? { userId, role: user.role } : null
 }

@@ -1,6 +1,6 @@
 // Loading items together with the caller's level. "Cannot see" and "does not
 // exist" are the same answer (null / 404, never 403).
-import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { HttpError } from '../auth/context'
 import type { AppDb } from '../db/client'
 import { type Item, itemGrants, items } from '../db/schema'
@@ -16,17 +16,6 @@ import {
 
 export type LeveledItem<T = Item> = { item: T; level: VisibleLevel }
 
-/** item_grants rows that can apply to ctx (to the user, or to one of its groups). */
-function grantsForCtxWhere(ctx: AuthCtx): SQL {
-	const toMe = and(eq(itemGrants.principalKind, 'user'), eq(itemGrants.principalId, ctx.userId))
-	const gids = [...ctx.groupIds]
-	if (gids.length === 0) return toMe as SQL
-	return or(
-		toMe,
-		and(eq(itemGrants.principalKind, 'group'), inArray(itemGrants.principalId, gids)),
-	) as SQL
-}
-
 // Keeps the number of bound parameters well below SQLite's limit.
 const CHUNK = 500
 
@@ -38,12 +27,16 @@ function loadGrants(db: AppDb, ctx: AuthCtx, itemIds: readonly string[]) {
 		const rows = db
 			.select({
 				itemId: itemGrants.itemId,
-				principalKind: itemGrants.principalKind,
 				principalId: itemGrants.principalId,
 				level: itemGrants.level,
 			})
 			.from(itemGrants)
-			.where(and(inArray(itemGrants.itemId, ids.slice(i, i + CHUNK)), grantsForCtxWhere(ctx)))
+			.where(
+				and(
+					inArray(itemGrants.itemId, ids.slice(i, i + CHUNK)),
+					eq(itemGrants.principalId, ctx.userId),
+				),
+			)
 			.all()
 		for (const r of rows) {
 			const list = byItem.get(r.itemId)

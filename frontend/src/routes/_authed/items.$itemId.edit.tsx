@@ -20,6 +20,7 @@ import {
 	NameField,
 } from '~/components/items/item-form'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
+import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { Button, buttonVariants } from '~/components/ui/button'
 import {
 	BASE_LABEL,
@@ -66,24 +67,16 @@ function EditItemPage() {
 			}
 		>
 			{(d) => (
-				// Not keyed: a refetch (e.g. after a conflict) must not remount the form.
-				<Show
-					when={d().permissions.canEdit}
-					fallback={
-						<div class="stack gap-3">
-							<p role="alert">{m.items_error_forbidden()}</p>
-							<Link
-								to="/items/$itemId"
-								params={{ itemId: d().item.id }}
-								class="link-underlined"
-							>
-								{m.item_back_to({ name: d().item.name })}
-							</Link>
-						</div>
-					}
-				>
-					<EditForm initial={untrack(d)} />
-				</Show>
+				<div class="stack gap-4">
+					<ItemPageBreadcrumbs current={m.item_action_edit()} item={d().item} />
+					{/* Not keyed: a refetch (e.g. after a conflict) must not remount the form. */}
+					<Show
+						when={d().permissions.canEdit}
+						fallback={<p role="alert">{m.items_error_forbidden()}</p>}
+					>
+						<EditForm initial={untrack(d)} />
+					</Show>
+				</div>
 			)}
 		</Show>
 	)
@@ -244,14 +237,14 @@ function EditForm(props: { initial: ItemDetail }) {
 
 	return (
 		<div class="stack gap-4">
-			<div class="cluster">
+			<header class="page-header cluster">
 				<h1 class="grow break page-title">
 					{m.item_edit_title({ name: snapshot().base.name })}
 				</h1>
 				<Link to="/items/$itemId" params={{ itemId: id }} class="link small">
 					{m.common_cancel()}
 				</Link>
-			</div>
+			</header>
 
 			<Show when={conflict()}>
 				{(c) => (
@@ -320,7 +313,7 @@ function EditForm(props: { initial: ItemDetail }) {
 					stock={props.initial.type.tracking === 'stock'}
 				/>
 				<Show when={active.length}>
-					<section class="stack gap-3" aria-labelledby="edit-attrs-h">
+					<section class="page-section" aria-labelledby="edit-attrs-h">
 						<h2 id="edit-attrs-h" class="medium">
 							{m.item_type_fields({ type: props.initial.type.name })}
 						</h2>

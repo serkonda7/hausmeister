@@ -33,10 +33,9 @@ export const MANAGE_STATUSES: readonly ItemStatus[] = GONE_STATUSES
 
 export const isGoneStatus = (s: ItemStatus) => (GONE_STATUSES as readonly string[]).includes(s)
 
-export const OWNER_KINDS = ['household', 'user', 'group'] as const
+export const OWNER_KINDS = ['household', 'user'] as const
 export const VISIBILITIES = ['household', 'private'] as const
 export const GRANT_LEVELS = ['view', 'use', 'edit', 'manage'] as const
-export const PRINCIPAL_KINDS = ['user', 'group'] as const
 
 export const LOCATION_KINDS = [
 	'building',

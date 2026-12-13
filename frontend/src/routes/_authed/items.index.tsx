@@ -16,6 +16,7 @@ import {
 	activeFilterCount,
 	defaultSort,
 	type ItemsSearch,
+	type ItemView,
 	parseItemsSearch,
 	patchSearch,
 	toSearchFilters,
@@ -49,12 +50,24 @@ const SORT_LABEL: Record<ItemSort, () => string> = {
 	price_desc: m.items_sort_price_desc,
 }
 
+const VIEW_KEY = 'hm.itemsView'
+
+function savedView(): ItemView {
+	try {
+		const value = localStorage.getItem(VIEW_KEY)
+		return value === 'grid' ? 'grid' : 'list'
+	} catch {
+		return 'list'
+	}
+}
+
 function ItemsPage() {
 	const ctx = Route.useRouteContext()
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/items/' })
 	const facets = useQuery(() => itemFacetsQuery(toSearchFilters(search())))
 	const [total, setTotal] = createSignal<number>()
+	const [preferredView, setPreferredView] = createSignal<ItemView>(savedView())
 	const isGuest = () => ctx().user.role === 'guest'
 
 	const go = (next: ItemsSearch, replace = false) =>
@@ -88,14 +101,23 @@ function ItemsPage() {
 				(!s.startsWith('price_') || facets.data?.priceAvailable || search().sort === s),
 		)
 	const sort = () => search().sort ?? defaultSort(search())
-	const view = () => search().view ?? 'grid'
+	const view = () => search().view ?? preferredView()
+	const changeView = (value: ItemView) => {
+		setPreferredView(value)
+		try {
+			localStorage.setItem(VIEW_KEY, value)
+		} catch {
+			// The view still works for this visit if storage is unavailable.
+		}
+		void go(patchSearch(search(), { view: value }), true)
+	}
 	const filtered = () => !!search().q || activeFilterCount(search()) > 0
 
 	return (
 		// `stack` caps its column at the viewport: the sort select's intrinsic
 		// width would otherwise widen the whole page on a phone.
 		<div class="stack gap-4">
-			<div class="cluster">
+			<header class="page-header cluster">
 				<h1 class="push-left page-title">{m.nav_items()}</h1>
 				<Show when={!isGuest()}>
 					<Link
@@ -106,7 +128,7 @@ function ItemsPage() {
 						+ {m.items_add()}
 					</Link>
 				</Show>
-			</div>
+			</header>
 
 			<form
 				class="row"
@@ -167,7 +189,7 @@ function ItemsPage() {
 						},
 					]}
 					value={view()}
-					onChange={(v) => void go(patchSearch(search(), { view: v }), true)}
+					onChange={changeView}
 				/>
 			</div>
 

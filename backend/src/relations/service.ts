@@ -150,45 +150,23 @@ function relationCount(db: DbOrTx, itemId: string): number {
 
 function recordBoth(
 	db: DbOrTx,
-	ctx: AuthCtx | null,
+	ctx: AuthCtx,
 	action: 'item.relation_added' | 'item.relation_removed',
 	r: RelationInput,
-	extra: Record<string, unknown> = {},
 ) {
-	const actorId = ctx?.userId ?? null
+	const actorId = ctx.userId
 	recordItemEvent(db, {
 		actorId,
 		action,
 		itemId: r.fromItemId,
-		diff: { relation: r.kind, direction: 'out', relatedItemId: r.toItemId, ...extra },
+		diff: { relation: r.kind, direction: 'out', relatedItemId: r.toItemId },
 	})
 	recordItemEvent(db, {
 		actorId,
 		action,
 		itemId: r.toItemId,
-		diff: { relation: r.kind, direction: 'in', relatedItemId: r.fromItemId, ...extra },
+		diff: { relation: r.kind, direction: 'in', relatedItemId: r.fromItemId },
 	})
-}
-
-/**
- * Inserts a relation and its two events without permission checks (the caller has done them, or it is a system migration).
- * Returns false when the relation already existed.
- */
-export function insertRelation(
-	db: DbOrTx,
-	ctx: AuthCtx | null,
-	r: RelationInput,
-	extra: Record<string, unknown> = {},
-): boolean {
-	const done = db
-		.insert(itemRelations)
-		.values({ ...r, createdBy: ctx?.userId ?? null })
-		.onConflictDoNothing()
-		.returning({ kind: itemRelations.kind })
-		.get()
-	if (!done) return false
-	recordBoth(db, ctx, 'item.relation_added', r, extra)
-	return true
 }
 
 export function addItemRelation(db: AppDb, ctx: AuthCtx, raw: RelationInput): void {
@@ -200,7 +178,14 @@ export function addItemRelation(db: AppDb, ctx: AuthCtx, raw: RelationInput): vo
 		for (const id of [input.fromItemId, input.toItemId])
 			if (relationCount(tx, id) >= RELATIONS_PER_ITEM_MAX)
 				throw new ItemsError(422, 'RELATION_LIMIT', String(RELATIONS_PER_ITEM_MAX))
-		if (!insertRelation(tx, ctx, input)) throw new ItemsError(409, 'RELATION_EXISTS')
+		const added = tx
+			.insert(itemRelations)
+			.values({ ...input, createdBy: ctx.userId })
+			.onConflictDoNothing()
+			.returning({ kind: itemRelations.kind })
+			.get()
+		if (!added) throw new ItemsError(409, 'RELATION_EXISTS')
+		recordBoth(tx, ctx, 'item.relation_added', input)
 	})
 }
 

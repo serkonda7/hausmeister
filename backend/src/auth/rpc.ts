@@ -1,11 +1,12 @@
 // Procedures for the session and the caller's own account.
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
-import { asc, desc, eq } from 'drizzle-orm'
+import { desc, eq } from 'drizzle-orm'
 import type { Role } from '../authz/ctx'
 import { getDb } from '../db/client'
-import { groupMembers, groups, passkeys, users } from '../db/schema'
+import { passkeys, users } from '../db/schema'
 import { procedure } from '../rpc/procedure'
+import { googleRpc } from './google-rpc'
 import { updateDisplayName } from './users'
 
 export type SessionUser = {
@@ -16,6 +17,7 @@ export type SessionUser = {
 }
 
 export const authRpc = {
+	...googleRpc,
 	/** The signed-in, active user, or null. Safe to call when signed out. Also GET: index.html preloads it. */
 	session: procedure({ public: true, get: true }, ({ ctx }): SessionUser | null => {
 		if (!ctx) return null
@@ -30,19 +32,6 @@ export const authRpc = {
 			.where(eq(users.id, ctx.userId))
 			.get()
 		return u ?? null
-	}),
-
-	/** Role and group names of the caller. */
-	profile: procedure({}, ({ ctx }) => {
-		const groupNames = getDb()
-			.select({ name: groups.name })
-			.from(groups)
-			.innerJoin(groupMembers, eq(groupMembers.groupId, groups.id))
-			.where(eq(groupMembers.userId, ctx.userId))
-			.orderBy(asc(groups.name))
-			.all()
-			.map((g) => g.name)
-		return { role: ctx.role, groups: groupNames }
 	}),
 
 	/** Account page: change the caller's own display name. */

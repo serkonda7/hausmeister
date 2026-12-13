@@ -9,7 +9,7 @@
 //   transfer.accepted   { actorName }                       to whoever started it
 //   transfer.declined   { actorName }                       to whoever started it
 //   transfer.cancelled  { actorName }                       to the new owner(s)
-//   warranty.ending     { until, field }                    to the item's managers, WARRANTY_NOTICE_DAYS ahead (packages/shared/src/warranty.ts)
+//   date.reminder     { until, field, label }                    to the item's managers, REMINDER_NOTICE_DAYS ahead (packages/shared/src/reminders.ts)
 
 import { formatDate, formatNumber } from './format'
 import type { JsonObject } from './items/types'
@@ -25,7 +25,7 @@ export const NOTIFICATION_KINDS = [
 	'transfer.accepted',
 	'transfer.declined',
 	'transfer.cancelled',
-	'warranty.ending',
+	'date.reminder',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
@@ -81,8 +81,8 @@ export function notificationText(n: Pick<NotificationEntry, 'kind' | 'item' | 'p
 			return m.notifications_transfer_declined({ actor, name })
 		case 'transfer.cancelled':
 			return m.notifications_transfer_cancelled({ actor, name })
-		case 'warranty.ending':
-			return m.notifications_warranty_ending({ name, date: day(p.until) })
+		case 'date.reminder':
+			return m.notifications_date_reminder({ name, label: str(p.label), date: day(p.until) })
 		default:
 			return name
 	}

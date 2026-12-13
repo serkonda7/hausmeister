@@ -4,13 +4,7 @@
 import { formatDate, formatNumber } from '../format'
 import { normalizeSearchText } from '../normalize'
 import { m } from '../paraglide/messages'
-import {
-	activeFields,
-	type FieldDefinition,
-	type FieldKind,
-	SIZE_SYSTEMS,
-	type SizeSystem,
-} from './fields'
+import { activeFields, type FieldDefinition, type FieldKind } from './fields'
 
 export const fieldKindLabel = (kind: FieldKind): string =>
 	({
@@ -19,29 +13,16 @@ export const fieldKindLabel = (kind: FieldKind): string =>
 		integer: m.field_kind_integer,
 		decimal: m.field_kind_decimal,
 		measure: m.field_kind_measure,
+		rating: m.field_kind_rating,
 		boolean: m.field_kind_boolean,
 		date: m.field_kind_date,
 		select: m.field_kind_select,
 		multiselect: m.field_kind_multiselect,
 		url: m.field_kind_url,
 		isbn: m.field_kind_isbn,
-		barcode: m.field_kind_barcode,
-		color: m.field_kind_color,
-		size: m.field_kind_size,
 		user: m.field_kind_user,
 		item: m.field_kind_item,
 	})[kind]()
-
-export const sizeSystemLabel = (s: SizeSystem): string =>
-	({
-		child: m.field_size_child,
-		clothing_num: m.field_size_clothing_num,
-		clothing_letter: m.field_size_clothing_letter,
-		shoe_eu: m.field_size_shoe_eu,
-	})[s]()
-
-/** "42.5" -> "42,5" for display; letters stay as they are. */
-export const formatSizeValue = (v: string) => v.replace('.', ',')
 
 export type ValueResolvers = {
 	/** users.id -> display name */
@@ -62,6 +43,10 @@ export function formatAttributeValue(
 	const join = (parts: unknown[], fn: (p: unknown) => string) =>
 		parts.map(fn).filter(Boolean).join(', ')
 	switch (field.kind) {
+		case 'rating':
+			return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 5
+				? `${'★'.repeat(value)}${'☆'.repeat(5 - value)} (${value}/5)`
+				: formatUnknown(value)
 		case 'integer':
 		case 'decimal':
 			return typeof value === 'number'
@@ -83,13 +68,6 @@ export function formatAttributeValue(
 			return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
 				? formatDate(`${value}T12:00:00Z`)
 				: formatUnknown(value)
-		case 'size': {
-			const v = value as { system?: SizeSystem; value?: unknown }
-			if (typeof v?.value !== 'string') return formatUnknown(value)
-			return v.system && SIZE_SYSTEMS.includes(v.system)
-				? `${formatSizeValue(v.value)} (${sizeSystemLabel(v.system)})`
-				: formatSizeValue(v.value)
-		}
 		case 'user':
 			return join(asList(value), (id) =>
 				typeof id === 'string' ? (resolvers.userName?.(id) ?? m.field_unknown_user()) : '',
@@ -174,11 +152,6 @@ export function flattenAttributesForSearch(
 			continue
 		}
 		if (f?.kind === 'date' && typeof e.value === 'string') parts.push(e.value)
-		if (f?.kind === 'size') {
-			const v = e.value as { value?: unknown }
-			if (typeof v?.value === 'string') parts.push(formatSizeValue(v.value))
-			continue
-		}
 		parts.push(f ? formatAttributeValue(f, e.value, resolvers) : formatUnknown(e.value))
 	}
 	return normalizeSearchText(parts.filter(Boolean).join(' '))

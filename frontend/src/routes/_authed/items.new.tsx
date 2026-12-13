@@ -27,6 +27,7 @@ import {
 } from '~/components/items/item-form'
 import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
+import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { TypeChoice } from '~/components/items/type-choice'
 import { VisibilityChoice } from '~/components/items/visibility-choice'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -107,11 +108,11 @@ function NewItemPage() {
 		!!(search().loc || search().container || search().barcode),
 	)
 
-	// A scanned ISBN without a type: the starter type "book" if it exists.
+	// Select a type only when the ISBN-capable choice is unambiguous.
 	createEffect(() => {
 		if (typeId() || search().type || !search().isbn) return
-		const book = flattenTree(types.data ?? []).find((t) => t.key === 'book')
-		if (book) setTypeId(book.id)
+		const candidates = flattenTree(types.data ?? []).filter((t) => t.hasIsbn)
+		if (candidates.length === 1) setTypeId(candidates[0]!.id)
 	})
 	// Remember the last type for the next quick add.
 	createEffect(() => {
@@ -282,12 +283,13 @@ function NewItemPage() {
 
 	return (
 		<div class="stack gap-4">
-			<div class="row">
+			<ItemPageBreadcrumbs current={m.item_new_title()} />
+			<header class="page-header cluster">
 				<h1 class="page-title">{m.item_new_title()}</h1>
 				<Link to="/items" class="push-right link small">
 					{m.common_cancel()}
 				</Link>
-			</div>
+			</header>
 
 			<Show when={created()}>
 				{(c) => (
@@ -346,7 +348,7 @@ function NewItemPage() {
 					/>
 				</Show>
 
-				<section class="stack" aria-labelledby="new-photos-h">
+				<section class="page-section" aria-labelledby="new-photos-h">
 					<h2 id="new-photos-h" class="label-text">
 						{m.attachments_photos()}
 					</h2>
@@ -510,7 +512,7 @@ function NewItemPage() {
 							}
 						>
 							{(t) => (
-								<section class="stack gap-3" aria-labelledby="new-attrs-h">
+								<section class="page-section" aria-labelledby="new-attrs-h">
 									<h2 id="new-attrs-h" class="medium">
 										{m.item_type_fields({ type: t().name })}
 									</h2>

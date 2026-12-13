@@ -1,0 +1,128 @@
+// Every day at 08:00 Europe/Berlin the job "reminders.dates" gives each manager of an item (managerAudience: owner, admins for household items, manage grantees) one inbox notice when a reminder date falls within REMINDER_NOTICE_DAYS days.
+// One notice per person, item, field and date, read or not: a later run (or a restart) never repeats it; moving the date sends a new one.
+// Gone items (archived, given away, sold, disposed) get none.
+import { and, eq, inArray, notInArray, type SQL, sql } from 'drizzle-orm'
+import { isoDayInBerlin } from 'shared/src/format'
+import { GONE_STATUSES } from 'shared/src/items/constants'
+import { addDays, REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
+import type { AppDb, DbOrTx } from '../db/client'
+import { items, itemTypes, notifications } from '../db/schema'
+import { nextDailyInBerlin } from '../jobs/schedule'
+import { addJobHandler, type JobRegistry } from '../jobs/worker'
+import { managerAudience, notify } from '../notifications/service'
+
+export const DATE_REMINDER_JOB = 'reminders.dates'
+export const DATE_REMINDER_KIND = 'date.reminder'
+
+const KEY = /^[a-z][a-z0-9_]{0,47}$/
+
+type TypeRow = { id: string; parentId: string | null; fields: unknown }
+type ReminderFields = Map<string, Map<string, string>>
+
+/** Active reminder field keys and labels per type, including inherited dates. */
+export function reminderFieldsByType(rows: readonly TypeRow[]): ReminderFields {
+	const byId = new Map(rows.map((r) => [r.id, r]))
+	const out: ReminderFields = new Map()
+	for (const r of rows) {
+		const fields = new Map<string, string>()
+		const seen = new Set<string>()
+		for (let t: TypeRow | undefined = r; t && !seen.has(t.id); t = byId.get(t.parentId ?? '')) {
+			seen.add(t.id)
+			if (!Array.isArray(t.fields)) continue
+			for (const raw of t.fields) {
+				const f: Record<string, unknown> = raw
+				if (f?.kind !== 'date' || f.reminder !== true || f.hidden === true) continue
+				if (typeof f.key !== 'string' || !KEY.test(f.key) || fields.has(f.key)) continue
+				fields.set(f.key, typeof f.label === 'string' ? f.label : f.key)
+			}
+		}
+		if (fields.size) out.set(r.id, fields)
+	}
+	return out
+}
+
+export function loadReminderFields(db: DbOrTx): ReminderFields {
+	return reminderFieldsByType(
+		db
+			.select({ id: itemTypes.id, parentId: itemTypes.parentId, fields: itemTypes.fields })
+			.from(itemTypes)
+			.all(),
+	)
+}
+
+/** Items with a reminder date between `from` and `to` (inclusive, 'YYYY-MM-DD'); null when no type has a reminder field. */
+export function reminderBetweenWhere(fields: ReminderFields, from: string, to: string): SQL | null {
+	const typesByKey = new Map<string, string[]>()
+	for (const [typeId, labels] of fields)
+		for (const k of labels.keys()) typesByKey.set(k, [...(typesByKey.get(k) ?? []), typeId])
+	if (typesByKey.size === 0) return null
+	const parts = [...typesByKey].map(
+		([key, typeIds]) =>
+			and(
+				inArray(items.typeId, typeIds),
+				sql`json_extract(${items.attributes}, ${`$."${key}"`}) between ${from} and ${to}`,
+			) as SQL,
+	)
+	return parts.length === 1 ? parts[0]! : (sql`(${sql.join(parts, sql` or `)})` as SQL)
+}
+
+/** Sends the notices that are due on `today`. Returns how many were added. */
+export function sendDateReminderNotices(db: AppDb, today: string = isoDayInBerlin()): number {
+	const end = addDays(today, REMINDER_NOTICE_DAYS)
+	const fields = loadReminderFields(db)
+	const where = reminderBetweenWhere(fields, today, end)
+	if (!where) return 0
+	const rows = db
+		.select({
+			id: items.id,
+			typeId: items.typeId,
+			ownerKind: items.ownerKind,
+			ownerId: items.ownerId,
+			attributes: items.attributes,
+		})
+		.from(items)
+		.where(and(where, notInArray(items.status, [...GONE_STATUSES])))
+		.all()
+	let sent = 0
+	for (const it of rows)
+		db.transaction((tx) => {
+			for (const [key, label] of fields.get(it.typeId) ?? []) {
+				const until = it.attributes?.[key]
+				if (typeof until !== 'string' || until < today || until > end) continue
+				const already = new Set(
+					tx
+						.select({ u: notifications.userId })
+						.from(notifications)
+						.where(
+							and(
+								eq(notifications.itemId, it.id),
+								eq(notifications.kind, DATE_REMINDER_KIND),
+								sql`json_extract(${notifications.payload}, '$.until') = ${until}`,
+								sql`json_extract(${notifications.payload}, '$.field') = ${key}`,
+							),
+						)
+						.all()
+						.map((r) => r.u),
+				)
+				sent += notify(tx, {
+					userIds: managerAudience(tx, it).filter((u) => !already.has(u)),
+					kind: DATE_REMINDER_KIND,
+					itemId: it.id,
+					payload: { until, field: key, label },
+				})
+			}
+		})
+	return sent
+}
+
+export function addDateReminderJobs(registry: JobRegistry) {
+	addJobHandler(
+		registry,
+		DATE_REMINDER_JOB,
+		(_payload, { db }) => {
+			const n = sendDateReminderNotices(db)
+			if (n) console.log(`[reminder] ${n} reminder(s) sent`)
+		},
+		{ maxAttempts: 3, recurring: { next: (now) => nextDailyInBerlin(now, 8) } },
+	)
+}

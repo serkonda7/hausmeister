@@ -25,7 +25,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { atLeast, canSeeMoney, type Level } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
-import { attachments, type Event, events, groups, items, locations, users } from '../db/schema'
+import { attachments, type Event, events, items, locations, users } from '../db/schema'
 import { decodeCursor, encodeCursor } from '../encoding'
 import { requireItem } from '../items/access'
 import { ItemsError, parseInput } from '../items/errors'
@@ -228,7 +228,7 @@ export function getItemHistory(
 				hiddenItems.has(x) ? HIDDEN_ITEM : x,
 			) as JsonObject
 
-	// Ids to name: actors, owners/principals (users or groups), containers,
+	// Ids to name: actors, owners and grantees, containers,
 	// locations, referenced items.
 	const people = new Set<string>()
 	const itemIds = new Set<string>(seen)
@@ -251,7 +251,6 @@ export function getItemHistory(
 	}
 	const ids = [...people]
 	const userNames: Record<string, string> = {}
-	const groupNames: Record<string, string> = {}
 	if (ids.length) {
 		for (const u of db
 			.select({ id: users.id, n: users.displayName })
@@ -259,12 +258,6 @@ export function getItemHistory(
 			.where(inArray(users.id, ids))
 			.all())
 			userNames[u.id] = u.n
-		for (const g of db
-			.select({ id: groups.id, n: groups.name })
-			.from(groups)
-			.where(inArray(groups.id, ids))
-			.all())
-			groupNames[g.id] = g.n
 	}
 	const itemNames: Record<string, string> = {}
 	const visible = visibleItemIds(db, ctx, [...itemIds])
@@ -294,6 +287,6 @@ export function getItemHistory(
 				: null,
 		})),
 		nextCursor,
-		names: { users: userNames, groups: groupNames, items: itemNames, locations: locNames },
+		names: { users: userNames, items: itemNames, locations: locNames },
 	}
 }

@@ -9,8 +9,6 @@ import { isTypeIcon } from './icons'
 export const TRACKING_MODES = ['individual', 'stock'] as const
 export type TrackingMode = (typeof TRACKING_MODES)[number]
 
-export const TYPE_KEY_PATTERN = /^[a-z][a-z0-9_]{0,47}$/
-
 const idSchema = type('1 <= string <= 64')
 
 const nameError = () => m.types_error_name()
@@ -27,10 +25,7 @@ const common = type({
 	fields: fieldListSchema,
 })
 
-export const createItemTypeInput = common.merge({
-	/** Stable English identifier; cannot be changed after creation. */
-	key: type.string.matching(TYPE_KEY_PATTERN, () => m.types_error_key()),
-})
+export const createItemTypeInput = common
 export type CreateItemTypeInput = typeof createItemTypeInput.infer
 
 export const updateItemTypeInput = common.merge({
@@ -45,20 +40,3 @@ export type UpdateItemTypeInput = typeof updateItemTypeInput.infer
 
 export const typeIdInput = type({ id: idSchema })
 export const archiveItemTypeInput = type({ id: idSchema, archived: 'boolean' })
-
-const UMLAUTS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss' }
-
-/** Suggests a key from a (German) name: "Elektrowerkzeug" -> "elektrowerkzeug". */
-export function suggestKey(name: string): string {
-	const s = name
-		.toLowerCase()
-		.replace(/[äöüß]/g, (c) => UMLAUTS[c] ?? c)
-		.normalize('NFD')
-		.replace(/\p{M}/gu, '')
-		.replace(/[^a-z0-9]+/g, '_')
-		.replace(/^_+|_+$/g, '')
-		.replace(/^[0-9_]+/, '')
-		.slice(0, 48)
-		.replace(/_+$/, '')
-	return s
-}

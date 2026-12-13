@@ -3,6 +3,7 @@ import { createFileRoute, Link } from '@tanstack/solid-router'
 import { errorCode, errorText } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, Match, Show, Switch } from 'solid-js'
+import { GoogleButton } from '~/components/google-button'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
@@ -10,7 +11,9 @@ import { Label } from '~/components/ui/label'
 import { roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
 
-type InviteState = { kind: 'valid'; role: Parameters<typeof roleLabel>[0] } | { kind: 'invalid' }
+type InviteState =
+	| { kind: 'valid'; role: Parameters<typeof roleLabel>[0]; minLength: number; google: boolean }
+	| { kind: 'invalid' }
 
 const inviteQuery = (token: string) =>
 	queryOptions({
@@ -18,7 +21,7 @@ const inviteQuery = (token: string) =>
 		queryFn: async (): Promise<InviteState> => {
 			try {
 				const r = await rpc.invites.get({ token })
-				return r ? { kind: 'valid', role: r.role } : { kind: 'invalid' }
+				return r ? { kind: 'valid', ...r } : { kind: 'invalid' }
 			} catch {
 				// Throttled or malformed: same friendly message as an invalid link.
 				return { kind: 'invalid' }
@@ -89,6 +92,13 @@ function InvitePage() {
 									</p>
 								</CardHeader>
 								<CardContent>
+									<Show when={inv().google}>
+										<div class="stack gap-2">
+											<GoogleButton invite={params().token} />
+											<p class="fine-print">{m.google_invite_hint()}</p>
+										</div>
+										<div class="divider">{m.login_or()}</div>
+									</Show>
 									<form class="stack gap-4" onSubmit={onSubmit}>
 										<div class="stack">
 											<Label for="displayName">{m.auth_display_name()}</Label>
@@ -122,8 +132,14 @@ function InvitePage() {
 												name="password"
 												type="password"
 												autocomplete="new-password"
+												minLength={inv().minLength}
+												maxLength={128}
+												aria-describedby="password-hint"
 												required
 											/>
+											<p id="password-hint" class="fine-print">
+												{m.invite_password_hint({ min: inv().minLength })}
+											</p>
 										</div>
 										<div class="stack">
 											<Label for="password2">

@@ -1,8 +1,5 @@
-// Warranty expiry: a `date` field with `warranty: true` holds the day an item's warranty ends ("Garantie bis").
-// The daily reminder job (backend/src/warranty/reminders.ts) tells the item's managers WARRANTY_NOTICE_DAYS days ahead; the item page and the "Garantie endet bald" list use the same window.
-// Days are calendar days in Europe/Berlin ('YYYY-MM-DD'); the end day itself still counts as covered.
-
-export const WARRANTY_NOTICE_DAYS = 30
+// Date reminders share a calendar window across the daily job, item detail and search.
+export const REMINDER_NOTICE_DAYS = 30
 
 const DAY_MS = 86_400_000
 const utcDay = (day: string) => Date.parse(`${day}T00:00:00Z`)
@@ -17,18 +14,18 @@ export function daysBetween(today: string, day: string): number {
 	return Math.round((utcDay(day) - utcDay(today)) / DAY_MS)
 }
 
-export type WarrantyState =
+export type DateReminderState =
 	| { state: 'active'; daysLeft: number }
 	| { state: 'ending'; daysLeft: number }
 	| { state: 'expired'; daysAgo: number }
 
-/** Where a warranty ending on `until` stands on `today`; null for a malformed day. */
-export function warrantyState(until: unknown, today: string): WarrantyState | null {
+/** Where a reminder date `until` stands on `today`; null for a malformed day. */
+export function reminderState(until: unknown, today: string): DateReminderState | null {
 	if (typeof until !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(until)) return null
 	const left = daysBetween(today, until)
 	if (Number.isNaN(left)) return null
 	if (left < 0) return { state: 'expired', daysAgo: -left }
-	return left <= WARRANTY_NOTICE_DAYS
+	return left <= REMINDER_NOTICE_DAYS
 		? { state: 'ending', daysLeft: left }
 		: { state: 'active', daysLeft: left }
 }

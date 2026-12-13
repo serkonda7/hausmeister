@@ -14,6 +14,7 @@ import { createStore } from 'solid-js/store'
 import { typeOptions } from '~/components/item-types/type-options'
 import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
+import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
@@ -60,8 +61,9 @@ function ShelfPage() {
 	const qc = useQueryClient()
 	const support = useScanSupport()
 	const types = useQuery(() => itemTypesQuery(false))
+	const candidates = flattenTree(types.data ?? []).filter((t) => t.hasIsbn)
 	const [typeId, setTypeId] = createSignal(
-		search().type ?? flattenTree(types.data ?? []).find((t) => t.key === 'book')?.id ?? '',
+		search().type ?? (candidates.length === 1 ? candidates[0]!.id : ''),
 	)
 	const type = useQuery(() => ({ ...itemTypeQuery(typeId()), enabled: !!typeId() }))
 	const hasIsbn = () =>
@@ -155,12 +157,13 @@ function ShelfPage() {
 
 	return (
 		<div class="stack gap-4">
-			<div class="stack gap-1">
+			<ItemPageBreadcrumbs current={m.shelf_title()} />
+			<header class="page-header stack gap-1">
 				<h1 class="page-title">{m.shelf_title()}</h1>
 				<p class="hint">{m.shelf_intro()}</p>
-			</div>
+			</header>
 
-			<div class="panel gap-4">
+			<div class="stack gap-4">
 				<div class="columns">
 					<div class="stack">
 						<label for="shelf-type" class="label-text">
@@ -195,7 +198,7 @@ function ShelfPage() {
 				<CameraScanner paused={false} onCode={add} />
 			</Show>
 			<form
-				class="stack"
+				class="page-section"
 				noValidate
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -227,7 +230,7 @@ function ShelfPage() {
 				</p>
 			</Show>
 
-			<section class="stack" aria-labelledby="shelf-list-h">
+			<section class="page-section" aria-labelledby="shelf-list-h">
 				<h2 id="shelf-list-h" class="section-title">
 					{m.shelf_list({ count: created() })}
 				</h2>
@@ -235,7 +238,7 @@ function ShelfPage() {
 					<ul class="stack" aria-live="polite">
 						<For each={entries}>
 							{(e: Entry) => (
-								<li class="panel panel-tight gap-1" data-testid="shelf-entry">
+								<li class="stack list-row gap-1" data-testid="shelf-entry">
 									<div class="cluster">
 										<span class="grow break">
 											<Show

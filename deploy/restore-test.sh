@@ -45,7 +45,7 @@ echo "uploads: live $LIVE_FILES files, restored $REST_FILES files"
 
 echo "== throwaway app"
 # Throwaway secret: the app refuses to start in production without one.
-docker run -d --name "$NAME" --network none -e DATABASE_PATH=/data/db/app.sqlite \
+docker run -d --name "$NAME" --network none -e ORIGIN=https://restore.invalid -e DATABASE_PATH=/data/db/app.sqlite \
   -e BETTER_AUTH_SECRET="restore-test-$(head -c 24 /dev/urandom | base64)" \
   -v "$T/db:/data/db" "$IMG" >/dev/null
 for i in $(seq 1 20); do

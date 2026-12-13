@@ -1,15 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createFileRoute } from '@tanstack/solid-router'
+import { createFileRoute, Link } from '@tanstack/solid-router'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { TAG_NAME_MAX } from 'shared/src/items/constants'
 import { itemsErrorText } from 'shared/src/items/errors'
 import type { TagSummary } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
-import { ConfirmButton } from '~/components/confirm-dialog'
+import { ConfirmDialog } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Combobox } from '~/components/ui/combobox'
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu'
+import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
@@ -58,60 +65,159 @@ const PALETTE = [
 	{ value: '#db2777', label: m.admin_tags_color_pink },
 ] as const
 
+type TagAction = 'rename' | 'color' | 'merge' | 'delete'
+
 function TagsPage() {
 	const qc = useQueryClient()
 	const tags = useQuery(() => adminTagsQuery())
-	const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] })
+	const [selection, setSelection] = createSignal<{ tag: TagSummary; action: TagAction }>()
 
 	return (
 		<div class="stack gap-4">
-			<Card>
-				<CardHeader>
-					<CardTitle>
-						<h2>{m.admin_nav_tags()}</h2>
-					</CardTitle>
-				</CardHeader>
-			</Card>
+			<header class="page-header">
+				<h1 class="page-title">{m.admin_nav_tags()}</h1>
+			</header>
 			<Show
 				when={(tags.data ?? []).length > 0}
 				fallback={<p class="hint">{m.admin_tags_empty()}</p>}
 			>
-				<ul class="stack gap-3" aria-label={m.admin_nav_tags()}>
-					<For each={tags.data}>
-						{(tag) => <TagCard tag={tag} allTags={tags.data ?? []} refresh={refresh} />}
-					</For>
-				</ul>
+				<table class="admin-table">
+					<thead class="hint">
+						<tr>
+							<th scope="col">{m.admin_tags_name()}</th>
+							<th scope="col" title={m.labels_items()}>
+								<Icon name="box" size={18} />
+								<span>{m.labels_items()}</span>
+							</th>
+							<th scope="col">
+								<span class="sr-only">{m.item_actions()}</span>
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						<For each={tags.data}>
+							{(tag) => (
+								<TagRow
+									tag={tag}
+									canMerge={(tags.data?.length ?? 0) > 1}
+									onAction={(action) => setSelection({ tag, action })}
+								/>
+							)}
+						</For>
+					</tbody>
+				</table>
+			</Show>
+			<Show when={selection()} keyed>
+				{(selected) => (
+					<TagDialog
+						{...selected}
+						allTags={tags.data ?? []}
+						close={() => setSelection(undefined)}
+						refresh={() => qc.invalidateQueries({ queryKey: ['admin'] })}
+					/>
+				)}
 			</Show>
 		</div>
 	)
 }
 
-function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () => Promise<void> }) {
-	const [renaming, setRenaming] = createSignal(false)
-	const [colorOpen, setColorOpen] = createSignal(false)
-	const [mergeOpen, setMergeOpen] = createSignal(false)
+function TagRow(props: {
+	tag: TagSummary
+	canMerge: boolean
+	onAction: (action: TagAction) => void
+}) {
+	const tag = props.tag
+	const itemsLabel = () => m.admin_tags_show_items({ name: tag.name, count: tag.count })
+	return (
+		<tr>
+			<th scope="row">
+				<div class="row">
+					<span
+						class={cn('swatch swatch-round', !tag.color && 'swatch-empty')}
+						style={{
+							'background-color': tag.color ?? 'transparent',
+						}}
+						aria-hidden="true"
+					/>
+					<span class="tag-name">{tag.name}</span>
+				</div>
+			</th>
+			<td class="admin-items">
+				<Link
+					to="/items"
+					search={{ tag: [tag.id] }}
+					class="link focus-ring"
+					aria-label={itemsLabel()}
+					title={itemsLabel()}
+				>
+					{tag.count}
+				</Link>
+			</td>
+			<td>
+				<DropdownMenu>
+					<DropdownMenuTrigger
+						variant="ghost"
+						size="icon"
+						aria-label={m.admin_tags_actions({
+							name: tag.name,
+						})}
+						title={m.item_actions()}
+					>
+						<Icon name="dots-vertical" />
+					</DropdownMenuTrigger>
+					<DropdownMenuContent>
+						<DropdownMenuItem onSelect={() => props.onAction('rename')}>
+							{m.admin_tags_rename()}
+						</DropdownMenuItem>
+						<DropdownMenuItem onSelect={() => props.onAction('color')}>
+							{m.admin_tags_recolor()}
+						</DropdownMenuItem>
+						<DropdownMenuItem
+							disabled={!props.canMerge}
+							onSelect={() => props.onAction('merge')}
+						>
+							{m.admin_tags_merge()}
+						</DropdownMenuItem>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem class="danger" onSelect={() => props.onAction('delete')}>
+							{m.admin_tags_delete()}
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
+			</td>
+		</tr>
+	)
+}
+
+function TagDialog(props: {
+	tag: TagSummary
+	action: TagAction
+	allTags: TagSummary[]
+	close: () => void
+	refresh: () => Promise<void>
+}) {
 	const [target, setTarget] = createSignal('')
-	const tag = () => props.tag
-	const targets = () => props.allTags.filter((t) => t.id !== tag().id)
+	const tag = props.tag
+	const targets = () => props.allTags.filter((t) => t.id !== tag.id)
 
 	async function onRename(e: SubmitEvent) {
 		e.preventDefault()
 		const name = String(new FormData(e.currentTarget as HTMLFormElement).get('name') ?? '')
-		const r = await runItemsAction(() => rpc.tags.rename({ id: tag().id, name }), {
+		const r = await runItemsAction(() => rpc.tags.rename({ id: tag.id, name }), {
 			success: m.admin_tags_renamed(),
 		})
 		if (r) {
-			setRenaming(false)
+			props.close()
 			await props.refresh()
 		}
 	}
 
 	async function onRecolor(color: string | null) {
-		const r = await runItemsAction(() => rpc.tags.recolor({ id: tag().id, color }), {
+		const r = await runItemsAction(() => rpc.tags.recolor({ id: tag.id, color }), {
 			success: m.admin_tags_recolored(),
 		})
 		if (r) {
-			setColorOpen(false)
+			props.close()
 			await props.refresh()
 		}
 	}
@@ -119,151 +225,106 @@ function TagCard(props: { tag: TagSummary; allTags: TagSummary[]; refresh: () =>
 	async function onMerge() {
 		const targetId = target()
 		if (!targetId) return
-		const r = await runItemsAction(() => rpc.tags.merge({ sourceId: tag().id, targetId }), {
+		const r = await runItemsAction(() => rpc.tags.merge({ sourceId: tag.id, targetId }), {
 			success: (res) => m.admin_tags_merged({ count: res.items }),
 		})
 		if (r) {
-			setMergeOpen(false)
-			setTarget('')
+			props.close()
 			await props.refresh()
 		}
 	}
 
 	return (
-		<li>
-			<Card aria-label={tag().name}>
-				<CardContent class="stack gap-3 pad-top">
-					<div class="cluster">
-						<span
-							class={cn('swatch swatch-round', !tag().color && 'swatch-empty')}
-							style={{ 'background-color': tag().color ?? 'transparent' }}
-							aria-hidden="true"
-						/>
-						<h3 class="push-left section-title">{tag().name}</h3>
-						<span class="hint">{m.admin_tags_count({ count: tag().count })}</span>
-					</div>
-
-					<Show
-						when={renaming()}
-						fallback={
-							<div class="cluster">
-								<Button variant="outline" onClick={() => setRenaming(true)}>
-									{m.admin_tags_rename()}
-								</Button>
-								<Button
-									variant="outline"
-									onClick={() => setColorOpen(!colorOpen())}
-								>
-									{m.admin_tags_recolor()}
-								</Button>
-								<Button
-									variant="outline"
-									disabled={targets().length === 0}
-									onClick={() => {
-										setTarget('')
-										setMergeOpen(true)
-									}}
-								>
-									{m.admin_tags_merge()}
-								</Button>
-								<ConfirmButton
-									label={m.admin_tags_delete()}
-									question={m.admin_tags_delete_confirm({
-										name: tag().name,
-										count: tag().count,
-									})}
-									destructive
-									size="default"
-									onConfirm={async () => {
-										await runItemsAction(
-											() => rpc.tags.delete({ id: tag().id }),
-											{
-												success: (res) =>
-													m.admin_tags_deleted({ count: res.items }),
-											},
-										)
-										await props.refresh()
-									}}
-								/>
-							</div>
-						}
-					>
-						<form class="cluster" onSubmit={onRename}>
-							<Input
-								name="name"
-								value={tag().name}
-								aria-label={m.admin_tags_name()}
-								maxLength={TAG_NAME_MAX}
-								class="grow"
-								required
+		<>
+			<ConfirmDialog
+				open={props.action === 'delete'}
+				onClose={props.close}
+				label={m.admin_tags_delete()}
+				destructive
+				question={m.admin_tags_delete_confirm({ name: tag.name, count: tag.count })}
+				onConfirm={async () => {
+					await runItemsAction(() => rpc.tags.delete({ id: tag.id }), {
+						success: (res) => m.admin_tags_deleted({ count: res.items }),
+					})
+					await props.refresh()
+				}}
+			/>
+			<Modal
+				open={props.action === 'rename'}
+				onClose={props.close}
+				title={m.admin_tags_rename()}
+			>
+				<form class="cluster" onSubmit={onRename}>
+					<Input
+						name="name"
+						value={tag.name}
+						aria-label={m.admin_tags_name()}
+						maxLength={TAG_NAME_MAX}
+						class="grow"
+						required
+					/>
+					<Button type="submit">{m.common_save()}</Button>
+					<Button variant="ghost" onClick={props.close}>
+						{m.common_cancel()}
+					</Button>
+				</form>
+			</Modal>
+			<Modal
+				open={props.action === 'color'}
+				onClose={props.close}
+				title={m.admin_tags_recolor()}
+			>
+				<div class="cluster">
+					<For each={PALETTE}>
+						{(c) => (
+							<Button
+								variant="outline"
+								size="icon"
+								class="color-choice"
+								style={{ 'background-color': c.value }}
+								aria-label={c.label()}
+								title={c.label()}
+								aria-pressed={tag.color === c.value}
+								onClick={() => onRecolor(c.value)}
 							/>
-							<Button type="submit">{m.common_save()}</Button>
-							<Button variant="ghost" onClick={() => setRenaming(false)}>
-								{m.common_cancel()}
-							</Button>
-						</form>
-					</Show>
-
-					<Show when={colorOpen()}>
-						<div class="panel panel-tight gap-2">
-							<p class="label-text">{m.admin_tags_color()}</p>
-							<div class="cluster">
-								<For each={PALETTE}>
-									{(c) => (
-										<Button
-											variant="outline"
-											size="icon"
-											class="color-choice"
-											style={{ 'background-color': c.value }}
-											aria-label={c.label()}
-											title={c.label()}
-											aria-pressed={tag().color === c.value}
-											onClick={() => onRecolor(c.value)}
-										/>
-									)}
-								</For>
-								<Button
-									variant="outline"
-									aria-label={m.admin_tags_color_none()}
-									onClick={() => onRecolor(null)}
-								>
-									{m.admin_tags_color_none()}
-								</Button>
-							</div>
-						</div>
-					</Show>
-
-					<Modal
-						open={mergeOpen()}
-						onClose={() => setMergeOpen(false)}
-						title={m.admin_tags_merge_title({ name: tag().name })}
-						footer={
-							<>
-								<Button variant="outline" onClick={() => setMergeOpen(false)}>
-									{m.common_cancel()}
-								</Button>
-								<Button disabled={!target()} onClick={onMerge}>
-									{m.admin_tags_merge()}
-								</Button>
-							</>
-						}
+						)}
+					</For>
+					<Button
+						variant="outline"
+						aria-label={m.admin_tags_color_none()}
+						onClick={() => onRecolor(null)}
 					>
-						<p class="hint">{m.admin_tags_merge_explain()}</p>
-						<div class="stack">
-							<Label for={`merge-target-${tag().id}`}>
-								{m.admin_tags_merge_target()}
-							</Label>
-							<Combobox
-								id={`merge-target-${tag().id}`}
-								value={target()}
-								options={targets().map((t) => ({ value: t.id, label: t.name }))}
-								placeholder={m.admin_tags_merge_placeholder()}
-								onChange={setTarget}
-							/>
-						</div>
-					</Modal>
-				</CardContent>
-			</Card>
-		</li>
+						{m.admin_tags_color_none()}
+					</Button>
+				</div>
+			</Modal>
+			<Modal
+				open={props.action === 'merge'}
+				onClose={props.close}
+				title={m.admin_tags_merge_title({ name: tag.name })}
+				footer={
+					<>
+						<Button variant="outline" onClick={props.close}>
+							{m.common_cancel()}
+						</Button>
+						<Button disabled={!target()} onClick={onMerge}>
+							{m.admin_tags_merge()}
+						</Button>
+					</>
+				}
+			>
+				<p class="hint">{m.admin_tags_merge_explain()}</p>
+				<div class="stack">
+					<Label for={`merge-target-${tag.id}`}>{m.admin_tags_merge_target()}</Label>
+					<Combobox
+						id={`merge-target-${tag.id}`}
+						value={target()}
+						options={targets().map((t) => ({ value: t.id, label: t.name }))}
+						placeholder={m.admin_tags_merge_placeholder()}
+						onChange={setTarget}
+					/>
+				</div>
+			</Modal>
+		</>
 	)
 }

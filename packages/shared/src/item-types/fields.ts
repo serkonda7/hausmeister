@@ -8,15 +8,13 @@
 //   integer     number (safe integer)
 //   decimal     number (finite); `unit` lives on the definition, not the value
 //   measure     { value: number, unit: string }    unit ∈ definition.units
+//   rating      integer from 0 to 5
 //   boolean     boolean
 //   date        "YYYY-MM-DD" (valid calendar date)
 //   select      string ∈ options
 //   multiselect string[] (unique, each ∈ options)
 //   url         string (absolute http/https URL)   multiple: string[]
 //   isbn        string, normalized: digits only (ISBN-10 may end in "X"), checksum valid
-//   barcode     string (printable ASCII, no spaces) multiple: string[]
-//   color       "#rrggbb" (lowercase hex)
-//   size        { system: SizeSystem, value: string } value ∈ SIZE_VALUES[system]
 //   user        users.id                           multiple: string[]
 //   item        items.id                           multiple: string[]
 // An empty value is stored as an absent key: "", null, [] and {value: ""} all
@@ -33,38 +31,22 @@ export const FIELD_KINDS = [
 	'integer',
 	'decimal',
 	'measure',
+	'rating',
 	'boolean',
 	'date',
 	'select',
 	'multiselect',
 	'url',
 	'isbn',
-	'barcode',
-	'color',
-	'size',
 	'user',
 	'item',
 ] as const
 export type FieldKind = (typeof FIELD_KINDS)[number]
 
 /** Kinds that support `multiple: true` (a list of values). */
-export const MULTIPLE_KINDS: readonly FieldKind[] = ['text', 'url', 'barcode', 'user', 'item']
+export const MULTIPLE_KINDS: readonly FieldKind[] = ['text', 'url', 'user', 'item']
 /** Kinds with `min`/`max` bounds (numbers, or 'YYYY-MM-DD' for date). */
 export const RANGE_KINDS: readonly FieldKind[] = ['integer', 'decimal', 'measure', 'date']
-
-export const SIZE_SYSTEMS = ['child', 'clothing_num', 'clothing_letter', 'shoe_eu'] as const
-export type SizeSystem = (typeof SIZE_SYSTEMS)[number]
-
-const range = (from: number, to: number, step: number) =>
-	Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step)
-
-/** Allowed values per size system. Shoe half sizes use a dot ("42.5"). */
-export const SIZE_VALUES: Record<SizeSystem, readonly string[]> = {
-	child: range(50, 176, 6).map(String),
-	clothing_num: range(34, 58, 2).map(String),
-	clothing_letter: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-	shoe_eu: range(16, 50, 0.5).map(String),
-}
 
 export const ISBN_LOOKUPS = ['dnb', 'openlibrary', 'google'] as const
 export type IsbnLookup = (typeof ISBN_LOOKUPS)[number]
@@ -149,14 +131,15 @@ export const fieldDefinitionSchema = type.or(
 			'max?': 'number',
 		})
 		.narrow((d, ctx) => minLeMax(d) || ctx.reject(rangeError())),
+	base.merge({ kind: "'rating'" }),
 	base.merge({ kind: "'boolean'" }),
 	base
 		.merge({
 			kind: "'date'",
 			'min?': isoDate,
 			'max?': isoDate,
-			/** The date a warranty ends: its managers get a notice shortly before (packages/shared/src/warranty.ts). */
-			'warranty?': 'boolean',
+			/** Enable a date reminder for managers. */
+			'reminder?': 'boolean',
 		})
 		.narrow((d, ctx) => minLeMax(d) || ctx.reject(rangeError())),
 	base.merge({ kind: "'select'", options: optionList }),
@@ -169,16 +152,6 @@ export const fieldDefinitionSchema = type.or(
 			.enumerated(...ISBN_LOOKUPS)
 			.array()
 			.atMostLength(ISBN_LOOKUPS.length),
-	}),
-	base.merge({ kind: "'barcode'", 'multiple?': 'boolean' }),
-	base.merge({ kind: "'color'" }),
-	base.merge({
-		kind: "'size'",
-		systems: type
-			.enumerated(...SIZE_SYSTEMS)
-			.array()
-			.atLeastLength(1, () => m.field_def_error_systems())
-			.narrow((s, ctx) => new Set(s).size === s.length || ctx.mustBe('unique')),
 	}),
 	base.merge({ kind: "'user'", 'multiple?': 'boolean' }),
 	base.merge({ kind: "'item'", 'multiple?': 'boolean' }),
@@ -209,7 +182,8 @@ export function parseStoredFields(raw: unknown): FieldDefinition[] {
 	if (!Array.isArray(raw)) return []
 	const out: FieldDefinition[] = []
 	for (const f of raw) {
-		const r = fieldDefinitionSchema(f)
+		// Retired barcode fields keep their keys, leading zeros and multiple values as text.
+		const r = fieldDefinitionSchema(f?.kind === 'barcode' ? { ...f, kind: 'text' } : f)
 		if (!(r instanceof type.errors)) out.push(r)
 	}
 	return out
@@ -232,8 +206,6 @@ export function blankField(kind: FieldKind, key: string, label: string): FieldDe
 		case 'select':
 		case 'multiselect':
 			return { ...b, kind, options: [m.field_option_default()] }
-		case 'size':
-			return { ...b, kind, systems: ['clothing_letter'] }
 		default:
 			return { ...b, kind } as FieldDefinition
 	}
@@ -305,7 +277,7 @@ export function normalizeEmpty(field: FieldDefinition, value: unknown): unknown 
 		const items = value.map(trimmed).filter((v) => v !== undefined && v !== null && v !== '')
 		return items.length === 0 ? undefined : items
 	}
-	if (typeof value === 'object' && (field.kind === 'measure' || field.kind === 'size')) {
+	if (typeof value === 'object' && field.kind === 'measure') {
 		const v = (value as { value?: unknown }).value
 		if (v === undefined || v === null || (typeof v === 'string' && v.trim() === ''))
 			return undefined
@@ -373,6 +345,8 @@ function checkValue(field: FieldDefinition, v: unknown, lenient: boolean): Field
 		}
 		case 'longtext':
 			return checkString(v, field.maxLength ?? LONGTEXT_MAX, lenient)
+		case 'rating':
+			return checkNumber({ min: 0, max: 5 }, v, true, false)
 		case 'integer':
 			return checkNumber(field, v, true, lenient)
 		case 'decimal':
@@ -406,26 +380,6 @@ function checkValue(field: FieldDefinition, v: unknown, lenient: boolean): Field
 		case 'isbn': {
 			const r = checkText(v, isValidIsbn, m.field_error_isbn)
 			return r.ok ? pass(normalizeIsbn(r.value as string)) : r
-		}
-		case 'barcode':
-			return multi((e) =>
-				checkText(e, (s) => /^[\x21-\x7E]{1,128}$/.test(s), m.field_error_barcode),
-			)
-		case 'color': {
-			const r = checkText(v, (s) => /^#[0-9a-fA-F]{6}$/.test(s), m.field_error_color)
-			return r.ok ? pass((r.value as string).toLowerCase()) : r
-		}
-		case 'size': {
-			if (!isPlainObject(v)) return fail(m.field_error_size())
-			const system = v.system
-			if (
-				typeof system !== 'string' ||
-				!(field.systems as readonly string[]).includes(system)
-			)
-				return fail(m.field_error_size_system())
-			if (typeof v.value !== 'string' || !SIZE_VALUES[system as SizeSystem].includes(v.value))
-				return fail(m.field_error_size())
-			return pass({ system, value: v.value })
 		}
 		case 'user':
 		case 'item':

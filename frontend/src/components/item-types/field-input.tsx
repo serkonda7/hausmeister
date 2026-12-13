@@ -3,19 +3,11 @@
 // the raw string so the schema reports a German error instead of losing input.
 
 import { parseDecimalDe } from 'shared/src/format'
-import { formatSizeValue, sizeSystemLabel } from 'shared/src/item-types/display'
-import {
-	type FieldDefinition,
-	type FieldOf,
-	isMultiple,
-	SIZE_VALUES,
-	type SizeSystem,
-} from 'shared/src/item-types/fields'
+import { type FieldDefinition, type FieldOf, isMultiple } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createSignal, For, type JSX, Match, Show, Switch } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
-import { ColorInput } from '~/components/ui/color-input'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { Icon } from '~/components/ui/icons'
 import { inputClass } from '~/components/ui/input'
@@ -39,9 +31,9 @@ export type FieldInputProps = {
 /** Kinds rendered as a group (fieldset + legend) instead of label + single control. */
 export function isGroupInput(f: FieldDefinition): boolean {
 	return (
+		f.kind === 'rating' ||
 		f.kind === 'measure' ||
-		f.kind === 'size' ||
-		(isMultiple(f) && (f.kind === 'text' || f.kind === 'url' || f.kind === 'barcode'))
+		(isMultiple(f) && (f.kind === 'text' || f.kind === 'url'))
 	)
 }
 
@@ -222,93 +214,6 @@ function MeasureInput(props: FieldInputProps & { field: FieldOf<'measure'> }) {
 	)
 }
 
-function SizeInput(props: FieldInputProps & { field: FieldOf<'size'> }) {
-	const cur = () => (props.value ?? {}) as { system?: SizeSystem; value?: string }
-	const system = () => cur().system ?? props.field.systems[0]!
-	return (
-		<div class="cluster">
-			<Show when={props.field.systems.length > 1}>
-				<OptionSelect
-					id={`${props.id}-system`}
-					ariaLabel={m.field_size_system()}
-					class="size-system"
-					placeholder={false}
-					options={props.field.systems.map((s) => ({
-						value: s,
-						label: sizeSystemLabel(s),
-					}))}
-					value={system()}
-					onChange={(s) =>
-						props.onChange(cur().value ? { system: s, value: '' } : undefined)
-					}
-					onBlur={props.onBlur}
-					disabled={props.disabled}
-				/>
-			</Show>
-			<OptionSelect
-				id={props.id}
-				ariaLabel={m.field_size_value()}
-				class="size-value"
-				options={(SIZE_VALUES[system()] ?? []).map((v) => ({
-					value: v,
-					label: formatSizeValue(v),
-				}))}
-				value={cur().value ?? ''}
-				onChange={(v) => props.onChange(v ? { system: system(), value: v } : undefined)}
-				onBlur={props.onBlur}
-				invalid={props.invalid}
-				describedBy={props.describedBy}
-				disabled={props.disabled}
-			/>
-		</div>
-	)
-}
-
-/** Hex input with picker; ColorInput has no empty state, so "no colour" is its own state. */
-function ColorField(props: FieldInputProps) {
-	const field = (): FieldDefinition => props.field
-	const hex = () => (typeof props.value === 'string' ? props.value : '')
-	return (
-		<div class="cluster gap-3" onFocusOut={() => props.onBlur()}>
-			<Show
-				when={hex()}
-				fallback={
-					<>
-						<span class="hint">{m.field_color_none()}</span>
-						<Button
-							id={props.id}
-							variant="outline"
-							size="sm"
-							aria-describedby={props.describedBy}
-							disabled={props.disabled}
-							onClick={() => props.onChange(DEFAULT_COLOR)}
-						>
-							{m.common_pick_color()}
-						</Button>
-					</>
-				}
-			>
-				<ColorInput
-					class={props.invalid ? 'color-input-invalid' : undefined}
-					ariaLabel={field().label}
-					disabled={props.disabled}
-					value={hex()}
-					onInput={(v) => props.onChange(v)}
-				/>
-				<Button
-					variant="ghost"
-					disabled={props.disabled}
-					onClick={() => props.onChange(undefined)}
-				>
-					{m.field_color_clear()}
-				</Button>
-			</Show>
-		</div>
-	)
-}
-
-const DEFAULT_COLOR = '#808080'
-
 /** The control(s) for one field, without label and error text (see AttributeFields). */
 export function FieldInput(props: FieldInputProps): JSX.Element {
 	const common = () => ({
@@ -328,17 +233,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 			<Match when={f.kind === 'url' && isMultiple(f)}>
 				<TextList {...props} type="url" />
 			</Match>
-			<Match when={f.kind === 'barcode' && isMultiple(f)}>
-				<TextList {...props} type="text" />
-			</Match>
-			<Match
-				when={
-					f.kind === 'text' ||
-					f.kind === 'barcode' ||
-					f.kind === 'isbn' ||
-					f.kind === 'url'
-				}
-			>
+			<Match when={f.kind === 'text' || f.kind === 'isbn' || f.kind === 'url'}>
 				<input
 					{...common()}
 					type={f.kind === 'url' ? 'url' : 'text'}
@@ -355,6 +250,43 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 					value={str()}
 					onInput={(e) => props.onChange(e.currentTarget.value)}
 				/>
+			</Match>
+			<Match when={f.kind === 'rating'}>
+				<div class="rating-input">
+					<For each={[0, 1, 2, 3, 4, 5]}>
+						{(score) => (
+							<label>
+								<input
+									{...common()}
+									id={`${props.id}-${score}`}
+									class="sr-only"
+									type="radio"
+									name={props.id}
+									value={score}
+									checked={props.value === score}
+									aria-label={m.field_rating_value({ count: score })}
+									onChange={() => props.onChange(score)}
+								/>
+								<span aria-hidden="true">
+									{score === 0
+										? score
+										: typeof props.value === 'number' && props.value >= score
+											? '★'
+											: '☆'}
+								</span>
+							</label>
+						)}
+					</For>
+					<Button
+						variant="ghost"
+						size="icon"
+						aria-label={m.field_rating_clear()}
+						disabled={props.disabled || props.value == null}
+						onClick={() => props.onChange(undefined)}
+					>
+						<Icon name="x" size={16} />
+					</Button>
+				</div>
 			</Match>
 			<Match when={f.kind === 'integer' || f.kind === 'decimal'}>
 				<div class="row">
@@ -427,12 +359,6 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 					onChange={(next) => props.onChange(next.length ? next : undefined)}
 					onBlur={props.onBlur}
 				/>
-			</Match>
-			<Match when={f.kind === 'color'}>
-				<ColorField {...props} />
-			</Match>
-			<Match when={f.kind === 'size'}>
-				<SizeInput {...props} field={f as FieldOf<'size'>} />
 			</Match>
 			<Match when={f.kind === 'user'}>
 				<UserPicker

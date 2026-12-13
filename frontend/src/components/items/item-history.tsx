@@ -41,7 +41,7 @@ export function ItemHistory(props: { itemId: string; fields: readonly FieldDefin
 	)
 	const entries = createMemo(() => {
 		const pages = q.data?.pages ?? []
-		const names: HistoryPage['names'] = { users: {}, groups: {}, items: {}, locations: {} }
+		const names: HistoryPage['names'] = { users: {}, items: {}, locations: {} }
 		for (const p of pages)
 			for (const k of Object.keys(names) as (keyof HistoryPage['names'])[])
 				Object.assign(names[k], p.names[k])

@@ -9,13 +9,12 @@ import { m } from 'shared/src/paraglide/messages'
 import type { TransferListRow, TransferRow } from 'shared/src/transfers/types'
 import { createMemo, createSignal, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
-import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
-import { typeIconName } from '~/lib/item-types/icons'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { itemTransferQuery } from '~/lib/transfers/queries'
@@ -30,7 +29,7 @@ function useTransferWrite() {
 	}
 }
 
-/** Manage: offer the item to another user or group. Hidden while an offer is pending. */
+/** Manage: offer the item to another user. Hidden while an offer is pending. */
 export function TransferAction(props: { detail: ItemDetail; user: SessionUser }) {
 	const write = useTransferWrite()
 	const pending = useQuery(() => itemTransferQuery(props.detail.item.id))
@@ -43,29 +42,25 @@ export function TransferAction(props: { detail: ItemDetail; user: SessionUser })
 	const options = createMemo(() => {
 		const d = props.detail
 		const direct = d.permissions.canChangeOwner
-		const cur = `${d.owner.kind}:${d.owner.id}`
+		const ownerId = d.owner.id
 		const out: { token: string; label: string }[] = []
 		for (const u of people.data?.users ?? [])
-			if (u.role !== 'guest' && `user:${u.id}` !== cur && (direct || u.id !== props.user.id))
-				out.push({ token: `user:${u.id}`, label: u.displayName })
-		for (const g of people.data?.groups ?? [])
-			if (`group:${g.id}` !== cur && (direct || !g.member))
-				out.push({ token: `group:${g.id}`, label: m.item_owner_group({ name: g.name }) })
+			if (u.role !== 'guest' && u.id !== ownerId && (direct || u.id !== props.user.id))
+				out.push({ token: u.id, label: u.displayName })
 		return out
 	})
 
 	async function submit() {
 		const t = target()
 		if (!t) return setError(m.transfers_error_pick())
-		const i = t.indexOf(':')
 		setBusy(true)
 		const r = await write(
 			() =>
 				rpc.transfers.start({
 					itemId: props.detail.item.id,
 					to: {
-						ownerKind: t.slice(0, i) as 'user' | 'group',
-						ownerId: t.slice(i + 1),
+						ownerKind: 'user',
+						ownerId: t,
 					},
 					note: note().trim() || null,
 				}),
@@ -241,16 +236,19 @@ export function TransferBanner(props: { itemId: string; itemName: string }) {
 }
 
 /** An offer in the overview, with its item (linked when visible). */
-export function TransferCard(props: { t: TransferListRow }) {
+export function TransferCard(props: { t: TransferListRow; framed?: boolean }) {
 	const it = () => props.t.item
 	return (
-		<li class="panel panel-tight gap-2" data-testid="transfer">
+		<li
+			class={props.framed ? 'stack card gap-2 loan-card' : 'stack list-row gap-2'}
+			data-testid="transfer"
+		>
 			<TransferBody
 				t={props.t}
 				itemName={it().name}
 				title={
 					<p class="medium">
-						<Icon name={typeIconName(it().typeIcon)} class="icon-inline" />
+						<TypeIcon name={it().typeIcon} class="icon-inline" />
 						<Show when={it().visible} fallback={<span>{it().name}</span>}>
 							<Link
 								to="/items/$itemId"

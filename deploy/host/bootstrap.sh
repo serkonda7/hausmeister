@@ -41,8 +41,7 @@ cat > /etc/docker/daemon.json <<'CONF'
 CONF
 systemctl restart docker
 
-# Firewall: nothing inbound except SSH (no app port is ever published).
-# Close 22 once Tailscale SSH works: docs/infra-runbook.md step 6.
+# Firewall: SSH on the host. Docker publishes 80/443 separately.
 ufw default deny incoming
 ufw default allow outgoing
 ufw allow OpenSSH
@@ -53,4 +52,4 @@ install -d -o "$U" -g "$U" /opt/hausmeister
 echo
 echo "Done. Next, as $U (log out/in for the docker group):"
 echo "  git clone <repo> /opt/hausmeister && cd /opt/hausmeister/deploy"
-echo "  mkdir -p data/db data/uploads ts-state && sudo chown -R 1000:1000 data"
+echo "  mkdir -p data/db data/uploads && sudo chown -R 1000:1000 data"

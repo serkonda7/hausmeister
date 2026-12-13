@@ -8,7 +8,7 @@ import { createFileRoute, type SearchSchemaInput, useNavigate } from '@tanstack/
 import { m } from 'shared/src/paraglide/messages'
 import { labelUrl } from 'shared/src/qr'
 import type { LabelEntry } from 'shared/src/scan/types'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, For, onMount, Show } from 'solid-js'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
 import { locationOptions } from '~/components/items/location-picker'
 import { QrCode } from '~/components/labels/qr-code'
@@ -80,6 +80,17 @@ function Label(props: { entry: LabelEntry; origin: string; thermal: boolean }) {
 }
 
 function LabelsPage() {
+	let formatField!: HTMLDivElement
+	onMount(() => {
+		// SegmentedControl manages the outer label's title for truncated text.
+		for (const input of formatField.querySelectorAll<HTMLInputElement>('input[type="radio"]')) {
+			const hint =
+				input.value === 'a4' ? m.labels_format_a4_hint() : m.labels_format_thermal_hint()
+			input.setAttribute('aria-description', hint)
+			input.title = hint
+		}
+	})
+
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/labels' })
 	const q = useQuery(() => labelsQuery(search().item, search().location))
@@ -105,16 +116,18 @@ function LabelsPage() {
 	return (
 		<div class="stack gap-4">
 			<div class="stack gap-4 no-print">
-				<h1 class="page-title">{m.labels_title()}</h1>
-				<p class="hint">{m.labels_intro()}</p>
-				<div class="stack">
+				<header class="page-header stack gap-1">
+					<h1 class="page-title">{m.labels_title()}</h1>
+					<p class="hint">{m.labels_intro()}</p>
+				</header>
+				<div class="label-settings" ref={formatField}>
 					<span id="label-format" class="label-text">
 						{m.labels_format()}
 					</span>
 					<SegmentedControl
 						name="label-format"
 						labelledBy="label-format"
-						class="self-start"
+						class="label-format"
 						options={[
 							{ value: 'a4', label: m.labels_format_a4() },
 							{ value: 'thermal', label: m.labels_format_thermal() },
@@ -122,12 +135,12 @@ function LabelsPage() {
 						value={format()}
 						onChange={(f) => void patch({ format: f })}
 					/>
-				</div>
-				<Show when={format() === 'a4'}>
-					<div class="stack label-skip">
+
+					<Show when={format() === 'a4'}>
 						<label for="label-skip" class="label-text">
 							{m.labels_skip()}
 						</label>
+
 						<input
 							id="label-skip"
 							type="number"
@@ -149,9 +162,9 @@ function LabelsPage() {
 						<p id="label-skip-hint" class="hint">
 							{m.labels_skip_hint()}
 						</p>
-					</div>
-				</Show>
-				<div class="columns">
+					</Show>
+				</div>
+				<div class="columns divided-top">
 					<div class="stack">
 						<label for="label-items" class="label-text">
 							{m.labels_items()}

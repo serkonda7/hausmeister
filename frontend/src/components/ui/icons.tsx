@@ -2,6 +2,8 @@
 // Keep to plain named imports: the `tablerIcons()` Vite plugin rewrites them to per-icon modules, so dev doesn't load the whole package.
 import {
 	IconAddressBook,
+	IconArchive,
+	IconArchiveOff,
 	IconArmchair,
 	IconArrowDown,
 	IconArrowsExchange,
@@ -14,6 +16,7 @@ import {
 	IconBook,
 	IconBottle,
 	IconBox,
+	IconBrandGoogle,
 	IconBrush,
 	IconBuilding,
 	IconCamera,
@@ -28,7 +31,9 @@ import {
 	IconDeviceMobile,
 	IconDeviceTv,
 	IconDoor,
+	IconDotsVertical,
 	IconFileText,
+	IconGripVertical,
 	IconHammer,
 	IconHome,
 	IconHorseToy,
@@ -57,9 +62,9 @@ import {
 	IconTags,
 	IconTool,
 	IconToolsKitchen2,
+	IconTrash,
 	IconUser,
 	IconUserCircle,
-	IconUsersGroup,
 	IconX,
 } from '@tabler/icons-solidjs'
 import { type Component, splitProps } from 'solid-js'
@@ -67,6 +72,8 @@ import { Dynamic } from 'solid-js/web'
 
 const ICONS = {
 	'address-book': IconAddressBook,
+	archive: IconArchive,
+	'archive-off': IconArchiveOff,
 	armchair: IconArmchair,
 	'arrow-down': IconArrowDown,
 	'arrow-up': IconArrowUp,
@@ -79,6 +86,7 @@ const ICONS = {
 	book: IconBook,
 	bottle: IconBottle,
 	box: IconBox,
+	'brand-google': IconBrandGoogle,
 	brush: IconBrush,
 	building: IconBuilding,
 	camera: IconCamera,
@@ -93,7 +101,9 @@ const ICONS = {
 	'device-mobile': IconDeviceMobile,
 	'device-tv': IconDeviceTv,
 	door: IconDoor,
+	'dots-vertical': IconDotsVertical,
 	'file-text': IconFileText,
+	'grip-vertical': IconGripVertical,
 	hammer: IconHammer,
 	home: IconHome,
 	'horse-toy': IconHorseToy,
@@ -122,9 +132,9 @@ const ICONS = {
 	tags: IconTags,
 	tool: IconTool,
 	'tools-kitchen-2': IconToolsKitchen2,
+	trash: IconTrash,
 	user: IconUser,
 	'user-circle': IconUserCircle,
-	'users-group': IconUsersGroup,
 	x: IconX,
 } as const
 

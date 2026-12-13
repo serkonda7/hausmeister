@@ -1,18 +1,25 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
-import { Match, Show, Switch } from 'solid-js'
-import { ConfirmButton } from '~/components/confirm-dialog'
+import { createSignal, Match, Show, Switch } from 'solid-js'
+import { ConfirmDialog } from '~/components/confirm-dialog'
 import { TypeEditor } from '~/components/item-types/type-editor'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { buttonVariants } from '~/components/ui/button'
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu'
 import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { showToast } from '~/components/ui/toast'
 import { guardSection } from '~/lib/admin-sections'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
-import { typeIconName } from '~/lib/item-types/icons'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { rpc } from '~/lib/rpc'
+import { runAction } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/admin/types/$typeId')({
 	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/types'),
@@ -27,108 +34,164 @@ export const Route = createFileRoute('/_authed/admin/types/$typeId')({
 
 function EditTypePage() {
 	const params = Route.useParams()
+	const ctx = Route.useRouteContext()
 	const navigate = useNavigate()
 	const qc = useQueryClient()
 	const type = useQuery(() => itemTypeQuery(params().typeId))
 	const types = useQuery(() => itemTypesQuery())
 	const refresh = () => qc.invalidateQueries({ queryKey: ['item-types'] })
+	const [confirming, setConfirming] = createSignal<'archive' | 'delete' | null>(null)
 
 	async function act(fn: () => Promise<unknown>, success: string, after?: () => void) {
-		try {
-			await fn()
-			showToast({ title: success, variant: 'success' })
+		const ok = await runAction(
+			async () => {
+				await fn()
+				return true
+			},
+			{
+				success,
+				onError: (err) => {
+					showToast({ title: itemTypeErrorMessage(err), variant: 'error' })
+					return true
+				},
+			},
+		)
+		if (ok) {
 			after?.()
 			await refresh()
-		} catch (err) {
-			showToast({ title: itemTypeErrorMessage(err), variant: 'error' })
 		}
 	}
 
 	return (
-		<Show when={type.data && types.data ? { t: type.data, tree: types.data } : undefined} keyed>
-			{({ t, tree }) => (
-				<div class="stack gap-4">
-					<div class="cluster">
-						<h2 class="section-title">
-							<Icon name={typeIconName(t.icon)} class="icon-inline" />
-							{t.name}
-						</h2>
-						<Show when={t.archivedAt}>
-							<Pill variant="neutral">{m.types_archived_badge()}</Pill>
-						</Show>
-						<Link to="/admin/types" class="push-right link small">
-							{m.types_back()}
-						</Link>
-					</div>
+		<Show when={types.data && type.data?.id} keyed>
+			{(typeId) => {
+				const t = () => type.data!
+				return (
+					<div class="stack gap-4">
+						<header class="page-header split">
+							<div class="cluster grow">
+								<h1 class="page-title break grow">
+									<TypeIcon name={t().icon} class="icon-inline" />
+									{t().name}
+								</h1>
+								<Show when={t().archivedAt}>
+									<Pill variant="neutral">{m.types_archived_badge()}</Pill>
+								</Show>
+							</div>
+							<div class="cluster">
+								<Show when={ctx().user.role !== 'guest'}>
+									<Link
+										class={buttonVariants({ variant: 'outline', size: 'sm' })}
+										to="/admin/types/new"
+										search={{ parent: t().id }}
+									>
+										<Icon name="plus" size={16} /> {m.types_subtype()}
+									</Link>
+								</Show>
+								<Show when={t().canEdit}>
+									<DropdownMenu>
+										<DropdownMenuTrigger
+											variant="ghost"
+											size="icon"
+											aria-label={m.types_manage()}
+											title={m.types_manage()}
+										>
+											<Icon name="dots-vertical" />
+										</DropdownMenuTrigger>
+										<DropdownMenuContent>
+											<DropdownMenuItem
+												onSelect={() => setConfirming('archive')}
+											>
+												<Icon
+													name={
+														t().archivedAt ? 'archive-off' : 'archive'
+													}
+													size={16}
+												/>
+												{t().archivedAt
+													? m.types_unarchive()
+													: m.types_archive()}
+											</DropdownMenuItem>
+											<DropdownMenuItem
+												class="type-menu-danger"
+												onSelect={() => setConfirming('delete')}
+											>
+												<Icon name="trash" size={16} />
+												{m.types_delete()}
+											</DropdownMenuItem>
+										</DropdownMenuContent>
+									</DropdownMenu>
+								</Show>
+							</div>
+						</header>
 
-					<Switch>
-						<Match when={t.editBlock === 'guest'}>
-							<p class="note">{m.types_readonly_guest()}</p>
-						</Match>
-						<Match when={t.editBlock === 'not_creator'}>
-							<p class="note">{m.types_readonly_not_creator()}</p>
-						</Match>
-						<Match when={t.editBlock === 'in_use_by_others'}>
-							<p class="note">{m.types_readonly_in_use()}</p>
-						</Match>
-					</Switch>
+						<Switch>
+							<Match when={t().editBlock === 'guest'}>
+								<p class="note">{m.types_readonly_guest()}</p>
+							</Match>
+							<Match when={t().editBlock === 'not_creator'}>
+								<p class="note">{m.types_readonly_not_creator()}</p>
+							</Match>
+							<Match when={t().editBlock === 'in_use_by_others'}>
+								<p class="note">{m.types_readonly_in_use()}</p>
+							</Match>
+						</Switch>
 
-					<Show when={t.canEdit}>
-						<div class="cluster">
-							<Link
-								class={buttonVariants({ variant: 'outline', size: 'sm' })}
-								to="/admin/types/new"
-								search={{ parent: t.id }}
-							>
-								+ {m.types_new()}
-							</Link>
-							<ConfirmButton
-								label={t.archivedAt ? m.types_unarchive() : m.types_archive()}
-								question={m.types_archive_hint()}
+						<TypeEditor
+							mode="edit"
+							typeId={typeId}
+							tree={types.data!}
+							readOnly={!t().canEdit}
+							initial={{
+								name: t().name,
+								icon: t().icon,
+								tracking: t().tracking,
+								parentId: t().parentId,
+								fields: t().fields,
+							}}
+							onSaved={() => {}}
+						/>
+						<Show when={t().canEdit}>
+							<ConfirmDialog
+								open={confirming() === 'archive'}
+								onClose={() => setConfirming(null)}
+								label={t().archivedAt ? m.types_unarchive() : m.types_archive()}
+								question={
+									t().archivedAt ? m.types_restore_hint() : m.types_archive_hint()
+								}
 								onConfirm={() =>
 									act(
 										() =>
 											rpc.itemTypes.archive({
-												id: t.id,
-												archived: !t.archivedAt,
+												id: t().id,
+												archived: !t().archivedAt,
 											}),
-										t.archivedAt ? m.types_unarchived() : m.types_archived(),
+										t().archivedAt ? m.types_unarchived() : m.types_archived(),
 									)
 								}
 							/>
-							<ConfirmButton
+							<ConfirmDialog
+								open={confirming() === 'delete'}
+								onClose={() => setConfirming(null)}
 								label={m.types_delete()}
 								question={m.types_delete_body()}
 								destructive
-								variant="destructive"
 								onConfirm={() =>
 									act(
-										() => rpc.itemTypes.delete({ id: t.id }),
+										() => rpc.itemTypes.delete({ id: t().id }),
 										m.types_deleted(),
-										() => navigate({ to: '/admin/types' }),
+										() =>
+											navigate({
+												to: '/admin/types',
+												ignoreBlocker: true,
+											}),
 									)
 								}
 							/>
-						</div>
-					</Show>
-
-					<TypeEditor
-						mode="edit"
-						typeId={t.id}
-						tree={tree}
-						readOnly={!t.canEdit}
-						initial={{
-							key: t.key,
-							name: t.name,
-							icon: t.icon,
-							tracking: t.tracking,
-							parentId: t.parentId,
-							fields: t.fields,
-						}}
-						onSaved={() => {}}
-					/>
-				</div>
-			)}
+						</Show>
+					</div>
+				)
+			}}
 		</Show>
 	)
 }

@@ -7,7 +7,7 @@
 //  - update / archive / delete: admin always; a member only for a type they
 //    created and only while no "other user's items" use it. An item of the type
 //    or any subtype counts as another user's unless it was created by the member
-//    AND is owned by the member or the household. Group-owned items and items
+//    AND is owned by the member or the household. Items
 //    whose creator was deleted (created_by NULL) count as other users' items.
 //  - guests change nothing.
 
@@ -19,6 +19,7 @@ import {
 	parseStoredFields,
 	prepareAttributes,
 } from 'shared/src/item-types/fields'
+import { isBuiltinTypeIcon } from 'shared/src/item-types/icons'
 import {
 	type MigrationPlan,
 	planAttributes,
@@ -46,7 +47,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { HttpError } from '../auth/context'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { events, items, itemTypes, users } from '../db/schema'
+import { events, items, itemTypes, typeIcons, users } from '../db/schema'
 import { reindexItemsOfTypes } from '../search/indexer'
 
 export type ItemTypeErrorCode =
@@ -56,10 +57,11 @@ export type ItemTypeErrorCode =
 	| 'IN_USE_BY_OTHERS'
 	| 'HAS_ITEMS'
 	| 'HAS_CHILDREN'
-	| 'KEY_TAKEN'
 	| 'KEY_COLLISION'
 	| 'CYCLE'
 	| 'PARENT_NOT_FOUND'
+	| 'INVALID_ICON'
+	| 'ICON_UNAVAILABLE'
 	| 'INVALID'
 
 /**
@@ -80,7 +82,6 @@ export class ItemTypeError extends HttpError {
 export type TypeRecord = {
 	id: string
 	parentId: string | null
-	key: string
 	name: string
 	icon: string | null
 	tracking: TrackingMode
@@ -125,7 +126,6 @@ const blockingItemsFor = (userId: string) =>
 	or(
 		isNull(items.createdBy),
 		ne(items.createdBy, userId),
-		eq(items.ownerKind, 'group'),
 		and(eq(items.ownerKind, 'user'), ne(items.ownerId, userId)),
 	)
 
@@ -161,7 +161,6 @@ function assertCanCreate(ctx: AuthCtx) {
 export type ItemTypeSummary = {
 	id: string
 	parentId: string | null
-	key: string
 	name: string
 	icon: string | null
 	tracking: TrackingMode
@@ -169,6 +168,8 @@ export type ItemTypeSummary = {
 	createdBy: string | null
 	/** Own active fields. */
 	fieldCount: number
+	/** Whether this type has an active ISBN field, including inherited fields. */
+	hasIsbn: boolean
 	/** Items of exactly this type; only for admins (null otherwise). */
 	itemCount: number | null
 	canEdit: boolean
@@ -193,17 +194,22 @@ function blockingCountsByType(db: AppDb, userId: string): Map<string, number> {
 	return new Map(rows.map((r) => [r.typeId, r.n]))
 }
 
-function summary(t: TypeRecord, itemCount: number | null, canEdit: boolean): ItemTypeSummary {
+function summary(
+	t: TypeRecord,
+	types: TypeRecord[],
+	itemCount: number | null,
+	canEdit: boolean,
+): ItemTypeSummary {
 	return {
 		id: t.id,
 		parentId: t.parentId,
-		key: t.key,
 		name: t.name,
 		icon: t.icon,
 		tracking: t.tracking,
 		archivedAt: t.archivedAt,
 		createdBy: t.createdBy,
 		fieldCount: t.fields.filter((f) => !f.hidden).length,
+		hasIsbn: resolveFields(types, t.id).some((f) => !f.hidden && f.kind === 'isbn'),
 		itemCount,
 		canEdit,
 	}
@@ -223,7 +229,7 @@ export function listItemTypes(
 		const canEdit =
 			ctx.role === 'admin' ||
 			(blocking !== null && t.createdBy === ctx.userId && blocking.get(t.id) === 0)
-		return summary(t, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
+		return summary(t, types, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
 	})
 	if (opts.includeArchived === false) list = list.filter((t) => !t.archivedAt)
 	return buildTree(list)
@@ -250,7 +256,7 @@ export function getItemType(db: AppDb, ctx: AuthCtx, id: string): ItemTypeDetail
 			: null
 	const block = editBlock(db, ctx, types, t)
 	return {
-		...summary(t, itemCount, block === null),
+		...summary(t, types, itemCount, block === null),
 		editBlock: block,
 		fields: t.fields,
 		effectiveFields: resolveFields(types, id),
@@ -302,12 +308,59 @@ function assertParent(types: TypeRecord[], parentId: string | null) {
 const logEvent = (db: AppDb, actorId: string, action: string, diff: unknown) =>
 	db.insert(events).values({ itemId: null, actorId, action, diff }).run()
 
-export function createItemType(db: AppDb, ctx: AuthCtx, raw: CreateItemTypeInput): { id: string } {
+function cachedIcon(db: AppDb, name: string) {
+	return db.select().from(typeIcons).where(eq(typeIcons.name, name)).get()
+}
+
+export function typeIconSvg(db: AppDb, name: string) {
+	const icon = cachedIcon(db, name)
+	if (!icon) throw new ItemTypeError(404, 'NOT_FOUND')
+	return `<svg xmlns="http://www.w3.org/2000/svg"><symbol id="icon" viewBox="0 0 24 24">${icon.paths.join('')}</symbol></svg>`
+}
+
+// Fetch only on an authorized write, outside the SQLite transaction. Never proxy
+// arbitrary SVG markup. Retain just the path syntax used by Tabler's outline set.
+async function downloadIcon(name: string) {
+	try {
+		const response = await fetch(
+			`https://cdn.jsdelivr.net/npm/@tabler/icons@3.57.0/icons/outline/${name}.svg`,
+			{ redirect: 'error', signal: AbortSignal.timeout(6000) },
+		)
+		if (response.status === 404) throw new ItemTypeError(422, 'INVALID_ICON')
+		if (!response.ok || !response.body) throw new Error()
+		const chunks: Uint8Array[] = []
+		let size = 0
+		for await (const chunk of response.body) {
+			size += chunk.length
+			if (size > 32768) throw new Error()
+			chunks.push(chunk)
+		}
+		const svg = Buffer.concat(chunks).toString()
+		const paths = svg.match(
+			/<path d="[a-zA-Z0-9 .,-]+"(?: fill="currentColor"(?: stroke="none")?| opacity="\.5")? \/>/g,
+		)
+		if (!paths?.length) throw new Error()
+		return { name, paths }
+	} catch (error) {
+		if (error instanceof ItemTypeError) throw error
+		throw new ItemTypeError(422, 'ICON_UNAVAILABLE')
+	}
+}
+
+function needsDownload(db: AppDb, name: string | null): name is string {
+	return !!name && !isBuiltinTypeIcon(name) && !cachedIcon(db, name)
+}
+
+export async function createItemType(
+	db: AppDb,
+	ctx: AuthCtx,
+	raw: CreateItemTypeInput,
+): Promise<{ id: string }> {
 	assertCanCreate(ctx)
 	const input = parseOrThrow(createItemTypeInput, raw)
+	const icon = needsDownload(db, input.icon) ? await downloadIcon(input.icon) : null
 	return db.transaction((tx) => {
 		const types = loadTypes(tx as unknown as AppDb)
-		if (types.some((t) => t.key === input.key)) throw new ItemTypeError(409, 'KEY_TAKEN')
 		assertParent(types, input.parentId)
 		const id = Bun.randomUUIDv7()
 		const now = new Date()
@@ -322,10 +375,10 @@ export function createItemType(db: AppDb, ctx: AuthCtx, raw: CreateItemTypeInput
 				archivedAt: null,
 			},
 		])
+		if (icon) tx.insert(typeIcons).values(icon).onConflictDoNothing().run()
 		tx.insert(itemTypes)
 			.values({
 				id,
-				key: input.key,
 				name: input.name,
 				icon: input.icon,
 				tracking: input.tracking,
@@ -336,7 +389,6 @@ export function createItemType(db: AppDb, ctx: AuthCtx, raw: CreateItemTypeInput
 			.run()
 		logEvent(tx as unknown as AppDb, ctx.userId, 'item_type.created', {
 			typeId: id,
-			key: input.key,
 			name: input.name,
 			parentId: input.parentId,
 			tracking: input.tracking,
@@ -365,8 +417,7 @@ type PlannedUpdate = {
  * tree, and plans the attribute migration of every item of the type and its
  * subtypes (their effective fields change with it).
  */
-function planUpdate(db: AppDb, ctx: AuthCtx, raw: UpdateItemTypeInput): PlannedUpdate {
-	const input = parseOrThrow(updateItemTypeInput, raw)
+function planUpdate(db: AppDb, ctx: AuthCtx, input: UpdateItemTypeInput): PlannedUpdate {
 	const types = loadTypes(db)
 	const type = findType(types, input.id)
 	assertCanEdit(db, ctx, types, type)
@@ -443,13 +494,25 @@ export type UpdateResult =
  * current number of affected items; then the type and all item migrations are
  * written in one transaction, with an `item.attributes_migrated` event per item.
  */
-export function updateItemType(db: AppDb, ctx: AuthCtx, input: UpdateItemTypeInput): UpdateResult {
+export async function updateItemType(
+	db: AppDb,
+	ctx: AuthCtx,
+	raw: UpdateItemTypeInput,
+): Promise<UpdateResult> {
+	const input = parseOrThrow(updateItemTypeInput, raw)
+	let icon = null
+	if (needsDownload(db, input.icon)) {
+		const types = loadTypes(db)
+		assertCanEdit(db, ctx, types, findType(types, input.id))
+		icon = await downloadIcon(input.icon)
+	}
 	return db.transaction((tx) => {
 		const d = tx as unknown as AppDb
 		const { type, next, changes, preview } = planUpdate(d, ctx, input)
 		if (changes.length > 0 && input.confirmAffected !== changes.length)
 			return { status: 'confirm', preview }
 
+		if (icon) tx.insert(typeIcons).values(icon).onConflictDoNothing().run()
 		tx.update(itemTypes)
 			.set({
 				name: next.name,
@@ -492,7 +555,6 @@ export function updateItemType(db: AppDb, ctx: AuthCtx, input: UpdateItemTypeInp
 		)
 		logEvent(d, ctx.userId, 'item_type.updated', {
 			typeId: type.id,
-			key: type.key,
 			changes: meta,
 			fields: fieldChanges(type.fields, next.fields),
 			migratedItems: changes.length,
@@ -532,7 +594,6 @@ export function archiveItemType(
 			.run()
 		logEvent(d, ctx.userId, input.archived ? 'item_type.archived' : 'item_type.unarchived', {
 			typeId: t.id,
-			key: t.key,
 		})
 	})
 }
@@ -550,7 +611,6 @@ export function deleteItemType(db: AppDb, ctx: AuthCtx, input: { id: string }): 
 		tx.delete(itemTypes).where(eq(itemTypes.id, t.id)).run()
 		logEvent(d, ctx.userId, 'item_type.deleted', {
 			typeId: t.id,
-			key: t.key,
 			name: t.name,
 			parentId: t.parentId,
 			tracking: t.tracking,

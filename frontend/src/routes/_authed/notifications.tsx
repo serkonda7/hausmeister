@@ -36,7 +36,9 @@ function NotificationsPage() {
 
 	return (
 		<div class="stack gap-4">
-			<h1 class="page-title">{m.notifications_title()}</h1>
+			<header class="page-header">
+				<h1 class="page-title">{m.notifications_title()}</h1>
+			</header>
 			<Show when={q.isError}>
 				<p role="alert" class="error-text">
 					{actionErrorText(q.error)}
@@ -48,11 +50,7 @@ function NotificationsPage() {
 			<ul class="stack" aria-label={m.notifications_title()}>
 				<For each={entries()}>
 					{(n) => (
-						<li
-							class="panel panel-tight gap-1"
-							classList={{ 'panel-highlight': !n.read }}
-							data-testid="notification"
-						>
+						<li class="stack list-row gap-1" data-testid="notification">
 							<div class="cluster align-start">
 								<p class="grow break">{notificationText(n)}</p>
 								<Show when={!n.read}>

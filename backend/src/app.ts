@@ -10,6 +10,7 @@
 //
 // Cross-site writes are rejected (http/csrf.ts) and every answer gets the security headers, HTML additionally the CSP.
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { serveAttachment } from './attachments/serve'
 import { getBlobStore } from './attachments/storage'
 import { handleUploadRequest } from './attachments/upload'
@@ -23,6 +24,7 @@ import type { AppEnv } from './http/env'
 import { errorResponse } from './http/errors'
 import { requireAuth } from './http/require-auth'
 import { serveSpa } from './http/static'
+import { typeIconSvg } from './item-types/service'
 import { rpcRoutes } from './rpc/router'
 
 export function createApp(opts: { publicDir?: string } = {}) {
@@ -44,7 +46,13 @@ export function createApp(opts: { publicDir?: string } = {}) {
 			c.res.headers.set('X-Content-Type-Options', 'nosniff')
 		}
 		const h = c.res.headers
-		h.set('Referrer-Policy', 'same-origin')
+		h.set('Referrer-Policy', 'no-referrer')
+		if (
+			(c.req.path.startsWith('/api/') && !h.has('Cache-Control')) ||
+			c.req.path.startsWith('/invite/')
+		) {
+			h.set('Cache-Control', 'no-store')
+		}
 		h.set('X-Frame-Options', 'DENY')
 		// HSTS without includeSubDomains/preload.
 		if (env.ORIGIN.startsWith('https://'))
@@ -52,14 +60,32 @@ export function createApp(opts: { publicDir?: string } = {}) {
 		if (env.isProduction) applyCsp(h)
 	})
 
+	// Keep public JSON requests small, including chunked bodies. Uploads have their own cap.
+	const smallBody = bodyLimit({
+		maxSize: 64 * 1024,
+		onError: (c) => c.json({ error: 'PAYLOAD_TOO_LARGE' }, 413),
+	})
+	app.use('/api/auth/*', smallBody)
+	app.use('/api/rpc/:path', (c, next) => {
+		const key = c.req.param('path').split('.')[0]
+		return key === 'auth' || key === 'invites' ? smallBody(c, next) : next()
+	})
+
 	app.on(['GET', 'POST'], '/api/auth/*', (c) => getAuthHandler()(c.req.raw))
 
 	app.route('/api/rpc', rpcRoutes)
 
 	app.get('/api/v1/me', requireAuth(), (c) => {
-		const { userId, role, groupIds } = c.var.ctx
-		return c.json({ userId, role, groupIds: [...groupIds] })
+		return c.json(c.var.ctx)
 	})
+
+	app.get('/api/v1/type-icons/:name', requireAuth(), (c) =>
+		c.body(typeIconSvg(getDb(), c.req.param('name')), 200, {
+			'Content-Type': 'image/svg+xml',
+			'Cache-Control': 'private, max-age=86400',
+			'Content-Security-Policy': "default-src 'none'",
+		}),
+	)
 
 	// Multipart `file` + `kind` (one file). 201 { attachment } or { error: "ATTACHMENTS_…" | … }.
 	app.post('/api/v1/items/:itemId/attachments', requireAuth(), (c) =>

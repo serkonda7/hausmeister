@@ -43,6 +43,8 @@ export type AuthHandlerOptions = {
 export function createAuthHandler(opts: AuthHandlerOptions) {
 	const lockout = opts.lockout ?? new LoginLockout()
 	const https = new URL(opts.origin).protocol === 'https:'
+	// Bound simultaneous password hashes on a small VPS, even across many client IPs.
+	let pendingPasswords = 0
 	const cookieName = https ? '__Host-hm.device' : 'hm.device'
 
 	async function handler(request: Request): Promise<Response> {
@@ -52,6 +54,14 @@ export function createAuthHandler(opts: AuthHandlerOptions) {
 		const path = url.pathname.startsWith(AUTH_BASE_PATH)
 			? url.pathname.slice(AUTH_BASE_PATH.length)
 			: url.pathname
+		// OAuth starts only via the constrained RPCs, never the generic social endpoints.
+		if (
+			path === '/callback/google' &&
+			request.method === 'GET' &&
+			opts.auth.options.socialProviders.google
+		) {
+			return opts.auth.handler(request)
+		}
 		if (!ENABLED_AUTH_PATHS.has(path)) return new Response('Not Found', { status: 404 })
 		if (request.method !== 'POST' || path !== '/sign-in/username') {
 			return opts.auth.handler(request)
@@ -75,17 +85,27 @@ export function createAuthHandler(opts: AuthHandlerOptions) {
 		const key = trusted ? `${username}\u0000trusted` : username
 
 		const state = lockout.check(key)
-		if (state.locked) {
+		if (state.locked || pendingPasswords >= 4) {
 			return Response.json(
 				{ code: SIGN_IN_LOCKED, message: 'Too many attempts' },
 				{
 					status: 429,
-					headers: { 'retry-after': String(Math.ceil(state.retryAfterMs / 1000)) },
+					headers: {
+						'retry-after': state.locked
+							? String(Math.ceil(state.retryAfterMs / 1000))
+							: '2',
+					},
 				},
 			)
 		}
 
-		let res = await opts.auth.handler(request)
+		let res: Response
+		pendingPasswords++
+		try {
+			res = await opts.auth.handler(request)
+		} finally {
+			pendingPasswords--
+		}
 		// A correct password for a disabled account answers like a wrong one and
 		// counts toward the lockout, so a guessed password is not confirmed. The
 		// login page tells everyone who fails to ask an admin if it keeps failing.

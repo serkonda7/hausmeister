@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX `accounts_provider_subject` ON `accounts` (`provider_id`,`account_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `accounts_google_user` ON `accounts` (`user_id`) WHERE "accounts"."provider_id" = 'google';

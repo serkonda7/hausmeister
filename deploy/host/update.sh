@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # One-command upgrade of a running deployment (README.md "Update"): check out the
 # release tag, pin APP_VERSION in .env, pull the prebuilt image, recreate the stack,
-# then check the tailnet setup. Nothing is built here: CI publishes the image on tag push.
+# then check HTTPS. Nothing is built here: CI publishes the image on tag push.
 #   ./host/update.sh          newest release (v* tag)
 #   ./host/update.sh v1.2.0   that release (also how to roll back)
-# Expects /opt/hausmeister to be a git checkout; .env, data/ and ts-state/ are
+# Expects /opt/hausmeister to be a git checkout; .env and data/ are
 # ignored by git and stay in place.
 set -euo pipefail
 # The pre-release update.sh re-runs its successor with --skip-pull: treat it as "newest release".
@@ -54,4 +54,7 @@ docker compose pull app
 echo "== up"
 docker compose up -d --remove-orphans
 echo "== check"
-./check-tailnet.sh
+domain=$(docker compose exec -T caddy printenv DOMAIN)
+curl -fsS --retry 12 --retry-delay 5 --retry-all-errors --max-time 10 "https://$domain/health" \
+  | jq -e '.ok == true' >/dev/null
+echo "https://$domain/health OK"

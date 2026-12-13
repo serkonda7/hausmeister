@@ -89,7 +89,6 @@ export type ItemPage = {
 export type PickedItem = { id: string; name: string; shortCode: string | null; typeName: string }
 
 export type GrantRow = {
-	principalKind: 'user' | 'group'
 	principalId: string
 	name: string
 	level: GrantLevel
@@ -103,7 +102,7 @@ export type ItemPermissions = {
 	canManage: boolean
 	/** Direct owner change: admin, or the item's direct user owner. */
 	canChangeOwner: boolean
-	/** Offer the item to another user or group (manage). */
+	/** Offer the item to another user (manage). */
 	canTransfer: boolean
 }
 
@@ -228,7 +227,6 @@ export type HistoryPage = {
 	/** Names for ids appearing in diffs; items and locations only if visible to the caller. */
 	names: {
 		users: Record<string, string>
-		groups: Record<string, string>
 		items: Record<string, string>
 		locations: Record<string, string>
 	}

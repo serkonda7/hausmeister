@@ -6,7 +6,7 @@ import type { OwnerRef } from '../items/types'
 
 export const startTransferInput = type({
 	itemId: idSchema,
-	to: { ownerKind: "'user' | 'group'", ownerId: idSchema },
+	to: { ownerKind: "'user'", ownerId: idSchema },
 	'note?': type('string.trim')
 		.to('string <= 500')
 		.pipe((v) => (v === '' ? null : v))
@@ -40,7 +40,7 @@ export type TransferListRow = TransferRow & {
 }
 
 export type TransferOverview = {
-	/** Pending offers to the caller or one of their groups. */
+	/** Pending offers to the caller. */
 	incoming: TransferListRow[]
 	/** Pending offers the caller made. */
 	outgoing: TransferListRow[]

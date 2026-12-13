@@ -1,10 +1,12 @@
-// Public procedures for the invite page (/invite/$token). These are the only data-touching procedures without a session: the invitee has no account yet.
+// Public procedures for the invite page (/invite/$token). Google signup starts in google-rpc.ts.
 // Both are throttled per client IP, and every kind of invalid token (unknown, used, expired, revoked) gets the same answer.
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import { getDb } from '../db/client'
+import { getEnv } from '../env'
 import { clientIp, createRateLimiter } from '../http/rate-limit'
 import { procedure } from '../rpc/procedure'
+import { PASSWORD_MIN_LENGTH } from './auth'
 import { getAuth, HttpError } from './context'
 import { acceptInvite, inviteStatus } from './invites'
 
@@ -18,10 +20,13 @@ function throttle(limiter: typeof lookups, headers: Headers) {
 const token = type('1 <= string <= 200')
 
 export const invitesRpc = {
-	/** `{ role }` for a usable invite, otherwise null. */
+	/** Role and password minimum for a usable invite, otherwise null. */
 	get: procedure({ public: true, input: type({ token }) }, ({ data, c }) => {
 		throttle(lookups, c.req.raw.headers)
-		return inviteStatus(getDb(), data.token)
+		const invite = inviteStatus(getDb(), data.token)
+		return invite
+			? { ...invite, minLength: PASSWORD_MIN_LENGTH, google: !!getEnv().GOOGLE_CLIENT_ID }
+			: null
 	}),
 
 	/**

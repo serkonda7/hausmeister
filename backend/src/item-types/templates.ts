@@ -52,7 +52,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 	{
 		key: 'power_tool',
 		name: 'Elektrowerkzeug',
-		icon: 'power_tool',
+		icon: 'plug',
 		tracking: 'individual',
 		parentKey: 'tool',
 		fields: [
@@ -74,77 +74,12 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 	{
 		key: 'spare_part',
 		name: 'Ersatzteil',
-		icon: 'screw',
+		icon: 'nut',
 		tracking: 'stock',
 		fields: [
 			{ key: 'manufacturer', label: 'Hersteller', kind: 'text' },
 			{ key: 'part_number', label: 'Teilenummer', kind: 'text' },
 			{ key: 'dimensions', label: 'Maße', kind: 'text', help: 'z. B. 30 × 12 mm' },
-		],
-	},
-	{
-		key: 'consumable',
-		name: 'Verbrauchsmaterial',
-		icon: 'bottle',
-		tracking: 'stock',
-		fields: [
-			brand,
-			{ key: 'preferred_shop', label: 'Bevorzugter Laden', kind: 'text' },
-			{ key: 'shop_url', label: 'Link zum Shop', kind: 'url' },
-		],
-	},
-	{
-		key: 'clothing',
-		name: 'Kleidung',
-		icon: 'shirt',
-		tracking: 'individual',
-		fields: [
-			{
-				key: 'category',
-				label: 'Kategorie',
-				kind: 'select',
-				options: [
-					'Oberteil',
-					'Hose',
-					'Kleid / Rock',
-					'Jacke',
-					'Schuhe',
-					'Unterwäsche',
-					'Accessoire',
-				],
-			},
-			{
-				key: 'size',
-				label: 'Größe',
-				kind: 'size',
-				systems: ['child', 'clothing_num', 'clothing_letter', 'shoe_eu'],
-			},
-			{ key: 'color', label: 'Farbe', kind: 'color' },
-			{
-				key: 'season',
-				label: 'Saison',
-				kind: 'multiselect',
-				options: ['Frühling', 'Sommer', 'Herbst', 'Winter'],
-			},
-			{ key: 'fits', label: 'Passt', kind: 'user', multiple: true },
-		],
-	},
-	{
-		key: 'electronics',
-		name: 'Elektronik',
-		icon: 'laptop',
-		tracking: 'individual',
-		fields: [
-			brand,
-			model,
-			serial,
-			{
-				key: 'warranty_until',
-				label: 'Garantie bis',
-				kind: 'date',
-				warranty: true,
-				help: 'Erinnerung kurz vor Ablauf',
-			},
 		],
 	},
 ]

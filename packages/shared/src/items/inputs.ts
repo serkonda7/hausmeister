@@ -11,7 +11,6 @@ import {
 	ITEM_STATUSES,
 	LOCATION_KINDS,
 	OWNER_KINDS,
-	PRINCIPAL_KINDS,
 	SEARCH_PAGE_MAX,
 	STOCK_ADJUST_REASONS,
 	TAG_NAME_MAX,
@@ -35,7 +34,7 @@ const record = type('Record<string, unknown>').narrow(
 
 export const ownerInput = type({
 	ownerKind: type.enumerated(...OWNER_KINDS),
-	/** users.id / groups.id; omit or null for the household. */
+	/** users.id; omit or null for the household. */
 	'ownerId?': idSchema.or('null'),
 })
 export type OwnerInputData = typeof ownerInput.infer
@@ -162,7 +161,6 @@ export type SetVisibilityInput = typeof setVisibilityInput.infer
 
 export const principalInput = type({
 	itemId: idSchema,
-	principalKind: type.enumerated(...PRINCIPAL_KINDS),
 	principalId: idSchema,
 })
 export const setGrantInput = principalInput.merge({ level: type.enumerated(...GRANT_LEVELS) })
@@ -223,7 +221,7 @@ export const mergeTagsInput = type({ sourceId: idSchema, targetId: idSchema })
 // --- Search ----------------------------------------------------------------------
 /**
  * One attribute filter (needs `typeId`). Interpreted by the field's kind:
- *  select, text, url, isbn, barcode, color, user, item: value IN `values`
+ *  select, text, url, isbn, color, user, item: value IN `values`
  *    (multiple-valued fields and multiselect: contains any of `values`;
  *     text compares case-insensitively)
  *  boolean: `values: [true]` or `[false]`
@@ -245,7 +243,7 @@ export const searchFiltersInput = type({
 	'typeId?': idSchema,
 	/** Any of these owners. */
 	'owners?': ownerInput.array().atMostLength(50),
-	/** Owned by me directly or through one of my groups. */
+	/** Owned by me. */
 	'mine?': 'boolean',
 	'locationId?': idSchema,
 	/** subtree (default): the location and all sub-locations, items in containers included.
@@ -270,8 +268,8 @@ export const searchFiltersInput = type({
 	'priceMax?': 'number.safe & number.integer >= 0',
 	/** Only items whose quantity is below their min_quantity. */
 	'lowStock?': 'boolean',
-	/** Only items whose warranty ends within the next WARRANTY_NOTICE_DAYS days, today included (packages/shared/src/warranty.ts). */
-	'warrantyEnding?': 'boolean',
+	/** Only items with a reminder date within the next REMINDER_NOTICE_DAYS days, today included (packages/shared/src/reminders.ts). */
+	'upcomingDates?': 'boolean',
 })
 export type SearchFilters = typeof searchFiltersInput.infer
 

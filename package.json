@@ -12,13 +12,12 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "start": "bun run --cwd backend start",
     "create-admin-invite": "bun run --cwd backend create-admin-invite",
+    "seed:dev": "bun run --cwd backend seed-dev-data",
     "gen": "turbo run gen",
     "lint": "biome check --write",
     "lint:ci": "biome ci",
     "typecheck": "turbo run typecheck",
-    "check": "bun run lint:ci && bun run typecheck",
     "db:generate": "bun run --cwd backend db:generate"
   },
   "catalog": {

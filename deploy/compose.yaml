@@ -1,37 +1,35 @@
 # Hausmeister production stack. Run from /opt/hausmeister/deploy.
-# Nothing here publishes a host port.
-# Tailscale Serve in the sidecar terminates HTTPS on the tailnet (serve.json) and proxies to the app; it gets the Let's Encrypt certificate for the node's MagicDNS name and renews it.
-# No public domain: the app runs at the node's MagicDNS name (DOMAIN in .env).
 name: hausmeister
 
 services:
-  tailscale:
-    image: tailscale/tailscale:v1.106.4
-    hostname: hausmeister
-    environment:
-      TS_AUTHKEY: ${TS_AUTHKEY:-} # one-off key, tagged tag:hausmeister; only needed on first start
-      TS_STATE_DIR: /var/lib/tailscale
-      TS_USERSPACE: "false" # kernel TUN (needs /dev/net/tun)
-      TS_EXTRA_ARGS: --advertise-tags=tag:hausmeister
-      TS_SOCKET: /var/run/tailscale/tailscaled.sock # the CLI's default path, so `tailscale status` works
-      TS_SERVE_CONFIG: /config/serve.json # HTTPS :443 -> app:3000, tailnet only (no Funnel)
-    volumes:
-      - ./ts-state:/var/lib/tailscale
-      - ./serve.json:/config/serve.json:ro
-    devices: ["/dev/net/tun:/dev/net/tun"]
-    cap_add: [NET_ADMIN, NET_RAW]
-    restart: unless-stopped
-
   app:
     # Built by CI on tag push; ./host/update.sh sets APP_VERSION to the release tag.
     image: ghcr.io/serkonda7/hausmeister:${APP_VERSION:?set APP_VERSION in .env (a release tag, e.g. v1.0.0; ./host/update.sh does this)}
     environment:
-      ORIGIN: https://${DOMAIN:?set DOMAIN in .env (hausmeister.<tailnet>.ts.net)}
+      ORIGIN: https://${DOMAIN:?set DOMAIN in .env}
       DATABASE_PATH: /data/db/app.sqlite
       UPLOAD_DIR: /data/uploads
       BETTER_AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (openssl rand -base64 48)}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       ISBN_LOOKUP: ${ISBN_LOOKUP:-on}
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=128m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     volumes: ["./data:/data"]
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
     restart: unless-stopped
 
   litestream:
@@ -56,3 +54,4 @@ services:
 
 volumes:
   restic_cache: {}
+  caddy_data: {}

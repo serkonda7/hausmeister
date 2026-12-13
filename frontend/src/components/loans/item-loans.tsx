@@ -29,7 +29,7 @@ export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser 
 		<Show when={q.data}>
 			{(l) => (
 				<Show when={l().open.length || l().canCheckout || l().canRequest}>
-					<section class="panel" aria-labelledby="item-loans">
+					<section class="page-section" aria-labelledby="item-loans">
 						<div class="cluster">
 							<h2 id="item-loans" class="push-left section-title">
 								{m.loans_section()}

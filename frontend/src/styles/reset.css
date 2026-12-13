@@ -10,6 +10,12 @@
 	border: 0 solid var(--border);
 }
 
+/* Give native and library controls the same focus ring by default. */
+:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+
 /* The UA centres modal dialogs with `margin: auto`; restore it after the margin reset above. */
 dialog {
 	margin: auto;

@@ -1,0 +1,14 @@
+{
+	servers {
+		max_header_size 32KB
+		timeouts {
+			read_header 10s
+			read_body 5m
+			idle 2m
+		}
+	}
+}
+
+{$DOMAIN} {
+	reverse_proxy app:3000
+}

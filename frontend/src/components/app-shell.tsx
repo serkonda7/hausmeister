@@ -10,7 +10,7 @@ import {
 	NavSidebarToggle,
 } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { Link, useLocation, useNavigate } from '@tanstack/solid-router'
+import { Link, useLocation, useMatch, useNavigate } from '@tanstack/solid-router'
 import type { SessionUser } from 'backend/src/auth/rpc'
 import { m } from 'shared/src/paraglide/messages'
 import {
@@ -290,6 +290,8 @@ function MenuDrawer(props: { id: string; user: SessionUser; open: boolean; onClo
 
 export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	const location = useLocation()
+	const newType = useMatch({ from: '/_authed/admin/types/new', shouldThrow: false })
+	const editType = useMatch({ from: '/_authed/admin/types/$typeId', shouldThrow: false })
 	const menuId = createUniqueId()
 	const [menuOpen, setMenuOpen] = createSignal(false)
 	// A tap on an entry navigates; the drawer then gets out of the way.
@@ -309,7 +311,11 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 			<TopBar user={props.user} />
 			<div class="shell-body">
 				<MainNav user={props.user} collapsed={collapsed()} class="shell-sidebar" />
-				<main id="main" class="shell-main">
+				<main
+					id="main"
+					class="shell-main"
+					classList={{ 'shell-main-wide': !!newType() || !!editType() }}
+				>
 					{props.children}
 				</main>
 			</div>

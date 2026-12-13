@@ -58,6 +58,10 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 			label: s.label,
 			icon: s.icon,
 			roles: s.roles,
+			add:
+				s.to === '/admin/types'
+					? { to: '/admin/types/new', label: m.types_create, roles: WRITERS }
+					: undefined,
 		})),
 	},
 ]

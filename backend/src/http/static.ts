@@ -17,7 +17,12 @@ export function serveSpa(dir: string): MiddlewareHandler {
 
 	return async (c, next) => {
 		if (c.req.method !== 'GET' && c.req.method !== 'HEAD') return next()
-		let path = decodeURIComponent(new URL(c.req.url).pathname)
+		let path: string
+		try {
+			path = decodeURIComponent(new URL(c.req.url).pathname)
+		} catch {
+			return next()
+		}
 		if (path.startsWith('/api/') || path.startsWith('/files/')) return next()
 		let file = files.get(path)
 		if (!file) {

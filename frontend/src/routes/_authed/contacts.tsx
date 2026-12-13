@@ -107,12 +107,12 @@ function ContactsPage() {
 	}
 
 	return (
-		<div class="stack gap-6">
-			<div class="stack gap-1">
+		<div class="stack gap-4">
+			<header class="page-header stack gap-1">
 				<h1 class="page-title">{m.contacts_title()}</h1>
 				<p class="hint">{m.contacts_intro()}</p>
-			</div>
-			<form class="panel" noValidate onSubmit={add}>
+			</header>
+			<form class="page-section" noValidate onSubmit={add}>
 				<h2 class="section-title">{m.contacts_add()}</h2>
 				<ContactFields
 					prefix="new-contact"
@@ -124,8 +124,11 @@ function ContactsPage() {
 					<Button type="submit">{m.contacts_add()}</Button>
 				</div>
 			</form>
-			<Show when={(q.data ?? []).length} fallback={<p class="muted">{m.contacts_empty()}</p>}>
-				<ul class="stack" aria-label={m.contacts_title()}>
+			<Show
+				when={(q.data ?? []).length}
+				fallback={<p class="muted divided-top">{m.contacts_empty()}</p>}
+			>
+				<ul class="page-section" aria-label={m.contacts_title()}>
 					<For each={q.data}>{(c) => <ContactItem contact={c} onChange={refresh} />}</For>
 				</ul>
 			</Show>
@@ -148,7 +151,7 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 		await props.onChange()
 	}
 	return (
-		<li class="panel panel-tight gap-1" data-testid="contact">
+		<li class="stack list-row gap-1" data-testid="contact">
 			<div class="cluster">
 				<p class="grow break medium">{c().name}</p>
 				<Button

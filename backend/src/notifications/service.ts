@@ -1,9 +1,8 @@
-// The in-app inbox: low stock, loan requests and answers, ownership transfers.
-// Written by the stock, loans and transfers services inside their transactions; v1.2 sends the same notices as Web Push.
+// In-app notices for stock, loans, transfers and date reminders are written in the caller’s transaction.
 //
 // Who hears about an item:
-//   ownerAudience    the people the item belongs to: its user owner, the members of its owning group, or for household items every active admin and member (low stock).
-//   managerAudience  the people who decide about it (loan requests): its user owner or owning group's members, for household items the admins, plus everyone with a `manage` grant.
+//   ownerAudience    the people the item belongs to: its user owner, or for household items every active admin and member (low stock).
+//   managerAudience  the people who decide about it (loan requests): its user owner, or the admins for household items, plus everyone with a `manage` grant.
 // Item names are read live and only when the reader can still see the item; the payload carries the other display data (names at the time).
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
@@ -17,7 +16,7 @@ import type {
 import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { groupMembers, type Item, itemGrants, items, notifications, users } from '../db/schema'
+import { type Item, itemGrants, items, notifications, users } from '../db/schema'
 import { decodeCursor, encodeCursor } from '../encoding'
 import { ItemsError, parseInput } from '../items/errors'
 
@@ -34,16 +33,6 @@ function activeUsers(db: DbOrTx, ids: readonly string[]): string[] {
 		.map((u) => u.id)
 }
 
-function groupMemberIds(db: DbOrTx, groupIds: readonly string[]): string[] {
-	if (groupIds.length === 0) return []
-	return db
-		.select({ id: groupMembers.userId })
-		.from(groupMembers)
-		.where(inArray(groupMembers.groupId, [...groupIds]))
-		.all()
-		.map((r) => r.id)
-}
-
 function usersWithRole(db: DbOrTx, roles: readonly ('admin' | 'member')[]): string[] {
 	return db
 		.select({ id: users.id })
@@ -53,33 +42,23 @@ function usersWithRole(db: DbOrTx, roles: readonly ('admin' | 'member')[]): stri
 		.map((u) => u.id)
 }
 
-/** The direct owners: user owner, or the members of the owning group. */
-function ownerIds(db: DbOrTx, item: AudienceItem): string[] {
-	if (item.ownerKind === 'user' && item.ownerId) return [item.ownerId]
-	if (item.ownerKind === 'group' && item.ownerId) return groupMemberIds(db, [item.ownerId])
-	return []
+function ownerIds(item: AudienceItem): string[] {
+	return item.ownerKind === 'user' && item.ownerId ? [item.ownerId] : []
 }
 
 export function ownerAudience(db: DbOrTx, item: AudienceItem): string[] {
 	if (item.ownerKind === 'household') return usersWithRole(db, ['admin', 'member'])
-	return activeUsers(db, ownerIds(db, item))
+	return activeUsers(db, ownerIds(item))
 }
 
 export function managerAudience(db: DbOrTx, item: AudienceItem): string[] {
-	const out = item.ownerKind === 'household' ? usersWithRole(db, ['admin']) : ownerIds(db, item)
+	const out = item.ownerKind === 'household' ? usersWithRole(db, ['admin']) : ownerIds(item)
 	const grants = db
-		.select({ kind: itemGrants.principalKind, id: itemGrants.principalId })
+		.select({ id: itemGrants.principalId })
 		.from(itemGrants)
 		.where(and(eq(itemGrants.itemId, item.id), eq(itemGrants.level, 'manage')))
 		.all()
-	for (const g of grants) if (g.kind === 'user') out.push(g.id)
-	out.push(
-		...groupMemberIds(
-			db,
-			grants.filter((g) => g.kind === 'group').map((g) => g.id),
-		),
-	)
-	return activeUsers(db, out)
+	return activeUsers(db, [...out, ...grants.map((g) => g.id)])
 }
 
 /**

@@ -16,11 +16,10 @@ import {
 } from 'drizzle-orm/sqlite-core'
 
 export const ROLES = ['admin', 'member', 'guest'] as const
-export const OWNER_KINDS = ['household', 'user', 'group'] as const
+export const OWNER_KINDS = ['household', 'user'] as const
 export const VISIBILITIES = ['household', 'private'] as const
 export const TRACKING_MODES = ['individual', 'stock'] as const
 export const GRANT_LEVELS = ['view', 'use', 'edit', 'manage'] as const
-export const PRINCIPAL_KINDS = ['user', 'group'] as const
 export const ATTACHMENT_KINDS = ['photo', 'receipt', 'manual', 'other'] as const
 export const ITEM_STATUSES = [
 	'available',
@@ -45,7 +44,6 @@ export const LOAN_STATUSES = [
 ] as const
 /** pending → accepted | declined | cancelled; an admin may force a pending one (forced). */
 export const TRANSFER_STATUSES = ['pending', 'accepted', 'declined', 'forced', 'cancelled'] as const
-export const TRANSFER_TARGET_KINDS = ['user', 'group'] as const
 /** Item relations, read "from <kind> to": the bag fits the vacuum, the battery is an accessory of the drill, the bit is part of the set, the new kettle replaces the old one. */
 export const ITEM_RELATION_KINDS = ['fits', 'accessory_of', 'part_of', 'replaces'] as const
 /** Why a stock quantity changed (stock_moves.reason). */
@@ -140,7 +138,11 @@ export const accounts = sqliteTable(
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 	},
-	(t) => [index('accounts_user_idx').on(t.userId)],
+	(t) => [
+		index('accounts_user_idx').on(t.userId),
+		uniqueIndex('accounts_provider_subject').on(t.providerId, t.accountId),
+		uniqueIndex('accounts_google_user').on(t.userId).where(sql`${t.providerId} = 'google'`),
+	],
 )
 
 export const verifications = sqliteTable(
@@ -179,28 +181,6 @@ export const passkeys = sqliteTable(
 	],
 )
 
-export const groups = sqliteTable('groups', {
-	id: id(),
-	name: text('name').notNull().unique(),
-	createdAt: createdAt(),
-})
-
-export const groupMembers = sqliteTable(
-	'group_members',
-	{
-		groupId: text('group_id')
-			.notNull()
-			.references(() => groups.id, { onDelete: 'cascade' }),
-		userId: text('user_id')
-			.notNull()
-			.references(() => users.id, { onDelete: 'cascade' }),
-	},
-	(t) => [
-		primaryKey({ columns: [t.groupId, t.userId] }),
-		index('group_members_user_idx').on(t.userId),
-	],
-)
-
 export const invites = sqliteTable(
 	'invites',
 	{
@@ -218,6 +198,12 @@ export const invites = sqliteTable(
 )
 
 // --- Catalog ----------------------------------------------------------------
+// Downloaded once on selection. Only validated path coordinates are retained.
+export const typeIcons = sqliteTable('type_icons', {
+	name: text('name').primaryKey(),
+	paths: text('paths', { mode: 'json' }).$type<string[]>().notNull(),
+})
+
 export const itemTypes = sqliteTable(
 	'item_types',
 	{
@@ -225,7 +211,6 @@ export const itemTypes = sqliteTable(
 		parentId: text('parent_id').references((): AnySQLiteColumn => itemTypes.id, {
 			onDelete: 'restrict',
 		}),
-		key: text('key').notNull().unique(),
 		name: text('name').notNull(),
 		icon: text('icon'),
 		tracking: text('tracking', { enum: TRACKING_MODES }).notNull().default('individual'),
@@ -272,7 +257,7 @@ export const items = sqliteTable(
 		nameSort: text('name_sort'),
 		description: text('description'),
 		ownerKind: text('owner_kind', { enum: OWNER_KINDS }).notNull().default('household'),
-		/** users.id or groups.id depending on owner_kind; NULL for household. */
+		/** users.id for personal items; NULL for household. */
 		ownerId: text('owner_id'),
 		visibility: text('visibility', { enum: VISIBILITIES }).notNull().default('household'),
 		locationId: text('location_id').references(() => locations.id, { onDelete: 'set null' }),
@@ -324,14 +309,12 @@ export const itemGrants = sqliteTable(
 		itemId: text('item_id')
 			.notNull()
 			.references(() => items.id, { onDelete: 'cascade' }),
-		principalKind: text('principal_kind', { enum: PRINCIPAL_KINDS }).notNull(),
 		principalId: text('principal_id').notNull(),
 		level: text('level', { enum: GRANT_LEVELS }).notNull(),
 	},
 	(t) => [
-		primaryKey({ columns: [t.itemId, t.principalKind, t.principalId] }),
-		index('item_grants_principal_idx').on(t.principalKind, t.principalId),
-		check('item_grants_principal_kind', inList('principal_kind', PRINCIPAL_KINDS)),
+		primaryKey({ columns: [t.itemId, t.principalId] }),
+		index('item_grants_principal_idx').on(t.principalId),
 		check('item_grants_level', inList('level', GRANT_LEVELS)),
 	],
 )
@@ -476,7 +459,7 @@ export const loans = sqliteTable(
 )
 
 /**
- * Ownership transfers: someone with `manage` offers the item to a user or group, the new owner accepts.
+ * Ownership transfers: someone with `manage` offers the item to a user, the new owner accepts.
  * `from_*` is the owner when it was offered; accepting fails if the owner changed meanwhile.
  * At most one pending transfer per item.
  */
@@ -489,7 +472,6 @@ export const transfers = sqliteTable(
 			.references(() => items.id, { onDelete: 'cascade' }),
 		fromOwnerKind: text('from_owner_kind', { enum: OWNER_KINDS }).notNull(),
 		fromOwnerId: text('from_owner_id'),
-		toOwnerKind: text('to_owner_kind', { enum: TRANSFER_TARGET_KINDS }).notNull(),
 		toOwnerId: text('to_owner_id').notNull(),
 		status: text('status', { enum: TRANSFER_STATUSES }).notNull().default('pending'),
 		note: text('note'),
@@ -500,9 +482,8 @@ export const transfers = sqliteTable(
 	},
 	(t) => [
 		uniqueIndex('transfers_pending_idx').on(t.itemId).where(sql`status = 'pending'`),
-		index('transfers_to_idx').on(t.toOwnerKind, t.toOwnerId, t.status),
+		index('transfers_to_idx').on(t.toOwnerId, t.status),
 		check('transfers_status', inList('status', TRANSFER_STATUSES)),
-		check('transfers_to_kind', inList('to_owner_kind', TRANSFER_TARGET_KINDS)),
 		check('transfers_from_kind', inList('from_owner_kind', OWNER_KINDS)),
 	],
 )
@@ -578,7 +559,6 @@ export const jobs = sqliteTable(
 export type User = typeof users.$inferSelect
 export type Account = typeof accounts.$inferSelect
 export type Passkey = typeof passkeys.$inferSelect
-export type Group = typeof groups.$inferSelect
 export type Invite = typeof invites.$inferSelect
 export type Location = typeof locations.$inferSelect
 export type Item = typeof items.$inferSelect

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { Show } from 'solid-js'
 import { TypeEditor } from '~/components/item-types/type-editor'
@@ -26,19 +26,15 @@ function NewTypePage() {
 	const types = useQuery(() => itemTypesQuery())
 	return (
 		<div class="stack gap-4">
-			<div class="split">
-				<h2 class="section-title">{m.types_new_title()}</h2>
-				<Link to="/admin/types" class="link small">
-					{m.types_back()}
-				</Link>
-			</div>
+			<header class="page-header">
+				<h1 class="page-title">{m.types_new_title()}</h1>
+			</header>
 			<Show when={types.data}>
 				{(tree) => (
 					<TypeEditor
 						mode="create"
 						tree={tree()}
 						initial={{
-							key: '',
 							name: '',
 							icon: 'box',
 							tracking: 'individual',

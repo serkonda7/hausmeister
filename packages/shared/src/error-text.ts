@@ -4,6 +4,8 @@
 import { m } from './paraglide/messages'
 
 const TEXT: Record<string, () => string> = {
+	GOOGLE_FAILED: m.google_failed,
+	SESSION_NOT_FRESH: m.google_recent_login,
 	USERNAME_INVALID: m.auth_error_username_invalid,
 	USERNAME_TAKEN: m.auth_error_username_taken,
 	PASSWORD_TOO_SHORT: m.auth_error_password_too_short,
@@ -14,9 +16,6 @@ const TEXT: Record<string, () => string> = {
 	NOT_FOUND: m.auth_error_not_found,
 	LAST_ADMIN: m.admin_users_error_last_admin,
 	SELF_DISABLE: m.admin_users_error_self_disable,
-	GROUP_NAME_TAKEN: m.admin_groups_error_name_taken,
-	GROUP_NAME_INVALID: m.admin_groups_error_name_invalid,
-	GROUP_OWNS_ITEMS: m.admin_groups_error_owns_items,
 }
 
 export function errorCode(err: unknown): string | undefined {
