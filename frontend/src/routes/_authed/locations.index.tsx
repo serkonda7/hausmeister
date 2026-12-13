@@ -135,6 +135,7 @@ function LocationsPage() {
 						<CreateLocationForm
 							parentId={parent?.id ?? null}
 							idPrefix="loc-new"
+							onCancel={closeCreation}
 							onCreated={() => {
 								closeCreation()
 								setSearch('')

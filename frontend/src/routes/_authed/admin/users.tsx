@@ -13,6 +13,7 @@ import { InviteButton, PendingInvites } from '~/components/admin/invites'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -291,14 +292,11 @@ function ResetPasswordDialog(props: { user: AdminUserRow | null; onClose: () => 
 						required
 					/>
 				</div>
-				<div class="actions">
-					<Button variant="outline" type="button" onClick={props.onClose}>
-						{m.common_cancel()}
-					</Button>
+				<DialogActions onCancel={props.onClose}>
 					<Button type="submit" disabled={pending()}>
 						{m.admin_users_reset_password()}
 					</Button>
-				</div>
+				</DialogActions>
 			</form>
 		</Modal>
 	)
@@ -365,14 +363,11 @@ function ReassignDialog(props: {
 						onChange={(v) => v && setTarget(v)}
 					/>
 				</div>
-				<div class="actions">
-					<Button variant="outline" type="button" onClick={close}>
-						{m.common_cancel()}
-					</Button>
+				<DialogActions onCancel={close}>
 					<Button type="submit" disabled={pending()}>
 						{m.admin_users_reassign_confirm()}
 					</Button>
-				</div>
+				</DialogActions>
 			</form>
 		</Modal>
 	)

@@ -33,7 +33,12 @@ import { Combobox } from '~/components/ui/combobox'
 import { Icon, type IconName } from '~/components/ui/icons'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { type BaseErrors, emptyBaseValues, parseBaseValues } from '~/lib/items/form'
-import { locationsQuery, principalsQuery, tagsQuery } from '~/lib/items/queries'
+import {
+	fieldSuggestionsQuery,
+	locationsQuery,
+	principalsQuery,
+	tagsQuery,
+} from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { id, str } from '~/lib/search-params'
@@ -62,7 +67,10 @@ export const Route = createFileRoute('/_authed/items/new')({
 	},
 	loaderDeps: ({ search }) => ({ type: search.type }),
 	loader: ({ context, deps }) => {
-		if (deps.type) void context.queryClient.prefetchQuery(itemTypeQuery(deps.type))
+		if (deps.type) {
+			void context.queryClient.prefetchQuery(itemTypeQuery(deps.type))
+			void context.queryClient.prefetchQuery(fieldSuggestionsQuery(deps.type))
+		}
 		return Promise.all([
 			context.queryClient.ensureQueryData(itemTypesQuery(false)),
 			context.queryClient.ensureQueryData(locationsQuery()),
@@ -461,6 +469,7 @@ function NewItemPage() {
 					{(t) => (
 						<FieldGroup title={m.item_type_fields({ type: t().name })} icon="category">
 							<AttributeFields
+								typeId={t().id}
 								form={form}
 								fields={t().effectiveFields}
 								idPrefix="new-attr"
@@ -530,22 +539,20 @@ function NewItemPage() {
 					</div>
 				</div>
 				<div class="save-bar save-bar-sticky">
-					<div class="row new-actions">
-						<Link to="/items" class={buttonVariants({ variant: 'ghost', size: 'lg' })}>
-							{m.common_cancel()}
-						</Link>
-						<Button
-							type="submit"
-							size="lg"
-							class="full-width-mobile"
-							disabled={busy() || !types.data?.length}
-						>
+					<div class="cluster gap-2">
+						<Button type="submit" size="lg" disabled={busy() || !types.data?.length}>
 							{busy()
 								? m.item_saving()
 								: created()
 									? m.attachments_retry()
 									: m.common_save()}
 						</Button>
+						<Link
+							to="/items"
+							class={buttonVariants({ variant: 'outline', size: 'lg' })}
+						>
+							{m.common_cancel()}
+						</Link>
 					</div>
 					<Show when={uploadStatus()}>
 						<p role="status" class="hint pad-top-sm">

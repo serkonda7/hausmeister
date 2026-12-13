@@ -14,7 +14,7 @@
 // transaction. Invisible items are ITEM_NOT_FOUND, exactly like missing ones.
 import { and, asc, count, eq, inArray } from 'drizzle-orm'
 import { diffFields, type FieldDiff } from 'shared/src/diff'
-import { collectReferences } from 'shared/src/item-types/fields'
+import { collectReferences, suggestsValues } from 'shared/src/item-types/fields'
 import { MANAGE_STATUSES } from 'shared/src/items/constants'
 import {
 	type ChangeItemTypeInput,
@@ -90,6 +90,35 @@ import { itemPath, syncDescendantLocations, visibleItemIds, wouldContainCycle } 
 import { hiddenReferenceIds, restoreHiddenReferences, stripHiddenReferences } from './references'
 
 const asDb = (tx: DbOrTx) => tx as unknown as AppDb
+
+export function fieldSuggestions(
+	db: AppDb,
+	ctx: AuthCtx,
+	typeId: string,
+): Record<string, string[]> {
+	const keys = effectiveFieldsForType(db, typeId)
+		.filter(suggestsValues)
+		.map((f) => f.key)
+	if (!keys.length) return {}
+	const values = new Map(keys.map((key) => [key, new Set<string>()]))
+	const rows = db
+		.select({ attributes: items.attributes })
+		.from(items)
+		.where(and(eq(items.typeId, typeId), visibleItemsWhere(ctx)))
+		.all()
+	for (const { attributes } of rows) {
+		for (const [key, choices] of values) {
+			const raw = attributes[key]
+			for (const value of Array.isArray(raw) ? raw : [raw]) {
+				if (typeof value === 'string' && value.trim()) choices.add(value.trim())
+			}
+		}
+	}
+	const collator = new Intl.Collator('de')
+	return Object.fromEntries(
+		Array.from(values, ([key, choices]) => [key, [...choices].sort(collator.compare)]),
+	)
+}
 
 // --- Helpers -----------------------------------------------------------------------
 

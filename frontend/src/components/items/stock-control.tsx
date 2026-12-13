@@ -7,6 +7,7 @@ import { STOCK_ADJUST_REASONS } from 'shared/src/items/constants'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
@@ -151,14 +152,11 @@ function StockDialog(props: { item: StockItem }) {
 				onClose={() => setOpen(false)}
 				title={m.stock_adjust_title({ name: props.item.name })}
 				footer={
-					<>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={() => setOpen(false)}>
 						<Button type="submit" form="stock-form" disabled={busy()}>
 							{m.common_save()}
 						</Button>
-					</>
+					</DialogActions>
 				}
 			>
 				<form id="stock-form" class="stack gap-4" noValidate onSubmit={submit}>

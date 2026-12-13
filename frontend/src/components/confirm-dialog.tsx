@@ -1,6 +1,6 @@
-import { m } from 'shared/src/paraglide/messages'
 import { createSignal, createUniqueId, type JSX } from 'solid-js'
 import { Button } from '~/components/ui/button'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { Modal } from '~/components/ui/modal'
 
 /**
@@ -67,10 +67,7 @@ export function ConfirmDialog(props: ConfirmProps & { open: boolean; onClose: ()
 			title={props.label}
 			describedBy={questionId}
 			footer={
-				<>
-					<Button variant="outline" onClick={props.onClose}>
-						{m.common_cancel()}
-					</Button>
+				<DialogActions onCancel={props.onClose}>
 					<Button
 						variant={props.destructive ? 'destructive' : 'default'}
 						disabled={busy()}
@@ -78,7 +75,7 @@ export function ConfirmDialog(props: ConfirmProps & { open: boolean; onClose: ()
 					>
 						{props.confirmLabel ?? props.label}
 					</Button>
-				</>
+				</DialogActions>
 			}
 		>
 			<p id={questionId} class="hint">

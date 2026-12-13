@@ -5,7 +5,16 @@
 import { parseDecimalDe } from 'shared/src/format'
 import { type FieldDefinition, type FieldOf, isMultiple } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
-import { createEffect, createSignal, For, type JSX, Match, Show, Switch } from 'solid-js'
+import {
+	createEffect,
+	createSignal,
+	For,
+	type JSX,
+	Match,
+	Show,
+	Switch,
+	splitProps,
+} from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
@@ -16,6 +25,7 @@ import { cn } from '~/lib/cn'
 import { ItemPicker, type ItemSearchFn, searchVisibleItems, UserPicker } from './pickers'
 
 export type FieldInputProps = {
+	suggestions?: string[]
 	field: FieldDefinition
 	id: string
 	value: unknown
@@ -214,6 +224,41 @@ function MeasureInput(props: FieldInputProps & { field: FieldOf<'measure'> }) {
 	)
 }
 
+function SuggestedText(props: FieldInputProps) {
+	const selected = () => (Array.isArray(props.value) ? (props.value as string[]) : [])
+	const [common] = splitProps(props, ['id', 'disabled', 'invalid', 'describedBy', 'onBlur'])
+	const options = (values: string[]) => values.map((value) => ({ value, label: value }))
+	if (isMultiple(props.field)) {
+		return (
+			<MultiCombobox
+				{...common}
+				sortable
+				values={selected()}
+				options={options([...new Set([...(props.suggestions ?? []), ...selected()])])}
+				onChange={(next) => props.onChange(next.length ? next : undefined)}
+				onAdd={(name) => {
+					if (
+						name &&
+						!selected().some(
+							(v) => v.toLocaleLowerCase('de') === name.toLocaleLowerCase('de'),
+						)
+					)
+						props.onChange([...selected(), name])
+				}}
+			/>
+		)
+	}
+	return (
+		<Combobox
+			{...common}
+			freeText
+			options={options(props.suggestions ?? [])}
+			value={typeof props.value === 'string' ? props.value : ''}
+			onChange={props.onChange}
+		/>
+	)
+}
+
 /** The control(s) for one field, without label and error text (see AttributeFields). */
 export function FieldInput(props: FieldInputProps): JSX.Element {
 	const common = () => ({
@@ -227,6 +272,9 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 	const f: FieldDefinition = props.field
 	return (
 		<Switch>
+			<Match when={props.suggestions}>
+				<SuggestedText {...props} />
+			</Match>
 			<Match when={f.kind === 'text' && isMultiple(f)}>
 				<TextList {...props} type="text" />
 			</Match>

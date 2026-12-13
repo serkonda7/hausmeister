@@ -28,9 +28,16 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 		tracking: 'individual',
 		fields: [
 			{ key: 'subtitle', label: 'Untertitel', kind: 'text' },
-			{ key: 'authors', label: 'Autor(en)', kind: 'text', multiple: true, required: true },
+			{
+				key: 'authors',
+				suggestValues: true,
+				label: 'Autor(en)',
+				kind: 'text',
+				multiple: true,
+				required: true,
+			},
 			{ key: 'isbn', label: 'ISBN', kind: 'isbn', lookup: ['dnb', 'openlibrary'] },
-			{ key: 'publisher', label: 'Verlag', kind: 'text' },
+			{ key: 'publisher', suggestValues: true, label: 'Verlag', kind: 'text' },
 			{ key: 'year', label: 'Jahr', kind: 'integer', min: 1450, max: 2100 },
 			{
 				key: 'format',
@@ -38,7 +45,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 				kind: 'select',
 				options: ['Gebunden', 'Taschenbuch', 'E-Book', 'Hörbuch'],
 			},
-			{ key: 'language', label: 'Sprache', kind: 'text' },
+			{ key: 'language', suggestValues: true, label: 'Sprache', kind: 'text' },
 			{ key: 'dedication', label: 'Widmung', kind: 'longtext' },
 			{ key: 'read_by', label: 'Gelesen von', kind: 'user', multiple: true },
 		],

@@ -9,6 +9,7 @@ import { createSignal, For, Show } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -264,7 +265,7 @@ function TagDialog(props: {
 						required
 					/>
 					<Button type="submit">{m.common_save()}</Button>
-					<Button variant="ghost" onClick={props.close}>
+					<Button variant="outline" onClick={props.close}>
 						{m.common_cancel()}
 					</Button>
 				</form>
@@ -303,14 +304,11 @@ function TagDialog(props: {
 				onClose={props.close}
 				title={m.admin_tags_merge_title({ name: tag.name })}
 				footer={
-					<>
-						<Button variant="outline" onClick={props.close}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={props.close}>
 						<Button disabled={!target()} onClick={onMerge}>
 							{m.admin_tags_merge()}
 						</Button>
-					</>
+					</DialogActions>
 				}
 			>
 				<p class="hint">{m.admin_tags_merge_explain()}</p>

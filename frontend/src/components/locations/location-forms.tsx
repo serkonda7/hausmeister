@@ -14,6 +14,7 @@ import { ConfirmButton } from '~/components/confirm-dialog'
 import { LocationSelect } from '~/components/items/location-picker'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -61,6 +62,7 @@ export function CreateLocationForm(props: {
 	parentId: string | null
 	idPrefix: string
 	onCreated?: () => void
+	onCancel?: () => void
 }) {
 	const refresh = useRefreshLocations()
 	const [busy, setBusy] = createSignal(false)
@@ -117,9 +119,11 @@ export function CreateLocationForm(props: {
 				<Label for={`${props.idPrefix}-kind`}>{m.locations_kind()}</Label>
 				<KindSelect id={`${props.idPrefix}-kind`} value={DEFAULT_LOCATION_KIND} />
 			</div>
-			<Button type="submit" disabled={busy()}>
-				{m.locations_create()}
-			</Button>
+			<DialogActions onCancel={props.onCancel}>
+				<Button type="submit" disabled={busy()}>
+					{m.locations_create()}
+				</Button>
+			</DialogActions>
 		</form>
 	)
 }
@@ -168,12 +172,9 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 							value={props.location.notes ?? ''}
 						/>
 					</div>
-					<div class="actions">
-						<Button variant="outline" type="button" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={() => setOpen(false)}>
 						<Button type="submit">{m.common_save()}</Button>
-					</div>
+					</DialogActions>
 				</form>
 			</Modal>
 		</>
@@ -210,14 +211,11 @@ export function MoveLocationDialog(props: { location: LocationDetail }) {
 				onClose={() => setOpen(false)}
 				title={m.locations_move_title({ name: props.location.name })}
 				footer={
-					<>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={() => setOpen(false)}>
 						<Button disabled={parent() === props.location.parentId} onClick={submit}>
 							{m.locations_move()}
 						</Button>
-					</>
+					</DialogActions>
 				}
 			>
 				<div class="stack">

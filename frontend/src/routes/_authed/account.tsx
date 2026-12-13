@@ -354,7 +354,7 @@ function PasskeysSection() {
 												/>
 												<Button type="submit">{m.common_save()}</Button>
 												<Button
-													variant="ghost"
+													variant="outline"
 													onClick={() => setRenaming(null)}
 												>
 													{m.common_cancel()}

@@ -98,6 +98,7 @@ export const fieldDefinitionSchema = type.or(
 	base.merge({
 		kind: "'text'",
 		'multiple?': 'boolean',
+		'suggestValues?': 'boolean',
 		'maxLength?': `1 <= number.integer <= ${TEXT_MAX}`,
 	}),
 	base.merge({
@@ -193,6 +194,8 @@ export const supportsMultiple = (
 ): f is FieldDefinition & { multiple?: boolean } => MULTIPLE_KINDS.includes(f.kind)
 export const isMultiple = (f: FieldDefinition) =>
 	f.kind === 'multiselect' || (supportsMultiple(f) && f.multiple === true)
+export const suggestsValues = (f: FieldDefinition) =>
+	!f.hidden && f.kind === 'text' && f.suggestValues === true
 export const activeFields = <T extends FieldDefinition>(fields: readonly T[]): T[] =>
 	fields.filter((f) => !f.hidden)
 

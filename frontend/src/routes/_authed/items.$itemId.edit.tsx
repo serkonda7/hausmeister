@@ -6,7 +6,7 @@ import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useBlocker, useNavigate } from '@tanstack/solid-router'
 import { formatAttributeValue } from 'shared/src/item-types/display'
-import { activeFields } from 'shared/src/item-types/fields'
+import { activeFields, suggestsValues } from 'shared/src/item-types/fields'
 import { parseItemsError } from 'shared/src/items/errors'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -31,7 +31,7 @@ import {
 	type ItemBaseValues,
 	parseBaseValues,
 } from '~/lib/items/form'
-import { itemQuery } from '~/lib/items/queries'
+import { fieldSuggestionsQuery, itemQuery } from '~/lib/items/queries'
 import { type RpcInput, rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
@@ -40,6 +40,8 @@ export const Route = createFileRoute('/_authed/items/$itemId/edit')({
 		if (params.itemId.length > 64) throw notFound()
 		try {
 			const d = await context.queryClient.ensureQueryData(itemQuery(params.itemId))
+			if (d.type.effectiveFields.some(suggestsValues))
+				void context.queryClient.prefetchQuery(fieldSuggestionsQuery(d.item.typeId))
 			return { name: d.item.name }
 		} catch (err) {
 			if (isMissing(err, ['ITEM_NOT_FOUND'])) throw notFound()
@@ -330,6 +332,7 @@ function EditForm(props: { initial: ItemDetail }) {
 							{m.item_type_fields({ type: props.initial.type.name })}
 						</h2>
 						<AttributeFields
+							typeId={props.initial.item.typeId}
 							form={form}
 							fields={fields}
 							idPrefix="edit-attr"
@@ -338,7 +341,7 @@ function EditForm(props: { initial: ItemDetail }) {
 						/>
 					</section>
 				</Show>
-				<div class="save-bar cluster">
+				<div class="save-bar cluster gap-2">
 					<Button type="submit" size="lg" disabled={busy() || !!conflict()}>
 						{busy() ? m.item_saving() : m.common_save()}
 					</Button>

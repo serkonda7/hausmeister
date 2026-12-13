@@ -7,6 +7,7 @@ import { Portal } from 'solid-js/web'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -99,9 +100,11 @@ export function InviteButton() {
 									required
 								/>
 							</div>
-							<Button type="submit" disabled={busy()}>
-								{m.invite_create()}
-							</Button>
+							<DialogActions onCancel={() => setOpen(false)}>
+								<Button type="submit" disabled={busy()}>
+									{m.invite_create()}
+								</Button>
+							</DialogActions>
 						</form>
 					</Show>
 					<Show when={link()}>

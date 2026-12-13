@@ -10,6 +10,7 @@ import { ConfirmButton } from '~/components/confirm-dialog'
 import { TypeIcon } from '~/components/item-types/type-icon'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
@@ -82,14 +83,11 @@ function DueDialog(props: { loan: LoanRow }) {
 				onClose={() => setOpen(false)}
 				title={m.loans_action_due()}
 				footer={
-					<>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={() => setOpen(false)}>
 						<Button disabled={busy()} onClick={save}>
 							{m.common_save()}
 						</Button>
-					</>
+					</DialogActions>
 				}
 			>
 				<DueField id={`due-${props.loan.id}`} value={due()} onInput={setDue} />

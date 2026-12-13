@@ -6,16 +6,20 @@
 //   const form = createForm(() => ({ defaultValues: { name: "", attributes: {} }, onSubmit }));
 //   <AttributeFields form={form} fields={activeFields(type.effectiveFields)} searchItems={search} />
 // The server re-validates with prepareItemAttributes (backend/src/item-types/service.ts).
+
 import { createForm } from '@tanstack/solid-form'
+import { useQuery } from '@tanstack/solid-query'
 import {
 	activeFields,
 	type FieldDefinition,
 	isMultiple,
+	suggestsValues,
 	validateFieldValue,
 } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, type JSX, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
+import { fieldSuggestionsQuery } from '~/lib/items/queries'
 import { FieldInput, isGroupInput } from './field-input'
 import type { ItemSearchFn } from './pickers'
 
@@ -32,6 +36,7 @@ type FieldApiLike = {
 }
 
 export type AttributeFieldsProps = {
+	typeId?: string
 	form: AttributesFormLike
 	/** Effective fields of the item's type; hidden ones are skipped. */
 	fields: readonly FieldDefinition[]
@@ -54,6 +59,10 @@ const errorText = (e: unknown): string =>
 			: ''
 
 export function AttributeFields(props: AttributeFieldsProps) {
+	const suggestions = useQuery(() => ({
+		...fieldSuggestionsQuery(props.typeId ?? ''),
+		enabled: !!props.typeId && props.fields.some(suggestsValues),
+	}))
 	const base = () => props.name ?? 'attributes'
 	const idOf = (key: string) => `${props.idPrefix ?? 'attr'}-${key}`
 	return (
@@ -71,6 +80,11 @@ export function AttributeFields(props: AttributeFieldsProps) {
 					>
 						{(api: () => FieldApiLike) => (
 							<FieldRow
+								suggestions={
+									suggestsValues(field)
+										? (props.typeId && suggestions.data?.[field.key]) || []
+										: undefined
+								}
 								field={field}
 								id={idOf(field.key)}
 								api={api}
@@ -88,6 +102,7 @@ export function AttributeFields(props: AttributeFieldsProps) {
 }
 
 function FieldRow(props: {
+	suggestions?: string[]
 	field: FieldDefinition
 	id: string
 	api: () => FieldApiLike
@@ -130,6 +145,7 @@ function FieldRow(props: {
 	)
 	const input = () => (
 		<FieldInput
+			suggestions={props.suggestions}
 			field={props.field}
 			id={props.id}
 			value={props.api().state.value}
@@ -163,7 +179,7 @@ function FieldRow(props: {
 	)
 	return (
 		<Show
-			when={isGroupInput(props.field)}
+			when={!props.suggestions && isGroupInput(props.field)}
 			fallback={
 				<div class="stack attribute-field">
 					<Show when={props.field.kind !== 'boolean'}>

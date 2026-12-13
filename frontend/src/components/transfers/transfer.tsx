@@ -13,6 +13,7 @@ import { TypeIcon } from '~/components/item-types/type-icon'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import { principalsQuery } from '~/lib/items/queries'
@@ -88,14 +89,11 @@ export function TransferAction(props: { detail: ItemDetail; user: SessionUser })
 				onClose={() => setOpen(false)}
 				title={m.transfers_start_title({ name: props.detail.item.name })}
 				footer={
-					<>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={() => setOpen(false)}>
 						<Button disabled={busy()} onClick={submit}>
 							{m.transfers_action_start_confirm()}
 						</Button>
-					</>
+					</DialogActions>
 				}
 			>
 				<p class="hint">{m.transfers_start_intro()}</p>

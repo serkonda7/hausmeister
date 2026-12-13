@@ -12,6 +12,7 @@ import { createSignal, For, Show } from 'solid-js'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
@@ -197,14 +198,11 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 				onClose={() => setOpen(false)}
 				title={m.loans_checkout_title({ name: props.detail.item.name })}
 				footer={
-					<>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={() => setOpen(false)}>
 						<Button type="submit" form="checkout-form" disabled={busy()}>
 							{m.loans_action_checkout_confirm()}
 						</Button>
-					</>
+					</DialogActions>
 				}
 			>
 				<form id="checkout-form" class="stack gap-4" noValidate onSubmit={submit}>
@@ -368,14 +366,11 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 				onClose={() => setOpen(false)}
 				title={m.loans_request_title({ name: props.detail.item.name })}
 				footer={
-					<>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={() => setOpen(false)}>
 						<Button type="submit" form="request-form" disabled={busy()}>
 							{m.loans_action_request_confirm()}
 						</Button>
-					</>
+					</DialogActions>
 				}
 			>
 				<p class="hint">{m.loans_request_intro({ owner: props.detail.owner.name })}</p>

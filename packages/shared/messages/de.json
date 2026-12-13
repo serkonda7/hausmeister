@@ -237,6 +237,7 @@
   "types_kind_user_hint": "Ein Benutzerkonto auswählen, z. B. die Person, die sich um die Wartung kümmert.",
   "types_kind_item_hint": "Einen vorhandenen Gegenstand verknüpfen, z. B. den Drucker zur Patrone.",
   "types_field_required": "Pflichtfeld",
+  "types_field_suggest_values": "Vorhandene Werte vorschlagen",
   "types_field_multiple": "Mehrere Werte erlauben",
   "types_field_help": "Hilfetext",
   "types_field_min": "Minimum",

@@ -19,6 +19,7 @@ import { TypeIcon } from '~/components/item-types/type-icon'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { statusLabel } from '~/lib/items/labels'
@@ -128,14 +129,11 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 				onClose={() => setOpen(false)}
 				title={m.relations_add_title({ name: props.itemName })}
 				footer={
-					<>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={() => setOpen(false)}>
 						<Button onClick={() => void submit()} disabled={busy()}>
 							{m.relations_add_submit()}
 						</Button>
-					</>
+					</DialogActions>
 				}
 			>
 				<p class="hint">{m.relations_add_intro()}</p>

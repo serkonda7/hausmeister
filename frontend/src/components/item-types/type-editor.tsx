@@ -44,6 +44,7 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Checkbox } from '~/components/ui/checkbox'
 import { Combobox } from '~/components/ui/combobox'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -552,16 +553,16 @@ export function TypeEditor(props: {
 								{formError()}
 							</p>
 						</Show>
-						<div class="split">
-							<Link to="/admin/types" class={buttonVariants({ variant: 'ghost' })}>
-								{m.common_cancel()}
-							</Link>
+						<div class="cluster gap-2">
 							<Button
 								type="submit"
 								disabled={saving() || (props.mode === 'edit' && !dirty())}
 							>
 								{props.mode === 'create' ? m.types_create() : m.common_save()}
 							</Button>
+							<Link to="/admin/types" class={buttonVariants({ variant: 'outline' })}>
+								{m.common_cancel()}
+							</Link>
 						</div>
 					</div>
 				</Show>
@@ -1056,6 +1057,16 @@ function FieldEditor(props: {
 										}
 									/>
 								</Show>
+								<Show when={def().kind === 'text'}>
+									<Checkbox
+										class="control-row"
+										label={m.types_field_suggest_values()}
+										checked={any().suggestValues === true}
+										onChange={(on: boolean) =>
+											patch({ suggestValues: on || undefined })
+										}
+									/>
+								</Show>
 							</div>
 						</Show>
 						<Show when={!props.readOnly}>
@@ -1093,14 +1104,11 @@ function MigrationDialog(props: {
 			onClose={() => props.onCancel()}
 			title={m.types_migration_title()}
 			footer={
-				<>
-					<Button variant="outline" onClick={props.onCancel}>
-						{m.common_cancel()}
-					</Button>
+				<DialogActions onCancel={props.onCancel}>
 					<Button variant="destructive" disabled={props.busy} onClick={props.onConfirm}>
 						{m.types_migration_confirm()}
 					</Button>
-				</>
+				</DialogActions>
 			}
 		>
 			<p class="hint">

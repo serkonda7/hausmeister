@@ -24,6 +24,7 @@ import {
 	changeItemType,
 	createItem,
 	deleteItem,
+	fieldSuggestions,
 	getItem,
 	listItemGrants,
 	moveItem,
@@ -37,6 +38,10 @@ import {
 } from './service'
 
 export const itemsRpc = {
+	fieldSuggestions: procedure({ input: type({ typeId: idSchema }) }, ({ ctx, data }) =>
+		fieldSuggestions(itemsDb(), ctx, data.typeId),
+	),
+
 	/** Admin/member. Returns { id, shortCode, version }. */
 	create: procedure({ input: createItemInput }, ({ ctx, data }) =>
 		createItem(itemsDb(), ctx, data),

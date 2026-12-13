@@ -8,6 +8,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
@@ -205,12 +206,9 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 				onClose={() => setOpen(false)}
 				title={m.contacts_edit_title({ name: c().name })}
 				footer={
-					<>
-						<Button variant="outline" onClick={() => setOpen(false)}>
-							{m.common_cancel()}
-						</Button>
+					<DialogActions onCancel={() => setOpen(false)}>
 						<Button onClick={save}>{m.common_save()}</Button>
-					</>
+					</DialogActions>
 				}
 			>
 				<ContactFields

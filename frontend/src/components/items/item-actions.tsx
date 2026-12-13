@@ -16,6 +16,7 @@ import { AttributeFields } from '~/components/item-types/attribute-fields'
 import { typeOptions } from '~/components/item-types/type-options'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { DialogActions } from '~/components/ui/dialog-actions'
 import { Modal } from '~/components/ui/modal'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { statusLabel } from '~/lib/items/labels'
@@ -89,14 +90,11 @@ export function MoveAction(props: { detail: ItemDetail }) {
 				setOpen(o)
 			}}
 			footer={
-				<>
-					<Button variant="outline" onClick={() => setOpen(false)}>
-						{m.common_cancel()}
-					</Button>
+				<DialogActions onCancel={() => setOpen(false)}>
 					<Button disabled={busy() || place().containerItemId === ''} onClick={submit}>
 						{m.item_action_move_confirm()}
 					</Button>
-				</>
+				</DialogActions>
 			}
 		>
 			<LocationPicker
@@ -134,14 +132,11 @@ export function StatusAction(props: { detail: ItemDetail }) {
 				setOpen(o)
 			}}
 			footer={
-				<>
-					<Button variant="outline" onClick={() => setOpen(false)}>
-						{m.common_cancel()}
-					</Button>
+				<DialogActions onCancel={() => setOpen(false)}>
 					<Button disabled={status() === props.detail.item.status} onClick={submit}>
 						{m.common_save()}
 					</Button>
-				</>
+				</DialogActions>
 			}
 		>
 			<Combobox
@@ -258,10 +253,7 @@ export function TypeAction(props: { detail: ItemDetail }) {
 				setOpen(o)
 			}}
 			footer={
-				<>
-					<Button variant="outline" onClick={() => setOpen(false)}>
-						{m.common_cancel()}
-					</Button>
+				<DialogActions onCancel={() => setOpen(false)}>
 					<Show
 						when={preview()}
 						fallback={
@@ -274,7 +266,7 @@ export function TypeAction(props: { detail: ItemDetail }) {
 							{m.item_type_confirm()}
 						</Button>
 					</Show>
-				</>
+				</DialogActions>
 			}
 		>
 			<div class="stack">
@@ -336,6 +328,7 @@ export function TypeAction(props: { detail: ItemDetail }) {
 							<div class="stack">
 								<h3 class="label-text">{m.item_type_missing()}</h3>
 								<AttributeFields
+									typeId={to()}
 									form={form}
 									fields={missingFields()}
 									idPrefix="type-attr"
@@ -374,12 +367,9 @@ export function OwnerAction(props: { detail: ItemDetail; user: SessionUser }) {
 				setOpen(o)
 			}}
 			footer={
-				<>
-					<Button variant="outline" onClick={() => setOpen(false)}>
-						{m.common_cancel()}
-					</Button>
+				<DialogActions onCancel={() => setOpen(false)}>
 					<Button onClick={submit}>{m.common_save()}</Button>
-				</>
+				</DialogActions>
 			}
 		>
 			<div class="stack">
@@ -430,14 +420,11 @@ export function VisibilityAction(props: { detail: ItemDetail }) {
 				setOpen(o)
 			}}
 			footer={
-				<>
-					<Button variant="outline" onClick={() => setOpen(false)}>
-						{m.common_cancel()}
-					</Button>
+				<DialogActions onCancel={() => setOpen(false)}>
 					<Button disabled={v() === props.detail.item.visibility} onClick={submit}>
 						{m.common_save()}
 					</Button>
-				</>
+				</DialogActions>
 			}
 		>
 			<VisibilityChoice

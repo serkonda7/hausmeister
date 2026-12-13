@@ -28,6 +28,12 @@ export const itemFacetsQuery = (filters: SearchFilters) =>
 		queryFn: () => rpc.search.facets(filters),
 	})
 
+export const fieldSuggestionsQuery = (typeId: string) =>
+	queryOptions({
+		queryKey: ['items', 'fieldSuggestions', typeId],
+		queryFn: () => rpc.items.fieldSuggestions({ typeId }),
+	})
+
 export const itemQuery = (id: string) =>
 	queryOptions({
 		queryKey: ['items', 'detail', id],
