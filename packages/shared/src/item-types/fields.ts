@@ -182,8 +182,7 @@ export function parseStoredFields(raw: unknown): FieldDefinition[] {
 	if (!Array.isArray(raw)) return []
 	const out: FieldDefinition[] = []
 	for (const f of raw) {
-		// Retired barcode fields keep their keys, leading zeros and multiple values as text.
-		const r = fieldDefinitionSchema(f?.kind === 'barcode' ? { ...f, kind: 'text' } : f)
+		const r = fieldDefinitionSchema(f)
 		if (!(r instanceof type.errors)) out.push(r)
 	}
 	return out

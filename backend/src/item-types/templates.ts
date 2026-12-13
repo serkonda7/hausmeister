@@ -27,6 +27,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 		icon: 'book',
 		tracking: 'individual',
 		fields: [
+			{ key: 'subtitle', label: 'Untertitel', kind: 'text' },
 			{ key: 'authors', label: 'Autor(en)', kind: 'text', multiple: true, required: true },
 			{ key: 'isbn', label: 'ISBN', kind: 'isbn', lookup: ['dnb', 'openlibrary'] },
 			{ key: 'publisher', label: 'Verlag', kind: 'text' },
@@ -37,8 +38,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 				kind: 'select',
 				options: ['Gebunden', 'Taschenbuch', 'E-Book', 'Hörbuch'],
 			},
-			{ key: 'series', label: 'Reihe', kind: 'text' },
 			{ key: 'language', label: 'Sprache', kind: 'text' },
+			{ key: 'dedication', label: 'Widmung', kind: 'longtext' },
 			{ key: 'read_by', label: 'Gelesen von', kind: 'user', multiple: true },
 		],
 	},

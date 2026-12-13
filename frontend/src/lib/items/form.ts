@@ -16,7 +16,6 @@ export type ItemBaseValues = {
 	condition: string
 	acquiredOn: string
 	price: string
-	barcode: string
 	tags: string[]
 }
 
@@ -29,7 +28,6 @@ export const emptyBaseValues = (): ItemBaseValues => ({
 	condition: '',
 	acquiredOn: '',
 	price: '',
-	barcode: '',
 	tags: [],
 })
 
@@ -47,7 +45,6 @@ export function baseValuesFromItem(d: Pick<ItemDetail, 'item' | 'tags'>): ItemBa
 		condition: it.condition ?? '',
 		acquiredOn: it.acquiredOn ?? '',
 		price: cents == null ? '' : (cents / 100).toFixed(2).replace('.', ','),
-		barcode: it.barcode ?? '',
 		tags: d.tags.map((t) => t.name),
 	}
 }
@@ -58,14 +55,13 @@ export type BaseErrors = Partial<Record<BaseFieldKey, string>>
 export type ParsedBase = {
 	name: string
 	description: string | null
-	quantity: number
-	unit: string | null
-	minQuantity: number | null
+	quantity?: number
+	unit?: string | null
+	minQuantity?: number | null
 	condition: string | null
 	acquiredOn: string | null
 	/** Only when `withPrice`. */
 	priceCents?: number | null
-	barcode: string | null
 	tags: string[]
 }
 
@@ -74,17 +70,23 @@ const opt = (s: string) => (s.trim() === '' ? null : s.trim())
 /** Validates and converts; German error per field. */
 export function parseBaseValues(
 	v: ItemBaseValues,
-	opts: { withPrice: boolean },
+	opts: { withPrice: boolean; stock: boolean },
 ): { ok: true; data: ParsedBase } | { ok: false; errors: BaseErrors } {
 	const errors: BaseErrors = {}
 	const name = v.name.trim()
 	if (!name) errors.name = m.item_error_name_required()
 	else if (name.length > ITEM_NAME_MAX) errors.name = m.item_error_name_long()
-	const quantity = v.quantity.trim() === '' ? 1 : parseDecimalDe(v.quantity)
-	if (quantity === null || quantity < 0) errors.quantity = m.item_error_number()
-	const minQuantity = v.minQuantity.trim() === '' ? null : parseDecimalDe(v.minQuantity)
-	if (v.minQuantity.trim() !== '' && (minQuantity === null || minQuantity < 0))
-		errors.minQuantity = m.item_error_number()
+	const stock: Pick<ParsedBase, 'quantity' | 'unit' | 'minQuantity'> = {}
+	if (opts.stock) {
+		const quantity = v.quantity.trim() === '' ? 1 : parseDecimalDe(v.quantity)
+		if (quantity === null || quantity < 0) errors.quantity = m.item_error_number()
+		const minQuantity = v.minQuantity.trim() === '' ? null : parseDecimalDe(v.minQuantity)
+		if (v.minQuantity.trim() !== '' && (minQuantity === null || minQuantity < 0))
+			errors.minQuantity = m.item_error_number()
+		stock.quantity = quantity ?? 1
+		stock.unit = opt(v.unit)
+		stock.minQuantity = minQuantity
+	}
 	const acquiredOn = opt(v.acquiredOn)
 	if (acquiredOn && !isValidIsoDate(acquiredOn)) errors.acquiredOn = m.item_error_date()
 	let priceCents: number | null | undefined
@@ -99,13 +101,10 @@ export function parseBaseValues(
 		data: {
 			name,
 			description: opt(v.description),
-			quantity: quantity ?? 1,
-			unit: opt(v.unit),
-			minQuantity,
+			...stock,
 			condition: opt(v.condition),
 			acquiredOn,
 			...(opts.withPrice ? { priceCents: priceCents ?? null } : {}),
-			barcode: opt(v.barcode),
 			tags: v.tags,
 		},
 	}
@@ -139,6 +138,5 @@ export const BASE_LABEL: Record<keyof ItemBaseValues, () => string> = {
 	condition: () => m.item_field_condition(),
 	acquiredOn: () => m.item_field_acquired_on(),
 	price: () => m.item_field_price(),
-	barcode: () => m.item_field_barcode(),
 	tags: () => m.item_field_tags(),
 }

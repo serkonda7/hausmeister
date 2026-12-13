@@ -1,5 +1,5 @@
 // Book data -> an item type's attribute values (stored shape, see packages/shared/src/item-types/fields.ts).
-// Matches by field key, the way the starter type "Buch" names its fields (authors, isbn, publisher, year, series, language), plus a few common alternatives; every `isbn` field gets the ISBN.
+// Match starter and custom fields by key. Every active ISBN field gets the ISBN.
 // Only active fields of a fitting kind are filled; numbers outside a field's min/max are left out.
 // Pure.
 import type { FieldDefinition } from 'shared/src/item-types/fields'

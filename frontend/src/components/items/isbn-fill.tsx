@@ -9,9 +9,13 @@ import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createSignal, Show } from 'solid-js'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { Button } from '~/components/ui/button'
-import { Modal } from '~/components/ui/modal'
+import { iconOf } from '~/components/ui/icons'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
+
+const Search = iconOf('search')
+const Camera = iconOf('camera')
+const Close = iconOf('x')
 
 export type FoundBook = Extract<BookLookupResult, { status: 'found' }>
 
@@ -24,7 +28,7 @@ export function IsbnFill(props: {
 	onIsbn?: (isbn13: string) => void
 	disabled?: boolean
 }) {
-	const support = useScanSupport()
+	const support = useScanSupport('ean_13')
 	const [isbn, setIsbn] = createSignal(props.initial ?? '')
 	const [status, setStatus] = createSignal<{ text: string; error?: boolean }>()
 	const [busy, setBusy] = createSignal(false)
@@ -76,18 +80,18 @@ export function IsbnFill(props: {
 			<h2 id="isbn-fill-h" class="label-text">
 				{m.isbn_fill_title()}
 			</h2>
-			<div class="cluster">
+			<div class="cluster isbn-controls">
 				<label for="isbn-fill" class="sr-only">
 					{m.isbn_label()}
 				</label>
 				<input
 					id="isbn-fill"
-					class="input grow mono"
+					class="input mono"
 					inputmode="numeric"
 					autocomplete="off"
 					placeholder={m.isbn_placeholder()}
 					value={isbn()}
-					disabled={props.disabled}
+					disabled={props.disabled || scanning()}
 					onInput={(e) => setIsbn(e.currentTarget.value)}
 					onKeyDown={(e) => {
 						if (e.key === 'Enter') {
@@ -100,44 +104,60 @@ export function IsbnFill(props: {
 				<Button
 					type="button"
 					variant="secondary"
-					disabled={busy() || props.disabled}
+					disabled={busy() || props.disabled || scanning()}
 					onClick={() => void run()}
 				>
+					<Search size={18} />
 					{m.isbn_fetch()}
 				</Button>
 				<Show when={support() === 'yes'}>
 					<Button
 						type="button"
 						variant="outline"
-						disabled={props.disabled}
-						onClick={() => setScanning(true)}
+						disabled={busy() || props.disabled}
+						aria-expanded={scanning()}
+						onClick={() => {
+							setStatus(undefined)
+							setScanning((active) => !active)
+						}}
 					>
-						{m.isbn_scan()}
+						<Show when={scanning()} fallback={<Camera size={18} />}>
+							<Close size={18} />
+						</Show>
+						{scanning() ? m.isbn_stop() : m.isbn_scan()}
 					</Button>
 				</Show>
 			</div>
-			<p id="isbn-fill-status" role="status" class={status()?.error ? 'error-text' : 'hint'}>
-				{status()?.text ?? m.isbn_fill_hint()}
+			<Show when={scanning()}>
+				<CameraScanner
+					embedded
+					paused={false}
+					onError={(text) => {
+						setScanning(false)
+						setStatus({ text, error: true })
+					}}
+					onCode={(raw) => {
+						const v = normalizeIsbn(raw)
+						if (!isValidIsbn(v)) return
+						setIsbn(v)
+						setScanning(false)
+						void run(v)
+					}}
+				/>
+			</Show>
+			<p
+				hidden={!status()}
+				id="isbn-fill-status"
+				role="status"
+				class={status()?.error ? 'error-text' : 'hint'}
+			>
+				{status()?.text}
 			</p>
 			<p class="small">
 				<Link to="/items/shelf" search={{ type: props.typeId }} class="link">
 					{m.shelf_link_many()}
 				</Link>
 			</p>
-			<Modal open={scanning()} onClose={() => setScanning(false)} title={m.isbn_scan()}>
-				<Show when={scanning()}>
-					<CameraScanner
-						paused={false}
-						onCode={(raw) => {
-							const v = normalizeIsbn(raw)
-							if (!isValidIsbn(v)) return
-							setIsbn(v)
-							setScanning(false)
-							void run(v)
-						}}
-					/>
-				</Show>
-			</Modal>
 		</section>
 	)
 }

@@ -132,27 +132,27 @@ export function ItemBaseFields(props: {
 					/>
 				)}
 			</FormRow>
-			<div class="grid-2 columns-3 gap-4">
-				<FormRow
-					id={id('quantity')}
-					label={m.item_field_quantity()}
-					error={props.errors.quantity}
-				>
-					{(a) => (
-						<TextInput
-							{...text('quantity')}
-							inputmode="decimal"
-							autocomplete="off"
-							{...a}
-						/>
-					)}
-				</FormRow>
-				<FormRow id={id('unit')} label={m.item_field_unit()} hint={m.item_unit_hint()}>
-					{(a) => (
-						<TextInput {...text('unit')} maxLength={20} autocomplete="off" {...a} />
-					)}
-				</FormRow>
-				<Show when={props.stock || props.values.minQuantity}>
+			<Show when={props.stock}>
+				<div class="grid-2 columns-3 gap-4">
+					<FormRow
+						id={id('quantity')}
+						label={m.item_field_quantity()}
+						error={props.errors.quantity}
+					>
+						{(a) => (
+							<TextInput
+								{...text('quantity')}
+								inputmode="decimal"
+								autocomplete="off"
+								{...a}
+							/>
+						)}
+					</FormRow>
+					<FormRow id={id('unit')} label={m.item_field_unit()} hint={m.item_unit_hint()}>
+						{(a) => (
+							<TextInput {...text('unit')} maxLength={20} autocomplete="off" {...a} />
+						)}
+					</FormRow>
 					<FormRow
 						id={id('minQuantity')}
 						label={m.item_field_min_quantity()}
@@ -168,8 +168,8 @@ export function ItemBaseFields(props: {
 							/>
 						)}
 					</FormRow>
-				</Show>
-			</div>
+				</div>
+			</Show>
 			<div class="columns">
 				<FormRow id={id('condition')} label={m.item_field_condition()}>
 					{(a) => <TextInput {...text('condition')} maxLength={200} {...a} />}
@@ -185,7 +185,6 @@ export function ItemBaseFields(props: {
 					<FormRow
 						id={id('price')}
 						label={m.item_field_price_eur()}
-						hint={m.item_price_hint()}
 						error={props.errors.price}
 					>
 						{(a) => (
@@ -198,17 +197,6 @@ export function ItemBaseFields(props: {
 						)}
 					</FormRow>
 				</Show>
-				<FormRow id={id('barcode')} label={m.item_field_barcode()}>
-					{(a) => (
-						<TextInput
-							{...text('barcode')}
-							maxLength={64}
-							autocomplete="off"
-							inputmode="text"
-							{...a}
-						/>
-					)}
-				</FormRow>
 			</div>
 			<div class="stack">
 				<label for={id('tags')} class="label-text">

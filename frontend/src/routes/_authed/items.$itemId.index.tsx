@@ -279,11 +279,6 @@ function ItemView(props: { detail: ItemDetail }) {
 							</Fact>
 						)}
 					</Show>
-					<Show when={it().barcode}>
-						<Fact label={m.item_field_barcode()}>
-							<span class="mono">{it().barcode}</span>
-						</Fact>
-					</Show>
 					<Show when={d().tags.length}>
 						<Fact label={m.item_field_tags()}>
 							<ul class="cluster gap-1">

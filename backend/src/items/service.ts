@@ -220,7 +220,7 @@ export function createItem(
 	const input = parseInput(createItemInput, raw)
 	return db.transaction((tx) => {
 		requireType(tx, input.typeId)
-		const owner = checkedOwner(tx, input.owner ?? { ownerKind: 'household' })
+		const owner = checkedOwner(tx, input.owner ?? { ownerKind: 'user', ownerId: ctx.userId })
 		assertOwnerAllowed(ctx, owner)
 		const visibility = input.visibility ?? 'household'
 		if (owner.ownerKind === 'household' && visibility === 'private')
@@ -252,7 +252,6 @@ export function createItem(
 				condition: input.condition ?? null,
 				acquiredOn: input.acquiredOn ?? null,
 				priceCents,
-				barcode: input.barcode ?? null,
 				shortCode,
 				attributes,
 				createdBy: ctx.userId,
@@ -297,7 +296,6 @@ const DIFF_KEYS = [
 	'condition',
 	'acquiredOn',
 	'priceCents',
-	'barcode',
 	'shortCode',
 ] as const satisfies readonly (keyof Item)[]
 
@@ -424,7 +422,6 @@ const EDIT_KEYS = [
 	'condition',
 	'acquiredOn',
 	'priceCents',
-	'barcode',
 ] as const
 
 export function updateItem(db: AppDb, ctx: AuthCtx, raw: UpdateItemInput): { version: number } {

@@ -54,7 +54,6 @@ const itemFields = {
 	acquiredOn: isoDate.or('null'),
 	/** Integer cents (euro), >= 0. */
 	priceCents: type('0 <= number.integer <= 1000000000000 | null'),
-	barcode: type('string.trim').to('string <= 64').pipe(nullIfEmpty).or('null'),
 	/**
 	 * The complete set of active attribute values (stored shape, see
 	 * packages/shared/src/item-types/fields.ts). Active keys left out are cleared; legacy
@@ -69,7 +68,7 @@ export const createItemInput = type({
 	typeId: idSchema,
 	name: itemFields.name,
 	'description?': itemFields.description,
-	/** Default: the household. */
+	/** Default: the user creating the item. */
 	'owner?': ownerInput,
 	/** Default: household. A household-owned item cannot be private (HOUSEHOLD_PRIVATE). */
 	'visibility?': type.enumerated(...VISIBILITIES),
@@ -83,7 +82,6 @@ export const createItemInput = type({
 	'condition?': itemFields.condition,
 	'acquiredOn?': itemFields.acquiredOn,
 	'priceCents?': itemFields.priceCents,
-	'barcode?': itemFields.barcode,
 	'attributes?': itemFields.attributes,
 	'tags?': itemFields.tags,
 })
@@ -101,7 +99,6 @@ export const updateItemInput = type({
 	'condition?': itemFields.condition,
 	'acquiredOn?': itemFields.acquiredOn,
 	'priceCents?': itemFields.priceCents,
-	'barcode?': itemFields.barcode,
 	'attributes?': itemFields.attributes,
 	'tags?': itemFields.tags,
 })

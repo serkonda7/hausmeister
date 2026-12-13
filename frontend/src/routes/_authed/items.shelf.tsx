@@ -70,7 +70,10 @@ function ShelfPage() {
 		activeFields(type.data?.effectiveFields ?? []).some(
 			(f: FieldDefinition) => f.kind === 'isbn',
 		)
-	const [owner, setOwner] = createSignal<OwnerValue>({ ownerKind: 'household', ownerId: null })
+	const [owner, setOwner] = createSignal<OwnerValue>({
+		ownerKind: 'user',
+		ownerId: ctx().user.id,
+	})
 	const [place, setPlace] = createSignal<Placement>({
 		locationId: search().loc ?? null,
 		containerItemId: null,

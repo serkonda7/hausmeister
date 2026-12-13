@@ -40,8 +40,6 @@ type NewItemSearch = {
 	type?: string
 	loc?: string
 	container?: string
-	/** A scanned code without a match: prefilled as the barcode. */
-	barcode?: string
 	/** A scanned ISBN-13 without a match: a type with an ISBN field, filled in by lookup. */
 	isbn?: string
 }
@@ -50,8 +48,6 @@ const parseSearch = (raw: Record<string, unknown>): NewItemSearch => ({
 	type: id(raw.type),
 	loc: id(raw.loc),
 	container: id(raw.container),
-	// Direct links with unquoted digits arrive as JSON numbers.
-	barcode: id(Number.isSafeInteger(raw.barcode) ? String(raw.barcode) : raw.barcode),
 	isbn: str(raw.isbn, 20, 1),
 })
 
@@ -87,10 +83,13 @@ function NewItemPage() {
 
 	const [typeId, setTypeId] = createSignal<string | null>(search().type ?? null)
 	const type = useQuery(() => ({ ...itemTypeQuery(typeId() ?? ''), enabled: !!typeId() }))
-	const [base, setBase] = createStore({ ...emptyBaseValues(), barcode: search().barcode ?? '' })
+	const [base, setBase] = createStore(emptyBaseValues())
 	const [errors, setErrors] = createSignal<BaseErrors>({})
 	const [typeError, setTypeError] = createSignal<string>()
-	const [owner, setOwner] = createSignal<OwnerValue>({ ownerKind: 'household', ownerId: null })
+	const [owner, setOwner] = createSignal<OwnerValue>({
+		ownerKind: 'user',
+		ownerId: ctx().user.id,
+	})
 	const [visibility, setVisibility] = createSignal<'household' | 'private'>('household')
 	const [place, setPlace] = createSignal<Placement>({
 		locationId: search().container ? null : (search().loc ?? null),
@@ -166,6 +165,7 @@ function NewItemPage() {
 		setPhotos((list) => list.filter((_, j) => j !== i))
 	}
 
+	const isStock = () => type.data?.tracking === 'stock'
 	let parsed: ReturnType<typeof parseBaseValues> | null = null
 
 	async function onSubmit(e: SubmitEvent) {
@@ -173,7 +173,7 @@ function NewItemPage() {
 		if (busy()) return
 		if (created()) return void uploadAll()
 		setTypeError(typeId() ? undefined : m.item_error_type_required())
-		parsed = parseBaseValues(base, { withPrice: true })
+		parsed = parseBaseValues(base, { withPrice: true, stock: isStock() })
 		setErrors(parsed.ok ? {} : parsed.errors)
 		await form.handleSubmit()
 		if (!typeId()) document.getElementById('new-type')?.focus()
@@ -475,14 +475,17 @@ function NewItemPage() {
 					)}
 				</Show>
 				<div class="new-item-sections">
-					<FieldGroup title={m.item_new_details()} icon="file-text">
+					<FieldGroup
+						title={isStock() ? m.item_new_stock_details() : m.item_new_details()}
+						icon="file-text"
+					>
 						<ItemBaseFields
 							idPrefix="new"
 							values={base}
 							set={setBase}
 							errors={errors()}
 							withPrice
-							stock={type.data?.tracking === 'stock'}
+							stock={isStock()}
 							disabled={!!created()}
 						/>
 					</FieldGroup>

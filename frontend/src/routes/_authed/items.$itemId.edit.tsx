@@ -132,11 +132,12 @@ function EditForm(props: { initial: ItemDetail }) {
 		enableBeforeUnload: dirty,
 	})
 
+	const isStock = () => props.initial.type.tracking === 'stock'
 	let parsed: ReturnType<typeof parseBaseValues> | null = null
 	async function onSubmit(e?: SubmitEvent) {
 		e?.preventDefault()
 		if (busy()) return
-		parsed = parseBaseValues(base, { withPrice: true })
+		parsed = parseBaseValues(base, { withPrice: true, stock: isStock() })
 		setErrors(parsed.ok ? {} : parsed.errors)
 		await form.handleSubmit()
 		if (!parsed.ok) focusFirstError('edit', parsed.errors)
@@ -310,7 +311,7 @@ function EditForm(props: { initial: ItemDetail }) {
 					set={setBase}
 					errors={errors()}
 					withPrice
-					stock={props.initial.type.tracking === 'stock'}
+					stock={isStock()}
 				/>
 				<Show when={active.length}>
 					<section class="page-section" aria-labelledby="edit-attrs-h">

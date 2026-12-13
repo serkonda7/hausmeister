@@ -163,7 +163,11 @@ async function seed(db: AppDb, force: boolean) {
 	// --- Items ----------------------------------------------------------------
 	const byKey = new Map<string, string>()
 	const add = ({ key, type, input }: SeedItem) => {
-		const { id } = createItem(db, ctx, { ...input, typeId: typeId(type) })
+		const { id } = createItem(db, ctx, {
+			owner: { ownerKind: 'household' },
+			...input,
+			typeId: typeId(type),
+		})
 		byKey.set(key, id)
 		return id
 	}
@@ -207,7 +211,6 @@ async function seed(db: AppDb, force: boolean) {
 					publisher: 'Schneider Verlag',
 					year: 1956,
 					format: 'Taschenbuch',
-					series: 'Die Chroniken von Narnia',
 					language: 'Deutsch',
 				},
 			},
@@ -303,7 +306,6 @@ async function seed(db: AppDb, force: boolean) {
 				locationId: garage,
 				priceCents: 18900,
 				acquiredOn: isoInDays(-630),
-				barcode: '4059952534351',
 				condition: 'Sehr gut',
 				tags: ['Handwerk', 'wichtig'],
 				attributes: {

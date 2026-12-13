@@ -272,7 +272,6 @@ export const items = sqliteTable(
 		/** 'YYYY-MM-DD' */
 		acquiredOn: text('acquired_on'),
 		priceCents: integer('price_cents'),
-		barcode: text('barcode'),
 		shortCode: text('short_code').unique(),
 		attributes: text('attributes', { mode: 'json' })
 			.$type<Record<string, unknown>>()
@@ -289,7 +288,6 @@ export const items = sqliteTable(
 		index('items_type_idx').on(t.typeId),
 		index('items_location_idx').on(t.locationId),
 		index('items_container_idx').on(t.containerItemId),
-		index('items_barcode_idx').on(t.barcode),
 		index('items_name_sort_idx').on(t.nameSort, t.id),
 		index('items_updated_idx').on(t.updatedAt, t.id),
 		index('items_status_idx').on(t.status),

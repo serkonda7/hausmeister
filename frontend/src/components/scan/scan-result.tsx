@@ -1,4 +1,4 @@
-// What a scan found, with quick actions: an item with check out / return / ±stock, a location to open or fill, or the items carrying a barcode or ISBN (with "add" when there are none).
+// What a scan found, with quick actions: an item with check out / return / ±stock, a location to open or fill, or the items carrying an ISBN (with "add" when there are none).
 import { useQuery } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
@@ -211,16 +211,12 @@ export function ScanResult(props: { result: CodeLookup; canAdd: boolean }) {
 							<div>
 								<Link
 									to="/items/new"
-									search={
-										x().isbn
-											? { isbn: x().isbn ?? undefined }
-											: { barcode: x().code }
-									}
+									search={{ isbn: x().isbn }}
 									class={buttonVariants({
 										variant: x().items.length ? 'outline' : 'default',
 									})}
 								>
-									{x().isbn ? m.scan_add_book() : m.scan_add_with_code()}
+									{m.scan_add_book()}
 								</Link>
 							</div>
 						</Show>

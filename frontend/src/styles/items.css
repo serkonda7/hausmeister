@@ -1,5 +1,22 @@
 /* Items: cards, lists, forms and the panels of the item page (src/components/items). */
 
+/* Let the ISBN occupy its own row before a full number would be clipped. */
+.isbn-controls {
+	> .input {
+		flex: 1 1 21ch;
+		min-width: 0;
+	}
+	@media (width < 40rem) {
+		> .input {
+			flex-basis: 100%;
+		}
+		> .btn {
+			flex: 1;
+			padding-inline: var(--space-2);
+		}
+	}
+}
+
 .breadcrumb {
 	min-width: 0;
 }

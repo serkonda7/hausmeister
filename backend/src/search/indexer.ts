@@ -22,18 +22,18 @@ export type SearchDocument = { name: string; description: string; tags: string; 
 
 /** The four indexed columns of one item. */
 export function searchDocument(
-	item: Pick<Item, 'name' | 'description' | 'attributes' | 'shortCode' | 'barcode'>,
+	item: Pick<Item, 'name' | 'description' | 'attributes' | 'shortCode'>,
 	tagNames: readonly string[],
 	fields: readonly EffectiveField[],
 	userName: (id: string) => string | undefined,
 ): SearchDocument {
 	const attrs = flattenAttributesForSearch(fields, item.attributes ?? {}, { userName })
-	const codes = normalizeSearchText([item.shortCode ?? '', item.barcode ?? ''].join(' '))
+	const shortCode = normalizeSearchText(item.shortCode ?? '')
 	return {
 		name: normalizeSearchText(item.name),
 		description: normalizeSearchText(item.description ?? ''),
 		tags: normalizeSearchText(tagNames.join(' ')),
-		attrs: [attrs, codes].filter(Boolean).join(' '),
+		attrs: [attrs, shortCode].filter(Boolean).join(' '),
 	}
 }
 
@@ -116,7 +116,6 @@ function indexItems(db: DbOrTx, ids: readonly string[]) {
 				description: items.description,
 				attributes: items.attributes,
 				shortCode: items.shortCode,
-				barcode: items.barcode,
 			})
 			.from(items)
 			.where(inArray(items.id, part))
