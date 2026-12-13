@@ -68,10 +68,11 @@ function LoginPage() {
 
 	return (
 		<main class="auth-page">
+			<h1 class="page-title">{m.app_name()}</h1>
 			<Card>
 				<CardHeader>
 					<CardTitle>
-						<h1>{m.login_title()}</h1>
+						<h2>{m.login_title()}</h2>
 					</CardTitle>
 				</CardHeader>
 				<CardContent>

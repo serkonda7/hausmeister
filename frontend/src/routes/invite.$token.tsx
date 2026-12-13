@@ -78,6 +78,7 @@ function InvitePage() {
 
 	return (
 		<main class="auth-page">
+			<h1 class="page-title">{m.app_name()}</h1>
 			<Card>
 				<Switch>
 					<Match when={valid()}>
@@ -85,7 +86,7 @@ function InvitePage() {
 							<>
 								<CardHeader>
 									<CardTitle>
-										<h1>{m.invite_title()}</h1>
+										<h2>{m.invite_title()}</h2>
 									</CardTitle>
 									<p class="hint">
 										{m.invite_intro({ role: roleLabel(inv().role) })}
@@ -169,7 +170,7 @@ function InvitePage() {
 					<Match when={invite.data && !valid()}>
 						<CardHeader>
 							<CardTitle>
-								<h1>{m.invite_invalid_title()}</h1>
+								<h2>{m.invite_invalid_title()}</h2>
 							</CardTitle>
 						</CardHeader>
 						<CardContent class="stack gap-4">
