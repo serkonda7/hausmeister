@@ -196,3 +196,29 @@
 .field-drop-after {
 	box-shadow: 0 3px var(--primary);
 }
+
+.rating-input {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	& label {
+		display: grid;
+		place-items: center;
+		width: var(--control-height-sm);
+		height: var(--control-height);
+		font-size: var(--text-xl);
+		border-radius: var(--radius-sm);
+		cursor: pointer;
+	}
+	& label:has(:checked) {
+		background: var(--primary-tint);
+		color: var(--primary);
+	}
+	& label:has(:focus-visible) {
+		outline: 2px solid var(--ring);
+	}
+	& label:has(:disabled) {
+		cursor: default;
+		opacity: 0.6;
+	}
+}

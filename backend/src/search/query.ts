@@ -601,7 +601,7 @@ export function pickItems(
 // --- Facets ------------------------------------------------------------------------------
 
 const VALUE_KINDS = new Set(['select', 'multiselect', 'boolean', 'user'])
-const RANGE_KINDS = new Set(['integer', 'decimal', 'measure', 'date'])
+const RANGE_KINDS = new Set(['integer', 'decimal', 'measure', 'rating', 'date'])
 
 /**
  * What the filter controls need, with counts. Each dimension is counted over

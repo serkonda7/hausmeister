@@ -31,8 +31,9 @@ export type FieldInputProps = {
 /** Kinds rendered as a group (fieldset + legend) instead of label + single control. */
 export function isGroupInput(f: FieldDefinition): boolean {
 	return (
+		f.kind === 'rating' ||
 		f.kind === 'measure' ||
-		(isMultiple(f) && (f.kind === 'text' || f.kind === 'url' || f.kind === 'barcode'))
+		(isMultiple(f) && (f.kind === 'text' || f.kind === 'url'))
 	)
 }
 
@@ -232,17 +233,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 			<Match when={f.kind === 'url' && isMultiple(f)}>
 				<TextList {...props} type="url" />
 			</Match>
-			<Match when={f.kind === 'barcode' && isMultiple(f)}>
-				<TextList {...props} type="text" />
-			</Match>
-			<Match
-				when={
-					f.kind === 'text' ||
-					f.kind === 'barcode' ||
-					f.kind === 'isbn' ||
-					f.kind === 'url'
-				}
-			>
+			<Match when={f.kind === 'text' || f.kind === 'isbn' || f.kind === 'url'}>
 				<input
 					{...common()}
 					type={f.kind === 'url' ? 'url' : 'text'}
@@ -259,6 +250,43 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 					value={str()}
 					onInput={(e) => props.onChange(e.currentTarget.value)}
 				/>
+			</Match>
+			<Match when={f.kind === 'rating'}>
+				<div class="rating-input">
+					<For each={[0, 1, 2, 3, 4, 5]}>
+						{(score) => (
+							<label>
+								<input
+									{...common()}
+									id={`${props.id}-${score}`}
+									class="sr-only"
+									type="radio"
+									name={props.id}
+									value={score}
+									checked={props.value === score}
+									aria-label={m.field_rating_value({ count: score })}
+									onChange={() => props.onChange(score)}
+								/>
+								<span aria-hidden="true">
+									{score === 0
+										? score
+										: typeof props.value === 'number' && props.value >= score
+											? '★'
+											: '☆'}
+								</span>
+							</label>
+						)}
+					</For>
+					<Button
+						variant="ghost"
+						size="icon"
+						aria-label={m.field_rating_clear()}
+						disabled={props.disabled || props.value == null}
+						onClick={() => props.onChange(undefined)}
+					>
+						<Icon name="x" size={16} />
+					</Button>
+				</div>
 			</Match>
 			<Match when={f.kind === 'integer' || f.kind === 'decimal'}>
 				<div class="row">

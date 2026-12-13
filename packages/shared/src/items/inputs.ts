@@ -221,7 +221,7 @@ export const mergeTagsInput = type({ sourceId: idSchema, targetId: idSchema })
 // --- Search ----------------------------------------------------------------------
 /**
  * One attribute filter (needs `typeId`). Interpreted by the field's kind:
- *  select, text, url, isbn, barcode, color, user, item: value IN `values`
+ *  select, text, url, isbn, color, user, item: value IN `values`
  *    (multiple-valued fields and multiselect: contains any of `values`;
  *     text compares case-insensitively)
  *  boolean: `values: [true]` or `[false]`

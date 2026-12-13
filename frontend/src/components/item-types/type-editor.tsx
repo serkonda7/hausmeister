@@ -653,7 +653,7 @@ function IconPicker(props: {
 				</For>
 				<Button
 					size="icon"
-					class="grow"
+					class="grow gap-1"
 					variant={custom() ? 'default' : 'outline'}
 					aria-label={m.types_icon()}
 					title={m.types_icon()}
@@ -664,6 +664,7 @@ function IconPicker(props: {
 					}}
 				>
 					{m.types_icon_custom()}
+					<Icon name="arrow-down" size={14} />
 				</Button>
 			</div>
 			<Show when={editing()}>
@@ -735,13 +736,13 @@ const kindHelp = {
 	integer: m.types_kind_integer_hint,
 	decimal: m.types_kind_decimal_hint,
 	measure: m.types_kind_measure_hint,
+	rating: m.types_kind_rating_hint,
 	boolean: m.types_kind_boolean_hint,
 	date: m.types_kind_date_hint,
 	select: m.types_kind_select_hint,
 	multiselect: m.types_kind_multiselect_hint,
 	url: m.types_kind_url_hint,
 	isbn: m.types_kind_isbn_hint,
-	barcode: m.types_kind_barcode_hint,
 	user: m.types_kind_user_hint,
 	item: m.types_kind_item_hint,
 } as const

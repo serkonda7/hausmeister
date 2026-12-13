@@ -44,7 +44,7 @@ function candidates(field: FieldDefinition, value: unknown): unknown[] {
 	if (multi && !Array.isArray(value)) out.push([value])
 	if (!multi && Array.isArray(value) && value.length === 1) out.push(value[0])
 	const scalar = Array.isArray(value) && value.length === 1 ? value[0] : value
-	const textual = ['text', 'longtext', 'select', 'multiselect', 'barcode', 'isbn', 'url']
+	const textual = ['text', 'longtext', 'select', 'multiselect', 'isbn', 'url']
 	if (typeof scalar === 'number' && textual.includes(field.kind)) {
 		const s = String(scalar)
 		out.push(multi ? [s] : s)

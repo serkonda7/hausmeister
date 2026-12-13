@@ -13,13 +13,13 @@ export const fieldKindLabel = (kind: FieldKind): string =>
 		integer: m.field_kind_integer,
 		decimal: m.field_kind_decimal,
 		measure: m.field_kind_measure,
+		rating: m.field_kind_rating,
 		boolean: m.field_kind_boolean,
 		date: m.field_kind_date,
 		select: m.field_kind_select,
 		multiselect: m.field_kind_multiselect,
 		url: m.field_kind_url,
 		isbn: m.field_kind_isbn,
-		barcode: m.field_kind_barcode,
 		user: m.field_kind_user,
 		item: m.field_kind_item,
 	})[kind]()
@@ -43,6 +43,10 @@ export function formatAttributeValue(
 	const join = (parts: unknown[], fn: (p: unknown) => string) =>
 		parts.map(fn).filter(Boolean).join(', ')
 	switch (field.kind) {
+		case 'rating':
+			return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 5
+				? `${'★'.repeat(value)}${'☆'.repeat(5 - value)} (${value}/5)`
+				: formatUnknown(value)
 		case 'integer':
 		case 'decimal':
 			return typeof value === 'number'

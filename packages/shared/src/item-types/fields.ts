@@ -8,13 +8,13 @@
 //   integer     number (safe integer)
 //   decimal     number (finite); `unit` lives on the definition, not the value
 //   measure     { value: number, unit: string }    unit ∈ definition.units
+//   rating      integer from 0 to 5
 //   boolean     boolean
 //   date        "YYYY-MM-DD" (valid calendar date)
 //   select      string ∈ options
 //   multiselect string[] (unique, each ∈ options)
 //   url         string (absolute http/https URL)   multiple: string[]
 //   isbn        string, normalized: digits only (ISBN-10 may end in "X"), checksum valid
-//   barcode     string (printable ASCII, no spaces) multiple: string[]
 //   user        users.id                           multiple: string[]
 //   item        items.id                           multiple: string[]
 // An empty value is stored as an absent key: "", null, [] and {value: ""} all
@@ -31,20 +31,20 @@ export const FIELD_KINDS = [
 	'integer',
 	'decimal',
 	'measure',
+	'rating',
 	'boolean',
 	'date',
 	'select',
 	'multiselect',
 	'url',
 	'isbn',
-	'barcode',
 	'user',
 	'item',
 ] as const
 export type FieldKind = (typeof FIELD_KINDS)[number]
 
 /** Kinds that support `multiple: true` (a list of values). */
-export const MULTIPLE_KINDS: readonly FieldKind[] = ['text', 'url', 'barcode', 'user', 'item']
+export const MULTIPLE_KINDS: readonly FieldKind[] = ['text', 'url', 'user', 'item']
 /** Kinds with `min`/`max` bounds (numbers, or 'YYYY-MM-DD' for date). */
 export const RANGE_KINDS: readonly FieldKind[] = ['integer', 'decimal', 'measure', 'date']
 
@@ -131,6 +131,7 @@ export const fieldDefinitionSchema = type.or(
 			'max?': 'number',
 		})
 		.narrow((d, ctx) => minLeMax(d) || ctx.reject(rangeError())),
+	base.merge({ kind: "'rating'" }),
 	base.merge({ kind: "'boolean'" }),
 	base
 		.merge({
@@ -152,7 +153,6 @@ export const fieldDefinitionSchema = type.or(
 			.array()
 			.atMostLength(ISBN_LOOKUPS.length),
 	}),
-	base.merge({ kind: "'barcode'", 'multiple?': 'boolean' }),
 	base.merge({ kind: "'user'", 'multiple?': 'boolean' }),
 	base.merge({ kind: "'item'", 'multiple?': 'boolean' }),
 )
@@ -182,7 +182,8 @@ export function parseStoredFields(raw: unknown): FieldDefinition[] {
 	if (!Array.isArray(raw)) return []
 	const out: FieldDefinition[] = []
 	for (const f of raw) {
-		const r = fieldDefinitionSchema(f)
+		// Retired barcode fields keep their keys, leading zeros and multiple values as text.
+		const r = fieldDefinitionSchema(f?.kind === 'barcode' ? { ...f, kind: 'text' } : f)
 		if (!(r instanceof type.errors)) out.push(r)
 	}
 	return out
@@ -344,6 +345,8 @@ function checkValue(field: FieldDefinition, v: unknown, lenient: boolean): Field
 		}
 		case 'longtext':
 			return checkString(v, field.maxLength ?? LONGTEXT_MAX, lenient)
+		case 'rating':
+			return checkNumber({ min: 0, max: 5 }, v, true, false)
 		case 'integer':
 			return checkNumber(field, v, true, lenient)
 		case 'decimal':
@@ -378,10 +381,6 @@ function checkValue(field: FieldDefinition, v: unknown, lenient: boolean): Field
 			const r = checkText(v, isValidIsbn, m.field_error_isbn)
 			return r.ok ? pass(normalizeIsbn(r.value as string)) : r
 		}
-		case 'barcode':
-			return multi((e) =>
-				checkText(e, (s) => /^[\x21-\x7E]{1,128}$/.test(s), m.field_error_barcode),
-			)
 		case 'user':
 		case 'item':
 			return multi(checkId)
