@@ -189,11 +189,14 @@
 }
 
 .page-header {
-	min-block-size: calc(2.5rem + var(--space-3) + 1px);
 	padding-bottom: var(--space-3);
 	border-bottom: 1px solid var(--border);
-	align-content: center;
 	overflow-wrap: anywhere;
+
+	/* Keep the first line aligned even when actions wrap or a subtitle follows. */
+	.page-title {
+		padding-block: calc((max(2.5rem, var(--control-height)) - 1lh) / 2);
+	}
 }
 .page-section {
 	display: grid;

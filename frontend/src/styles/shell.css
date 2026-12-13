@@ -11,6 +11,12 @@ html[data-started] .boot-splash {
 	display: none;
 }
 
+@media screen {
+	html {
+		scrollbar-gutter: stable;
+	}
+}
+
 body {
 	min-height: 100dvh;
 	-webkit-font-smoothing: antialiased;
