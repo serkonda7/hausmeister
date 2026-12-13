@@ -14,6 +14,7 @@ export type ItemBaseValues = {
 	unit: string
 	minQuantity: string
 	condition: string
+	acquiredFrom: string
 	acquiredOn: string
 	price: string
 	tags: string[]
@@ -26,6 +27,7 @@ export const emptyBaseValues = (): ItemBaseValues => ({
 	unit: '',
 	minQuantity: '',
 	condition: '',
+	acquiredFrom: '',
 	acquiredOn: '',
 	price: '',
 	tags: [],
@@ -43,6 +45,7 @@ export function baseValuesFromItem(d: Pick<ItemDetail, 'item' | 'tags'>): ItemBa
 		unit: it.unit ?? '',
 		minQuantity: it.minQuantity == null ? '' : plain(it.minQuantity),
 		condition: it.condition ?? '',
+		acquiredFrom: it.acquiredFrom ?? '',
 		acquiredOn: it.acquiredOn ?? '',
 		price: cents == null ? '' : (cents / 100).toFixed(2).replace('.', ','),
 		tags: d.tags.map((t) => t.name),
@@ -59,6 +62,7 @@ export type ParsedBase = {
 	unit?: string | null
 	minQuantity?: number | null
 	condition: string | null
+	acquiredFrom: string | null
 	acquiredOn: string | null
 	/** Only when `withPrice`. */
 	priceCents?: number | null
@@ -103,6 +107,7 @@ export function parseBaseValues(
 			description: opt(v.description),
 			...stock,
 			condition: opt(v.condition),
+			acquiredFrom: opt(v.acquiredFrom),
 			acquiredOn,
 			...(opts.withPrice ? { priceCents: priceCents ?? null } : {}),
 			tags: v.tags,
@@ -136,6 +141,7 @@ export const BASE_LABEL: Record<keyof ItemBaseValues, () => string> = {
 	unit: () => m.item_field_unit(),
 	minQuantity: () => m.item_field_min_quantity(),
 	condition: () => m.item_field_condition(),
+	acquiredFrom: () => m.item_field_acquired_from(),
 	acquiredOn: () => m.item_field_acquired_on(),
 	price: () => m.item_field_price(),
 	tags: () => m.item_field_tags(),

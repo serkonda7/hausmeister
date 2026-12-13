@@ -17,6 +17,7 @@ import { AttributeFields } from '~/components/item-types/attribute-fields'
 import { typeOptions } from '~/components/item-types/type-options'
 import { type FoundBook, IsbnFill } from '~/components/items/isbn-fill'
 import {
+	AcquisitionFields,
 	applyAttributeErrors,
 	FormRow,
 	focusFirstError,
@@ -475,20 +476,30 @@ function NewItemPage() {
 					)}
 				</Show>
 				<div class="new-item-sections">
-					<FieldGroup
-						title={isStock() ? m.item_new_stock_details() : m.item_new_details()}
-						icon="file-text"
-					>
-						<ItemBaseFields
-							idPrefix="new"
-							values={base}
-							set={setBase}
-							errors={errors()}
-							withPrice
-							stock={isStock()}
-							disabled={!!created()}
-						/>
-					</FieldGroup>
+					<div class="stack">
+						<FieldGroup
+							title={isStock() ? m.item_new_stock_details() : m.item_new_details()}
+							icon="file-text"
+						>
+							<ItemBaseFields
+								idPrefix="new"
+								values={base}
+								set={setBase}
+								errors={errors()}
+								stock={isStock()}
+								disabled={!!created()}
+							/>
+						</FieldGroup>
+						<FieldGroup title={m.item_acquisition()} icon="receipt">
+							<AcquisitionFields
+								idPrefix="new"
+								values={base}
+								set={setBase}
+								errors={errors()}
+								disabled={!!created()}
+							/>
+						</FieldGroup>
+					</div>
 					<div class="stack">
 						<FieldGroup title={m.item_new_location()} icon="map-pin">
 							<LocationPicker

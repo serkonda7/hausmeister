@@ -1,0 +1,1 @@
+ALTER TABLE `items` ADD `acquired_from` text;

@@ -51,6 +51,7 @@ const itemFields = {
 	unit: type('string.trim').to('string <= 20').pipe(nullIfEmpty).or('null'),
 	minQuantity: type('0 <= number <= 1000000000 | null'),
 	condition: type('string.trim').to('string <= 200').pipe(nullIfEmpty).or('null'),
+	acquiredFrom: type('string.trim').to('string <= 200').pipe(nullIfEmpty).or('null'),
 	acquiredOn: isoDate.or('null'),
 	/** Integer cents (euro), >= 0. */
 	priceCents: type('0 <= number.integer <= 1000000000000 | null'),
@@ -80,6 +81,7 @@ export const createItemInput = type({
 	'minQuantity?': itemFields.minQuantity,
 	'status?': type.enumerated(...ITEM_STATUSES),
 	'condition?': itemFields.condition,
+	'acquiredFrom?': itemFields.acquiredFrom,
 	'acquiredOn?': itemFields.acquiredOn,
 	'priceCents?': itemFields.priceCents,
 	'attributes?': itemFields.attributes,
@@ -97,6 +99,7 @@ export const updateItemInput = type({
 	'unit?': itemFields.unit,
 	'minQuantity?': itemFields.minQuantity,
 	'condition?': itemFields.condition,
+	'acquiredFrom?': itemFields.acquiredFrom,
 	'acquiredOn?': itemFields.acquiredOn,
 	'priceCents?': itemFields.priceCents,
 	'attributes?': itemFields.attributes,

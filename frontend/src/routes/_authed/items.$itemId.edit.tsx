@@ -14,6 +14,7 @@ import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { createStore, reconcile, unwrap } from 'solid-js/store'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
 import {
+	AcquisitionFields,
 	applyAttributeErrors,
 	focusFirstError,
 	ItemBaseFields,
@@ -310,9 +311,19 @@ function EditForm(props: { initial: ItemDetail }) {
 					values={base}
 					set={setBase}
 					errors={errors()}
-					withPrice
 					stock={isStock()}
 				/>
+				<section class="page-section" aria-labelledby="edit-acquisition-h">
+					<h2 id="edit-acquisition-h" class="medium">
+						{m.item_acquisition()}
+					</h2>
+					<AcquisitionFields
+						idPrefix="edit"
+						values={base}
+						set={setBase}
+						errors={errors()}
+					/>
+				</section>
 				<Show when={active.length}>
 					<section class="page-section" aria-labelledby="edit-attrs-h">
 						<h2 id="edit-attrs-h" class="medium">

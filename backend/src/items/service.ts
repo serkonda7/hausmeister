@@ -250,6 +250,7 @@ export function createItem(
 				minQuantity: input.minQuantity ?? null,
 				status: input.status ?? 'available',
 				condition: input.condition ?? null,
+				acquiredFrom: input.acquiredFrom ?? null,
 				acquiredOn: input.acquiredOn ?? null,
 				priceCents,
 				shortCode,
@@ -294,6 +295,7 @@ const DIFF_KEYS = [
 	'minQuantity',
 	'status',
 	'condition',
+	'acquiredFrom',
 	'acquiredOn',
 	'priceCents',
 	'shortCode',
@@ -420,6 +422,7 @@ const EDIT_KEYS = [
 	'unit',
 	'minQuantity',
 	'condition',
+	'acquiredFrom',
 	'acquiredOn',
 	'priceCents',
 ] as const

@@ -269,6 +269,7 @@ export const items = sqliteTable(
 		minQuantity: real('min_quantity'),
 		status: text('status', { enum: ITEM_STATUSES }).notNull().default('available'),
 		condition: text('condition'),
+		acquiredFrom: text('acquired_from'),
 		/** 'YYYY-MM-DD' */
 		acquiredOn: text('acquired_on'),
 		priceCents: integer('price_cents'),

@@ -265,6 +265,9 @@ function ItemView(props: { detail: ItemDetail }) {
 					<Show when={it().condition}>
 						<Fact label={m.item_field_condition()}>{it().condition}</Fact>
 					</Show>
+					<Show when={it().acquiredFrom}>
+						<Fact label={m.item_field_acquired_from()}>{it().acquiredFrom}</Fact>
+					</Show>
 					<Show when={it().acquiredOn}>
 						{(a) => (
 							<Fact label={m.item_field_acquired_on()}>

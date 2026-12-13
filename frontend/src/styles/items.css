@@ -236,7 +236,7 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	/* Keep quantity aligned with the other inputs when its unit fits beside it. */
-	.new-item-sections > .new-group {
+	.new-item-sections .new-group {
 		container-type: inline-size;
 	}
 	.grid-2 {

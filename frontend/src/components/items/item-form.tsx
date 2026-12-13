@@ -100,16 +100,15 @@ export function NameField(props: {
 	)
 }
 
-/** Everything but the name. Price only when the caller may see money (edit+). */
-export function ItemBaseFields(props: {
+type BaseFieldProps = {
 	idPrefix: string
 	values: ItemBaseValues
 	set: SetStoreFunction<ItemBaseValues>
 	errors: BaseErrors
-	withPrice: boolean
-	stock: boolean
 	disabled?: boolean
-}) {
+}
+
+function baseInputs(props: BaseFieldProps) {
 	const id = (k: string) => `${props.idPrefix}-${k}`
 	const text = (k: Exclude<keyof ItemBaseValues, 'tags'>) => ({
 		id: id(k),
@@ -118,6 +117,11 @@ export function ItemBaseFields(props: {
 		onInput: (e: InputEvent & { currentTarget: HTMLInputElement }) =>
 			props.set(k, e.currentTarget.value),
 	})
+	return { id, text }
+}
+
+export function ItemBaseFields(props: BaseFieldProps & { stock: boolean }) {
+	const { id, text } = baseInputs(props)
 	return (
 		<div class="stack gap-4">
 			<FormRow id={id('description')} label={m.item_field_description()}>
@@ -170,34 +174,9 @@ export function ItemBaseFields(props: {
 					</FormRow>
 				</div>
 			</Show>
-			<div class="columns">
-				<FormRow id={id('condition')} label={m.item_field_condition()}>
-					{(a) => <TextInput {...text('condition')} maxLength={200} {...a} />}
-				</FormRow>
-				<FormRow
-					id={id('acquiredOn')}
-					label={m.item_field_acquired_on()}
-					error={props.errors.acquiredOn}
-				>
-					{(a) => <TextInput {...text('acquiredOn')} type="date" {...a} />}
-				</FormRow>
-				<Show when={props.withPrice}>
-					<FormRow
-						id={id('price')}
-						label={m.item_field_price_eur()}
-						error={props.errors.price}
-					>
-						{(a) => (
-							<TextInput
-								{...text('price')}
-								inputmode="decimal"
-								autocomplete="off"
-								{...a}
-							/>
-						)}
-					</FormRow>
-				</Show>
-			</div>
+			<FormRow id={id('condition')} label={m.item_field_condition()}>
+				{(a) => <TextInput {...text('condition')} maxLength={200} {...a} />}
+			</FormRow>
 			<div class="stack">
 				<label for={id('tags')} class="label-text">
 					{m.item_field_tags()}
@@ -208,6 +187,41 @@ export function ItemBaseFields(props: {
 					onChange={(t) => props.set('tags', t)}
 					disabled={props.disabled}
 				/>
+			</div>
+		</div>
+	)
+}
+
+export function AcquisitionFields(props: BaseFieldProps) {
+	const { id, text } = baseInputs(props)
+	return (
+		<div class="stack gap-4">
+			<FormRow id={id('acquiredFrom')} label={m.item_field_acquired_from()}>
+				{(a) => <TextInput {...text('acquiredFrom')} maxLength={200} {...a} />}
+			</FormRow>
+			<div class="columns">
+				<FormRow
+					id={id('acquiredOn')}
+					label={m.item_field_acquired_on()}
+					error={props.errors.acquiredOn}
+				>
+					{(a) => <TextInput {...text('acquiredOn')} type="date" {...a} />}
+				</FormRow>
+
+				<FormRow
+					id={id('price')}
+					label={m.item_field_price_eur()}
+					error={props.errors.price}
+				>
+					{(a) => (
+						<TextInput
+							{...text('price')}
+							inputmode="decimal"
+							autocomplete="off"
+							{...a}
+						/>
+					)}
+				</FormRow>
 			</div>
 		</div>
 	)
