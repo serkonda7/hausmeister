@@ -8,7 +8,7 @@ import { createFileRoute, type SearchSchemaInput, useNavigate } from '@tanstack/
 import { m } from 'shared/src/paraglide/messages'
 import { labelUrl } from 'shared/src/qr'
 import type { LabelEntry } from 'shared/src/scan/types'
-import { createMemo, For, Show } from 'solid-js'
+import { createMemo, For, onMount, Show } from 'solid-js'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
 import { locationOptions } from '~/components/items/location-picker'
 import { QrCode } from '~/components/labels/qr-code'
@@ -80,6 +80,17 @@ function Label(props: { entry: LabelEntry; origin: string; thermal: boolean }) {
 }
 
 function LabelsPage() {
+	let formatField!: HTMLDivElement
+	onMount(() => {
+		// SegmentedControl manages the outer label's title for truncated text.
+		for (const input of formatField.querySelectorAll<HTMLInputElement>('input[type="radio"]')) {
+			const hint =
+				input.value === 'a4' ? m.labels_format_a4_hint() : m.labels_format_thermal_hint()
+			input.setAttribute('aria-description', hint)
+			input.title = hint
+		}
+	})
+
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/labels' })
 	const q = useQuery(() => labelsQuery(search().item, search().location))
@@ -109,7 +120,7 @@ function LabelsPage() {
 					<h1 class="page-title">{m.labels_title()}</h1>
 					<p class="hint">{m.labels_intro()}</p>
 				</header>
-				<div class="row">
+				<div class="label-settings" ref={formatField}>
 					<span id="label-format" class="label-text">
 						{m.labels_format()}
 					</span>
@@ -124,37 +135,35 @@ function LabelsPage() {
 						value={format()}
 						onChange={(f) => void patch({ format: f })}
 					/>
-				</div>
-				<Show when={format() === 'a4'}>
-					<div class="stack">
-						<div class="row">
-							<label for="label-skip" class="label-text">
-								{m.labels_skip()}
-							</label>
-							<input
-								id="label-skip"
-								type="number"
-								min="0"
-								max={PER_SHEET - 1}
-								class={inputClass}
-								value={skip()}
-								onChange={(e) => {
-									const n = Number(e.currentTarget.value)
-									patch({
-										skip:
-											Number.isInteger(n) && n > 0 && n < PER_SHEET
-												? n
-												: undefined,
-									})
-								}}
-								aria-describedby="label-skip-hint"
-							/>
-						</div>
+
+					<Show when={format() === 'a4'}>
+						<label for="label-skip" class="label-text">
+							{m.labels_skip()}
+						</label>
+
+						<input
+							id="label-skip"
+							type="number"
+							min="0"
+							max={PER_SHEET - 1}
+							class={inputClass}
+							value={skip()}
+							onChange={(e) => {
+								const n = Number(e.currentTarget.value)
+								patch({
+									skip:
+										Number.isInteger(n) && n > 0 && n < PER_SHEET
+											? n
+											: undefined,
+								})
+							}}
+							aria-describedby="label-skip-hint"
+						/>
 						<p id="label-skip-hint" class="hint">
 							{m.labels_skip_hint()}
 						</p>
-					</div>
-				</Show>
+					</Show>
+				</div>
 				<div class="columns divided-top">
 					<div class="stack">
 						<label for="label-items" class="label-text">

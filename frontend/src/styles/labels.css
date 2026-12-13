@@ -94,6 +94,19 @@
 }
 
 /* Page controls and the preview of the sheets. */
+.label-settings {
+	display: grid;
+	grid-template-columns: fit-content(40%) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--space-2);
+}
+#label-skip-hint {
+	grid-column: 2;
+}
+.label-format {
+	justify-self: start;
+	max-width: 100%;
+}
 .label-format .segmented-control-option {
 	flex-shrink: 1;
 }
