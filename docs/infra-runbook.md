@@ -37,7 +37,7 @@ Anyone can reach the login page. Accounts still require an invite.
    ```sh
    git clone https://github.com/serkonda7/hausmeister.git /opt/hausmeister
    ```
-6. Push a `v*` tag and wait for the _Release image_ workflow.
+6. Push a numeric release tag such as `1.2.0` and wait for the _Release image_ workflow.
 
 
 ## 3. Backblaze B2

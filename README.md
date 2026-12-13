@@ -6,7 +6,7 @@ Run all commands in `/opt/hausmeister/deploy`.
 ## Update
 ```sh
 ./host/update.sh           # newest release
-./host/update.sh v1.2.0    # specific tag
+./host/update.sh 1.2.0     # specific tag
 ```
 
 It checks out the release tag, sets `APP_VERSION` in `.env`, pulls the image and restarts the stack.

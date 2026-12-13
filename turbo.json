@@ -16,8 +16,12 @@
       "dependsOn": ["gen", "^gen"],
       "outputs": []
     },
-    "build": {
-      "dependsOn": ["^gen", "gen"],
+    "backend#build": {
+      "dependsOn": ["^gen", "gen", "frontend#gen"],
+      "outputs": ["dist/**"]
+    },
+    "frontend#build": {
+      "dependsOn": ["^gen", "gen", "backend#build"],
       "outputs": ["dist/**"]
     },
     "dev": {

@@ -1,10 +1,10 @@
 name: Release image
 
-# Push a tag like v1.2.0 to build the app image and publish it as
-# ghcr.io/<owner>/hausmeister:v1.2.0 (and :latest). The VPS only pulls it (deploy/host/update.sh).
+# Push a tag like 1.2.0 to build the app image and publish it as
+# ghcr.io/<owner>/hausmeister:1.2.0 (and :latest). The VPS only pulls it (deploy/host/update.sh).
 on:
   push:
-    tags: ["v*"]
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
   contents: read

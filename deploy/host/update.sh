@@ -2,8 +2,8 @@
 # One-command upgrade of a running deployment (README.md "Update"): check out the
 # release tag, pin APP_VERSION in .env, pull the prebuilt image, recreate the stack,
 # then check HTTPS. Nothing is built here: CI publishes the image on tag push.
-#   ./host/update.sh          newest release (v* tag)
-#   ./host/update.sh v1.2.0   that release (also how to roll back)
+#   ./host/update.sh          newest release (X.Y.Z tag)
+#   ./host/update.sh 1.2.0   that release (also how to roll back)
 # Expects /opt/hausmeister to be a git checkout; .env and data/ are
 # ignored by git and stay in place.
 set -euo pipefail
@@ -27,8 +27,8 @@ else
   fi
   echo "== fetch"
   git fetch --prune --prune-tags --tags origin
-  tag=${1:-$(git tag --list 'v*' --sort=-v:refname | head -1)}
-  [[ -n "$tag" ]] || { echo "no release tag (v*) yet: push one to build the image" >&2; exit 1; }
+  tag=${1:-$(git tag --sort=-v:refname | awk '/^[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print; found = 1 }')}
+  [[ -n "$tag" ]] || { echo "no release tag (X.Y.Z) yet: push one to build the image" >&2; exit 1; }
   git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "no such tag: $tag" >&2; exit 1; }
 
   # The checkout can replace this script, so run the new version instead of the
