@@ -109,14 +109,14 @@ function LabelsPage() {
 					<h1 class="page-title">{m.labels_title()}</h1>
 					<p class="hint">{m.labels_intro()}</p>
 				</header>
-				<div class="stack">
+				<div class="row">
 					<span id="label-format" class="label-text">
 						{m.labels_format()}
 					</span>
 					<SegmentedControl
 						name="label-format"
 						labelledBy="label-format"
-						class="self-start"
+						class="label-format"
 						options={[
 							{ value: 'a4', label: m.labels_format_a4() },
 							{ value: 'thermal', label: m.labels_format_thermal() },
@@ -126,28 +126,30 @@ function LabelsPage() {
 					/>
 				</div>
 				<Show when={format() === 'a4'}>
-					<div class="stack label-skip">
-						<label for="label-skip" class="label-text">
-							{m.labels_skip()}
-						</label>
-						<input
-							id="label-skip"
-							type="number"
-							min="0"
-							max={PER_SHEET - 1}
-							class={inputClass}
-							value={skip()}
-							onChange={(e) => {
-								const n = Number(e.currentTarget.value)
-								patch({
-									skip:
-										Number.isInteger(n) && n > 0 && n < PER_SHEET
-											? n
-											: undefined,
-								})
-							}}
-							aria-describedby="label-skip-hint"
-						/>
+					<div class="stack">
+						<div class="row">
+							<label for="label-skip" class="label-text">
+								{m.labels_skip()}
+							</label>
+							<input
+								id="label-skip"
+								type="number"
+								min="0"
+								max={PER_SHEET - 1}
+								class={inputClass}
+								value={skip()}
+								onChange={(e) => {
+									const n = Number(e.currentTarget.value)
+									patch({
+										skip:
+											Number.isInteger(n) && n > 0 && n < PER_SHEET
+												? n
+												: undefined,
+									})
+								}}
+								aria-describedby="label-skip-hint"
+							/>
+						</div>
 						<p id="label-skip-hint" class="hint">
 							{m.labels_skip_hint()}
 						</p>

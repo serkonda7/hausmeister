@@ -94,10 +94,16 @@
 }
 
 /* Page controls and the preview of the sheets. */
-.label-skip {
-	@media (min-width: 40rem) {
-		max-width: 20rem;
-	}
+.label-format .segmented-control-option {
+	flex-shrink: 1;
+}
+.label-format .segmented-control-segment {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+#label-skip {
+	width: 5rem;
+	flex-shrink: 0;
 }
 .label-preview {
 	@media screen {
