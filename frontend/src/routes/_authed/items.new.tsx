@@ -26,6 +26,7 @@ import {
 } from '~/components/items/item-form'
 import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
+import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { VisibilityChoice } from '~/components/items/visibility-choice'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
@@ -265,15 +266,8 @@ function NewItemPage() {
 
 	return (
 		<div class="new-item stack">
-			<header class="row">
-				<Link
-					to="/items"
-					class={buttonVariants({ variant: 'ghost', size: 'icon' })}
-					aria-label={m.nav_items()}
-					title={m.nav_items()}
-				>
-					<Icon name="chevron-left" />
-				</Link>
+			<ItemPageBreadcrumbs current={m.item_new_title()} />
+			<header class="page-header">
 				<h1 class="page-title">{m.item_new_title()}</h1>
 			</header>
 
@@ -430,14 +424,6 @@ function NewItemPage() {
 						/>
 					</section>
 				</div>
-				<NameField
-					id="new-name"
-					value={base.name}
-					onInput={(v) => setBase('name', v)}
-					error={errors().name}
-					disabled={!!created()}
-				/>
-
 				<Show when={typeId() && isbnField() ? typeId() : null} keyed>
 					{(tid) => (
 						<IsbnFill
@@ -456,6 +442,14 @@ function NewItemPage() {
 						/>
 					)}
 				</Show>
+
+				<NameField
+					id="new-name"
+					value={base.name}
+					onInput={(v) => setBase('name', v)}
+					error={errors().name}
+					disabled={!!created()}
+				/>
 
 				<Show
 					when={
@@ -567,7 +561,7 @@ function NewItemPage() {
 function FieldGroup(props: { title: string; icon: IconName; children: JSX.Element }) {
 	return (
 		<section class="new-group stack">
-			<h2 class="row medium">
+			<h2 class="row semibold">
 				<Icon name={props.icon} size={19} />
 				{props.title}
 			</h2>

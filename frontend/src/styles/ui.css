@@ -33,6 +33,9 @@
 		opacity: 0.5;
 	}
 }
+.btn:focus-visible {
+	outline-offset: 2px;
+}
 .btn-destructive {
 	background: var(--destructive);
 	color: var(--destructive-foreground);
@@ -46,10 +49,11 @@
 	color: inherit;
 }
 .btn-secondary {
+	border: 1px solid var(--input);
 	background: var(--secondary);
 	color: var(--secondary-foreground);
 	&:hover {
-		background: color-mix(in srgb, var(--secondary) 80%, transparent);
+		background: var(--accent);
 	}
 }
 .btn-ghost {
@@ -87,7 +91,7 @@
 	width: 100%;
 	border: 1px solid var(--input);
 	border-radius: var(--radius-md);
-	background: var(--background);
+	background: var(--input-bg);
 	padding-inline: var(--space-3);
 	font-size: var(--control-font-size);
 	&:disabled {
@@ -202,6 +206,7 @@
 	border-radius: var(--radius-sm);
 	&:checked {
 		border-color: var(--primary-solid);
+		outline-offset: 2px;
 		background: var(--primary-solid);
 	}
 }
@@ -245,7 +250,6 @@
 	font-size: var(--text-sm);
 	cursor: default;
 	user-select: none;
-	outline: none;
 	&:hover,
 	&:focus {
 		background: var(--accent);
@@ -334,17 +338,26 @@
 .segmented-control-segment {
 	min-height: calc(var(--control-height) - 2px);
 }
+.segmented-control-input:checked + .segmented-control-segment {
+	color: var(--segmented-control-selected-color);
+}
+.combobox-option-active {
+	box-shadow: inset 0 0 0 1px var(--primary);
+}
 /* Dialog bodies stack their parts like the app's cards do. */
 .modal-body {
 	display: grid;
 	gap: var(--space-4);
 }
+.pill:not(.pill-neutral) {
+	--pill-default-bg: var(--primary-tint);
+}
 .pill-destructive {
-	--pill-bg: color-mix(in srgb, var(--destructive) 18%, transparent);
+	--pill-bg: color-mix(in srgb, var(--destructive) 14%, var(--background));
 	--pill-color: var(--destructive);
 }
 .pill-success {
-	--pill-bg: color-mix(in srgb, var(--success) 16%, transparent);
+	--pill-bg: color-mix(in srgb, var(--success) 16%, var(--background));
 	--pill-color: var(--success);
 }
 
