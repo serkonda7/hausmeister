@@ -3,12 +3,18 @@
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
+import type { LocationNode } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
-import { Show } from 'solid-js'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import { CreateLocationForm } from '~/components/locations/location-forms'
-import { LocationTree } from '~/components/locations/location-tree'
+import { Button } from '~/components/ui/button'
+import { Icon } from '~/components/ui/icons'
+import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
+import { SearchBar } from '~/components/ui/search-bar'
+import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
 import { itemFacetsQuery, locationsQuery } from '~/lib/items/queries'
+import { matchingTree } from '~/lib/matching-tree'
 
 export const Route = createFileRoute('/_authed/locations/')({
 	loader: ({ context }) =>
@@ -26,10 +32,22 @@ function LocationsPage() {
 	const tree = useQuery(() => locationsQuery())
 	const facets = useQuery(() => itemFacetsQuery({}))
 	const canWrite = () => ctx().user.role !== 'guest'
+	const [search, setSearch] = createSignal('')
+	const results = createMemo(() => matchingTree(tree.data ?? [], search().trim().toLowerCase()))
+	const [creation, setCreation] = createSignal<{ parent: LocationNode | null }>()
+	const create = (parent: LocationNode | null) => setCreation({ parent })
 	return (
 		<div class="stack gap-4">
-			<header class="page-header">
-				<h1 class="page-title">{m.nav_locations()}</h1>
+			<header class="page-header split">
+				<div class="stack gap-1">
+					<h1 class="page-title">{m.nav_locations()}</h1>
+					<p class="hint">{m.locations_intro()}</p>
+				</div>
+				<Show when={canWrite()}>
+					<Button onClick={() => create(null)}>
+						<Icon name="plus" size={18} /> {m.locations_new_top()}
+					</Button>
+				</Show>
 			</header>
 			<Show when={facets.data?.unplacedCount}>
 				{(n) => (
@@ -47,18 +65,133 @@ function LocationsPage() {
 					</p>
 				}
 			>
-				<LocationTree nodes={tree.data ?? []} label={m.nav_locations()} />
+				<div class="stack gap-2">
+					<SearchBar
+						class="full-width"
+						value={search()}
+						onInput={setSearch}
+						ariaLabel={m.locations_search()}
+						placeholder={m.locations_search()}
+					/>
+					<Show
+						when={results().length}
+						fallback={
+							<p class="hint" role="status">
+								{m.common_no_matches()}
+							</p>
+						}
+					>
+						<table class="tree-table">
+							<thead class="hint">
+								<tr>
+									<th scope="col">{m.locations_name()}</th>
+									<th scope="col" title={m.locations_kind()}>
+										<Icon name="map-pin" size={18} />
+										<span>{m.locations_kind()}</span>
+									</th>
+									<th scope="col" title={m.locations_items_total()}>
+										<Icon name="box" size={18} />
+										<span>{m.locations_items_total()}</span>
+									</th>
+									<Show when={canWrite()}>
+										<th scope="col">
+											<span class="sr-only">{m.locations_new_top()}</span>
+										</th>
+									</Show>
+								</tr>
+							</thead>
+							<tbody>
+								<LocationRows
+									nodes={results()}
+									onCreate={canWrite() ? create : undefined}
+								/>
+							</tbody>
+						</table>
+					</Show>
+				</div>
 			</Show>
-			<Show when={canWrite()}>
-				<section class="page-section">
-					<header class="stack gap-1">
-						<h2 class="section-title">{m.locations_new_top()}</h2>
-					</header>
-					<div>
-						<CreateLocationForm parentId={null} idPrefix="loc-new" />
-					</div>
-				</section>
+			<Show when={creation()} keyed>
+				{({ parent }) => (
+					<Modal
+						open
+						onClose={() => setCreation(undefined)}
+						title={
+							parent
+								? m.locations_subplace_of({ name: parent.name })
+								: m.locations_new_top()
+						}
+					>
+						<CreateLocationForm
+							parentId={parent?.id ?? null}
+							idPrefix="loc-new"
+							onCreated={() => {
+								setCreation(undefined)
+								setSearch('')
+							}}
+						/>
+					</Modal>
+				)}
 			</Show>
 		</div>
+	)
+}
+
+function LocationRows(props: { nodes: LocationNode[]; onCreate?: (node: LocationNode) => void }) {
+	return (
+		<For each={props.nodes}>
+			{(n) => (
+				<>
+					<tr class="tree-row">
+						<th scope="row">
+							<div class="row gap-0">
+								<For each={Array.from({ length: n.depth }, (_, i) => i)}>
+									{() => <span class="tree-indent" />}
+								</For>
+								<Link
+									to="/locations/$locationId"
+									params={{ locationId: n.id }}
+									class="tree-link grow row gap-2 focus-ring"
+								>
+									<span class="tree-symbol">
+										<Icon name={LOCATION_KIND_ICONS[n.kind]} size={18} />
+									</span>
+									<span class="medium break">{n.name}</span>
+								</Link>
+							</div>
+						</th>
+						<td>{locationKindLabel(n.kind)}</td>
+						<td class="tree-items">
+							<Link
+								to="/items"
+								search={{ loc: n.id }}
+								class="link focus-ring"
+								aria-label={m.locations_show_items({
+									name: n.name,
+									count: formatNumber(n.totalCount),
+								})}
+							>
+								{formatNumber(n.totalCount)}
+							</Link>
+						</td>
+						<Show when={props.onCreate}>
+							<td>
+								<Button
+									variant="ghost"
+									size="icon"
+									onClick={() => props.onCreate?.(n)}
+									aria-label={m.locations_subplace_of({ name: n.name })}
+									title={m.locations_subplace_of({ name: n.name })}
+								>
+									<Icon name="plus" size={18} />
+								</Button>
+							</td>
+						</Show>
+					</tr>
+					<Show when={n.children.length}>
+						<LocationRows nodes={n.children} onCreate={props.onCreate} />
+					</Show>
+				</>
+			)}
+		</For>
 	)
 }

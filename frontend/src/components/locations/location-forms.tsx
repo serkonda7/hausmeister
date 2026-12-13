@@ -57,7 +57,11 @@ const readForm = (el: HTMLFormElement) => {
 }
 
 /** Name, parent and kind for a new location; the parent starts at `parentId` (null = top level). */
-export function CreateLocationForm(props: { parentId: string | null; idPrefix: string }) {
+export function CreateLocationForm(props: {
+	parentId: string | null
+	idPrefix: string
+	onCreated?: () => void
+}) {
 	const refresh = useRefreshLocations()
 	const [busy, setBusy] = createSignal(false)
 	const [parent, setParent] = createSignal<string | null>(props.parentId)
@@ -79,10 +83,14 @@ export function CreateLocationForm(props: { parentId: string | null; idPrefix: s
 			name.value = ''
 			name.focus()
 			await refresh()
+			props.onCreated?.()
 		}
 	}
 	return (
-		<form class="inline-form location-form" onSubmit={onSubmit}>
+		<form
+			class={props.onCreated ? 'stack gap-4' : 'inline-form location-form'}
+			onSubmit={onSubmit}
+		>
 			<div class="stack">
 				<Label for={`${props.idPrefix}-name`}>{m.locations_name()}</Label>
 				<Input

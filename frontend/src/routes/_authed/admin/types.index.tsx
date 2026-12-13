@@ -12,6 +12,7 @@ import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
 import { guardSection } from '~/lib/admin-sections'
 import { itemTypesQuery } from '~/lib/item-types/queries'
+import { matchingTree } from '~/lib/matching-tree'
 
 export const Route = createFileRoute('/_authed/admin/types/')({
 	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/types'),
@@ -22,22 +23,11 @@ export const Route = createFileRoute('/_authed/admin/types/')({
 
 type TypeNode = TreeNode<ItemTypeSummary>
 
-// Keep the path to each match so equally named subtypes stay distinguishable.
-function matchingTypes(nodes: TypeNode[], term: string): TypeNode[] {
-	if (!term) return nodes
-	return nodes.flatMap((node) => {
-		const children = matchingTypes(node.children, term)
-		return children.length || node.name.toLowerCase().includes(term)
-			? [{ ...node, children }]
-			: []
-	})
-}
-
 function TypesPage() {
 	const ctx = Route.useRouteContext()
 	const types = useQuery(() => itemTypesQuery())
 	const [search, setSearch] = createSignal('')
-	const results = createMemo(() => matchingTypes(types.data ?? [], search().trim().toLowerCase()))
+	const results = createMemo(() => matchingTree(types.data ?? [], search().trim().toLowerCase()))
 	const canCreate = () => ctx().user.role !== 'guest'
 	return (
 		<div class="stack gap-4">
@@ -69,7 +59,7 @@ function TypesPage() {
 							</p>
 						}
 					>
-						<table class="type-table">
+						<table class="tree-table">
 							<thead class="hint">
 								<tr>
 									<th scope="col">{m.types_name()}</th>
@@ -106,18 +96,18 @@ function TypeRows(props: { nodes: TypeNode[]; canCreate: boolean; depth: number 
 		<For each={props.nodes}>
 			{(n) => (
 				<>
-					<tr class="type-row">
+					<tr class="tree-row">
 						<th scope="row">
 							<div class="row gap-0">
 								<For each={Array.from({ length: props.depth }, (_, i) => i)}>
-									{() => <span class="type-indent" />}
+									{() => <span class="tree-indent" />}
 								</For>
 								<Link
 									to="/admin/types/$typeId"
 									params={{ typeId: n.id }}
-									class="type-link grow row gap-2 focus-ring"
+									class="tree-link grow row gap-2 focus-ring"
 								>
-									<span class="type-symbol">
+									<span class="tree-symbol">
 										<TypeIcon name={n.icon} size={18} />
 									</span>
 									<span class="grow cluster gap-1">
@@ -138,7 +128,7 @@ function TypeRows(props: { nodes: TypeNode[]; canCreate: boolean; depth: number 
 						</th>
 						<td>{n.fieldCount}</td>
 						<Show when={n.itemCount !== null}>
-							<td class="type-items">
+							<td class="tree-items">
 								<Link
 									to="/items"
 									search={{ type: n.id }}
