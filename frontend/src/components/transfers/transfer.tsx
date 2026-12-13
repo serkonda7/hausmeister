@@ -236,10 +236,13 @@ export function TransferBanner(props: { itemId: string; itemName: string }) {
 }
 
 /** An offer in the overview, with its item (linked when visible). */
-export function TransferCard(props: { t: TransferListRow }) {
+export function TransferCard(props: { t: TransferListRow; framed?: boolean }) {
 	const it = () => props.t.item
 	return (
-		<li class="stack list-row gap-2" data-testid="transfer">
+		<li
+			class={props.framed ? 'stack card gap-2 loan-card' : 'stack list-row gap-2'}
+			data-testid="transfer"
+		>
 			<TransferBody
 				t={props.t}
 				itemName={it().name}

@@ -321,6 +321,13 @@
 	text-transform: uppercase;
 }
 
+.loan-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+	gap: var(--space-3);
+}
+
 .loan-card {
+	overflow-wrap: anywhere;
 	padding: var(--space-3);
 }

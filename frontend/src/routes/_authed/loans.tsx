@@ -22,36 +22,32 @@ export const Route = createFileRoute('/_authed/loans')({
 	component: LoansPage,
 })
 
-function LoanGroup(props: { id: string; title: string; rows: LoanListRow[]; empty?: JSX.Element }) {
+function OverviewGroup<T>(props: {
+	id: string
+	title: string
+	rows: T[]
+	children: (row: T) => JSX.Element
+}) {
 	return (
-		<Show when={props.rows.length || props.empty}>
-			<section class="page-section" aria-labelledby={props.id}>
+		<Show when={props.rows.length}>
+			<section class="stack gap-2" aria-labelledby={props.id}>
 				<h2 id={props.id} class="section-title">
-					{props.title}
+					{props.title} ({props.rows.length})
 				</h2>
-				<Show when={props.rows.length} fallback={props.empty}>
-					<ul class="stack">
-						<For each={props.rows}>{(l) => <LoanListCard loan={l} />}</For>
-					</ul>
-				</Show>
+				<ul class="loan-grid">
+					<For each={props.rows}>{props.children}</For>
+				</ul>
 			</section>
 		</Show>
 	)
 }
 
+function LoanGroup(props: { id: string; title: string; rows: LoanListRow[] }) {
+	return <OverviewGroup {...props}>{(loan) => <LoanListCard loan={loan} framed />}</OverviewGroup>
+}
+
 function TransferGroup(props: { id: string; title: string; rows: TransferListRow[] }) {
-	return (
-		<Show when={props.rows.length}>
-			<section class="page-section" aria-labelledby={props.id}>
-				<h2 id={props.id} class="section-title">
-					{props.title}
-				</h2>
-				<ul class="stack">
-					<For each={props.rows}>{(t) => <TransferCard t={t} />}</For>
-				</ul>
-			</section>
-		</Show>
-	)
+	return <OverviewGroup {...props}>{(t) => <TransferCard t={t} framed />}</OverviewGroup>
 }
 
 function LoansPage() {
