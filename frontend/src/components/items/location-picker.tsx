@@ -70,6 +70,7 @@ export function LocationSelect(props: {
 
 export function LocationPicker(props: {
 	id?: string
+	compact?: boolean
 	value: Placement
 	onChange: (p: Placement) => void
 	/** The item being placed (it cannot go into itself). */
@@ -79,31 +80,45 @@ export function LocationPicker(props: {
 	disabled?: boolean
 }) {
 	const base = props.id ?? createUniqueId()
-	const mode = () => (props.value.containerItemId ? 'container' : 'location')
+	const mode = () => (props.value.containerItemId !== null ? 'container' : 'location')
 	const search = (q: string) =>
 		props.excludeItemId
 			? rpc.search.pick({ q, excludeId: props.excludeItemId })
 			: searchVisibleItems(q)
 	return (
-		<fieldset class="stack gap-3">
-			<legend class="label-text">{m.item_place_legend()}</legend>
-			<SegmentedControl
-				name={`${base}-mode`}
-				ariaLabel={m.item_place_legend()}
-				class="self-start"
-				options={[
-					{ value: 'location', label: m.item_place_in_location() },
-					{ value: 'container', label: m.item_place_in_container() },
-				]}
-				value={mode()}
-				disabled={props.disabled}
-				onChange={(next) =>
-					props.onChange({
-						locationId: null,
-						containerItemId: next === 'container' ? '' : null,
-					})
-				}
-			/>
+		<div class="stack gap-3">
+			<div class="stack">
+				<span id={`${base}-mode-label`} class="label-text">
+					{m.item_place_legend()}
+				</span>
+				<SegmentedControl
+					name={`${base}-mode`}
+					labelledBy={`${base}-mode-label`}
+					class="self-start"
+					options={[
+						{
+							value: 'location',
+							label: props.compact
+								? m.item_field_location()
+								: m.item_place_in_location(),
+						},
+						{
+							value: 'container',
+							label: props.compact
+								? m.item_field_container()
+								: m.item_place_in_container(),
+						},
+					]}
+					value={mode()}
+					disabled={props.disabled}
+					onChange={(next) =>
+						props.onChange({
+							locationId: null,
+							containerItemId: next === 'container' ? '' : null,
+						})
+					}
+				/>
+			</div>
 			<Show
 				when={props.value.containerItemId !== null}
 				fallback={
@@ -145,6 +160,6 @@ export function LocationPicker(props: {
 					/>
 				</div>
 			</Show>
-		</fieldset>
+		</div>
 	)
 }

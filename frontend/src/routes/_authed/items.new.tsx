@@ -1,7 +1,3 @@
-// Quick add: pick a type, take or choose a photo, enter the
-// name, save. Everything else sits in "Weitere Angaben" on the same page,
-// except fields the type requires: those show right below the name, so a
-// first save never fails on a field the user could not see.
 // The item is created first; photos are uploaded once it exists. A failed
 // upload keeps the item and the photos and offers a retry.
 import { createForm } from '@tanstack/solid-form'
@@ -13,25 +9,26 @@ import { activeFields, type FieldDefinition } from 'shared/src/item-types/fields
 import { flattenTree } from 'shared/src/item-types/tree'
 import { parseItemsError } from 'shared/src/items/errors'
 import { m } from 'shared/src/paraglide/messages'
-import { createEffect, createSignal, For, onCleanup, Show } from 'solid-js'
+import { createEffect, createSignal, For, type JSX, onCleanup, Show } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { attachmentErrorText } from '~/components/attachments/errors'
 import { downscaleForUpload, uploadFile } from '~/components/attachments/upload-client'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
+import { typeOptions } from '~/components/item-types/type-options'
 import { type FoundBook, IsbnFill } from '~/components/items/isbn-fill'
 import {
 	applyAttributeErrors,
+	FormRow,
 	focusFirstError,
 	ItemBaseFields,
 	NameField,
 } from '~/components/items/item-form'
 import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
-import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
-import { TypeChoice } from '~/components/items/type-choice'
 import { VisibilityChoice } from '~/components/items/visibility-choice'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { Icon } from '~/components/ui/icons'
+import { Combobox } from '~/components/ui/combobox'
+import { Icon, type IconName } from '~/components/ui/icons'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { type BaseErrors, emptyBaseValues, parseBaseValues } from '~/lib/items/form'
 import { locationsQuery, principalsQuery, tagsQuery } from '~/lib/items/queries'
@@ -53,7 +50,8 @@ const parseSearch = (raw: Record<string, unknown>): NewItemSearch => ({
 	type: id(raw.type),
 	loc: id(raw.loc),
 	container: id(raw.container),
-	barcode: id(raw.barcode),
+	// Direct links with unquoted digits arrive as JSON numbers.
+	barcode: id(Number.isSafeInteger(raw.barcode) ? String(raw.barcode) : raw.barcode),
 	isbn: str(raw.isbn, 20, 1),
 })
 
@@ -104,9 +102,6 @@ function NewItemPage() {
 	const [uploadError, setUploadError] = createSignal<string | null>(null)
 	const [uploadStatus, setUploadStatus] = createSignal('')
 	const [touched, setTouched] = createSignal(false)
-	const [moreOpen, setMoreOpen] = createSignal(
-		!!(search().loc || search().container || search().barcode),
-	)
 
 	// Select a type only when the ISBN-capable choice is unambiguous.
 	createEffect(() => {
@@ -181,16 +176,10 @@ function NewItemPage() {
 		parsed = parseBaseValues(base, { withPrice: true })
 		setErrors(parsed.ok ? {} : parsed.errors)
 		await form.handleSubmit()
-		const required = new Set(requiredFields().map((f) => `attributes.${f.key}`))
-		const attrsInvalid = Object.entries(form.state.fieldMeta ?? {}).some(
-			([k, meta]) => !required.has(k) && (meta?.errors?.length ?? 0) > 0,
-		)
-		if ((!parsed.ok && Object.keys(parsed.errors).some((k) => k !== 'name')) || attrsInvalid)
-			setMoreOpen(true)
-		if (!typeId()) document.getElementsByName('new-type')[0]?.focus()
+		if (!typeId()) document.getElementById('new-type')?.focus()
 		else if (!parsed.ok) focusFirstError('new', parsed.errors)
 		else {
-			const bad = requiredFields().find(
+			const bad = activeFields(type.data?.effectiveFields ?? []).find(
 				(f) => (form.state.fieldMeta?.[`attributes.${f.key}`]?.errors?.length ?? 0) > 0,
 			)
 			if (bad) document.getElementById(`new-attr-${bad.key}`)?.focus()
@@ -219,8 +208,6 @@ function NewItemPage() {
 				onError: (err) => {
 					const p = parseItemsError(err)
 					if (p.code === 'ATTRIBUTES_INVALID') {
-						const req = new Set(requiredFields().map((f) => f.key))
-						if (Object.keys(p.fieldErrors).some((k) => !req.has(k))) setMoreOpen(true)
 						applyAttributeErrors(form, p.fieldErrors, { idPrefix: 'new-attr' })
 					}
 					return false
@@ -272,23 +259,21 @@ function NewItemPage() {
 		await navigate({ to: '/items/$itemId', params: { itemId: c.id } })
 	}
 
-	// Required active fields go next to the name; the rest into "Weitere Angaben".
-	const requiredFields = () =>
-		activeFields(type.data?.effectiveFields ?? []).filter((f) => f.required)
-	const optionalFields = () =>
-		(type.data?.effectiveFields ?? []).filter((f) => !(f.required && !f.hidden))
-
 	let camera!: HTMLInputElement
 	let picker!: HTMLInputElement
 
 	return (
-		<div class="stack gap-4">
-			<ItemPageBreadcrumbs current={m.item_new_title()} />
-			<header class="page-header cluster">
-				<h1 class="page-title">{m.item_new_title()}</h1>
-				<Link to="/items" class="push-right link small">
-					{m.common_cancel()}
+		<div class="new-item stack">
+			<header class="row">
+				<Link
+					to="/items"
+					class={buttonVariants({ variant: 'ghost', size: 'icon' })}
+					aria-label={m.nav_items()}
+					title={m.nav_items()}
+				>
+					<Icon name="chevron-left" />
 				</Link>
+				<h1 class="page-title">{m.item_new_title()}</h1>
 			</header>
 
 			<Show when={created()}>
@@ -318,112 +303,139 @@ function NewItemPage() {
 			</Show>
 
 			<form
-				class="stack gap-5"
+				class="stack inline-fields new-item-form"
 				noValidate
 				onSubmit={onSubmit}
 				onInput={() => setTouched(true)}
 			>
-				<Show
-					when={(types.data ?? []).length > 0}
-					fallback={
-						<p class="note">
-							{m.item_new_no_types()}{' '}
-							<Link to="/admin/types/new" class="link-underlined">
-								{m.item_new_create_type()}
-							</Link>
-						</p>
-					}
-				>
-					<TypeChoice
-						name="new-type"
-						types={types.data ?? []}
-						value={typeId()}
-						onChange={(id) => {
-							setTypeId(id)
-							setTypeError(undefined)
-							setTouched(true)
-						}}
-						error={typeError()}
-						disabled={!!created()}
-					/>
-				</Show>
-
-				<section class="page-section" aria-labelledby="new-photos-h">
-					<h2 id="new-photos-h" class="label-text">
-						{m.attachments_photos()}
-					</h2>
-					<Show when={photos().length}>
-						<ul class="photo-picks" aria-label={m.item_new_selected_photos()}>
-							<For each={photos()}>
-								{(p, i) => (
-									<li class="relative">
-										<img
-											src={p.url}
-											alt={m.attachments_photo_alt({
-												n: i() + 1,
-												total: photos().length,
-											})}
-										/>
-										<button
-											type="button"
-											class="photo-remove focus-ring"
-											aria-label={m.item_new_remove_photo({ n: i() + 1 })}
-											disabled={busy()}
-											onClick={() => removePhoto(i())}
-										>
-											<Icon name="x" size={16} />
-										</button>
-									</li>
-								)}
-							</For>
-						</ul>
+				<div class="columns align-start">
+					<Show
+						when={(types.data ?? []).length > 0}
+						fallback={
+							<p class="note">
+								{m.item_new_no_types()}{' '}
+								<Link to="/admin/types/new" class="link-underlined">
+									{m.item_new_create_type()}
+								</Link>
+							</p>
+						}
+					>
+						<FormRow
+							id="new-type"
+							label={m.item_field_type()}
+							required
+							error={typeError()}
+						>
+							{(a) => (
+								<Combobox
+									id="new-type"
+									required
+									placeholder={m.item_type_pick()}
+									options={typeOptions(types.data ?? [])}
+									value={typeId() ?? ''}
+									describedBy={a.describedBy}
+									invalid={a.invalid}
+									onChange={(id) => {
+										setTypeId(id)
+										setTypeError(undefined)
+										setTouched(true)
+									}}
+									disabled={!!created()}
+								/>
+							)}
+						</FormRow>
 					</Show>
-					<div class="cluster">
-						<Button
-							type="button"
-							variant="secondary"
-							disabled={busy()}
-							onClick={() => camera.click()}
-						>
-							{m.attachments_take_photo()}
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							disabled={busy()}
-							onClick={() => picker.click()}
-						>
-							{m.item_new_pick_photo()}
-						</Button>
-					</div>
-					<input
-						ref={camera}
-						type="file"
-						accept="image/*"
-						capture="environment"
-						class="sr-only"
-						tabIndex={-1}
-						aria-hidden="true"
-						onChange={(e) => {
-							addPhotos(e.currentTarget.files)
-							e.currentTarget.value = ''
-						}}
-					/>
-					<input
-						ref={picker}
-						type="file"
-						accept="image/*,.heic,.heif"
-						multiple
-						class="sr-only"
-						tabIndex={-1}
-						aria-hidden="true"
-						data-testid="photo-input"
-						onChange={(e) => {
-							addPhotos(e.currentTarget.files)
-							e.currentTarget.value = ''
-						}}
-					/>
-				</section>
+
+					<section class="stack new-photos" aria-labelledby="new-photos-h">
+						<div class="stack">
+							<h2 id="new-photos-h" class="label-text">
+								{m.attachments_photos()}
+							</h2>
+							<div class="new-photo-actions row">
+								<Button
+									type="button"
+									variant="secondary"
+									disabled={busy() || !!created()}
+									aria-label={m.item_new_take_photo()}
+									onClick={() => camera.click()}
+								>
+									<Icon name="camera" size={18} />
+									<span>{m.item_new_take_photo()}</span>
+								</Button>
+								<Button
+									type="button"
+									variant="outline"
+									disabled={busy() || !!created()}
+									aria-label={m.item_new_pick_photo()}
+									onClick={() => picker.click()}
+								>
+									<Icon name="photo" size={18} />
+									<span>{m.item_new_pick_photo()}</span>
+								</Button>
+							</div>
+						</div>
+						<Show when={photos().length}>
+							<ul class="photo-picks" aria-label={m.item_new_selected_photos()}>
+								<For each={photos()}>
+									{(p, i) => (
+										<li class="relative">
+											<img
+												src={p.url}
+												alt={m.attachments_photo_alt({
+													n: i() + 1,
+													total: photos().length,
+												})}
+											/>
+											<button
+												type="button"
+												class="photo-remove focus-ring"
+												aria-label={m.item_new_remove_photo({ n: i() + 1 })}
+												disabled={busy() || !!created()}
+												onClick={() => removePhoto(i())}
+											>
+												<Icon name="x" size={16} />
+											</button>
+										</li>
+									)}
+								</For>
+							</ul>
+						</Show>
+						<input
+							ref={camera}
+							type="file"
+							accept="image/*"
+							capture="environment"
+							class="sr-only"
+							tabIndex={-1}
+							aria-hidden="true"
+							onChange={(e) => {
+								addPhotos(e.currentTarget.files)
+								e.currentTarget.value = ''
+							}}
+						/>
+						<input
+							ref={picker}
+							type="file"
+							accept="image/*,.heic,.heif"
+							multiple
+							class="sr-only"
+							tabIndex={-1}
+							aria-hidden="true"
+							data-testid="photo-input"
+							onChange={(e) => {
+								addPhotos(e.currentTarget.files)
+								e.currentTarget.value = ''
+							}}
+						/>
+					</section>
+				</div>
+				<NameField
+					id="new-name"
+					value={base.name}
+					onInput={(v) => setBase('name', v)}
+					error={errors().name}
+					disabled={!!created()}
+				/>
 
 				<Show when={typeId() && isbnField() ? typeId() : null} keyed>
 					{(tid) => (
@@ -444,57 +456,26 @@ function NewItemPage() {
 					)}
 				</Show>
 
-				<NameField
-					id="new-name"
-					value={base.name}
-					onInput={(v) => setBase('name', v)}
-					error={errors().name}
-					disabled={!!created()}
-				/>
-
-				<Show when={requiredFields().length}>
-					<AttributeFields
-						form={form}
-						fields={requiredFields()}
-						idPrefix="new-attr"
-						disabled={!!created()}
-					/>
-				</Show>
-
-				<details
-					class="more-fields"
-					open={moreOpen()}
-					onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+				<Show
+					when={
+						type.data && activeFields(type.data.effectiveFields).length
+							? type.data
+							: null
+					}
 				>
-					<summary class="focus-ring">{m.item_new_more()}</summary>
-					<div class="stack gap-5 more-fields-body">
-						<div class="columns">
-							<div class="stack">
-								<label for="new-owner" class="label-text">
-									{m.item_field_owner()}
-								</label>
-								<OwnerSelect
-									id="new-owner"
-									user={ctx().user}
-									value={owner()}
-									onChange={setOwner}
-									disabled={!!created()}
-								/>
-							</div>
-							<VisibilityChoice
-								name="new-visibility"
-								value={visibility()}
-								onChange={setVisibility}
-								householdOwned={owner().ownerKind === 'household'}
+					{(t) => (
+						<FieldGroup title={m.item_type_fields({ type: t().name })} icon="category">
+							<AttributeFields
+								form={form}
+								fields={t().effectiveFields}
+								idPrefix="new-attr"
 								disabled={!!created()}
 							/>
-						</div>
-						<LocationPicker
-							id="new-place"
-							value={place()}
-							onChange={setPlace}
-							disabled={!!created()}
-						/>
+						</FieldGroup>
+					)}
+				</Show>
+				<div class="new-item-sections">
+					<FieldGroup title={m.item_new_details()} icon="file-text">
 						<ItemBaseFields
 							idPrefix="new"
 							values={base}
@@ -504,38 +485,60 @@ function NewItemPage() {
 							stock={type.data?.tracking === 'stock'}
 							disabled={!!created()}
 						/>
-						<Show
-							when={
-								type.data && activeFields(optionalFields()).length
-									? type.data
-									: null
-							}
-						>
-							{(t) => (
-								<section class="page-section" aria-labelledby="new-attrs-h">
-									<h2 id="new-attrs-h" class="medium">
-										{m.item_type_fields({ type: t().name })}
-									</h2>
-									<AttributeFields
-										form={form}
-										fields={optionalFields()}
-										idPrefix="new-attr"
+					</FieldGroup>
+					<div class="stack">
+						<FieldGroup title={m.item_new_location()} icon="map-pin">
+							<LocationPicker
+								id="new-place"
+								compact
+								value={place()}
+								onChange={setPlace}
+								disabled={!!created()}
+							/>
+						</FieldGroup>
+						<FieldGroup title={m.item_new_access()} icon="user">
+							<div class="stack">
+								<div class="stack">
+									<label for="new-owner" class="label-text">
+										{m.item_field_owner()}
+									</label>
+									<OwnerSelect
+										id="new-owner"
+										user={ctx().user}
+										value={owner()}
+										onChange={setOwner}
 										disabled={!!created()}
 									/>
-								</section>
-							)}
-						</Show>
+								</div>
+								<VisibilityChoice
+									name="new-visibility"
+									value={visibility()}
+									onChange={setVisibility}
+									householdOwned={owner().ownerKind === 'household'}
+									disabled={!!created()}
+								/>
+							</div>
+						</FieldGroup>
 					</div>
-				</details>
-
-				<div class="save-bar">
-					<Button type="submit" size="lg" class="full-width-mobile" disabled={busy()}>
-						{busy()
-							? m.item_saving()
-							: created()
-								? m.attachments_retry()
-								: m.common_save()}
-					</Button>
+				</div>
+				<div class="save-bar save-bar-sticky">
+					<div class="row new-actions">
+						<Link to="/items" class={buttonVariants({ variant: 'ghost', size: 'lg' })}>
+							{m.common_cancel()}
+						</Link>
+						<Button
+							type="submit"
+							size="lg"
+							class="full-width-mobile"
+							disabled={busy() || !types.data?.length}
+						>
+							{busy()
+								? m.item_saving()
+								: created()
+									? m.attachments_retry()
+									: m.common_save()}
+						</Button>
+					</div>
 					<Show when={uploadStatus()}>
 						<p role="status" class="hint pad-top-sm">
 							{uploadStatus()}
@@ -544,5 +547,17 @@ function NewItemPage() {
 				</div>
 			</form>
 		</div>
+	)
+}
+
+function FieldGroup(props: { title: string; icon: IconName; children: JSX.Element }) {
+	return (
+		<section class="new-group stack">
+			<h2 class="row medium">
+				<Icon name={props.icon} size={19} />
+				{props.title}
+			</h2>
+			{props.children}
+		</section>
 	)
 }

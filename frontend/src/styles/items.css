@@ -101,10 +101,6 @@
 	max-width: 100%;
 }
 
-.type-choice {
-	--segmented-control-min-width: 9rem;
-}
-
 .stock-line {
 	gap: var(--space-1) var(--space-3);
 }
@@ -203,20 +199,95 @@
 	box-shadow: var(--shadow-sm);
 	cursor: pointer;
 }
-/* "More fields" disclosure. */
-.more-fields {
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	> summary {
-		display: flex;
-		align-items: center;
+
+.new-item {
+	max-width: 62rem;
+	margin-inline: auto;
+}
+.new-item-form {
+	--gap: var(--space-2);
+	> .columns,
+	.new-group > .attribute-fields {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+		column-gap: var(--space-6);
+		align-items: start;
+	}
+	.new-group :is(.gap-3, .gap-4) {
+		--gap: var(--space-2);
+	}
+	.new-group .columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	/* Keep quantity aligned with the other inputs when its unit fits beside it. */
+	.new-item-sections > .new-group {
+		container-type: inline-size;
+	}
+	.grid-2 {
+		grid-template-columns: minmax(0, 1fr);
+		@container (min-width: 27rem) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			align-items: start;
+			column-gap: var(--space-4);
+			> .stack:first-child {
+				grid-template-columns: 7.5rem minmax(0, 1fr);
+			}
+			> .stack:nth-child(2) {
+				grid-template-columns: auto minmax(0, 1fr);
+			}
+			> .stack:nth-child(3) {
+				grid-column: 1 / -1;
+			}
+		}
+	}
+	.textarea {
 		min-height: var(--control-height);
-		padding-inline: var(--space-3);
-		font-weight: 500;
-		cursor: pointer;
+		field-sizing: content;
+	}
+	.attribute-field-control {
+		gap: var(--space-1);
+	}
+	.save-bar {
+		padding-block: var(--space-2);
+	}
+	@media (width < 40rem) {
+		input[type="date"] {
+			padding-inline: var(--space-1);
+		}
+	}
+	.segmented-control-segment {
+		font-size: var(--text-sm);
+		padding-inline: var(--space-2);
 	}
 }
-.more-fields-body {
+.new-photos {
+	container-type: inline-size;
+}
+.new-photo-actions {
+	@container (width < 27rem) {
+		.btn {
+			flex: 1;
+			padding-inline: var(--space-2);
+		}
+		.btn span {
+			display: none;
+		}
+	}
+}
+.new-item-sections {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-2) var(--space-6);
+	@media (min-width: 64rem) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.new-group {
 	border-top: 1px solid var(--border);
-	padding: var(--space-3);
+	padding-top: var(--space-2);
+	> h2 .icon {
+		color: var(--primary);
+	}
+}
+.new-actions {
+	justify-content: flex-end;
 }

@@ -38,6 +38,7 @@ Self-hosted family asset manager. Bun workspaces, Solid SPA, Hono RPC, Drizzle o
 
 ## Frontend
 
+- Place labels beside their inputs on the same row, including on phones. Align controls in a consistent column and put hints and errors underneath the control. Use `.inline-fields` for forms built with labelled stacks.
 - Keep pages in `frontend/src/routes/`, login-only under `_authed/`. Keep the root session lookup cheap.
 - `validateSearch`, `beforeLoad` and their imports enter the initial bundle. Use `~/lib/search-params.ts`. Exclude ArkType, shared `inputs.ts` and `item-types/fields.ts`.
 - Define queries in `~/lib/<feature>/queries.ts`. Start all page queries together in loaders with `ensureQueryData` or `void prefetchQuery`. `unwrap` Solid Query data before copying.
