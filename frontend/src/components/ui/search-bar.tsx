@@ -1,12 +1,13 @@
 import { SearchBar as BaseSearchBar, type SearchBarProps } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
+import { onMount } from 'solid-js'
 
 /**
  * `SearchBar` from solid-components with German texts. Only the top bar keeps
  * the Ctrl+K shortcut, so pass `shortcutKey` there; elsewhere it is off.
  */
 export function SearchBar(props: SearchBarProps) {
-	return (
+	const bar = (
 		<BaseSearchBar
 			ariaLabel={m.common_search()}
 			placeholder={m.common_search_placeholder()}
@@ -18,4 +19,12 @@ export function SearchBar(props: SearchBarProps) {
 			{...props}
 		/>
 	)
+	onMount(() => {
+		// Leave the global shortcut bar alone and avoid opening a touch keyboard.
+		if (props.shortcutKey || matchMedia('(pointer: coarse)').matches || location.hash) return
+		if (bar instanceof HTMLElement) {
+			bar.querySelector('input')?.focus({ preventScroll: true })
+		}
+	})
+	return bar
 }
