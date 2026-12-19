@@ -34,6 +34,7 @@ import {
 import { getEnv } from '../src/env'
 import { recordItemEvent } from '../src/history/record'
 import { seedStarterTemplates } from '../src/item-types/seed'
+import { getItemType, updateItemType } from '../src/item-types/service'
 import { createItem } from '../src/items/service'
 import { sampleItemTypes } from './sample-item-types'
 
@@ -160,6 +161,21 @@ async function seed(db: AppDb, force: boolean) {
 		return row.id
 	}
 
+	const book = getItemType(db, ctx, typeId('Buch'))
+	if (!book.effectiveFields.some((field) => field.key === 'illustrator')) {
+		await updateItemType(db, ctx, {
+			id: book.id,
+			name: book.name,
+			icon: book.icon,
+			tracking: book.tracking,
+			parentId: book.parentId,
+			fields: [
+				...book.fields,
+				{ key: 'illustrator', label: 'Illustration von', kind: 'text' },
+			],
+		})
+	}
+
 	// --- Items ----------------------------------------------------------------
 	const byKey = new Map<string, string>()
 	const add = ({ key, type, input }: SeedItem) => {
@@ -188,12 +204,11 @@ async function seed(db: AppDb, force: boolean) {
 				tags: ['Bücher', 'wichtig'],
 				attributes: {
 					authors: ['Antoine de Saint-Exupéry'],
+					illustrator: 'Antoine de Saint-Exupéry',
 					isbn: '9783161484100',
 					publisher: 'Karl Rauch Verlag',
 					year: 1948,
-					format: 'Gebunden',
 					language: 'Deutsch',
-					read_by: [max.id],
 				},
 			},
 		},
@@ -210,7 +225,6 @@ async function seed(db: AppDb, force: boolean) {
 					authors: ['C. S. Lewis'],
 					publisher: 'Schneider Verlag',
 					year: 1956,
-					format: 'Taschenbuch',
 					language: 'Deutsch',
 				},
 			},
@@ -227,7 +241,6 @@ async function seed(db: AppDb, force: boolean) {
 					authors: ['Jacob Grimm', 'Wilhelm Grimm'],
 					publisher: 'Reclam',
 					year: 2015,
-					format: 'Gebunden',
 					language: 'Deutsch',
 				},
 			},
@@ -245,7 +258,6 @@ async function seed(db: AppDb, force: boolean) {
 					authors: ['Familie Mustermann'],
 					publisher: 'Self publishing',
 					year: 2021,
-					format: 'Gebunden',
 					language: 'Deutsch',
 				},
 			},
@@ -647,6 +659,21 @@ async function seed(db: AppDb, force: boolean) {
 				tags: ['Elektronik', 'wichtig'],
 				attributes: { brand: 'Miele', model: 'Compact C1', serial: 'MIELE-C1-0099' },
 			},
+		},
+		{
+			key: 'powerbank',
+			type: 'Elektronik',
+			input: { name: 'Powerbank', tags: ['Elektronik'] },
+		},
+		{
+			key: 'ladekabel',
+			type: 'Elektronik',
+			input: { name: 'USB-C-Ladekabel', tags: ['Elektronik'] },
+		},
+		{
+			key: 'kopfhoerer',
+			type: 'Elektronik',
+			input: { name: 'Bluetooth-Kopfhörer', tags: ['Elektronik'] },
 		},
 	]
 

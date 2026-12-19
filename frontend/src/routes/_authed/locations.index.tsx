@@ -60,14 +60,6 @@ function LocationsPage() {
 					</Button>
 				</Show>
 			</header>
-			<Show when={facets.data?.unplacedCount}>
-				{(n) => (
-					<Link to="/items" search={{ unplaced: true }} class="unplaced-link focus-ring">
-						<span class="medium">{m.locations_unplaced()}</span>
-						<Pill variant="neutral">{formatNumber(n())}</Pill>
-					</Link>
-				)}
-			</Show>
 			<Show
 				when={(tree.data ?? []).length}
 				fallback={
@@ -120,6 +112,14 @@ function LocationsPage() {
 						</table>
 					</Show>
 				</div>
+			</Show>
+			<Show when={facets.data?.unplacedCount}>
+				{(n) => (
+					<Link to="/items" search={{ unplaced: true }} class="unplaced-link focus-ring">
+						<span class="medium">{m.locations_unplaced()}</span>
+						<Pill variant="neutral">{formatNumber(n())}</Pill>
+					</Link>
+				)}
 			</Show>
 			<Show when={creation()} keyed>
 				{({ parent }) => (

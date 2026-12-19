@@ -49,6 +49,7 @@ import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { events, items, itemTypes, typeIcons, users } from '../db/schema'
 import { reindexItemsOfTypes } from '../search/indexer'
+import { STARTER_TEMPLATES } from './templates'
 
 export type ItemTypeErrorCode =
 	| 'NOT_FOUND'
@@ -166,6 +167,7 @@ export type ItemTypeSummary = {
 	tracking: TrackingMode
 	archivedAt: Date | null
 	createdBy: string | null
+	builtinFieldKeys: string[]
 	/** Own active fields. */
 	fieldCount: number
 	/** Whether this type has an active ISBN field, including inherited fields. */
@@ -194,6 +196,18 @@ function blockingCountsByType(db: AppDb, userId: string): Map<string, number> {
 	return new Map(rows.map((r) => [r.typeId, r.n]))
 }
 
+function builtinFieldKeys(t: TypeRecord): string[] {
+	if (t.createdBy !== null) return []
+	// Older seeds have no template ID. Renames retain field keys, even for hidden fields.
+	const keys = new Set(t.fields.map((field) => field.key))
+	const matches = STARTER_TEMPLATES.filter((template) =>
+		template.fields.every((field) => keys.has(field.key)),
+	)
+	const template =
+		matches.length === 1 ? matches[0] : matches.find((entry) => entry.name === t.name)
+	return template?.fields.map((field) => field.key) ?? []
+}
+
 function summary(
 	t: TypeRecord,
 	types: TypeRecord[],
@@ -208,6 +222,7 @@ function summary(
 		tracking: t.tracking,
 		archivedAt: t.archivedAt,
 		createdBy: t.createdBy,
+		builtinFieldKeys: builtinFieldKeys(t),
 		fieldCount: t.fields.filter((f) => !f.hidden).length,
 		hasIsbn: resolveFields(types, t.id).some((f) => !f.hidden && f.kind === 'isbn'),
 		itemCount,

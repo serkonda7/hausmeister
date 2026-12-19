@@ -39,15 +39,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 			{ key: 'isbn', label: 'ISBN', kind: 'isbn', lookup: ['dnb', 'openlibrary'] },
 			{ key: 'publisher', suggestValues: true, label: 'Verlag', kind: 'text' },
 			{ key: 'year', label: 'Jahr', kind: 'integer', min: 1450, max: 2100 },
-			{
-				key: 'format',
-				label: 'Format',
-				kind: 'select',
-				options: ['Gebunden', 'Taschenbuch', 'E-Book', 'Hörbuch'],
-			},
 			{ key: 'language', suggestValues: true, label: 'Sprache', kind: 'text' },
 			{ key: 'dedication', label: 'Widmung', kind: 'longtext' },
-			{ key: 'read_by', label: 'Gelesen von', kind: 'user', multiple: true },
 		],
 	},
 	{

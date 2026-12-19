@@ -195,6 +195,8 @@
   "types_new_title": "Neuer Gegenstandstyp",
   "types_empty": "Noch keine Typen.",
   "types_back": "Zur Übersicht",
+  "types_builtin_field": "Mitgeliefertes Feld",
+  "types_builtin_badge": "Mitgeliefert",
   "types_archived_badge": "Archiviert",
   "types_show_items": "„{name}“ ({count}) – Gegenstände einschließlich Untertypen anzeigen",
   "types_own_fields": "Eigene Felder",

@@ -107,11 +107,27 @@ function TypeRows(props: { nodes: TypeNode[]; canCreate: boolean; depth: number 
 									params={{ typeId: n.id }}
 									class="tree-link grow row gap-2 focus-ring"
 								>
-									<span class="tree-symbol">
+									<span
+										class="tree-symbol"
+										classList={{ 'builtin-type': n.createdBy === null }}
+										title={
+											n.createdBy === null
+												? m.types_builtin_badge()
+												: undefined
+										}
+									>
 										<TypeIcon name={n.icon} size={18} />
 									</span>
 									<span class="grow cluster gap-1">
-										<span class="medium break">{n.name}</span>
+										<span class="medium break">
+											{n.name}
+											<Show when={n.createdBy === null}>
+												<span class="sr-only">
+													{' '}
+													{m.types_builtin_badge()}
+												</span>
+											</Show>
+										</span>
 										<Show when={n.archivedAt}>
 											<Pill variant="neutral">
 												{m.types_archived_badge()}
