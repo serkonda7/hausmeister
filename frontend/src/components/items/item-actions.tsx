@@ -7,7 +7,7 @@ import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { useNavigate } from '@tanstack/solid-router'
 import type { SessionUser } from 'backend/src/auth/rpc'
-import { ITEM_STATUSES, type ItemStatus, isGoneStatus } from 'shared/src/items/constants'
+import type { ItemStatus } from 'shared/src/items/constants'
 import { parseItemsError } from 'shared/src/items/errors'
 import type { ItemDetail, TypeChangeResult } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -36,8 +36,9 @@ import { runAction } from '~/lib/run-action'
 import { itemTransferQuery } from '~/lib/transfers/queries'
 import { applyAttributeErrors } from './item-form'
 import { ItemSharing } from './item-sharing'
-import { LocationPicker, type Placement, placementInput } from './location-picker'
+import { containerName, LocationPicker, type Placement, placementInput } from './location-picker'
 import { OwnerSelect, type OwnerValue } from './owner-picker'
+import { StatusField } from './status-field'
 import { useItemWrite } from './use-item-write'
 import { VisibilityChoice } from './visibility-choice'
 
@@ -65,9 +66,11 @@ export function ItemActionMenu(props: DetailProps) {
 					<Icon name="dots-vertical" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent>
-					<DropdownMenuItem onSelect={() => select('status')}>
-						{m.item_action_status()}
-					</DropdownMenuItem>
+					<Show when={!perms().canEdit}>
+						<DropdownMenuItem onSelect={() => select('status')}>
+							{m.item_action_status()}
+						</DropdownMenuItem>
+					</Show>
 					<Show when={perms().canEdit}>
 						<DropdownMenuItem onSelect={() => select('type')}>
 							{m.item_action_type()}
@@ -187,11 +190,6 @@ function AccessDialog(props: DetailProps & DialogProps) {
 	)
 }
 
-const lastContainerName = (d: ItemDetail) => {
-	const c = [...d.path].reverse().find((p) => p.kind === 'item')
-	return c && c.kind === 'item' ? c.name : undefined
-}
-
 export function MoveAction(props: { detail: ItemDetail }) {
 	const write = useItemWrite()
 	const [open, setOpen] = createSignal(false)
@@ -242,7 +240,7 @@ export function MoveAction(props: { detail: ItemDetail }) {
 					value={place()}
 					onChange={setPlace}
 					excludeItemId={props.detail.item.id}
-					containerName={lastContainerName(props.detail)}
+					containerName={containerName(props.detail)}
 				/>
 			</Modal>
 		</>
@@ -252,9 +250,6 @@ export function MoveAction(props: { detail: ItemDetail }) {
 function StatusAction(props: DialogProps) {
 	const write = useItemWrite()
 	const [status, setStatus] = createSignal<ItemStatus>(props.detail.item.status)
-	const allowed = (s: ItemStatus) =>
-		props.detail.permissions.canManage ||
-		(!isGoneStatus(s) && !isGoneStatus(props.detail.item.status))
 	async function submit() {
 		const it = props.detail.item
 		const r = await write(
@@ -276,19 +271,13 @@ function StatusAction(props: DialogProps) {
 				</DialogActions>
 			}
 		>
-			<Combobox
-				ariaLabel={m.item_field_status()}
+			<StatusField
+				id="quick-status"
+				initial={props.detail.item.status}
+				canManage={props.detail.permissions.canManage}
 				value={status()}
-				options={ITEM_STATUSES.filter((s) => allowed(s) || s === status()).map((s) => ({
-					value: s,
-					label: statusLabel(s),
-					detail: isGoneStatus(s) ? m.item_status_gone_hint() : '',
-				}))}
-				onChange={(s) => s && setStatus(s as ItemStatus)}
+				onChange={setStatus}
 			/>
-			<Show when={!props.detail.permissions.canManage}>
-				<p class="hint">{m.item_status_manage_hint()}</p>
-			</Show>
 		</Modal>
 	)
 }

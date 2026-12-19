@@ -91,6 +91,9 @@ export type CreateItemInput = typeof createItemInput.inferIn
 
 /** A patch: only the fields present are changed. Needs `edit`. */
 export const updateItemInput = type({
+	'status?': type.enumerated(...ITEM_STATUSES),
+	'locationId?': idSchema.or('null'),
+	'containerItemId?': idSchema.or('null'),
 	id: idSchema,
 	version,
 	'name?': itemFields.name,

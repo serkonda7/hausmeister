@@ -4,7 +4,6 @@
 
 import { m } from 'shared/src/paraglide/messages'
 import { type JSX, Show, splitProps } from 'solid-js'
-import type { SetStoreFunction } from 'solid-js/store'
 import type { AttributesFormLike } from '~/components/item-types/attribute-fields'
 import { inputClass } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
@@ -103,7 +102,8 @@ export function NameField(props: {
 type BaseFieldProps = {
 	idPrefix: string
 	values: ItemBaseValues
-	set: SetStoreFunction<ItemBaseValues>
+	set(key: Exclude<keyof ItemBaseValues, 'tags'>, value: string): void
+	set(key: 'tags', value: string[]): void
 	errors: BaseErrors
 	disabled?: boolean
 }

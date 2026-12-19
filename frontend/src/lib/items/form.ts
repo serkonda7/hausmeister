@@ -3,7 +3,7 @@
 // edit pages; attributes are handled by AttributeFields (TanStack Form).
 import { formatNumber, parseDecimalDe, parseEuroToCents } from 'shared/src/format'
 import { isValidIsoDate } from 'shared/src/iso-date'
-import { ITEM_NAME_MAX } from 'shared/src/items/constants'
+import { ITEM_NAME_MAX, type ItemStatus } from 'shared/src/items/constants'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 
@@ -35,11 +35,22 @@ export const emptyBaseValues = (): ItemBaseValues => ({
 
 const plain = (n: number) => formatNumber(n, 6).replace(/\./g, '')
 
-export function baseValuesFromItem(d: Pick<ItemDetail, 'item' | 'tags'>): ItemBaseValues {
+export type EditValues = ItemBaseValues & {
+	status: ItemStatus
+	place: { locationId: string | null; containerItemId: string | null }
+}
+
+export function baseValuesFromItem(d: Pick<ItemDetail, 'item' | 'tags'>): EditValues {
 	const it = d.item
 	const cents = 'priceCents' in it ? it.priceCents : null
 	return {
 		name: it.name,
+		status: it.status,
+		// A container determines its own location. Compare the placement as one field.
+		place: {
+			locationId: it.containerItemId ? null : it.locationId,
+			containerItemId: it.containerItemId,
+		},
 		description: it.description ?? '',
 		quantity: plain(it.quantity),
 		unit: it.unit ?? '',
@@ -123,11 +134,11 @@ const same = (a: unknown, b: unknown) =>
  * attributes): what someone else changed while the user was editing.
  */
 export function changedKeys(
-	before: { base: ItemBaseValues; attributes: Record<string, unknown> },
-	after: { base: ItemBaseValues; attributes: Record<string, unknown> },
-): { base: (keyof ItemBaseValues)[]; attributes: string[] } {
-	const base = (Object.keys(before.base) as (keyof ItemBaseValues)[]).filter((k) =>
-		k === 'tags' ? !same(before.base.tags, after.base.tags) : before.base[k] !== after.base[k],
+	before: { base: EditValues; attributes: Record<string, unknown> },
+	after: { base: EditValues; attributes: Record<string, unknown> },
+): { base: (keyof EditValues)[]; attributes: string[] } {
+	const base = (Object.keys(before.base) as (keyof EditValues)[]).filter(
+		(k) => !same(before.base[k], after.base[k]),
 	)
 	const keys = new Set([...Object.keys(before.attributes), ...Object.keys(after.attributes)])
 	const attributes = [...keys].filter((k) => !same(before.attributes[k], after.attributes[k]))

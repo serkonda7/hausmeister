@@ -4,6 +4,7 @@ export type { AuthCtx, Role } from './ctx'
 export {
 	atLeast,
 	canChangeOwner,
+	canChangeStatus,
 	canSeeMoney,
 	type GrantRef,
 	grantLevel,

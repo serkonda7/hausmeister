@@ -5,7 +5,7 @@
 
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import type { LocationNode } from 'shared/src/items/types'
+import type { ItemDetail, LocationNode } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createUniqueId, Show } from 'solid-js'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
@@ -16,7 +16,12 @@ import { rpc } from '~/lib/rpc'
 /** containerItemId "" = "in a container" chosen, but no container picked yet. */
 export type Placement = { locationId: string | null; containerItemId: string | null }
 
-/** Placement -> rpc.items.create / move fields. */
+export function containerName(d: ItemDetail) {
+	const parent = d.path.find((c) => c.kind === 'item' && c.id === d.item.containerItemId)
+	return parent?.kind === 'item' ? parent.name : undefined
+}
+
+/** Placement -> rpc.items.create / update / move fields. */
 export const placementInput = (p: Placement) =>
 	p.containerItemId
 		? { containerItemId: p.containerItemId }

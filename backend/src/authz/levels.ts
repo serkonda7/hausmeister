@@ -1,6 +1,7 @@
 // Item permission levels and their resolution rules.
 // Pure functions: no database access. The SQL twin of `itemLevel` lives in
 // ./predicates.ts; keep the two in sync by hand.
+import { type ItemStatus, MANAGE_STATUSES } from 'shared/src/items/constants'
 import type { GrantLevel, Item, ItemGrant } from '../db/schema'
 import type { AuthCtx, Role } from './ctx'
 
@@ -88,4 +89,11 @@ export const canSeeMoney = (lvl: Level): boolean => atLeast(lvl, 'edit')
 export function canChangeOwner(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
 	if (ctx.role === 'admin') return true
 	return ctx.role === 'member' && item.ownerKind === 'user' && item.ownerId === ctx.userId
+}
+
+export function canChangeStatus(level: Level, from: ItemStatus, to: ItemStatus) {
+	return atLeast(
+		level,
+		MANAGE_STATUSES.includes(from) || MANAGE_STATUSES.includes(to) ? 'manage' : 'use',
+	)
 }

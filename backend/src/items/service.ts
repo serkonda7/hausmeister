@@ -15,7 +15,6 @@
 import { and, asc, count, eq, inArray } from 'drizzle-orm'
 import { diffFields, type FieldDiff } from 'shared/src/diff'
 import { collectReferences, suggestsValues } from 'shared/src/item-types/fields'
-import { MANAGE_STATUSES } from 'shared/src/items/constants'
 import {
 	type ChangeItemTypeInput,
 	type ChangeOwnerInput,
@@ -55,7 +54,9 @@ import {
 	atLeast,
 	can,
 	canChangeOwner,
+	canChangeStatus,
 	filterAttachments,
+	type LeveledItem,
 	type Owner,
 	serializeItem,
 	validateGrantPrincipal,
@@ -459,7 +460,8 @@ const EDIT_KEYS = [
 export function updateItem(db: AppDb, ctx: AuthCtx, raw: UpdateItemInput): { version: number } {
 	const input = parseInput(updateItemInput, raw)
 	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.id, 'edit')
+		const found = requireItem(tx, ctx, input.id, 'edit')
+		const { item } = found
 		assertVersion(item, input.version)
 		const next: Record<string, unknown> = {}
 		for (const k of EDIT_KEYS) if (input[k] !== undefined) next[k] = input[k]
@@ -487,11 +489,12 @@ export function updateItem(db: AppDb, ctx: AuthCtx, raw: UpdateItemInput): { ver
 				tagIds = refs.map((t) => t.id)
 			}
 		}
-		if (Object.keys(diff).length === 0 && !tagChange) return { version: item.version }
+		const edited = Object.keys(diff).length > 0 || !!tagChange
 
 		const set: Partial<Item> = { ...(next as Partial<Item>), attributes: attrsAfter }
 		if (next.name !== undefined) set.nameSort = normalizeSearchText(String(next.name))
-		const version = writeVersioned(tx, item.id, item.version, set)
+		const version = writeItemChanges(tx, ctx, found, input, edited ? set : undefined)
+		if (!edited) return { version }
 		if (tagIds) replaceItemTags(tx, item.id, tagIds)
 		if (diff.quantity || diff.minQuantity)
 			recordStockChange(
@@ -518,45 +521,55 @@ export function updateItem(db: AppDb, ctx: AuthCtx, raw: UpdateItemInput): { ver
 
 // --- Move and status (use) --------------------------------------------------------------
 
-export function moveItem(db: AppDb, ctx: AuthCtx, raw: MoveItemInput): { version: number } {
-	const input = parseInput(moveItemInput, raw)
-	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.id, 'use')
-		assertVersion(item, input.version)
-		const current = { locationId: item.locationId, containerItemId: item.containerItemId }
-		const place = resolvePlacement(tx, ctx, item.id, input, current)
-		const diff = diffFields(current, place)
-		if (Object.keys(diff).length === 0) return { version: item.version }
-		const version = writeVersioned(tx, item.id, item.version, place)
+/** Quick actions and edits share one version check, write and set of history events. */
+function writeItemChanges(
+	tx: DbOrTx,
+	ctx: AuthCtx,
+	{ item, level }: LeveledItem,
+	input: Pick<UpdateItemInput, 'status' | 'locationId' | 'containerItemId'>,
+	edits?: Partial<Item>,
+) {
+	const current = { locationId: item.locationId, containerItemId: item.containerItemId }
+	const place = resolvePlacement(tx, ctx, item.id, input, current)
+	const diff = diffFields(current, place)
+	const moved = Object.keys(diff).length > 0
+	const status = input.status ?? item.status
+	if (status !== item.status && !canChangeStatus(level, item.status, status)) throw forbidden()
+	if (!edits && !moved && status === item.status) return item.version
+	const version = writeVersioned(tx, item.id, item.version, {
+		...edits,
+		...(moved ? place : {}),
+		...(status !== item.status ? { status } : {}),
+	})
+	if (moved) {
 		if (place.locationId !== item.locationId)
 			syncDescendantLocations(tx, item.id, place.locationId)
 		recordItemEvent(tx, { actorId: ctx.userId, action: 'item.moved', itemId: item.id, diff })
-		return { version }
-	})
-}
-
-export function setItemStatus(
-	db: AppDb,
-	ctx: AuthCtx,
-	raw: SetItemStatusInput,
-): { version: number } {
-	const input = parseInput(setItemStatusInput, raw)
-	return db.transaction((tx) => {
-		const { item, level } = requireItem(tx, ctx, input.id, 'use')
-		assertVersion(item, input.version)
-		if (item.status === input.status) return { version: item.version }
-		const needsManage =
-			MANAGE_STATUSES.includes(input.status) || MANAGE_STATUSES.includes(item.status)
-		if (needsManage && !atLeast(level, 'manage')) throw forbidden()
-		const version = writeVersioned(tx, item.id, item.version, { status: input.status })
+	}
+	if (status !== item.status)
 		recordItemEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.status_changed',
 			itemId: item.id,
-			diff: { status: { from: item.status, to: input.status } },
+			diff: { status: { from: item.status, to: status } },
 		})
-		return { version }
+	return version
+}
+
+function quickChange(db: AppDb, ctx: AuthCtx, input: MoveItemInput | SetItemStatusInput) {
+	return db.transaction((tx) => {
+		const found = requireItem(tx, ctx, input.id, 'use')
+		assertVersion(found.item, input.version)
+		return { version: writeItemChanges(tx, ctx, found, input) }
 	})
+}
+export function moveItem(db: AppDb, ctx: AuthCtx, raw: MoveItemInput) {
+	const { id, version, locationId, containerItemId } = parseInput(moveItemInput, raw)
+	return quickChange(db, ctx, { id, version, locationId, containerItemId })
+}
+export function setItemStatus(db: AppDb, ctx: AuthCtx, raw: SetItemStatusInput) {
+	const { id, version, status } = parseInput(setItemStatusInput, raw)
+	return quickChange(db, ctx, { id, version, status })
 }
 
 // --- Type change (edit) -----------------------------------------------------------------
