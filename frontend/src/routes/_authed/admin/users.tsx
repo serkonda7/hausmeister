@@ -1,4 +1,4 @@
-import { SegmentedControl } from '@serkonda7/solid-components'
+import { DataTable, type DataTableColumn, SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
 import type { AdminUserRow } from 'backend/src/admin/users'
@@ -8,12 +8,18 @@ import { formatDate } from 'shared/src/format'
 import { itemsErrorText } from 'shared/src/items/errors'
 import type { ReassignItemsInput } from 'shared/src/items/inputs'
 import { m } from 'shared/src/paraglide/messages'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { InviteButton, PendingInvites } from '~/components/admin/invites'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu'
 import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -27,7 +33,13 @@ import { roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
-const Chevron = iconOf('chevron-right')
+import { persistedTableWidths } from '~/lib/table-widths'
+
+const RoleIcon = iconOf('user-circle')
+const Key = iconOf('key')
+const Transfer = iconOf('arrows-exchange')
+const Disable = iconOf('user-off')
+const Enable = iconOf('user-check')
 const ROLES: Role[] = ['admin', 'member', 'guest']
 
 export const Route = createFileRoute('/_authed/admin/users')({
@@ -49,7 +61,6 @@ function UsersPage() {
 	const [resetFor, setResetFor] = createSignal<AdminUserRow | null>(null)
 	const [reassignFor, setReassignFor] = createSignal<AdminUserRow | null>(null)
 
-	/** The control keeps showing `u.role` until the refresh, so a refusal needs no undo. */
 	async function changeRole(u: AdminUserRow, role: Role) {
 		await runAction(
 			async () => {
@@ -84,6 +95,40 @@ function UsersPage() {
 		)
 	})
 
+	const columns: DataTableColumn<AdminUserRow>[] = [
+		{
+			key: 'displayName',
+			label: m.admin_nav_users(),
+			sortable: true,
+			getValue: (u) => <UserIdentity user={u} self={u.id === ctx().user.id} />,
+		},
+		{
+			key: 'role',
+			label: m.invite_role(),
+			sortable: true,
+			sortValue: (u) => roleLabel(u.role),
+			getValue: (u) => roleLabel(u.role),
+		},
+		{
+			key: 'disabled',
+			label: m.admin_users_status(),
+			sortable: true,
+			sortValue: (u) => Number(u.disabled),
+			getValue: (u) => (
+				<Pill variant="neutral" tone={u.disabled ? 'destructive' : 'success'}>
+					{u.disabled ? m.admin_users_disabled_badge() : m.admin_users_active()}
+				</Pill>
+			),
+		},
+		{
+			key: 'lastActiveAt',
+			label: m.admin_users_activity(),
+			sortable: true,
+			sortValue: (u) => u.lastActiveAt?.getTime() ?? 0,
+			getValue: (u) =>
+				u.lastActiveAt ? formatDate(u.lastActiveAt) : m.admin_users_no_session(),
+		},
+	]
 	return (
 		<div class="stack gap-4">
 			<header class="page-header split">
@@ -111,85 +156,92 @@ function UsersPage() {
 						onChange={setStatus}
 					/>
 				</div>
-				<Show
-					when={filtered()?.length}
-					fallback={
-						<p class="user-empty hint" role="status">
+				<DataTable
+					class="admin-table users-table"
+					{...persistedTableWidths('admin.users')}
+					rows={() => filtered() ?? []}
+					columns={columns}
+					getRowId={(u) => u.id}
+					defaultSort={{ key: 'displayName', direction: 'asc' }}
+					emptyContent={
+						<p role="status" class="hint">
 							{m.common_no_matches()}
 						</p>
 					}
-				>
-					<div class="user-grid user-head fine-print medium" aria-hidden="true">
-						<span>{m.admin_nav_users()}</span>
-						<span>{m.invite_role()}</span>
-						<span>{m.admin_users_status()}</span>
-						<span>{m.admin_users_activity()}</span>
-					</div>
-					<ul aria-label={m.admin_nav_users()}>
-						<For each={filtered()}>
-							{(u) => {
-								const self = () => u.id === ctx().user.id
-								return (
-									<li class="user-entry">
-										<details>
-											<UserSummary user={u} self={self()} />
-											<div class="user-actions cluster gap-3">
-												<SegmentedControl
-													ariaLabel={m.admin_users_role_label({
-														name: u.displayName,
-													})}
-													options={ROLES.map((r) => ({
-														value: r,
-														label: roleLabel(r),
-													}))}
-													value={u.role}
-													onChange={(r) => changeRole(u, r)}
-												/>
-												<Button
-													variant="outline"
-													onClick={() => setResetFor(u)}
-												>
-													{m.admin_users_reset_password()}
-												</Button>
-												<Button
-													variant="outline"
-													onClick={() => setReassignFor(u)}
-												>
-													{m.admin_users_reassign_action()}
-												</Button>
-												<Show
-													when={u.disabled}
-													fallback={
-														<Show when={!self()}>
-															<ConfirmButton
-																label={m.admin_users_disable()}
-																question={m.admin_users_disable_confirm(
-																	{ name: u.displayName },
-																)}
-																destructive
-																size="default"
-																onConfirm={() =>
-																	setDisabled(u, true)
-																}
-															/>
-														</Show>
-													}
-												>
-													<Button
-														variant="outline"
-														onClick={() => setDisabled(u, false)}
-													>
-														{m.admin_users_enable()}
-													</Button>
-												</Show>
-											</div>
-										</details>
-									</li>
-								)
-							}}
-						</For>
-					</ul>
-				</Show>
+					actionsLabel={m.item_actions()}
+					rowActions={(u) => (
+						<div class="row gap-1">
+							<DropdownMenu>
+								<DropdownMenuTrigger
+									variant="ghost"
+									size="icon"
+									title={m.admin_users_change_role()}
+									aria-label={m.admin_users_role_label({ name: u.displayName })}
+								>
+									<RoleIcon />
+								</DropdownMenuTrigger>
+								<DropdownMenuContent>
+									{ROLES.map((role) => (
+										<DropdownMenuItem
+											disabled={role === u.role}
+											onSelect={() => changeRole(u, role)}
+										>
+											{roleLabel(role)}
+										</DropdownMenuItem>
+									))}
+								</DropdownMenuContent>
+							</DropdownMenu>
+							<Button
+								variant="ghost"
+								size="icon"
+								title={m.admin_users_reset_password()}
+								aria-label={m.admin_users_reset_password()}
+								onClick={() => setResetFor(u)}
+							>
+								<Key />
+							</Button>
+							<Button
+								variant="ghost"
+								size="icon"
+								title={m.admin_users_reassign_hint()}
+								aria-label={m.admin_users_reassign_action({ name: u.displayName })}
+								onClick={() => setReassignFor(u)}
+							>
+								<Transfer />
+							</Button>
+							<Show when={u.id !== ctx().user.id}>
+								<Show
+									when={u.disabled}
+									fallback={
+										<ConfirmButton
+											variant="ghost"
+											size="icon"
+											ariaLabel={m.admin_users_disable()}
+											label={m.admin_users_disable()}
+											question={m.admin_users_disable_confirm({
+												name: u.displayName,
+											})}
+											destructive
+											onConfirm={() => setDisabled(u, true)}
+										>
+											<Disable />
+										</ConfirmButton>
+									}
+								>
+									<Button
+										variant="ghost"
+										size="icon"
+										title={m.admin_users_enable()}
+										aria-label={m.admin_users_enable()}
+										onClick={() => setDisabled(u, false)}
+									>
+										<Enable />
+									</Button>
+								</Show>
+							</Show>
+						</div>
+					)}
+				/>
 			</div>
 			<PendingInvites />
 			<ResetPasswordDialog user={resetFor()} onClose={() => setResetFor(null)} />
@@ -203,54 +255,28 @@ function UsersPage() {
 	)
 }
 
-function UserSummary(props: { user: AdminUserRow; self: boolean }) {
+function UserIdentity(props: { user: AdminUserRow; self: boolean }) {
 	return (
-		<summary class="user-grid small">
-			<span class="row gap-3">
-				<span class="user-initials semibold" aria-hidden="true">
-					{props.user.displayName
-						.trim()
-						.split(/\s+/)
-						.slice(0, 2)
-						.map((part) => Array.from(part)[0])
-						.join('')
-						.toUpperCase()}
-				</span>
-				<span class="stack gap-0 grow">
-					<span class="cluster gap-2 semibold">
-						<span class="break">{props.user.displayName}</span>
-						<Show when={props.self}>
-							<Pill variant="neutral">{m.admin_users_you()}</Pill>
-						</Show>
-					</span>
-					<span class="hint break">@{props.user.username}</span>
-				</span>
+		<span class="row gap-3 small">
+			<span class="user-initials semibold" aria-hidden="true">
+				{props.user.displayName
+					.trim()
+					.split(/\s+/)
+					.slice(0, 2)
+					.map((part) => Array.from(part)[0])
+					.join('')
+					.toUpperCase()}
 			</span>
-
-			<span class="user-status">
-				<Pill variant="neutral" tone={props.user.disabled ? 'destructive' : 'success'}>
-					{props.user.disabled ? m.admin_users_disabled_badge() : m.admin_users_active()}
-				</Pill>
-			</span>
-			<span class="split user-meta gap-1">
-				<span>{roleLabel(props.user.role)}</span>
-				<span class="user-activity hint">
-					{props.user.lastActiveAt ? (
-						<>
-							<span class="user-date">{formatDate(props.user.lastActiveAt)}</span>
-							<span class="user-date-label">
-								{m.admin_users_last_active({
-									date: formatDate(props.user.lastActiveAt),
-								})}
-							</span>
-						</>
-					) : (
-						m.admin_users_no_session()
-					)}
+			<span class="stack gap-0 grow">
+				<span class="cluster gap-2 semibold">
+					<span class="break">{props.user.displayName}</span>
+					<Show when={props.self}>
+						<Pill variant="neutral">{m.admin_users_you()}</Pill>
+					</Show>
 				</span>
+				<span class="hint break">@{props.user.username}</span>
 			</span>
-			<Chevron size={18} />
-		</summary>
+		</span>
 	)
 }
 

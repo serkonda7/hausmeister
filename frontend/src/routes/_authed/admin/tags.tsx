@@ -6,7 +6,7 @@ import { TAG_NAME_MAX } from 'shared/src/items/constants'
 import { itemsErrorText } from 'shared/src/items/errors'
 import type { TagSummary } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
@@ -24,11 +24,13 @@ import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
+import { SearchBar } from '~/components/ui/search-bar'
 import { showToast } from '~/components/ui/toast'
 import { adminTagsQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
 import { cn } from '~/lib/cn'
 import { rpc } from '~/lib/rpc'
+import { persistedTableWidths } from '~/lib/table-widths'
 
 export const Route = createFileRoute('/_authed/admin/tags')({
 	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/tags'),
@@ -62,6 +64,12 @@ type TagAction = 'edit' | 'merge' | 'delete'
 function TagsPage() {
 	const qc = useQueryClient()
 	const tags = useQuery(() => adminTagsQuery())
+	const [search, setSearch] = createSignal('')
+	const rows = createMemo(() => {
+		const query = search().trim().toLowerCase()
+		const all = tags.data ?? []
+		return query ? all.filter((tag) => tag.name.toLowerCase().includes(query)) : all
+	})
 	const [selection, setSelection] = createSignal<{ tag: TagSummary; action: TagAction }>()
 
 	const columns: DataTableColumn<TagSummary>[] = [
@@ -78,7 +86,9 @@ function TagsPage() {
 						}}
 						aria-hidden="true"
 					/>
-					<span class="tag-name">{tag.name}</span>
+					<Link to="/items" search={{ tag: [tag.id] }} class="tag-name focus-ring">
+						{tag.name}
+					</Link>
 				</div>
 			),
 		},
@@ -87,7 +97,7 @@ function TagsPage() {
 			label: m.labels_items(),
 			ariaLabel: m.labels_items(),
 			header: () => (
-				<span class="tags-count-heading">
+				<span class="admin-count-heading">
 					<Icon name="box" size={17} />
 					<span>{m.labels_items()}</span>
 				</span>
@@ -101,7 +111,7 @@ function TagsPage() {
 					<Link
 						to="/items"
 						search={{ tag: [tag.id] }}
-						class="link focus-ring"
+						class="focus-ring"
 						aria-label={itemsLabel()}
 						title={itemsLabel()}
 					>
@@ -113,26 +123,43 @@ function TagsPage() {
 	]
 	return (
 		<div class="stack gap-4">
-			<header class="row">
-				<h1 class="page-title">{m.admin_nav_tags()}</h1>
-				<span class="tags-total">{tags.data?.length ?? 0}</span>
+			<header class="stack gap-1">
+				<div class="row">
+					<h1 class="page-title">{m.admin_nav_tags()}</h1>
+					<span class="admin-total">{tags.data?.length ?? 0}</span>
+				</div>
+				<p class="hint">{m.admin_tags_intro()}</p>
 			</header>
-			<DataTable
-				class="tags-table"
-				rows={() => tags.data ?? []}
-				columns={columns}
-				getRowId={(tag) => tag.id}
-				defaultSort={{ key: 'name', direction: 'asc' }}
-				emptyContent={<p class="hint">{m.admin_tags_empty()}</p>}
-				actionsLabel={m.item_actions()}
-				rowActions={(tag) => (
-					<TagActions
-						tag={tag}
-						canMerge={(tags.data?.length ?? 0) > 1}
-						onAction={(action) => setSelection({ tag, action })}
-					/>
-				)}
-			/>
+			<Show when={tags.data?.length} fallback={<p class="hint">{m.admin_tags_empty()}</p>}>
+				<SearchBar
+					class="full-width"
+					value={search()}
+					onInput={setSearch}
+					ariaLabel={m.admin_tags_search()}
+					placeholder={m.admin_tags_search()}
+				/>
+				<DataTable
+					class="admin-table"
+					{...persistedTableWidths('admin.tags')}
+					rows={rows}
+					columns={columns}
+					getRowId={(tag) => tag.id}
+					defaultSort={{ key: 'name', direction: 'asc' }}
+					emptyContent={
+						<p role="status" class="hint">
+							{m.common_no_matches()}
+						</p>
+					}
+					actionsLabel={m.item_actions()}
+					rowActions={(tag) => (
+						<TagActions
+							tag={tag}
+							canMerge={(tags.data?.length ?? 0) > 1}
+							onAction={(action) => setSelection({ tag, action })}
+						/>
+					)}
+				/>
+			</Show>
 			<Show when={selection()} keyed>
 				{(selected) => (
 					<TagDialog

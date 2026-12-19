@@ -66,7 +66,9 @@ import {
 	IconToolsKitchen2,
 	IconTrash,
 	IconUser,
+	IconUserCheck,
 	IconUserCircle,
+	IconUserOff,
 	IconX,
 } from '@tabler/icons-solidjs'
 import { type Component, splitProps } from 'solid-js'
@@ -138,7 +140,9 @@ const ICONS = {
 	'tools-kitchen-2': IconToolsKitchen2,
 	trash: IconTrash,
 	user: IconUser,
+	'user-check': IconUserCheck,
 	'user-circle': IconUserCircle,
+	'user-off': IconUserOff,
 	x: IconX,
 } as const
 

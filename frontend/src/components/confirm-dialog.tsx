@@ -17,7 +17,7 @@ type ConfirmProps = {
 
 export function ConfirmButton(
 	props: ConfirmProps & {
-		size?: 'sm' | 'default'
+		size?: 'sm' | 'default' | 'icon'
 		variant?: 'outline' | 'ghost' | 'destructive'
 		ariaLabel?: string
 		children?: JSX.Element
@@ -30,6 +30,7 @@ export function ConfirmButton(
 				variant={props.variant ?? 'outline'}
 				size={props.size ?? 'sm'}
 				aria-label={props.ariaLabel}
+				title={props.size === 'icon' ? props.label : undefined}
 				onClick={() => setOpen(true)}
 			>
 				{props.children ?? props.label}

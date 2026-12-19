@@ -58,16 +58,18 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 	{
 		id: 'admin',
 		label: m.admin_nav_title,
-		entries: ADMIN_SECTIONS.map((s) => ({
-			to: s.to,
-			label: s.label,
-			icon: s.icon,
-			roles: s.roles,
-			add:
-				s.to === '/admin/types'
-					? { to: '/admin/types/new', label: m.types_create, roles: WRITERS }
-					: undefined,
-		})),
+		entries: [...ADMIN_SECTIONS]
+			.sort((a, b) => Number(a.to === '/admin/users') - Number(b.to === '/admin/users'))
+			.map((s) => ({
+				to: s.to,
+				label: s.label,
+				icon: s.icon,
+				roles: s.roles,
+				add:
+					s.to === '/admin/types'
+						? { to: '/admin/types/new', label: m.types_create, roles: WRITERS }
+						: undefined,
+			})),
 	},
 ]
 
