@@ -578,7 +578,7 @@ export async function updateItemType(
 }
 
 /** Compact per-key summary of field definition changes for the event log. */
-function fieldChanges(before: FieldDefinition[], after: FieldDefinition[]) {
+export function fieldChanges(before: FieldDefinition[], after: FieldDefinition[]) {
 	const old = new Map(before.map((f) => [f.key, f]))
 	const out: Record<string, { from: unknown; to: unknown }> = {}
 	for (const f of after) {

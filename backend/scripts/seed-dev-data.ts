@@ -33,7 +33,7 @@ import {
 } from '../src/db/schema'
 import { getEnv } from '../src/env'
 import { recordItemEvent } from '../src/history/record'
-import { seedStarterTemplates } from '../src/item-types/seed'
+import { syncBuiltinTypes } from '../src/item-types/builtin'
 import { getItemType, updateItemType } from '../src/item-types/service'
 import { createItem } from '../src/items/service'
 import { sampleItemTypes } from './sample-item-types'
@@ -138,7 +138,7 @@ async function seed(db: AppDb, force: boolean) {
 		if (!tag) db.insert(tags).values({ id: uuid(), name, color }).run()
 	}
 
-	seedStarterTemplates(db)
+	syncBuiltinTypes(db)
 	for (const type of sampleItemTypes) {
 		const existing = db
 			.select({ id: itemTypes.id })

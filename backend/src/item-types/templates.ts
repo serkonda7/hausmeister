@@ -1,4 +1,5 @@
-// Starter templates, seeded once on a fresh instance (see seed.ts).
+// Built-in item types (see builtin.ts): created on a fresh instance, and changes here reach existing instances on their next start.
+// Keep each `key` stable, and a field's `key` too: they link a template to the type and fields it became.
 // Quantity, unit, min quantity, serial-free receipts etc. are real item columns
 // or attachments, so they are not repeated as attributes here.
 // What a spare part fits is an item relation, not a field.
