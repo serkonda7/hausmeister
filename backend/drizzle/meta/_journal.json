@@ -64,6 +64,13 @@
       "when": 1797692626172,
       "tag": "0008_builtin_types",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797696516727,
+      "tag": "0009_nifty_gamma_corps",
+      "breakpoints": true
     }
   ]
 }

@@ -239,6 +239,15 @@ export const builtinTypes = sqliteTable('builtin_types', {
 	updatedAt: updatedAt(),
 })
 
+// Template field changes that sync holds back, per template key (a new template can be held before it has a builtin_types row).
+// `proposed` is the template's field definition, null for a field the template dropped. Admins are notified when an entry appears or changes.
+export const builtinTypeConflicts = sqliteTable('builtin_type_conflicts', {
+	key: text('key').primaryKey(),
+	fields: text('fields', { mode: 'json' })
+		.$type<{ key: string; label: string; proposed: unknown }[]>()
+		.notNull(),
+})
+
 export const locations = sqliteTable(
 	'locations',
 	{

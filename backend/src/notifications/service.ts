@@ -42,6 +42,10 @@ function usersWithRole(db: DbOrTx, roles: readonly ('admin' | 'member')[]): stri
 		.map((u) => u.id)
 }
 
+export function adminAudience(db: DbOrTx): string[] {
+	return usersWithRole(db, ['admin'])
+}
+
 function ownerIds(item: AudienceItem): string[] {
 	return item.ownerKind === 'user' && item.ownerId ? [item.ownerId] : []
 }
@@ -52,7 +56,7 @@ export function ownerAudience(db: DbOrTx, item: AudienceItem): string[] {
 }
 
 export function managerAudience(db: DbOrTx, item: AudienceItem): string[] {
-	const out = item.ownerKind === 'household' ? usersWithRole(db, ['admin']) : ownerIds(item)
+	const out = item.ownerKind === 'household' ? adminAudience(db) : ownerIds(item)
 	const grants = db
 		.select({ id: itemGrants.principalId })
 		.from(itemGrants)

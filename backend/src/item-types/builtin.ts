@@ -7,6 +7,7 @@
 //  - changes a type's parent,
 //  - recreates a built-in type an admin deleted,
 //  - loses stored values: a field change that would remove item values waits, and is logged on every start, until an admin resolves the conflict.
+//    Active admins get a notification when a held change first appears.
 // Lossless conversions are migrated as on an admin's save, with an `item.attributes_migrated` event per item.
 // A new template becomes a new type.
 import { type } from 'arktype'
@@ -21,7 +22,8 @@ import { planAttributes } from 'shared/src/item-types/migrate'
 import { resolveFields, typeAndDescendantIds, validateTypeTree } from 'shared/src/item-types/tree'
 import type { TrackingMode } from 'shared/src/item-types/type-input'
 import type { AppDb, AppTx } from '../db/client'
-import { builtinTypes, events, items, itemTypes } from '../db/schema'
+import { builtinTypeConflicts, builtinTypes, events, items, itemTypes } from '../db/schema'
+import { adminAudience, notify } from '../notifications/service'
 import { reindexItemsOfTypes } from '../search/indexer'
 import { fieldChanges, loadTypes, type TypeRecord } from './service'
 import { STARTER_TEMPLATES, type StarterTemplate } from './templates'
@@ -107,8 +109,69 @@ export function syncBuiltinTypes(
 			if (r.updated) result.updated.push(t.key)
 			if (r.held.length) result.held.push({ key: t.key, fields: r.held })
 		}
+		syncConflictNotices(tx, templates, result.held)
 		return result
 	})
+}
+
+// Notifies active admins once per newly held field change, not on every start. The conflict table remembers what was held:
+// an entry disappears when its conflict is resolved, so a recurring or different change to the same field notifies again.
+function syncConflictNotices(
+	tx: AppTx,
+	templates: readonly StarterTemplate[],
+	held: BuiltinSyncResult['held'],
+) {
+	const previous = new Map(
+		tx
+			.select()
+			.from(builtinTypeConflicts)
+			.all()
+			.map((row) => [row.key, row.fields]),
+	)
+	const types = held.length ? loadTypes(tx) : []
+	for (const { key, fields } of held) {
+		const template = templates.find((t) => t.key === key)
+		if (!template) continue
+		const typeId =
+			tx
+				.select({ id: builtinTypes.typeId })
+				.from(builtinTypes)
+				.where(eq(builtinTypes.key, key))
+				.get()?.id ?? null
+		const type = types.find((t) => t.id === typeId)
+		const entries = fields.map((k) => {
+			const proposed = template.fields.find((f) => f.key === k) ?? null
+			const label = proposed?.label ?? type?.fields.find((f) => f.key === k)?.label ?? k
+			return { key: k, label, proposed }
+		})
+		const old = previous.get(key) ?? []
+		previous.delete(key)
+		const fresh = entries.filter(
+			(e) => !old.some((o) => o.key === e.key && deepEqual(o.proposed, e.proposed)),
+		)
+		if (fresh.length) {
+			const admins = adminAudience(tx)
+			// Without an active admin, stay unrecorded so the first one is told.
+			if (!admins.length) continue
+			notify(tx, {
+				userIds: admins,
+				kind: 'item_type.conflict',
+				itemId: null,
+				payload: {
+					typeId: type?.id ?? null,
+					typeName: type?.name ?? template.name,
+					fields: fresh.map((e) => e.label).join(', '),
+				},
+			})
+		}
+		if (deepEqual(old, entries)) continue
+		tx.insert(builtinTypeConflicts)
+			.values({ key, fields: entries })
+			.onConflictDoUpdate({ target: builtinTypeConflicts.key, set: { fields: entries } })
+			.run()
+	}
+	for (const key of previous.keys())
+		tx.delete(builtinTypeConflicts).where(eq(builtinTypeConflicts.key, key)).run()
 }
 
 /** Inserts a template as a new type; null (and nothing written) when its field keys collide with its parent's. */

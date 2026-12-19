@@ -1,4 +1,4 @@
-// The caller's inbox: low stock, loan requests and answers, transfers.
+// The caller's inbox: low stock, loan requests and answers, transfers, held built-in type changes (admins).
 // Opening the page marks everything as read; entries that were unread keep their "neu" mark until the page is left.
 import { useInfiniteQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
@@ -71,6 +71,28 @@ function NotificationsPage() {
 											{m.notifications_open_item()}
 										</Link>
 									)}
+								</Show>
+								<Show when={n.kind === 'item_type.conflict'}>
+									<Show
+										when={
+											typeof n.payload.typeId === 'string' && n.payload.typeId
+										}
+										fallback={
+											<Link to="/admin/types" class="link">
+												{m.notifications_open_type()}
+											</Link>
+										}
+									>
+										{(typeId) => (
+											<Link
+												to="/admin/types/$typeId"
+												params={{ typeId: typeId() }}
+												class="link"
+											>
+												{m.notifications_open_type()}
+											</Link>
+										)}
+									</Show>
 								</Show>
 								<Show
 									when={

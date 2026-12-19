@@ -311,19 +311,30 @@
 }
 
 /* Item detail */
+@media screen {
+	.shell-main:has(> .item-detail) {
+		max-width: 80rem;
+		padding-inline: var(--space-3);
+		padding-top: var(--space-2);
+	}
+}
+.item-hero p {
+	max-width: 65ch;
+}
 .item-summary,
 .item-detail .page-section {
 	background: var(--card);
 	border: 0;
 	border-radius: var(--radius-lg);
-	padding: var(--space-4);
+	padding: var(--space-2) var(--space-3);
+	gap: var(--space-2);
 	align-content: start;
 }
 .item-hero,
 .item-facts {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: var(--space-4);
+	gap: var(--space-2);
 }
 .item-hero {
 	align-items: center;
@@ -332,29 +343,24 @@
 .item-summary > .cluster:empty {
 	display: none;
 }
-.item-placeholder,
 .item-hero .item-cover {
 	position: relative;
 	background: var(--muted);
 	color: var(--muted-foreground);
 	border-radius: var(--radius-lg);
 	aspect-ratio: 1.6;
-	max-height: 22rem;
+	max-height: 14rem;
 	width: 100%;
 }
-.item-placeholder {
-	display: grid;
-	place-items: center;
-	max-height: 9rem;
-}
 .item-detail .pairs {
-	grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+	gap: var(--space-1) var(--space-2);
+	grid-template-columns: min(40%, 9rem) minmax(0, 1fr);
 	font-size: var(--text-sm);
 	overflow-wrap: anywhere;
 }
 .item-summary .pairs {
 	border-top: 1px solid var(--border);
-	padding-block: var(--space-3);
+	padding-top: var(--space-2);
 }
 .item-summary .mono {
 	margin-inline-start: auto;
@@ -373,7 +379,7 @@
 	display: flex;
 	align-items: center;
 	gap: var(--space-1);
-	padding-block: var(--space-3);
+	padding-block: var(--space-2);
 	font-size: var(--text-sm);
 	font-weight: 500;
 	color: var(--muted-foreground);
@@ -391,24 +397,14 @@
 	border-radius: var(--radius);
 }
 @media (min-width: 40rem) {
-	.item-hero {
-		grid-template-columns: minmax(0, 1fr) 44%;
-		gap: var(--space-6);
+	.item-hero:has(.item-cover) {
+		grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 	}
 	.item-facts:has(> section + section) {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
-	.item-summary,
-	.item-detail .page-section {
-		padding: var(--space-5);
-	}
-	.item-placeholder,
-	.item-hero .item-cover {
-		aspect-ratio: 1.25;
-		max-height: 22rem;
-	}
 	.item-tabs {
-		gap: var(--space-6);
+		gap: var(--space-4);
 	}
 }
 .item-title {

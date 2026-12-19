@@ -179,8 +179,8 @@ function ItemView(props: { detail: ItemDetail }) {
 	)
 	const current = () => (tabs().some((t) => t.key === tab()) ? tab() : 'overview')
 	return (
-		<article class="item-detail stack gap-4" aria-labelledby="item-title">
-			<header class="item-summary stack gap-4">
+		<article class="item-detail stack gap-2" aria-labelledby="item-title">
+			<header class="item-summary stack gap-2">
 				<div class="cluster small">
 					<Show when={d().path.length}>
 						<div class="small">
@@ -199,7 +199,7 @@ function ItemView(props: { detail: ItemDetail }) {
 					</Show>
 				</div>
 				<div class="item-hero">
-					<div class="stack gap-3">
+					<div class="stack gap-2">
 						<div class="cluster small">
 							<Pill
 								tone={it().status === 'available' ? 'success' : undefined}
@@ -252,14 +252,7 @@ function ItemView(props: { detail: ItemDetail }) {
 							</Show>
 						</div>
 					</div>
-					<Show
-						when={hasPhoto()}
-						fallback={
-							<div class="item-placeholder">
-								<TypeIcon name={d().type.icon} size={72} />
-							</div>
-						}
-					>
+					<Show when={hasPhoto()}>
 						<PhotoGallery itemId={it().id} level={it().level} coverOnly />
 					</Show>
 				</div>
@@ -430,7 +423,7 @@ function ItemView(props: { detail: ItemDetail }) {
 			</Show>
 			{/* Keep upload progress and pending files when switching tabs. */}
 			<div hidden={current() !== 'files'}>
-				<div class="stack gap-4">
+				<div class="stack gap-2">
 					<Show when={hasPhoto() || perms().canEdit}>
 						<Section title={m.attachments_photos()} id="item-photos">
 							<PhotoGallery itemId={it().id} level={it().level} />
