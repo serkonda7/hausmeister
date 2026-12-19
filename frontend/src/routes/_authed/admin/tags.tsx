@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createFileRoute, Link } from '@tanstack/solid-router'
+import { createFileRoute, Link, useBlocker } from '@tanstack/solid-router'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { TAG_NAME_MAX } from 'shared/src/items/constants'
 import { itemsErrorText } from 'shared/src/items/errors'
@@ -8,6 +8,8 @@ import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
+import { ColorInput } from '~/components/ui/color-input'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
 import {
@@ -54,19 +56,7 @@ async function runItemsAction<T>(
 	}
 }
 
-// The server accepts #RRGGBB or null; this palette only drives the choices.
-const PALETTE = [
-	{ value: '#e11d48', label: m.admin_tags_color_red },
-	{ value: '#ea580c', label: m.admin_tags_color_orange },
-	{ value: '#ca8a04', label: m.admin_tags_color_yellow },
-	{ value: '#16a34a', label: m.admin_tags_color_green },
-	{ value: '#0d9488', label: m.admin_tags_color_teal },
-	{ value: '#2563eb', label: m.admin_tags_color_blue },
-	{ value: '#9333ea', label: m.admin_tags_color_purple },
-	{ value: '#db2777', label: m.admin_tags_color_pink },
-] as const
-
-type TagAction = 'rename' | 'color' | 'merge' | 'delete'
+type TagAction = 'edit' | 'merge' | 'delete'
 
 function TagsPage() {
 	const qc = useQueryClient()
@@ -167,11 +157,8 @@ function TagRow(props: {
 						<Icon name="dots-vertical" />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent>
-						<DropdownMenuItem onSelect={() => props.onAction('rename')}>
-							{m.admin_tags_rename()}
-						</DropdownMenuItem>
-						<DropdownMenuItem onSelect={() => props.onAction('color')}>
-							{m.admin_tags_recolor()}
+						<DropdownMenuItem onSelect={() => props.onAction('edit')}>
+							{m.admin_tags_edit()}
 						</DropdownMenuItem>
 						<DropdownMenuItem
 							disabled={!props.canMerge}
@@ -201,22 +188,35 @@ function TagDialog(props: {
 	const tag = props.tag
 	const targets = () => props.allTags.filter((t) => t.id !== tag.id)
 
-	async function onRename(e: SubmitEvent) {
-		e.preventDefault()
-		const name = String(new FormData(e.currentTarget as HTMLFormElement).get('name') ?? '')
-		const r = await runItemsAction(() => rpc.tags.rename({ id: tag.id, name }), {
-			success: m.admin_tags_renamed(),
-		})
-		if (r) {
-			props.close()
-			await props.refresh()
-		}
+	const [name, setName] = createSignal(tag.name)
+	const [color, setColor] = createSignal(tag.color ?? '#2563eb')
+	const [noColor, setNoColor] = createSignal(tag.color === null)
+
+	const [discardOpen, setDiscardOpen] = createSignal(false)
+	const [saving, setSaving] = createSignal(false)
+	const selectedColor = () => (noColor() ? null : color())
+	const dirty = () => name() !== tag.name || selectedColor() !== tag.color
+	useBlocker({
+		shouldBlockFn: () => dirty() && !window.confirm(m.item_leave_confirm()),
+		enableBeforeUnload: dirty,
+	})
+	function requestClose() {
+		if (saving()) return
+		if (dirty()) setDiscardOpen(true)
+		else props.close()
 	}
 
-	async function onRecolor(color: string | null) {
-		const r = await runItemsAction(() => rpc.tags.recolor({ id: tag.id, color }), {
-			success: m.admin_tags_recolored(),
-		})
+	async function onEdit(e: SubmitEvent) {
+		e.preventDefault()
+		if (!dirty() || saving()) return
+		setSaving(true)
+		const r = await runItemsAction(
+			() => rpc.tags.update({ id: tag.id, name: name(), color: selectedColor() }),
+			{
+				success: m.admin_tags_saved(),
+			},
+		)
+		setSaving(false)
 		if (r) {
 			props.close()
 			await props.refresh()
@@ -251,54 +251,59 @@ function TagDialog(props: {
 				}}
 			/>
 			<Modal
-				open={props.action === 'rename'}
-				onClose={props.close}
-				title={m.admin_tags_rename()}
+				open={props.action === 'edit'}
+				onClose={requestClose}
+				title={m.admin_tags_edit_title()}
+				footer={
+					<DialogActions onCancel={requestClose}>
+						<Button type="submit" form="tag-edit" disabled={!dirty() || saving()}>
+							{m.common_save()}
+						</Button>
+					</DialogActions>
+				}
 			>
-				<form class="cluster" onSubmit={onRename}>
-					<Input
-						name="name"
-						value={tag.name}
-						aria-label={m.admin_tags_name()}
-						maxLength={TAG_NAME_MAX}
-						class="grow"
-						required
-					/>
-					<Button type="submit">{m.common_save()}</Button>
-					<Button variant="outline" onClick={props.close}>
-						{m.common_cancel()}
-					</Button>
+				<form id="tag-edit" class="inline-fields stack gap-4" onSubmit={onEdit}>
+					<div class="stack">
+						<Label class="label-text" for="tag-name">
+							{m.admin_tags_name()}
+						</Label>
+						<Input
+							id="tag-name"
+							name="name"
+							value={name()}
+							onInput={(e) => setName(e.currentTarget.value)}
+							disabled={saving()}
+							maxLength={TAG_NAME_MAX}
+							required
+						/>
+					</div>
+					<div class="stack">
+						<span class="label-text">{m.admin_tags_color()}</span>
+						<div class="cluster">
+							<ColorInput
+								value={color()}
+								onInput={setColor}
+								disabled={saving() || noColor()}
+								ariaLabel={m.admin_tags_color()}
+							/>
+							<Checkbox
+								label={m.admin_tags_color_none()}
+								checked={noColor()}
+								disabled={saving()}
+								onChange={setNoColor}
+							/>
+						</div>
+					</div>
 				</form>
 			</Modal>
-			<Modal
-				open={props.action === 'color'}
-				onClose={props.close}
-				title={m.admin_tags_recolor()}
-			>
-				<div class="cluster">
-					<For each={PALETTE}>
-						{(c) => (
-							<Button
-								variant="outline"
-								size="icon"
-								class="color-choice"
-								style={{ 'background-color': c.value }}
-								aria-label={c.label()}
-								title={c.label()}
-								aria-pressed={tag.color === c.value}
-								onClick={() => onRecolor(c.value)}
-							/>
-						)}
-					</For>
-					<Button
-						variant="outline"
-						aria-label={m.admin_tags_color_none()}
-						onClick={() => onRecolor(null)}
-					>
-						{m.admin_tags_color_none()}
-					</Button>
-				</div>
-			</Modal>
+			<ConfirmDialog
+				open={discardOpen()}
+				onClose={() => setDiscardOpen(false)}
+				label={m.common_discard_changes()}
+				question={m.common_discard_confirm()}
+				destructive
+				onConfirm={props.close}
+			/>
 			<Modal
 				open={props.action === 'merge'}
 				onClose={props.close}
@@ -311,7 +316,7 @@ function TagDialog(props: {
 					</DialogActions>
 				}
 			>
-				<p class="hint">{m.admin_tags_merge_explain()}</p>
+				<p class="hint">{m.admin_tags_merge_explain({ name: tag.name })}</p>
 				<div class="stack">
 					<Label for={`merge-target-${tag.id}`}>{m.admin_tags_merge_target()}</Label>
 					<Combobox

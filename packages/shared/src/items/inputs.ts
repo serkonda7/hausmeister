@@ -214,8 +214,7 @@ export type UpdateLocationInput = typeof updateLocationInput.inferIn
 export const moveLocationInput = type({ id: idSchema, parentId: idSchema.or('null') })
 
 // --- Tags (admin) ----------------------------------------------------------------
-export const renameTagInput = type({ id: idSchema, name: tagNameSchema })
-export const recolorTagInput = type({ id: idSchema, color: tagColorSchema })
+export const updateTagInput = type({ id: idSchema, name: tagNameSchema, color: tagColorSchema })
 export const mergeTagsInput = type({ sourceId: idSchema, targetId: idSchema })
 
 // --- Search ----------------------------------------------------------------------

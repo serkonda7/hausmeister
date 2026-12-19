@@ -484,15 +484,6 @@
 	border-style: dashed;
 }
 
-/* Colour button of a palette (admin tags). The chosen one gets a ring. */
-.color-choice {
-	border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
-	border-radius: 9999px;
-	&[aria-pressed="true"] {
-		box-shadow: 0 0 0 2px var(--ring);
-	}
-}
-
 .soft-box-primary {
 	border-color: color-mix(in srgb, var(--primary) 40%, transparent);
 	background: color-mix(in srgb, var(--accent) 40%, transparent);

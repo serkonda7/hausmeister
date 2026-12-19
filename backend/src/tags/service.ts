@@ -7,7 +7,7 @@
 // item they can see, plus unused tags (a tag name only used on someone's
 // private items is that person's business). Counts only count visible items.
 import { asc, count, eq, inArray, sql } from 'drizzle-orm'
-import { idSchema, mergeTagsInput, recolorTagInput, renameTagInput } from 'shared/src/items/inputs'
+import { idSchema, mergeTagsInput, updateTagInput } from 'shared/src/items/inputs'
 import type { TagSummary } from 'shared/src/items/types'
 import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
@@ -72,33 +72,26 @@ function requireTag(db: DbOrTx, id: string) {
 }
 
 /** Admin. A name another tag already has (ignoring case) is TAG_NAME_TAKEN: merge instead. */
-export function renameTag(db: AppDb, ctx: AuthCtx, raw: { id: string; name: string }) {
+export function updateTag(db: AppDb, ctx: AuthCtx, raw: typeof updateTagInput.inferIn) {
 	requireAdmin(ctx)
-	const input = parseInput(renameTagInput, raw)
+	const input = parseInput(updateTagInput, raw)
 	db.transaction((tx) => {
 		const t = requireTag(tx, input.id)
-		if (t.name === input.name) return
-		const clash = tx
-			.select({ id: tags.id, name: tags.name })
-			.from(tags)
-			.all()
-			.some((o) => o.id !== t.id && tagKey(o.name) === tagKey(input.name))
-		if (clash) throw new ItemsError(409, 'TAG_NAME_TAKEN')
-		tx.update(tags).set({ name: input.name }).where(eq(tags.id, t.id)).run()
-		recordCatalogEvent(tx, {
-			actorId: ctx.userId,
-			action: 'tag.renamed',
-			diff: { tagId: t.id, name: { from: t.name, to: input.name } },
-		})
-		reindexItems(tx, itemIdsWithTags(tx, [t.id]))
-	})
-}
-
-export function recolorTag(db: AppDb, ctx: AuthCtx, raw: { id: string; color: string | null }) {
-	requireAdmin(ctx)
-	const input = parseInput(recolorTagInput, raw)
-	db.transaction((tx) => {
-		const t = requireTag(tx, input.id)
+		if (t.name !== input.name) {
+			const clash = tx
+				.select({ id: tags.id, name: tags.name })
+				.from(tags)
+				.all()
+				.some((o) => o.id !== t.id && tagKey(o.name) === tagKey(input.name))
+			if (clash) throw new ItemsError(409, 'TAG_NAME_TAKEN')
+			tx.update(tags).set({ name: input.name }).where(eq(tags.id, t.id)).run()
+			recordCatalogEvent(tx, {
+				actorId: ctx.userId,
+				action: 'tag.renamed',
+				diff: { tagId: t.id, name: { from: t.name, to: input.name } },
+			})
+			reindexItems(tx, itemIdsWithTags(tx, [t.id]))
+		}
 		if (t.color === input.color) return
 		tx.update(tags).set({ color: input.color }).where(eq(tags.id, t.id)).run()
 		recordCatalogEvent(tx, {
