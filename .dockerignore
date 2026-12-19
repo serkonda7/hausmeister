@@ -7,3 +7,7 @@ deploy
 **/data
 **/*.md
 **/.turbo
+**/.tanstack
+frontend/src/routeTree.gen.ts
+packages/shared/src/paraglide
+packages/shared/project.inlang/cache

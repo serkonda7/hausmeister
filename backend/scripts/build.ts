@@ -44,8 +44,9 @@ report(
 		compile: {
 			outfile: 'dist/hausmeister',
 			aot,
+			// Omit function bodies from Function.prototype.toString() while retaining stack traces.
 			// Only `require('sharp')` loads code from disk (node_modules beside the executable).
-			...(aot && { aotAllowCodeFromDisk: true }),
+			...(aot && { functionSource: false, aotAllowCodeFromDisk: true }),
 			// The validators are precompiled and nothing else needs eval (as the CSP forbids it in the browser).
 			disallowCodeGenerationFromStrings: true,
 			// Configuration comes from the environment only.

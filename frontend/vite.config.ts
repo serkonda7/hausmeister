@@ -59,6 +59,10 @@ function precompress(): Plugin {
 	}
 }
 
+// Vite and the backend build concurrently. Keep the split browser messages
+// separate from the locale module used by Bun and typecheck.
+const browserMessages = fileURLToPath(new URL('./node_modules/.cache/paraglide', import.meta.url))
+
 export default defineConfig(({ command }) => ({
 	server: {
 		// SSH port forwards target IPv4 loopback even when localhost resolves to ::1 first.
@@ -68,22 +72,31 @@ export default defineConfig(({ command }) => ({
 		proxy: Object.fromEntries(BACKEND_PATHS.map((path) => [path, BACKEND])),
 	},
 	resolve: {
-		alias: [{ find: '~', replacement: fileURLToPath(new URL('./src', import.meta.url)) }],
+		alias: [
+			{ find: '~', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+			// Both workspace imports and relative imports inside shared.
+			...(command === 'build'
+				? [
+						{
+							find: /^(?:shared\/src|\.{1,2})\/paraglide\/messages$/,
+							replacement: join(browserMessages, 'messages.js'),
+						},
+					]
+				: []),
+		],
 	},
 	plugins: [
 		paraglideVitePlugin({
 			// Messages live in packages/shared (the backend renders some of them too).
 			project: '../packages/shared/project.inlang',
-			outdir: '../packages/shared/src/paraglide',
+			outdir: command === 'build' ? browserMessages : '../packages/shared/src/paraglide',
 			strategy: ['baseLocale'],
 			// Match shared:gen in dev so Vite leaves Bun's watched runtime untouched.
 			isServer: command === 'serve' ? "typeof window === 'undefined'" : undefined,
-			// Plain files in dev and build alike: the backend imports the same output (bun runs and bundles it without this plugin).
 			// Builds get one module per message, so each chunk carries only the strings it uses (the first load then needs a few dozen of ~1000).
 			// Dev keeps one module per locale: a thousand message modules would be a thousand requests per page load.
 			outputStructure: command === 'build' ? 'message-modules' : 'locale-modules',
-			// Declarations for typecheck (no allowJs); the plugin only writes them by default for its own default layout, so a build would otherwise leave the output untyped.
-			emitTsDeclarations: true,
+			emitTsDeclarations: command === 'serve',
 		}),
 		// File routes in src/routes, one lazily loaded chunk per route.
 		tanstackRouter({ target: 'solid', autoCodeSplitting: true }),
