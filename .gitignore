@@ -1,13 +1,25 @@
+# Dependencies
 node_modules/
-dist/
-frontend/src/routeTree.gen.ts
+
+# Environment files
 .env
 .env.*
-!.env.example
 !.env.backup.example
+!.env.example
+
+# Build output and caches
+.tanstack/
+.turbo/
+dist/
+packages/shared/project.inlang/cache/
+
+# Generated source
+frontend/src/routeTree.gen.ts
+packages/shared/src/paraglide/
+
+# Application data
 data/
 deploy/data/
-packages/shared/src/paraglide/
-packages/shared/project.inlang/cache/
-.turbo/
-.tanstack/
+
+# Claude worktrees
+.claude/worktrees/
