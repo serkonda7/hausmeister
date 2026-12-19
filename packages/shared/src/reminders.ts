@@ -29,3 +29,13 @@ export function reminderState(until: unknown, today: string): DateReminderState 
 		? { state: 'ending', daysLeft: left }
 		: { state: 'active', daysLeft: left }
 }
+
+/** Service intervals start on completion. Clamp month ends to the last valid day. */
+export function nextMaintenanceDay(day: string, every: number, unit: 'days' | 'months') {
+	if (unit === 'days') return addDays(day, every)
+	const date = new Date(utcDay(day))
+	const original = date.getUTCDate()
+	date.setUTCMonth(date.getUTCMonth() + every + 1, 0)
+	date.setUTCDate(Math.min(original, date.getUTCDate()))
+	return date.toISOString().slice(0, 10)
+}

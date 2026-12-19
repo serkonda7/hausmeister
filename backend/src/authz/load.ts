@@ -1,9 +1,9 @@
 // Loading items together with the caller's level. "Cannot see" and "does not
 // exist" are the same answer (null / 404, never 403).
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { HttpError } from '../auth/context'
 import type { AppDb } from '../db/client'
-import { type Item, itemGrants, items } from '../db/schema'
+import { type Item, itemGrants, items, users } from '../db/schema'
 import type { AuthCtx } from './ctx'
 import {
 	atLeast,
@@ -122,4 +122,19 @@ export function requireItemForCtx(
 	if (!found) throw new HttpError(404, 'Not found')
 	if (!atLeast(found.level, min)) throw new HttpError(403, 'Forbidden')
 	return found
+}
+
+/** Active people who can edit this item. Callers must authorize access before exposing names. */
+export function eligibleEditors(db: AppDb, itemId: string) {
+	const item = db.select().from(items).where(eq(items.id, itemId)).get()
+	if (!item) return []
+	const grants = db.select().from(itemGrants).where(eq(itemGrants.itemId, itemId)).all()
+	return db
+		.select({ id: users.id, name: users.displayName, role: users.role })
+		.from(users)
+		.where(isNull(users.disabledAt))
+		.orderBy(users.displayName)
+		.all()
+		.filter((u) => atLeast(itemLevel({ userId: u.id, role: u.role }, item, grants), 'edit'))
+		.map(({ id, name }) => ({ id, name }))
 }

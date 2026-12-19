@@ -71,7 +71,16 @@ import {
 } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { attachments, items, itemTags, itemTypes, locations, tags, users } from '../db/schema'
+import {
+	attachments,
+	items,
+	itemTags,
+	itemTypes,
+	locations,
+	maintenanceTasks,
+	tags,
+	users,
+} from '../db/schema'
 import { decodeCursor as decodeJsonCursor, encodeCursor as encodeJsonCursor } from '../encoding'
 import { loadTypes } from '../item-types/service'
 import { ItemsError, parseInput } from '../items/errors'
@@ -290,7 +299,12 @@ export function buildConditions(
 			today,
 			addDays(today, REMINDER_NOTICE_DAYS),
 		)
-		conds.set('upcomingDates', upcoming ?? FALSE)
+		const maintenance = and(
+			moneyVisibleWhere(ctx),
+			notInArray(items.status, [...GONE_STATUSES]),
+			sql`exists (select 1 from ${maintenanceTasks} where ${maintenanceTasks.itemId} = ${items.id} and ${maintenanceTasks.stopped} = 0 and ${maintenanceTasks.dueOn} <= ${addDays(today, REMINDER_NOTICE_DAYS)})`,
+		)
+		conds.set('upcomingDates', or(upcoming ?? undefined, maintenance) ?? FALSE)
 	}
 	if (opts.excludeIds?.length) conds.set('exclude', notInArray(items.id, opts.excludeIds))
 	return { conds, text }

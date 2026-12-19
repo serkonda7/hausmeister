@@ -574,3 +574,55 @@ export type Notification = typeof notifications.$inferSelect
 export type Job = typeof jobs.$inferSelect
 export type ItemStatus = (typeof ITEM_STATUSES)[number]
 export type GrantLevel = (typeof GRANT_LEVELS)[number]
+
+export const maintenanceTasks = sqliteTable(
+	'maintenance_tasks',
+	{
+		id: id(),
+		itemId: text('item_id')
+			.notNull()
+			.references(() => items.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		dueOn: text('due_on').notNull(),
+		every: integer('every').notNull(),
+		unit: text('unit', { enum: ['days', 'months'] }).notNull(),
+		assigneeId: text('assignee_id').references(() => users.id, { onDelete: 'set null' }),
+		stopped: integer('stopped', { mode: 'boolean' }).notNull().default(false),
+		version: integer('version').notNull().default(1),
+	},
+	(t) => [
+		index('maintenance_item_idx').on(t.itemId, t.stopped, t.dueOn),
+		index('maintenance_due_idx').on(t.stopped, t.dueOn),
+	],
+)
+
+export const maintenanceHistory = sqliteTable(
+	'maintenance_history',
+	{
+		id: id(),
+		taskId: text('task_id')
+			.notNull()
+			.references(() => maintenanceTasks.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		dueOn: text('due_on').notNull(),
+		completedOn: text('completed_on').notNull(),
+		completedBy: text('completed_by').references(() => users.id, { onDelete: 'set null' }),
+		costCents: integer('cost_cents'),
+		note: text('note'),
+		createdAt: createdAt(),
+	},
+	(t) => [index('maintenance_history_task_idx').on(t.taskId, t.completedOn)],
+)
+
+export const maintenanceDocuments = sqliteTable(
+	'maintenance_documents',
+	{
+		historyId: text('history_id')
+			.notNull()
+			.references(() => maintenanceHistory.id, { onDelete: 'cascade' }),
+		attachmentId: text('attachment_id')
+			.notNull()
+			.references(() => attachments.id, { onDelete: 'cascade' }),
+	},
+	(t) => [primaryKey({ columns: [t.historyId, t.attachmentId] })],
+)

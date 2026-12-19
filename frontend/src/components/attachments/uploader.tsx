@@ -17,7 +17,7 @@ import {
 } from 'shared/src/attachments/rules'
 import { goToLogin } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
+import { createEffect, createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
@@ -48,6 +48,7 @@ export function AttachmentUploader(props: {
 	kinds?: readonly AttachmentKind[]
 	defaultKind?: AttachmentKind
 	onUploaded?: (a: SerializedAttachment) => void
+	onBusyChange?: (busy: boolean) => void
 	class?: string
 }) {
 	const qc = useQueryClient()
@@ -55,6 +56,9 @@ export function AttachmentUploader(props: {
 	const idBase = createUniqueId()
 	const [kind, setKind] = createSignal<AttachmentKind>(props.defaultKind ?? kinds()[0] ?? 'photo')
 	const [entries, setEntries] = createStore<Entry[]>([])
+	createEffect(() =>
+		props.onBusyChange?.(entries.some((e) => e.status !== 'done' && e.status !== 'error')),
+	)
 	const [dragging, setDragging] = createSignal(false)
 	let active = 0
 
@@ -103,9 +107,9 @@ export function AttachmentUploader(props: {
 			update(id, p >= 1 ? { status: 'processing', progress: 1 } : { progress: p }),
 		)
 		if (r.ok) {
-			update(id, { status: 'done', progress: 1 })
 			await qc.invalidateQueries({ queryKey: attachmentsQueryKey(props.itemId) })
 			props.onUploaded?.(r.attachment)
+			update(id, { status: 'done', progress: 1 })
 			setTimeout(() => setEntries((e) => e.filter((x) => x.id !== id)), 2500)
 			return
 		}

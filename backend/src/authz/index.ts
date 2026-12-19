@@ -19,6 +19,7 @@ export {
 	type VisibleLevel,
 } from './levels'
 export {
+	eligibleEditors,
 	itemLevels,
 	type LeveledItem,
 	loadItemForCtx,

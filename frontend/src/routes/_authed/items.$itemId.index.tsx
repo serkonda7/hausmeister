@@ -26,6 +26,7 @@ import { ItemResults } from '~/components/items/item-card'
 import { ItemHistory } from '~/components/items/item-history'
 import { ItemRelationsSection } from '~/components/items/item-relations'
 import { ItemSharing } from '~/components/items/item-sharing'
+import { Maintenance } from '~/components/items/maintenance'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { StockControl } from '~/components/items/stock-control'
 import { ItemLoansSection } from '~/components/loans/item-loans'
@@ -41,6 +42,7 @@ import {
 	principalsQuery,
 } from '~/lib/items/queries'
 import { itemLoansQuery } from '~/lib/loans/queries'
+import { maintenanceQuery } from '~/lib/maintenance/queries'
 import { itemRelationsQuery } from '~/lib/relations/queries'
 import { itemTransferQuery } from '~/lib/transfers/queries'
 
@@ -71,6 +73,7 @@ export const Route = createFileRoute('/_authed/items/$itemId/')({
 		if (context.user.role !== 'guest') void qc.prefetchQuery(principalsQuery())
 		try {
 			const d = await qc.ensureQueryData(itemQuery(id))
+			if (d.permissions.canEdit) void qc.prefetchQuery(maintenanceQuery(id))
 			if (d.contentsCount > 0) void qc.prefetchInfiniteQuery(itemListQuery(contentsInput(id)))
 			await sections
 			return { name: d.item.name }
@@ -365,6 +368,9 @@ function ItemView(props: { detail: ItemDetail }) {
 				</p>
 			</Show>
 
+			<Show when={perms().canEdit}>
+				<Maintenance itemId={it().id} level={it().level} />
+			</Show>
 			<ItemRelationsSection itemId={it().id} itemName={it().name} />
 
 			<Show when={perms().canEdit || hasFiles()}>

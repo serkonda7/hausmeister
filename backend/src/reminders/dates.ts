@@ -1,12 +1,13 @@
 // Every day at 08:00 Europe/Berlin the job "reminders.dates" gives each manager of an item (managerAudience: owner, admins for household items, manage grantees) one inbox notice when a reminder date falls within REMINDER_NOTICE_DAYS days.
 // One notice per person, item, field and date, read or not: a later run (or a restart) never repeats it; moving the date sends a new one.
 // Gone items (archived, given away, sold, disposed) get none.
-import { and, eq, inArray, notInArray, type SQL, sql } from 'drizzle-orm'
+import { and, eq, inArray, lte, notInArray, type SQL, sql } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
 import { GONE_STATUSES } from 'shared/src/items/constants'
 import { addDays, REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
+import { eligibleEditors } from '../authz'
 import type { AppDb, DbOrTx } from '../db/client'
-import { items, itemTypes, notifications } from '../db/schema'
+import { items, itemTypes, notifications, maintenanceTasks as tasks } from '../db/schema'
 import { nextDailyInBerlin } from '../jobs/schedule'
 import { addJobHandler, type JobRegistry } from '../jobs/worker'
 import { managerAudience, notify } from '../notifications/service'
@@ -66,12 +67,83 @@ export function reminderBetweenWhere(fields: ReminderFields, from: string, to: s
 	return parts.length === 1 ? parts[0]! : (sql`(${sql.join(parts, sql` or `)})` as SQL)
 }
 
+function sendOnce(
+	tx: DbOrTx,
+	itemId: string,
+	audience: string[],
+	key: string,
+	label: string,
+	until: string,
+) {
+	const already = new Set(
+		tx
+			.select({ u: notifications.userId })
+			.from(notifications)
+			.where(
+				and(
+					eq(notifications.itemId, itemId),
+					eq(notifications.kind, DATE_REMINDER_KIND),
+					sql`json_extract(${notifications.payload}, '$.until') = ${until}`,
+					sql`json_extract(${notifications.payload}, '$.field') = ${key}`,
+				),
+			)
+			.all()
+			.map((r) => r.u),
+	)
+	return notify(tx, {
+		userIds: audience.filter((u) => !already.has(u)),
+		kind: DATE_REMINDER_KIND,
+		itemId,
+		payload: { until, field: key, label },
+	})
+}
+
+// Include missed services until completed or postponed. Losing edit access also ends assignment notifications.
+function sendMaintenance(db: AppDb, end: string) {
+	const rows = db
+		.select({
+			id: items.id,
+			ownerKind: items.ownerKind,
+			ownerId: items.ownerId,
+			taskId: tasks.id,
+			title: tasks.title,
+			dueOn: tasks.dueOn,
+			assigneeId: tasks.assigneeId,
+		})
+		.from(tasks)
+		.innerJoin(items, eq(items.id, tasks.itemId))
+		.where(
+			and(
+				eq(tasks.stopped, false),
+				lte(tasks.dueOn, end),
+				notInArray(items.status, [...GONE_STATUSES]),
+			),
+		)
+		.all()
+	let sent = 0
+	const editors = new Map<string, Set<string>>()
+	for (const it of rows) {
+		let ids = editors.get(it.id)
+		if (!ids) {
+			ids = new Set(eligibleEditors(db, it.id).map((u) => u.id))
+			editors.set(it.id, ids)
+		}
+		const audience = new Set(managerAudience(db, it).filter((id) => ids.has(id)))
+		if (it.assigneeId && ids.has(it.assigneeId)) audience.add(it.assigneeId)
+		sent += db.transaction((tx) =>
+			sendOnce(tx, it.id, [...audience], `maintenance:${it.taskId}`, it.title, it.dueOn),
+		)
+	}
+	return sent
+}
+
 /** Sends the notices that are due on `today`. Returns how many were added. */
 export function sendDateReminderNotices(db: AppDb, today: string = isoDayInBerlin()): number {
 	const end = addDays(today, REMINDER_NOTICE_DAYS)
 	const fields = loadReminderFields(db)
 	const where = reminderBetweenWhere(fields, today, end)
-	if (!where) return 0
+	let sent = sendMaintenance(db, end)
+	if (!where) return sent
 	const rows = db
 		.select({
 			id: items.id,
@@ -83,33 +155,12 @@ export function sendDateReminderNotices(db: AppDb, today: string = isoDayInBerli
 		.from(items)
 		.where(and(where, notInArray(items.status, [...GONE_STATUSES])))
 		.all()
-	let sent = 0
 	for (const it of rows)
 		db.transaction((tx) => {
 			for (const [key, label] of fields.get(it.typeId) ?? []) {
 				const until = it.attributes?.[key]
 				if (typeof until !== 'string' || until < today || until > end) continue
-				const already = new Set(
-					tx
-						.select({ u: notifications.userId })
-						.from(notifications)
-						.where(
-							and(
-								eq(notifications.itemId, it.id),
-								eq(notifications.kind, DATE_REMINDER_KIND),
-								sql`json_extract(${notifications.payload}, '$.until') = ${until}`,
-								sql`json_extract(${notifications.payload}, '$.field') = ${key}`,
-							),
-						)
-						.all()
-						.map((r) => r.u),
-				)
-				sent += notify(tx, {
-					userIds: managerAudience(tx, it).filter((u) => !already.has(u)),
-					kind: DATE_REMINDER_KIND,
-					itemId: it.id,
-					payload: { until, field: key, label },
-				})
+				sent += sendOnce(tx, it.id, managerAudience(tx, it), key, label, until)
 			}
 		})
 	return sent

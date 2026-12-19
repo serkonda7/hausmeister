@@ -17,6 +17,7 @@ import { itemTypesRpc } from '../item-types/rpc'
 import { itemsRpc } from '../items/rpc'
 import { loansRpc } from '../loans/rpc'
 import { locationsRpc } from '../locations/rpc'
+import { maintenanceRpc } from '../maintenance/rpc'
 import { notificationsRpc } from '../notifications/rpc'
 import { relationsRpc } from '../relations/rpc'
 import { scanRpc } from '../scan/rpc'
@@ -37,6 +38,7 @@ const router = {
 	itemTypes: itemTypesRpc,
 	items: itemsRpc,
 	loans: loansRpc,
+	maintenance: maintenanceRpc,
 	locations: locationsRpc,
 	notifications: notificationsRpc,
 	relations: relationsRpc,
