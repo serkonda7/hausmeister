@@ -101,6 +101,7 @@
 	--modal-backdrop: rgb(0 0 0 / 70%);
 	--nav-sidebar-width: var(--sidebar-width);
 	--nav-sidebar-collapsed-width: var(--sidebar-rail-width);
+	--nav-sidebar-peek-shadow: var(--shadow-lg);
 	--nav-sidebar-bg: var(--card);
 	--nav-sidebar-hover-bg: var(--accent);
 	--nav-sidebar-active-bg: var(--primary-tint);

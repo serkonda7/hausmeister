@@ -95,9 +95,13 @@
 .field-kind .combobox-preview {
 	max-width: min(19rem, 100vw - var(--space-6));
 }
+/* Shown from the keyboard: beside the list, shifted left as far as needed to stay in the viewport (the kind column sits at the right edge). */
 .field-kind .combobox-preview:not(.combobox-preview-cursor) {
-	inset: auto 0 calc(100% + var(--space-1)) auto;
-	max-width: 100%;
+	translate: min(
+			0px,
+			calc(100vw - var(--combobox-anchor-right, 0px) - 0.4rem - var(--space-3) - 100%)
+		)
+		0;
 }
 .field-footer {
 	border-top: 1px solid var(--border);

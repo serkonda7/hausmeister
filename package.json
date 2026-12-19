@@ -3,7 +3,7 @@
   "version": "0.0.5",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "workspaces": [
     "frontend",
     "backend",
@@ -21,17 +21,17 @@
     "db:generate": "bun run --cwd backend db:generate"
   },
   "catalog": {
-    "@ark/aot": "3.0.6",
-    "@better-auth/passkey": "1.7.30",
+    "@ark/aot": "3.0.11",
+    "@better-auth/passkey": "1.7.31",
     "@inlang/paraglide-js": "3.5.1",
-    "arktype": "3.0.6",
-    "better-auth": "1.7.30",
+    "arktype": "3.0.11",
+    "better-auth": "1.7.31",
     "qrcode": "1.5.4",
-    "solid-js": "1.9.19"
+    "solid-js": "1.9.21"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@types/bun": "1.4.5",
-    "turbo": "2.11.14"
+    "@biomejs/biome": "2.6.11",
+    "@types/bun": "1.5.0",
+    "turbo": "2.11.17"
   }
 }

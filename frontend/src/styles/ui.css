@@ -344,6 +344,12 @@
 .combobox-option-active {
 	box-shadow: inset 0 0 0 1px var(--primary);
 }
+/* Lists with detail columns (paths, counts) grow past the input instead of squeezing the last column to nothing, up to the viewport's right edge. */
+.combobox-list:has(.combobox-detail) {
+	width: max-content;
+	min-width: var(--combobox-anchor-width);
+	max-width: calc(100vw - var(--combobox-anchor-left, 0px) - var(--space-3));
+}
 /* Dialog bodies stack their parts like the app's cards do. */
 .modal-body {
 	display: grid;

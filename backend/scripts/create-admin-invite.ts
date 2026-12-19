@@ -1,13 +1,14 @@
 // Prints a one-time invite link (default: admin, valid 24 h). For the first
 // admin on a fresh instance and for recovery when no admin can sign in.
 //
-//   bun run create-admin-invite                       # local: ./data/db/app.sqlite
-//   docker compose exec app bun run create-admin-invite   # production container
+//   bun run create-admin-invite                             # local: ./data/db/app.sqlite
+//   docker compose exec app hausmeister create-admin-invite  # production container
 //   options: --role admin|member|guest  --hours N  --force (when active admins exist)
 //
-// Standalone on purpose: the production image has no src/ and no drizzle-orm,
-// only bun. It writes the same rows as backend/src/auth/invites.ts (token is
-// only stored as its SHA-256; an `invite.created` event with actor NULL).
+// Plain bun:sqlite on purpose: it doesn't open the app's DB client, so it runs no
+// migrations and starts no jobs. It writes the same rows as
+// backend/src/auth/invites.ts (token is only stored as its SHA-256; an
+// `invite.created` event with actor NULL).
 // The app must have started once so that migrations created the tables.
 import { Database } from 'bun:sqlite'
 import { existsSync } from 'node:fs'
@@ -58,7 +59,21 @@ function fail(msg: string, code = 1): never {
 	process.exit(code)
 }
 
-function main(argv: string[]) {
+const dbPath = () => process.env.DATABASE_PATH || './data/db/app.sqlite'
+
+/** Row count of `boots` or `items`, read-only (`hausmeister count`, used by deploy/restore-test.sh). */
+export function countRows(table: string): number {
+	if (table !== 'boots' && table !== 'items') {
+		console.error('count: table must be boots or items')
+		process.exit(64)
+	}
+	const db = new Database(dbPath(), { readonly: true, strict: true })
+	const row = db.query(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }
+	db.close()
+	return row.n
+}
+
+export function main(argv: string[]) {
 	let role: Role = 'admin'
 	let hours = 24
 	let force = false
@@ -75,7 +90,7 @@ function main(argv: string[]) {
 		} else fail(`unknown argument ${a}`)
 	}
 
-	const path = process.env.DATABASE_PATH || './data/db/app.sqlite'
+	const path = dbPath()
 	const origin = new URL(process.env.ORIGIN || 'http://localhost:3000').origin
 	if (!existsSync(path)) fail(`database ${path} not found. Start the app once first.`)
 	const db = new Database(path, { strict: true })

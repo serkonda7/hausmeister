@@ -70,7 +70,13 @@ function setCollapsed(next: boolean) {
 }
 
 /** The grouped main navigation (sidebar and drawer), with quick-add actions. */
-function MainNav(props: { user: SessionUser; collapsed?: boolean; class?: string }) {
+function MainNav(props: {
+	user: SessionUser
+	collapsed?: boolean
+	/** The collapsed rail expands over the page while the mouse rests on it. */
+	expandOnHover?: boolean
+	class?: string
+}) {
 	const location = useLocation()
 	const navigate = useNavigate()
 	const item = (entry: NavEntry): NavSidebarItem => ({
@@ -96,6 +102,7 @@ function MainNav(props: { user: SessionUser; collapsed?: boolean; class?: string
 			ariaLabel={m.nav_main()}
 			groups={groups()}
 			collapsed={props.collapsed}
+			expandOnHover={props.expandOnHover}
 			storageKey={FOLDED_KEY}
 			class={props.class}
 			onNavigate={(event, href) => {
@@ -310,7 +317,12 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 			</a>
 			<TopBar user={props.user} />
 			<div class="shell-body">
-				<MainNav user={props.user} collapsed={collapsed()} class="shell-sidebar" />
+				<MainNav
+					user={props.user}
+					collapsed={collapsed()}
+					expandOnHover
+					class="shell-sidebar"
+				/>
 				<main
 					id="main"
 					class="shell-main"

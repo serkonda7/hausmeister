@@ -23,13 +23,12 @@ if [[ -z "$IMG" || "$IMG" == *"<none>"* || "$IMG" == *" "* || "$IMG" == *$'\n'* 
 fi
 echo "app image: $IMG"
 
-# Row count of a table in $DATABASE_PATH (read-only), run with `bun -e` inside a container.
+# Row counts come from `hausmeister count` (read-only) inside a container; the image has no shell and no bun.
 # /health does not report items (it is public), so items are counted directly.
-count_js() { echo "import {Database} from \"bun:sqlite\"; const d=new Database(process.env.DATABASE_PATH,{readonly:true}); console.log(d.query(\"select count(*) n from $1\").get().n)"; }
 
 # Live counts (read-only) to compare against.
-LIVE=$(docker compose exec -T app bun -e "$(count_js boots)")
-LIVE_ITEMS=$(docker compose exec -T app bun -e "$(count_js items)")
+LIVE=$(docker compose exec -T app hausmeister count boots)
+LIVE_ITEMS=$(docker compose exec -T app hausmeister count items)
 echo "live boots: $LIVE, live items: $LIVE_ITEMS"
 
 mkdir -p "$T/db" "$T/uploads"; chmod 777 "$T/db" "$T/uploads"
@@ -49,12 +48,12 @@ docker run -d --name "$NAME" --network none -e ORIGIN=https://restore.invalid -e
   -e BETTER_AUTH_SECRET="restore-test-$(head -c 24 /dev/urandom | base64)" \
   -v "$T/db:/data/db" "$IMG" >/dev/null
 for i in $(seq 1 20); do
-  H=$(docker exec "$NAME" bun -e 'fetch("http://127.0.0.1:3000/health").then(r=>r.text()).then(console.log).catch(()=>process.exit(1))' 2>/dev/null) && break
+  H=$(docker exec "$NAME" hausmeister healthcheck --print 2>/dev/null) && break
   sleep 1
 done
 echo "health: ${H:-none}"
 BOOTS=$(grep -o '"boots":[0-9]*' <<<"${H:-}" | cut -d: -f2)
-REST_ITEMS=$(docker exec "$NAME" bun -e "$(count_js items)" 2>/dev/null || true)
+REST_ITEMS=$(docker exec "$NAME" hausmeister count items 2>/dev/null || true)
 echo "items: live $LIVE_ITEMS, restored ${REST_ITEMS:-?}"
 
 fail=0

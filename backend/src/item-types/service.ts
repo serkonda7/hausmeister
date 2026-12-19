@@ -485,8 +485,7 @@ function planUpdate(db: AppDb, ctx: AuthCtx, input: UpdateItemTypeInput): Planne
 }
 
 export type UpdateResult =
-	| { status: 'saved'; migratedItems: number }
-	| { status: 'confirm'; preview: MigrationPreview }
+	{ status: 'saved'; migratedItems: number } | { status: 'confirm'; preview: MigrationPreview }
 
 /**
  * Saves a type. If stored values would be removed or converted, nothing is

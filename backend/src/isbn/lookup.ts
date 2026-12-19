@@ -22,9 +22,7 @@ export type BookData = {
 }
 
 export type BookLookup =
-	| { status: 'found'; book: BookData }
-	| { status: 'not_found' }
-	| { status: 'unavailable' }
+	{ status: 'found'; book: BookData } | { status: 'not_found' } | { status: 'unavailable' }
 
 type Parsed = Omit<BookData, 'isbn' | 'source'>
 

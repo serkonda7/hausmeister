@@ -410,8 +410,7 @@ export function checkField(
 
 export type AttributeErrors = Record<string, string>
 export type PrepareResult =
-	| { ok: true; attributes: Record<string, unknown> }
-	| { ok: false; errors: AttributeErrors }
+	{ ok: true; attributes: Record<string, unknown> } | { ok: false; errors: AttributeErrors }
 
 /**
  * The server-side save rule. Active fields come from `input` and must validate;

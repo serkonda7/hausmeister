@@ -45,8 +45,7 @@ export async function downscaleForUpload(file: File, kind: AttachmentKind): Prom
 }
 
 export type UploadResult =
-	| { ok: true; attachment: SerializedAttachment }
-	| { ok: false; code: string; status: number }
+	{ ok: true; attachment: SerializedAttachment } | { ok: false; code: string; status: number }
 
 /** Uploads one file. Never throws: network errors come back as code "NETWORK". */
 export function uploadFile(

@@ -6,8 +6,7 @@ import { type Item, type ItemGrant, users } from '../db/schema'
 
 export type OwnerInput = { ownerKind: Item['ownerKind']; ownerId?: string | null }
 export type Owner =
-	| { ownerKind: 'household'; ownerId: null }
-	| { ownerKind: 'user'; ownerId: string }
+	{ ownerKind: 'household'; ownerId: null } | { ownerKind: 'user'; ownerId: string }
 
 export type PrincipalInput = Pick<ItemGrant, 'principalId'>
 
