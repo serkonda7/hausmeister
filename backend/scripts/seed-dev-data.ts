@@ -1,5 +1,5 @@
 // Fills the local dev database with an example household in German: users,
-// locations, tags, items, stock movements, loans, transfers, relations,
+// locations, tags, items, photos, stock movements, loans, transfers, relations,
 // notifications and a little history. Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
@@ -15,6 +15,9 @@
 import { hashPassword } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
 import type { CreateItemInput } from 'shared/src/items/inputs'
+import sharp from 'sharp'
+import { uploadAttachment } from '../src/attachments/service'
+import { getBlobStore } from '../src/attachments/storage'
 import { createUserWithPassword, storePasswordHash } from '../src/auth/users'
 import type { AuthCtx, Role } from '../src/authz/ctx'
 import { type AppDb, closeDatabase, openDatabase } from '../src/db/client'
@@ -679,6 +682,26 @@ async function seed(db: AppDb, force: boolean) {
 
 	for (const item of sampleItems) add(item)
 
+	// --- Photos -----------------------------------------------------------------
+	// Generated placeholder pictures go through the real upload path (re-encode,
+	// blob store, event); the dev server's job worker renders the thumbnails.
+	const samplePhotos: [key: string, label: string, from: string, to: string][] = [
+		['akkuschrauber', 'Akkuschrauber', '#1c7ed6', '#0b3d6e'],
+		['akkuschrauber', 'Akkus und Koffer', '#2f9e44', '#14532d'],
+		['kaffeevollautomat', 'Kaffeevollautomat', '#f08c00', '#7c2d12'],
+		['kleiner-prinz', 'Der kleine Prinz', '#7048e8', '#2e1065'],
+		['winterjacke', 'Winterjacke', '#495057', '#111827'],
+	]
+	const store = getBlobStore()
+	for (const [key, label, from, to] of samplePhotos) {
+		await uploadAttachment(db, ctx, store, {
+			itemId: byKey.get(key)!,
+			kind: 'photo',
+			fileName: `${key}.jpg`,
+			bytes: await placeholderPhoto(label, from, to),
+		})
+	}
+
 	// Personal items: Anna may view Max's laptop, Gast sees nothing private.
 	db.insert(itemRelations)
 		.values([
@@ -945,6 +968,21 @@ async function seed(db: AppDb, force: boolean) {
 	)
 	console.log(`seed-dev-data: admin-Passwort: ${DEV_ADMIN_PASSWORD}`)
 	console.log(`seed-dev-data: Passwort neu angelegter Beispielkonten: ${DEV_PASSWORD}`)
+}
+
+/** A 1200 × 900 JPEG with a diagonal gradient, a few soft circles and a caption. */
+async function placeholderPhoto(label: string, from: string, to: string): Promise<Uint8Array> {
+	const escaped = label.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900">
+	<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+		<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/>
+	</linearGradient></defs>
+	<rect width="1200" height="900" fill="url(#g)"/>
+	<circle cx="920" cy="220" r="260" fill="#fff" fill-opacity="0.08"/>
+	<circle cx="260" cy="700" r="320" fill="#fff" fill-opacity="0.06"/>
+	<text x="600" y="470" text-anchor="middle" font-family="sans-serif" font-size="84" font-weight="700" fill="#fff">${escaped}</text>
+</svg>`
+	return new Uint8Array(await sharp(Buffer.from(svg)).jpeg({ quality: 85 }).toBuffer())
 }
 
 const force = process.argv.includes('--force')

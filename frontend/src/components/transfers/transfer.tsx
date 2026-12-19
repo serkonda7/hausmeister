@@ -14,7 +14,6 @@ import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
-import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
@@ -31,11 +30,13 @@ function useTransferWrite() {
 }
 
 /** Manage: offer the item to another user. Hidden while an offer is pending. */
-export function TransferAction(props: { detail: ItemDetail; user: SessionUser }) {
+export function TransferForm(props: {
+	detail: ItemDetail
+	user: SessionUser
+	onClose: () => void
+}) {
 	const write = useTransferWrite()
-	const pending = useQuery(() => itemTransferQuery(props.detail.item.id))
 	const people = useQuery(() => principalsQuery())
-	const [open, setOpen] = createSignal(false)
 	const [target, setTarget] = createSignal('')
 	const [note, setNote] = createSignal('')
 	const [error, setError] = createSignal<string>()
@@ -68,68 +69,49 @@ export function TransferAction(props: { detail: ItemDetail; user: SessionUser })
 			m.transfers_started_toast(),
 		)
 		setBusy(false)
-		if (r) setOpen(false)
+		if (r) props.onClose()
 	}
 
 	return (
-		<Show when={pending.isSuccess && !pending.data}>
-			<Button
-				variant="outline"
-				onClick={() => {
-					setTarget('')
-					setNote('')
-					setError(undefined)
-					setOpen(true)
-				}}
-			>
-				{m.transfers_action_start()}
-			</Button>
-			<Modal
-				open={open()}
-				onClose={() => setOpen(false)}
-				title={m.transfers_start_title({ name: props.detail.item.name })}
-				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
-						<Button disabled={busy()} onClick={submit}>
-							{m.transfers_action_start_confirm()}
-						</Button>
-					</DialogActions>
-				}
-			>
-				<p class="hint">{m.transfers_start_intro()}</p>
-				<div class="stack">
-					<label for="transfer-to" class="label-text">
-						{m.transfers_to()}
-					</label>
-					<Combobox
-						id="transfer-to"
-						value={target()}
-						invalid={!!error()}
-						describedBy={error() ? 'transfer-to-error' : undefined}
-						options={options().map((o) => ({ value: o.token, label: o.label }))}
-						placeholder={m.transfers_pick()}
-						onChange={setTarget}
-					/>
-					<Show when={error()}>
-						<p id="transfer-to-error" class="error-text">
-							{error()}
-						</p>
-					</Show>
-				</div>
-				<div class="stack">
-					<label for="transfer-note" class="label-text">
-						{m.transfers_note()}
-					</label>
-					<Textarea
-						id="transfer-note"
-						rows={2}
-						maxLength={500}
-						value={note()}
-						onInput={(e) => setNote(e.currentTarget.value)}
-					/>
-				</div>
-			</Modal>
-		</Show>
+		<div class="stack gap-4">
+			<p class="hint">{m.transfers_start_intro()}</p>
+			<div class="stack">
+				<label for="transfer-to" class="label-text">
+					{m.transfers_to()}
+				</label>
+				<Combobox
+					id="transfer-to"
+					value={target()}
+					invalid={!!error()}
+					describedBy={error() ? 'transfer-to-error' : undefined}
+					options={options().map((o) => ({ value: o.token, label: o.label }))}
+					placeholder={m.transfers_pick()}
+					onChange={setTarget}
+				/>
+				<Show when={error()}>
+					<p id="transfer-to-error" class="error-text">
+						{error()}
+					</p>
+				</Show>
+			</div>
+			<div class="stack">
+				<label for="transfer-note" class="label-text">
+					{m.transfers_note()}
+				</label>
+				<Textarea
+					id="transfer-note"
+					rows={2}
+					maxLength={500}
+					value={note()}
+					onInput={(e) => setNote(e.currentTarget.value)}
+				/>
+			</div>
+			<DialogActions onCancel={props.onClose}>
+				<Button disabled={busy()} onClick={submit}>
+					{m.transfers_action_start_confirm()}
+				</Button>
+			</DialogActions>
+		</div>
 	)
 }
 

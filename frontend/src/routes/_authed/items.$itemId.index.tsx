@@ -6,32 +6,25 @@ import { formatCents, formatDate, formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
-import { createMemo, For, type JSX, Show } from 'solid-js'
+import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { AttachmentFileList } from '~/components/attachments/file-list'
 import { PhotoGallery } from '~/components/attachments/gallery'
 import { attachmentsQuery } from '~/components/attachments/queries'
 import { AttachmentUploader } from '~/components/attachments/uploader'
 import { AttributeList } from '~/components/item-types/attribute-list'
-import { typeIconOf } from '~/components/item-types/type-icon'
+import { TypeIcon } from '~/components/item-types/type-icon'
 import { ItemBreadcrumbs } from '~/components/items/breadcrumbs'
-import {
-	DeleteAction,
-	MoveAction,
-	OwnerAction,
-	StatusAction,
-	TypeAction,
-	VisibilityAction,
-} from '~/components/items/item-actions'
+import { ItemActionMenu, MoveAction } from '~/components/items/item-actions'
 import { ItemResults } from '~/components/items/item-card'
 import { ItemHistory } from '~/components/items/item-history'
 import { ItemRelationsSection } from '~/components/items/item-relations'
-import { ItemSharing } from '~/components/items/item-sharing'
 import { Maintenance } from '~/components/items/maintenance'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { StockControl } from '~/components/items/stock-control'
 import { ItemLoansSection } from '~/components/loans/item-loans'
-import { TransferAction, TransferBanner } from '~/components/transfers/transfer'
+import { TransferBanner } from '~/components/transfers/transfer'
 import { buttonVariants } from '~/components/ui/button'
+import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { itemTypesQuery } from '~/lib/item-types/queries'
 import { statusLabel } from '~/lib/items/labels'
@@ -104,12 +97,16 @@ function Section(props: {
 	title: string
 	id: string
 	children: JSX.Element
+	icon?: 'list' | 'receipt'
 	actions?: JSX.Element
 }) {
 	return (
 		<section class="page-section" aria-labelledby={props.id}>
 			<div class="cluster">
 				<h2 id={props.id} class="push-left section-title">
+					<Show when={props.icon}>
+						{(icon) => <Icon name={icon()} class="icon-inline" size={18} />}
+					</Show>
 					{props.title}
 				</h2>
 				{props.actions}
@@ -131,7 +128,11 @@ function ItemPage() {
 				</Show>
 			}
 		>
-			{(d) => <ItemView detail={d()} />}
+			{(d) => (
+				<Show when={d().item.id} keyed>
+					{(_id) => <ItemView detail={d()} />}
+				</Show>
+			)}
 		</Show>
 	)
 }
@@ -145,40 +146,46 @@ function ItemView(props: { detail: ItemDetail }) {
 		'priceCents' in it() && it().priceCents != null
 			? formatCents(it().priceCents as number)
 			: null
-	const hasFiles = createMemo(() => d().attachments.some((a) => a.kind !== 'photo'))
-	const isStock = () => d().type.tracking === 'stock'
 
+	const attachments = useQuery(() => attachmentsQuery(it().id))
+	const relations = useQuery(() => itemRelationsQuery(it().id))
+	const files = () => attachments.data?.attachments ?? []
+	const documents = createMemo(() => files().filter((a) => a.kind !== 'photo'))
+	const receipt = () => documents().find((a) => a.kind === 'receipt')
+	const hasPhoto = () => files().some((a) => a.kind === 'photo')
+	const isStock = () => d().type.tracking === 'stock'
+	const showQuantity = () =>
+		!isStock() && it().minQuantity == null && (it().quantity !== 1 || it().unit)
+	const hasAttributes = () =>
+		Object.keys(it().attributes).length || Object.keys(d().hiddenReferences).length
+	const [tab, setTab] = createSignal('overview')
+	const tabs = createMemo(() =>
+		[
+			{ key: 'overview', label: m.item_overview(), count: 0 },
+			{ key: 'files', label: m.item_documents(), count: files().length },
+			{
+				key: 'relations',
+				label: m.relations_title(),
+				count: relations.data?.relations.length ?? 0,
+			},
+			{ key: 'history', label: m.item_history(), count: 0 },
+		].filter(
+			(t) =>
+				t.count ||
+				t.key === 'overview' ||
+				t.key === 'history' ||
+				(t.key === 'files' ? perms().canEdit : relations.data?.canAdd),
+		),
+	)
+	const current = () => (tabs().some((t) => t.key === tab()) ? tab() : 'overview')
 	return (
-		<article class="stack gap-4" aria-labelledby="item-title">
-			<Show when={d().path.length}>
-				<div class="small">
-					<ItemBreadcrumbs path={d().path} />
-				</div>
-			</Show>
-			<header class="page-header stack">
-				<div class="cluster align-start">
-					<h1 id="item-title" class="grow break page-title">
-						{it().name}
-					</h1>
-					<Show when={perms().canEdit}>
-						<Link
-							to="/items/$itemId/edit"
-							params={{ itemId: it().id }}
-							class={buttonVariants({ variant: 'default' })}
-						>
-							{m.item_action_edit()}
-						</Link>
-					</Show>
-				</div>
+		<article class="item-detail stack gap-4" aria-labelledby="item-title">
+			<header class="item-summary stack gap-4">
 				<div class="cluster small">
-					<Pill variant="neutral" icon={typeIconOf(d().type.icon)}>
-						{d().type.name}
-					</Pill>
-					<Pill variant={it().status === 'available' ? 'neutral' : 'accent'}>
-						{statusLabel(it().status)}
-					</Pill>
-					<Show when={it().visibility === 'private'}>
-						<Pill variant="neutral">{m.item_visibility_private_short()}</Pill>
+					<Show when={d().path.length}>
+						<div class="small">
+							<ItemBreadcrumbs path={d().path} />
+						</div>
 					</Show>
 					<Show when={it().shortCode}>
 						<span class="mono muted" data-testid="short-code">
@@ -186,245 +193,308 @@ function ItemView(props: { detail: ItemDetail }) {
 							{it().shortCode}
 						</span>
 						<Link to="/labels" search={{ item: [it().id] }} class="link">
-							{m.labels_print_one()}
+							<Icon name="printer" size={18} />
+							<span class="sr-only">{m.labels_print_one()}</span>
 						</Link>
 					</Show>
 				</div>
-			</header>
+				<div class="item-hero">
+					<div class="stack gap-3">
+						<div class="cluster small">
+							<Pill
+								tone={it().status === 'available' ? 'success' : undefined}
+								variant={it().status === 'available' ? 'neutral' : 'accent'}
+							>
+								{statusLabel(it().status)}
+							</Pill>
+							<span class="break">
+								<TypeIcon name={d().type.icon} class="icon-inline" size={17} />
+								{d().type.name}
+							</span>
+						</div>
+						<h1 id="item-title" class="item-title break">
+							{it().name}
+						</h1>
+						<Show when={it().description}>
+							<p class="pre-line muted break">{it().description}</p>
+						</Show>
+						<dl class="pairs">
+							<Fact label={m.item_field_location()}>
+								<ItemBreadcrumbs
+									path={d().path}
+									label={m.item_place_of({ name: it().name })}
+								/>
+							</Fact>
+							<Fact label={m.item_field_owner()} testId="item-owner">
+								{d().owner.name}
+							</Fact>
+							<Fact label={m.item_field_visibility()} testId="item-visibility">
+								{it().visibility === 'private'
+									? m.item_visibility_private_short()
+									: m.item_visibility_household_short()}
+							</Fact>
+						</dl>
+						<div class="cluster gap-2 item-buttons">
+							<Show when={perms().canEdit}>
+								<Link
+									to="/items/$itemId/edit"
+									params={{ itemId: it().id }}
+									class={buttonVariants({ variant: 'default' })}
+								>
+									<Icon name="pencil" size={16} />
+									{m.item_action_edit()}
+								</Link>
+							</Show>
 
-			<Show when={perms().canUse}>
-				{/* biome-ignore lint/a11y/useSemanticElements: a button group, not a form fieldset */}
-				<div class="cluster" role="group" aria-label={m.item_actions()}>
-					<MoveAction detail={d()} />
-					<StatusAction detail={d()} />
-					<Show when={perms().canEdit}>
-						<TypeAction detail={d()} />
-					</Show>
-					<Show when={perms().canChangeOwner}>
-						<OwnerAction detail={d()} user={ctx().user} />
-					</Show>
-					<Show when={perms().canTransfer}>
-						<TransferAction detail={d()} user={ctx().user} />
-					</Show>
-					<Show when={perms().canManage}>
-						<VisibilityAction detail={d()} />
-						<DeleteAction detail={d()} />
-					</Show>
-				</div>
-			</Show>
-
-			<TransferBanner itemId={it().id} itemName={it().name} />
-
-			<ItemLoansSection detail={d()} user={ctx().user} />
-
-			<Show when={isStock() || it().minQuantity != null}>
-				<Section title={m.stock_title()} id="item-stock">
-					<StockControl item={it()} canUse={perms().canUse} />
-				</Section>
-			</Show>
-
-			<Section title={m.attachments_photos()} id="item-photos">
-				<PhotoGallery itemId={it().id} level={it().level} />
-				<AttachmentUploader itemId={it().id} level={it().level} kinds={['photo']} />
-			</Section>
-
-			<Section title={m.item_details()} id="item-details">
-				<dl class="pairs">
-					<Fact label={m.item_field_owner()} testId="item-owner">
-						{d().owner.name}
-					</Fact>
-					<Fact label={m.item_field_visibility()} testId="item-visibility">
-						{it().visibility === 'private'
-							? m.items_visibility_private()
-							: m.items_visibility_household()}
-					</Fact>
-					<Fact label={m.item_field_location()}>
-						<ItemBreadcrumbs
-							path={d().path}
-							label={m.item_place_of({ name: it().name })}
-						/>
-					</Fact>
+							<Show when={perms().canUse}>
+								<MoveAction detail={d()} />
+								<ItemActionMenu detail={d()} user={ctx().user} />
+							</Show>
+						</div>
+					</div>
 					<Show
-						when={
-							!isStock() &&
-							it().minQuantity == null &&
-							(it().quantity !== 1 || it().unit)
+						when={hasPhoto()}
+						fallback={
+							<div class="item-placeholder">
+								<TypeIcon name={d().type.icon} size={72} />
+							</div>
 						}
 					>
-						<Fact label={m.item_field_quantity()}>
-							{formatNumber(it().quantity, 3)} {it().unit ?? ''}
-							<Show when={it().minQuantity != null}>
-								<span class="hint">
-									{' '}
-									(
-									{m.item_min_quantity_short({
-										n: formatNumber(it().minQuantity ?? 0, 3),
-									})}
-									)
-								</span>
+						<PhotoGallery itemId={it().id} level={it().level} coverOnly />
+					</Show>
+				</div>
+			</header>
+			<TransferBanner itemId={it().id} itemName={it().name} />
+			<nav class="item-tabs" aria-label={m.item_details()}>
+				<For each={tabs()}>
+					{(t) => (
+						<button
+							type="button"
+							class="focus-ring"
+							aria-pressed={current() === t.key}
+							onClick={() => setTab(t.key)}
+						>
+							{t.label}
+							<Show when={t.count}>
+								<span>{t.count}</span>
 							</Show>
-						</Fact>
-					</Show>
-					<Show when={it().condition}>
-						<Fact label={m.item_field_condition()}>{it().condition}</Fact>
-					</Show>
-					<Show when={it().acquiredFrom}>
-						<Fact label={m.item_field_acquired_from()}>{it().acquiredFrom}</Fact>
-					</Show>
-					<Show when={it().acquiredOn}>
-						{(a) => (
-							<Fact label={m.item_field_acquired_on()}>
-								{formatDate(`${a()}T12:00:00Z`)}
-							</Fact>
-						)}
-					</Show>
-					<Show when={price()}>
-						{(p) => (
-							<Fact label={m.item_field_price()} testId="item-price">
-								{p()}
-							</Fact>
-						)}
-					</Show>
-					<Show when={d().tags.length}>
-						<Fact label={m.item_field_tags()}>
-							<ul class="cluster gap-1">
-								<For each={d().tags}>
-									{(t) => (
-										<li>
-											<Link
-												to="/items"
-												search={{ tag: [t.id] }}
-												class="tag-chip"
-											>
-												<Show when={t.color}>
-													<span
-														class="swatch swatch-round swatch-sm"
-														style={{
-															'background-color':
-																t.color ?? undefined,
-														}}
-														aria-hidden="true"
-													/>
-												</Show>
-												{t.name}
-											</Link>
-										</li>
-									)}
-								</For>
-							</ul>
-						</Fact>
-					</Show>
-				</dl>
-				<Show when={it().description}>
-					<p class="pre-line">{it().description}</p>
+						</button>
+					)}
+				</For>
+			</nav>
+			<Show when={current() === 'overview'}>
+				<Show when={isStock() || it().minQuantity != null}>
+					<Section title={m.stock_title()} id="item-stock">
+						<StockControl item={it()} canUse={perms().canUse} />
+					</Section>
 				</Show>
-			</Section>
 
-			<Show
-				when={
-					Object.keys(it().attributes).length || Object.keys(d().hiddenReferences).length
-				}
-			>
-				<Section title={m.item_type_fields({ type: d().type.name })} id="item-attributes">
-					<AttributeList
-						fields={d().type.effectiveFields}
-						attributes={it().attributes}
-						userName={(id) => d().references.users[id]}
-						itemName={(id) => d().references.items[id]}
-						hiddenReferences={d().hiddenReferences}
-					/>
-				</Section>
-			</Show>
-
-			<Show when={d().contentsCount > 0}>
-				<Section
-					title={m.item_contents({ count: d().contentsCount })}
-					id="item-contents"
-					actions={
-						<Show when={ctx().user.role !== 'guest'}>
-							<Link
-								to="/items/new"
-								search={{ container: it().id }}
-								class={buttonVariants({ variant: 'outline', size: 'sm' })}
-							>
-								{m.item_add_inside()}
-							</Link>
-						</Show>
-					}
-				>
-					<ItemResults
-						input={contentsInput(it().id)}
-						view="list"
-						label={m.item_contents_label({ name: it().name })}
-						empty={<p class="hint">{m.item_contents_empty()}</p>}
-					/>
-				</Section>
-			</Show>
-			<Show when={d().contentsCount === 0 && ctx().user.role !== 'guest'}>
-				<p class="small">
-					<Link to="/items/new" search={{ container: it().id }} class="link">
-						{m.item_add_inside()}
-					</Link>
-				</p>
-			</Show>
-
-			<Show when={perms().canEdit}>
-				<Maintenance itemId={it().id} level={it().level} />
-			</Show>
-			<ItemRelationsSection itemId={it().id} itemName={it().name} />
-
-			<Show when={perms().canEdit || hasFiles()}>
-				<Section title={m.item_files()} id="item-files">
-					<Show when={perms().canEdit}>
-						<div class="stack">
-							<h3 class="medium">{m.attachments_receipts()}</h3>
-							<p class="fine-print">{m.attachments_receipts_hint()}</p>
-							<AttachmentFileList
-								itemId={it().id}
-								level={it().level}
-								kind="receipt"
-							/>
-						</div>
-					</Show>
+				<div class="item-facts">
 					<Show
-						when={perms().canEdit || d().attachments.some((a) => a.kind === 'manual')}
+						when={
+							showQuantity() || it().condition || d().tags.length || hasAttributes()
+						}
 					>
-						<div class="stack">
-							<h3 class="medium">{m.attachments_manuals()}</h3>
-							<AttachmentFileList itemId={it().id} level={it().level} kind="manual" />
-						</div>
+						<Section title={m.item_details()} id="item-details" icon="list">
+							<Show when={showQuantity() || it().condition || d().tags.length}>
+								<dl class="pairs">
+									<Show when={showQuantity()}>
+										<Fact label={m.item_field_quantity()}>
+											{formatNumber(it().quantity, 3)} {it().unit ?? ''}
+										</Fact>
+									</Show>
+									<Show when={it().condition}>
+										<Fact label={m.item_field_condition()}>
+											{it().condition}
+										</Fact>
+									</Show>
+									<Show when={d().tags.length}>
+										<Fact label={m.item_field_tags()}>
+											<ul class="cluster gap-1">
+												<For each={d().tags}>
+													{(t) => (
+														<li>
+															<Link
+																to="/items"
+																search={{ tag: [t.id] }}
+																class="tag-chip"
+															>
+																<Show when={t.color}>
+																	<span
+																		class="swatch swatch-round swatch-sm"
+																		style={{
+																			'background-color':
+																				t.color ??
+																				undefined,
+																		}}
+																		aria-hidden="true"
+																	/>
+																</Show>
+																{t.name}
+															</Link>
+														</li>
+													)}
+												</For>
+											</ul>
+										</Fact>
+									</Show>
+								</dl>
+							</Show>
+							<Show when={hasAttributes()}>
+								<AttributeList
+									fields={d().type.effectiveFields}
+									attributes={it().attributes}
+									userName={(id) => d().references.users[id]}
+									itemName={(id) => d().references.items[id]}
+									hiddenReferences={d().hiddenReferences}
+								/>
+							</Show>
+						</Section>
 					</Show>
-					<Show when={d().attachments.some((a) => a.kind === 'other')}>
-						<div class="stack">
-							<h3 class="medium">{m.attachments_others()}</h3>
-							<AttachmentFileList itemId={it().id} level={it().level} kind="other" />
-						</div>
-					</Show>
-					<AttachmentUploader
-						itemId={it().id}
-						level={it().level}
-						kinds={['receipt', 'manual', 'other']}
-					/>
-				</Section>
-			</Show>
+					<Show when={it().acquiredFrom || it().acquiredOn || price() || receipt()}>
+						<Section title={m.item_acquisition()} id="item-acquisition" icon="receipt">
+							<dl class="pairs">
+								<Show when={it().acquiredFrom}>
+									<Fact label={m.item_field_acquired_from()}>
+										{it().acquiredFrom}
+									</Fact>
+								</Show>
+								<Show when={it().acquiredOn}>
+									{(a) => (
+										<Fact label={m.item_field_acquired_on()}>
+											{formatDate(`${a()}T12:00:00Z`)}
+										</Fact>
+									)}
+								</Show>
+								<Show when={price()}>
+									{(p) => (
+										<Fact label={m.item_field_price()} testId="item-price">
+											{p()}
+										</Fact>
+									)}
+								</Show>
 
-			<Show when={d().grants}>
-				{(g) => (
-					<Section title={m.item_share()} id="item-share">
-						<ItemSharing
-							itemId={it().id}
-							itemName={it().name}
-							grants={g()}
-							owner={d().owner}
-							meId={ctx().user.id}
+								<Show when={receipt()}>
+									{(a) => (
+										<Fact label={m.attachments_kind_receipt()}>
+											<button
+												type="button"
+												class="link break"
+												onClick={() => setTab('files')}
+											>
+												{a().originalName || m.attachments_receipts()}
+											</button>
+										</Fact>
+									)}
+								</Show>
+							</dl>
+						</Section>
+					</Show>
+				</div>
+				<ItemLoansSection detail={d()} user={ctx().user} />
+				<Show when={d().contentsCount > 0}>
+					<Section
+						title={m.item_contents({ count: d().contentsCount })}
+						id="item-contents"
+						actions={
+							<Show when={ctx().user.role !== 'guest'}>
+								<Link
+									to="/items/new"
+									search={{ container: it().id }}
+									class={buttonVariants({ variant: 'outline', size: 'sm' })}
+								>
+									{m.item_add_inside()}
+								</Link>
+							</Show>
+						}
+					>
+						<ItemResults
+							input={contentsInput(it().id)}
+							view="list"
+							label={m.item_contents_label({ name: it().name })}
+							empty={<p class="hint">{m.item_contents_empty()}</p>}
 						/>
 					</Section>
-				)}
-			</Show>
+				</Show>
+				<Show when={d().contentsCount === 0 && ctx().user.role !== 'guest'}>
+					<p class="small">
+						<Link to="/items/new" search={{ container: it().id }} class="link">
+							{m.item_add_inside()}
+						</Link>
+					</p>
+				</Show>
 
-			<Section title={m.item_history()} id="item-history">
-				<ItemHistory itemId={it().id} fields={d().type.effectiveFields} />
-			</Section>
+				<Show when={perms().canEdit}>
+					<Maintenance itemId={it().id} level={it().level} />
+				</Show>
+			</Show>
+			{/* Keep upload progress and pending files when switching tabs. */}
+			<div hidden={current() !== 'files'}>
+				<div class="stack gap-4">
+					<Show when={hasPhoto() || perms().canEdit}>
+						<Section title={m.attachments_photos()} id="item-photos">
+							<PhotoGallery itemId={it().id} level={it().level} />
+							<AttachmentUploader
+								itemId={it().id}
+								level={it().level}
+								kinds={['photo']}
+							/>
+						</Section>
+					</Show>
+					<Show when={perms().canEdit || documents().length}>
+						<Section title={m.item_files()} id="item-files">
+							<Show when={perms().canEdit}>
+								<div class="stack">
+									<h3 class="medium">{m.attachments_receipts()}</h3>
+									<p class="fine-print">{m.attachments_receipts_hint()}</p>
+									<AttachmentFileList
+										itemId={it().id}
+										level={it().level}
+										kind="receipt"
+									/>
+								</div>
+							</Show>
+							<Show
+								when={
+									perms().canEdit || documents().some((a) => a.kind === 'manual')
+								}
+							>
+								<div class="stack">
+									<h3 class="medium">{m.attachments_manuals()}</h3>
+									<AttachmentFileList
+										itemId={it().id}
+										level={it().level}
+										kind="manual"
+									/>
+								</div>
+							</Show>
+							<Show when={documents().some((a) => a.kind === 'other')}>
+								<div class="stack">
+									<h3 class="medium">{m.attachments_others()}</h3>
+									<AttachmentFileList
+										itemId={it().id}
+										level={it().level}
+										kind="other"
+									/>
+								</div>
+							</Show>
+							<AttachmentUploader
+								itemId={it().id}
+								level={it().level}
+								kinds={['receipt', 'manual', 'other']}
+							/>
+						</Section>
+					</Show>
+				</div>
+			</div>
+			<Show when={current() === 'relations'}>
+				<ItemRelationsSection itemId={it().id} itemName={it().name} />
+			</Show>
+			<Show when={current() === 'history'}>
+				<Section title={m.item_history()} id="item-history">
+					<ItemHistory itemId={it().id} fields={d().type.effectiveFields} />
+				</Section>
+			</Show>
 		</article>
 	)
 }

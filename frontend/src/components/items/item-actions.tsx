@@ -2,6 +2,7 @@
 // (ItemDetail.permissions): move and status (use), change type (edit), owner,
 // visibility and delete (manage). Every write sends the version it read; on
 // VERSION_CONFLICT the item is reloaded and the user told.
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { useNavigate } from '@tanstack/solid-router'
@@ -10,50 +11,179 @@ import { ITEM_STATUSES, type ItemStatus, isGoneStatus } from 'shared/src/items/c
 import { parseItemsError } from 'shared/src/items/errors'
 import type { ItemDetail, TypeChangeResult } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
-import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
-import { ConfirmButton } from '~/components/confirm-dialog'
+import { createMemo, createSignal, For, Show } from 'solid-js'
+import { Portal } from 'solid-js/web'
+import { ConfirmDialog } from '~/components/confirm-dialog'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
 import { typeOptions } from '~/components/item-types/type-options'
+import { TransferForm } from '~/components/transfers/transfer'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu'
+import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { statusLabel } from '~/lib/items/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
+import { itemTransferQuery } from '~/lib/transfers/queries'
 import { applyAttributeErrors } from './item-form'
+import { ItemSharing } from './item-sharing'
 import { LocationPicker, type Placement, placementInput } from './location-picker'
 import { OwnerSelect, type OwnerValue } from './owner-picker'
 import { useItemWrite } from './use-item-write'
 import { VisibilityChoice } from './visibility-choice'
 
-function ActionDialog(props: {
-	label: string
-	title?: string
-	description?: string
-	open: boolean
-	onOpenChange: (o: boolean) => void
-	children: JSX.Element
-	footer: JSX.Element
-}) {
+type Action = 'status' | 'type' | 'owner' | 'access' | 'delete'
+type DetailProps = { detail: ItemDetail; user: SessionUser }
+type DialogProps = { detail: ItemDetail; onClose: () => void }
+
+export function ItemActionMenu(props: DetailProps) {
+	const [action, select] = createSignal<Action>()
+	const close = () => select(undefined)
+	const perms = () => props.detail.permissions
+	const pending = useQuery(() => itemTransferQuery(props.detail.item.id))
+	const canOffer = () => perms().canTransfer && pending.isSuccess && !pending.data
+	const ownerLabel = () =>
+		perms().canChangeOwner ? m.item_action_owner() : m.transfers_action_start()
 	return (
 		<>
-			<Button variant="outline" onClick={() => props.onOpenChange(true)}>
-				{props.label}
-			</Button>
-			<Modal
-				open={props.open}
-				onClose={() => props.onOpenChange(false)}
-				title={props.title ?? props.label}
-				footer={props.footer}
-			>
-				<Show when={props.description}>
-					<p class="hint">{props.description}</p>
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					variant="ghost"
+					size="icon"
+					aria-label={m.item_actions()}
+					title={m.item_actions()}
+				>
+					<Icon name="dots-vertical" />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent>
+					<DropdownMenuItem onSelect={() => select('status')}>
+						{m.item_action_status()}
+					</DropdownMenuItem>
+					<Show when={perms().canEdit}>
+						<DropdownMenuItem onSelect={() => select('type')}>
+							{m.item_action_type()}
+						</DropdownMenuItem>
+					</Show>
+					<Show when={perms().canChangeOwner || canOffer()}>
+						<DropdownMenuItem onSelect={() => select('owner')}>
+							{ownerLabel()}
+						</DropdownMenuItem>
+					</Show>
+					<Show when={perms().canManage}>
+						<DropdownMenuItem onSelect={() => select('access')}>
+							{m.item_action_access()}
+						</DropdownMenuItem>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem class="danger" onSelect={() => select('delete')}>
+							{m.item_action_delete()}
+						</DropdownMenuItem>
+					</Show>
+				</DropdownMenuContent>
+			</DropdownMenu>
+			{/* Keep native dialogs in the top layer when a form query suspends the route. */}
+			<Portal>
+				<Show when={action() === 'status'}>
+					<StatusAction detail={props.detail} onClose={close} />
 				</Show>
-				{props.children}
-			</Modal>
+				<Show when={action() === 'type' && perms().canEdit}>
+					<TypeAction detail={props.detail} onClose={close} />
+				</Show>
+				<Show when={action() === 'owner' && (perms().canChangeOwner || canOffer())}>
+					<OwnershipDialog
+						detail={props.detail}
+						user={props.user}
+						canOffer={canOffer()}
+						onClose={close}
+					/>
+				</Show>
+				<Show when={action() === 'access' && perms().canManage}>
+					<AccessDialog detail={props.detail} user={props.user} onClose={close} />
+				</Show>
+				<Show when={action() === 'delete' && perms().canManage}>
+					<DeleteAction detail={props.detail} onClose={close} />
+				</Show>
+			</Portal>
 		</>
+	)
+}
+
+function OwnershipDialog(props: DetailProps & DialogProps & { canOffer: boolean }) {
+	const [mode, setMode] = createSignal<'direct' | 'offer'>('direct')
+	const direct = () => props.detail.permissions.canChangeOwner
+	return (
+		<Modal
+			open
+			onClose={props.onClose}
+			title={
+				direct()
+					? m.item_action_owner()
+					: m.transfers_start_title({ name: props.detail.item.name })
+			}
+		>
+			<div class="stack gap-4">
+				<Show when={direct() && props.canOffer}>
+					<SegmentedControl
+						ariaLabel={m.item_action_owner()}
+						value={mode()}
+						onChange={setMode}
+						options={[
+							{ value: 'direct', label: m.item_owner_direct() },
+							{ value: 'offer', label: m.transfers_action_start_confirm() },
+						]}
+					/>
+				</Show>
+				<Show
+					when={direct() && (!props.canOffer || mode() === 'direct')}
+					fallback={<TransferForm {...props} />}
+				>
+					<OwnerForm {...props} />
+				</Show>
+			</div>
+		</Modal>
+	)
+}
+
+function AccessDialog(props: DetailProps & DialogProps) {
+	const [mode, setMode] = createSignal<'visibility' | 'share'>('visibility')
+	return (
+		<Modal open onClose={props.onClose} title={m.item_action_access()}>
+			<div class="stack gap-4">
+				<Show when={props.detail.grants}>
+					<SegmentedControl
+						ariaLabel={m.item_action_access()}
+						value={mode()}
+						onChange={setMode}
+						options={[
+							{ value: 'visibility', label: m.item_action_visibility() },
+							{ value: 'share', label: m.item_share() },
+						]}
+					/>
+				</Show>
+				<Show
+					when={mode() === 'share' && props.detail.grants}
+					fallback={<VisibilityForm {...props} />}
+				>
+					{(g) => (
+						<ItemSharing
+							itemId={props.detail.item.id}
+							itemName={props.detail.item.name}
+							grants={g()}
+							owner={props.detail.owner}
+							meId={props.user.id}
+						/>
+					)}
+				</Show>
+			</div>
+		</Modal>
 	)
 }
 
@@ -82,35 +212,45 @@ export function MoveAction(props: { detail: ItemDetail }) {
 		if (r) setOpen(false)
 	}
 	return (
-		<ActionDialog
-			label={m.item_action_move()}
-			open={open()}
-			onOpenChange={(o) => {
-				if (o) setPlace(initial())
-				setOpen(o)
-			}}
-			footer={
-				<DialogActions onCancel={() => setOpen(false)}>
-					<Button disabled={busy() || place().containerItemId === ''} onClick={submit}>
-						{m.item_action_move_confirm()}
-					</Button>
-				</DialogActions>
-			}
-		>
-			<LocationPicker
-				id="move-place"
-				value={place()}
-				onChange={setPlace}
-				excludeItemId={props.detail.item.id}
-				containerName={lastContainerName(props.detail)}
-			/>
-		</ActionDialog>
+		<>
+			<Button
+				variant="outline"
+				onClick={() => {
+					setPlace(initial())
+					setOpen(true)
+				}}
+			>
+				{m.item_action_move()}
+			</Button>
+			<Modal
+				title={m.item_action_move()}
+				open={open()}
+				onClose={() => setOpen(false)}
+				footer={
+					<DialogActions onCancel={() => setOpen(false)}>
+						<Button
+							disabled={busy() || place().containerItemId === ''}
+							onClick={submit}
+						>
+							{m.item_action_move_confirm()}
+						</Button>
+					</DialogActions>
+				}
+			>
+				<LocationPicker
+					id="move-place"
+					value={place()}
+					onChange={setPlace}
+					excludeItemId={props.detail.item.id}
+					containerName={lastContainerName(props.detail)}
+				/>
+			</Modal>
+		</>
 	)
 }
 
-export function StatusAction(props: { detail: ItemDetail }) {
+function StatusAction(props: DialogProps) {
 	const write = useItemWrite()
-	const [open, setOpen] = createSignal(false)
 	const [status, setStatus] = createSignal<ItemStatus>(props.detail.item.status)
 	const allowed = (s: ItemStatus) =>
 		props.detail.permissions.canManage ||
@@ -121,18 +261,15 @@ export function StatusAction(props: { detail: ItemDetail }) {
 			() => rpc.items.setStatus({ id: it.id, version: it.version, status: status() }),
 			{ success: m.item_status_changed({ status: statusLabel(status()) }) },
 		)
-		if (r) setOpen(false)
+		if (r) props.onClose()
 	}
 	return (
-		<ActionDialog
-			label={m.item_action_status()}
-			open={open()}
-			onOpenChange={(o) => {
-				if (o) setStatus(props.detail.item.status)
-				setOpen(o)
-			}}
+		<Modal
+			open
+			onClose={props.onClose}
+			title={m.item_action_status()}
 			footer={
-				<DialogActions onCancel={() => setOpen(false)}>
+				<DialogActions onCancel={props.onClose}>
 					<Button disabled={status() === props.detail.item.status} onClick={submit}>
 						{m.common_save()}
 					</Button>
@@ -152,14 +289,13 @@ export function StatusAction(props: { detail: ItemDetail }) {
 			<Show when={!props.detail.permissions.canManage}>
 				<p class="hint">{m.item_status_manage_hint()}</p>
 			</Show>
-		</ActionDialog>
+		</Modal>
 	)
 }
 
-export function TypeAction(props: { detail: ItemDetail }) {
+function TypeAction(props: DialogProps) {
 	const write = useItemWrite()
 	const types = useQuery(() => itemTypesQuery(false))
-	const [open, setOpen] = createSignal(false)
 	const [to, setTo] = createSignal('')
 	const [preview, setPreview] = createSignal<Extract<TypeChangeResult, { status: 'preview' }>>()
 	const [busy, setBusy] = createSignal(false)
@@ -177,12 +313,6 @@ export function TypeAction(props: { detail: ItemDetail }) {
 			preview()?.plan.missingRequired.includes(f.key),
 		),
 	)
-
-	function reset() {
-		setTo('')
-		setPreview(undefined)
-		form.reset()
-	}
 
 	async function loadPreview() {
 		const it = props.detail.item
@@ -222,8 +352,7 @@ export function TypeAction(props: { detail: ItemDetail }) {
 		)
 		setBusy(false)
 		if (r?.status === 'saved') {
-			setOpen(false)
-			reset()
+			props.onClose()
 		}
 	}
 
@@ -244,16 +373,12 @@ export function TypeAction(props: { detail: ItemDetail }) {
 	)
 
 	return (
-		<ActionDialog
-			label={m.item_action_type()}
-			description={m.item_type_change_intro()}
-			open={open()}
-			onOpenChange={(o) => {
-				if (!o) reset()
-				setOpen(o)
-			}}
+		<Modal
+			open
+			onClose={props.onClose}
+			title={m.item_action_type()}
 			footer={
-				<DialogActions onCancel={() => setOpen(false)}>
+				<DialogActions onCancel={props.onClose}>
 					<Show
 						when={preview()}
 						fallback={
@@ -270,6 +395,7 @@ export function TypeAction(props: { detail: ItemDetail }) {
 			}
 		>
 			<div class="stack">
+				<p class="hint">{m.item_type_change_intro()}</p>
 				<label for="type-change-to" class="label-text">
 					{m.item_type_new()}
 				</label>
@@ -338,13 +464,12 @@ export function TypeAction(props: { detail: ItemDetail }) {
 					</div>
 				)}
 			</Show>
-		</ActionDialog>
+		</Modal>
 	)
 }
 
-export function OwnerAction(props: { detail: ItemDetail; user: SessionUser }) {
+function OwnerForm(props: DialogProps & DetailProps) {
 	const write = useItemWrite()
-	const [open, setOpen] = createSignal(false)
 	const current = (): OwnerValue => ({
 		ownerKind: props.detail.owner.kind,
 		ownerId: props.detail.owner.id,
@@ -356,22 +481,10 @@ export function OwnerAction(props: { detail: ItemDetail; user: SessionUser }) {
 			() => rpc.items.changeOwner({ id: it.id, version: it.version, owner: owner() }),
 			{ success: m.item_owner_changed() },
 		)
-		if (r) setOpen(false)
+		if (r) props.onClose()
 	}
 	return (
-		<ActionDialog
-			label={m.item_action_owner()}
-			open={open()}
-			onOpenChange={(o) => {
-				if (o) setOwner(current())
-				setOpen(o)
-			}}
-			footer={
-				<DialogActions onCancel={() => setOpen(false)}>
-					<Button onClick={submit}>{m.common_save()}</Button>
-				</DialogActions>
-			}
-		>
+		<div class="stack gap-4">
 			<div class="stack">
 				<label for="owner-change" class="label-text">
 					{m.item_field_owner()}
@@ -395,13 +508,15 @@ export function OwnerAction(props: { detail: ItemDetail; user: SessionUser }) {
 					</p>
 				</Show>
 			</div>
-		</ActionDialog>
+			<DialogActions onCancel={props.onClose}>
+				<Button onClick={submit}>{m.common_save()}</Button>
+			</DialogActions>
+		</div>
 	)
 }
 
-export function VisibilityAction(props: { detail: ItemDetail }) {
+function VisibilityForm(props: DialogProps) {
 	const write = useItemWrite()
-	const [open, setOpen] = createSignal(false)
 	const [v, setV] = createSignal(props.detail.item.visibility)
 	async function submit() {
 		const it = props.detail.item
@@ -409,44 +524,35 @@ export function VisibilityAction(props: { detail: ItemDetail }) {
 			() => rpc.items.setVisibility({ id: it.id, version: it.version, visibility: v() }),
 			{ success: m.item_visibility_changed() },
 		)
-		if (r) setOpen(false)
+		if (r) props.onClose()
 	}
 	return (
-		<ActionDialog
-			label={m.item_action_visibility()}
-			open={open()}
-			onOpenChange={(o) => {
-				if (o) setV(props.detail.item.visibility)
-				setOpen(o)
-			}}
-			footer={
-				<DialogActions onCancel={() => setOpen(false)}>
-					<Button disabled={v() === props.detail.item.visibility} onClick={submit}>
-						{m.common_save()}
-					</Button>
-				</DialogActions>
-			}
-		>
+		<div class="stack gap-4">
 			<VisibilityChoice
 				name="visibility-change"
 				value={v()}
 				onChange={setV}
 				householdOwned={props.detail.owner.kind === 'household'}
 			/>
-		</ActionDialog>
+			<DialogActions onCancel={props.onClose}>
+				<Button disabled={v() === props.detail.item.visibility} onClick={submit}>
+					{m.common_save()}
+				</Button>
+			</DialogActions>
+		</div>
 	)
 }
 
-export function DeleteAction(props: { detail: ItemDetail }) {
+function DeleteAction(props: DialogProps) {
 	const qc = useQueryClient()
 	const navigate = useNavigate()
 	return (
-		<ConfirmButton
+		<ConfirmDialog
 			label={m.item_action_delete()}
 			question={m.item_delete_question({ name: props.detail.item.name })}
 			destructive
-			variant="destructive"
-			size="default"
+			open
+			onClose={props.onClose}
 			onConfirm={async () => {
 				const it = props.detail.item
 				const r = await runAction(
