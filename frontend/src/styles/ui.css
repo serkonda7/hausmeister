@@ -362,6 +362,10 @@
 	--pill-bg: color-mix(in srgb, var(--destructive) 14%, var(--background));
 	--pill-color: var(--destructive);
 }
+.pill-warning {
+	--pill-bg: color-mix(in srgb, var(--warning) 14%, var(--background));
+	--pill-color: var(--warning);
+}
 .pill-success {
 	--pill-bg: color-mix(in srgb, var(--success) 16%, var(--background));
 	--pill-color: var(--success);

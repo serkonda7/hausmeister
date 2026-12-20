@@ -11,7 +11,7 @@ import { ItemResults } from '~/components/items/item-card'
 import { ActiveFilterChips, ItemFilterSheet } from '~/components/items/item-filters'
 import { buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
-import { iconOf } from '~/components/ui/icons'
+import { Icon, iconOf } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { SearchBar } from '~/components/ui/search-bar'
 import {
@@ -126,7 +126,7 @@ function ItemsPage() {
 						search={search().loc ? { loc: search().loc } : {}}
 						class={buttonVariants({ variant: 'default' })}
 					>
-						+ {m.items_add()}
+						<Icon name="plus" size={18} /> {m.nav_add_item()}
 					</Link>
 				</Show>
 			</PageHeader>
@@ -218,7 +218,7 @@ function ItemsPage() {
 											to="/items/new"
 											class={buttonVariants({ variant: 'default' })}
 										>
-											+ {m.items_add_first()}
+											<Icon name="plus" size={18} /> {m.nav_add_item()}
 										</Link>
 									</Show>
 								</>

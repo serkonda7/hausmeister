@@ -93,6 +93,9 @@
 		background: var(--accent);
 	}
 }
+.item-row .pill-neutral {
+	--pill-border: var(--input);
+}
 .item-row-thumb {
 	flex-shrink: 0;
 	width: 3rem;

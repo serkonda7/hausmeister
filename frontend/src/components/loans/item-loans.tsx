@@ -13,6 +13,7 @@ import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
+import { iconOf } from '~/components/ui/icons'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
@@ -274,7 +275,11 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 											value: c.id,
 											label: c.name,
 										})),
-										{ value: 'new', label: m.loans_new_contact() },
+										{
+											value: 'new',
+											label: m.loans_new_contact(),
+											icon: iconOf('plus'),
+										},
 									]}
 									placeholder={m.loans_pick_contact()}
 									onChange={setContactId}

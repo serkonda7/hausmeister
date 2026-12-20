@@ -136,7 +136,9 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					onClick={() =>
 						void write(
 							() => rpc.loans.handOver({ loanId: id() }),
-							m.loans_lent_toast({ name: props.itemName }),
+							props.loan.mine
+								? m.loans_borrowed_toast({ name: props.itemName })
+								: m.loans_lent_toast({ name: props.itemName }),
 						)
 					}
 				>
@@ -205,7 +207,7 @@ export function LoanCard(props: {
 					variant={l().status === 'out' || l().overdue ? 'accent' : 'neutral'}
 					tone={l().overdue ? 'destructive' : undefined}
 				>
-					{l().overdue ? m.loans_overdue() : loanStatusLabel(l().status)}
+					{l().overdue ? m.loans_overdue() : loanStatusLabel(l())}
 				</Pill>
 			</div>
 			<Show when={l().note}>

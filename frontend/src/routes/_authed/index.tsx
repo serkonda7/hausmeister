@@ -9,6 +9,7 @@ import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
 import { TransferCard } from '~/components/transfers/transfer'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { Icon } from '~/components/ui/icons'
 import { SearchBar } from '~/components/ui/search-bar'
 import { itemListQuery } from '~/lib/items/queries'
 import { loanOverviewQuery } from '~/lib/loans/queries'
@@ -60,6 +61,7 @@ function Teaser(props: {
 				view="list"
 				label={props.title}
 				firstPageOnly
+				hideLowStock={props.input.lowStock}
 				onTotal={setTotal}
 				empty={props.empty}
 			/>
@@ -147,7 +149,7 @@ function Home() {
 				<div class="quick-actions">
 					<Show when={!isGuest()}>
 						<Link to="/items/new" class={buttonVariants({ size: 'lg' })}>
-							+ {m.home_quick_add()}
+							<Icon name="plus" size={18} /> {m.nav_add_item()}
 						</Link>
 					</Show>
 					<Link to="/scan" class={buttonVariants({ size: 'lg', variant: 'secondary' })}>

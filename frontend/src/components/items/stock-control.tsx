@@ -62,7 +62,7 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 					</span>
 				</Show>
 				<Show when={low()}>
-					<Pill tone="destructive">{m.items_low_stock_badge()}</Pill>
+					<Pill tone="warning">{m.items_low_stock_badge()}</Pill>
 				</Show>
 			</div>
 			<Show when={props.canUse}>

@@ -61,7 +61,7 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 					</span>
 				</Show>
 				<Show when={o().lowStock}>
-					<Pill tone="destructive">{m.items_low_stock_badge()}</Pill>
+					<Pill tone="warning">{m.items_low_stock_badge()}</Pill>
 				</Show>
 				<Show when={o().status !== 'available'}>
 					<Pill variant="neutral">{statusLabel(o().status)}</Pill>

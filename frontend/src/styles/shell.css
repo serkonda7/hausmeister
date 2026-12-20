@@ -173,18 +173,12 @@ body {
 .user-menu-name {
 	display: none;
 	min-width: 0;
-	flex-direction: column;
-	align-items: flex-start;
-	text-align: left;
-	line-height: 1.25;
+	max-width: 10rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	@media (min-width: 48rem) {
-		display: flex;
-	}
-	> :first-child {
-		max-width: 10rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		display: block;
 	}
 }
 /* Phones show only the icon; the name is for screen readers. */

@@ -36,14 +36,14 @@ const LOCATIONS: NavEntry = {
 }
 const SCAN: NavEntry = { to: '/scan', label: m.nav_scan, icon: 'scan' }
 
+const PRIMARY_INVENTORY = [ITEMS, LOCATIONS, SCAN]
+
 export const NAV_GROUPS: readonly NavGroup[] = [
 	{
 		id: 'inventory',
 		label: m.nav_group_inventory,
 		entries: [
-			ITEMS,
-			LOCATIONS,
-			SCAN,
+			...PRIMARY_INVENTORY,
 			{ to: '/labels', label: m.nav_labels, icon: 'qrcode', roles: WRITERS },
 		],
 	},
@@ -74,7 +74,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 ]
 
 /** Bottom bar on phones (the last cell, "Menü", opens the drawer). */
-export const TAB_BAR: readonly NavEntry[] = [NAV_HOME, ITEMS, SCAN, LOCATIONS]
+export const TAB_BAR: readonly NavEntry[] = [NAV_HOME, ...PRIMARY_INVENTORY]
 
 const allowed = (e: { roles?: readonly Role[] }, role: Role) => !e.roles || e.roles.includes(role)
 

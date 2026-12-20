@@ -18,7 +18,7 @@ import {
 } from '~/components/locations/location-forms'
 import { LocationTree } from '~/components/locations/location-tree'
 import { buttonVariants } from '~/components/ui/button'
-import { iconOf } from '~/components/ui/icons'
+import { Icon, iconOf } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
 import { itemListQuery, locationQuery } from '~/lib/items/queries'
@@ -158,7 +158,7 @@ function LocationView(props: { loc: LocationDetail }) {
 						search={{ loc: l().id }}
 						class={buttonVariants({ variant: 'default' })}
 					>
-						+ {m.locations_add_item_here()}
+						<Icon name="plus" size={18} /> {m.locations_add_item_here()}
 					</Link>
 				</Show>
 				<Show when={l().canEdit}>

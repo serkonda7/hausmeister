@@ -35,7 +35,6 @@ import { Icon, iconOf } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { SearchBar } from '~/components/ui/search-bar'
 import { cn } from '~/lib/cn'
-import { roleLabel } from '~/lib/labels'
 import { canAdd, isActivePath, NAV_HOME, type NavEntry, navFor, TAB_BAR } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
 
@@ -196,14 +195,11 @@ function UserMenu(props: { user: SessionUser }) {
 			<DropdownMenuTrigger
 				variant="ghost"
 				class="user-menu-trigger"
-				title={props.user.displayName}
+				title={props.user.username}
 			>
 				<Icon name="user-circle" size={22} class="muted" />
-				<span class="user-menu-name">
-					<span>{props.user.displayName}</span>
-					<span class="fine-print">{roleLabel(props.user.role)}</span>
-				</span>
-				<span class="user-menu-sr">{props.user.displayName}</span>
+				<span class="user-menu-name">{props.user.username}</span>
+				<span class="user-menu-sr">{props.user.username}</span>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent class="user-menu">
 				<DropdownMenuLabel>@{props.user.username}</DropdownMenuLabel>

@@ -143,7 +143,7 @@ function TextList(props: FieldInputProps & { type: 'text' | 'url' }) {
 					disabled={props.disabled}
 					onClick={() => props.onChange([...list(), ''])}
 				>
-					+ {m.field_add_value()}
+					<Icon name="plus" size={16} /> {m.field_add_value()}
 				</Button>
 			</div>
 		</div>

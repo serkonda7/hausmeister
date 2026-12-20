@@ -80,7 +80,7 @@ export const Route = createFileRoute('/_authed/items/new')({
 			context.queryClient.ensureQueryData(tagsQuery()),
 		])
 	},
-	head: () => ({ meta: [{ title: `${m.item_new_title()} · ${m.app_name()}` }] }),
+	head: () => ({ meta: [{ title: `${m.nav_add_item()} · ${m.app_name()}` }] }),
 	component: NewItemPage,
 })
 
@@ -273,8 +273,8 @@ function NewItemPage() {
 
 	return (
 		<div class="new-item stack">
-			<ItemPageBreadcrumbs current={m.item_new_title()} />
-			<PageHeader title={m.item_new_title()} />
+			<ItemPageBreadcrumbs current={m.nav_add_item()} />
+			<PageHeader title={m.nav_add_item()} />
 
 			<Show when={created()}>
 				{(c) => (

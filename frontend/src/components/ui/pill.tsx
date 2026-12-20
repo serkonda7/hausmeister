@@ -7,7 +7,7 @@ import { cn } from '~/lib/cn'
  * `Pill` from solid-components with German texts. `tone` adds the app's status
  * colours on top of the two library variants.
  */
-export function Pill(props: PillProps & { tone?: 'destructive' | 'success' }) {
+export function Pill(props: PillProps & { tone?: 'destructive' | 'success' | 'warning' }) {
 	const [local, others] = splitProps(props, ['tone', 'class'])
 	return (
 		<BasePill

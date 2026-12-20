@@ -44,6 +44,7 @@
 	--accent-foreground: var(--foreground);
 	--destructive: #ff9985;
 	--destructive-foreground: #1b1c1f;
+	--warning: #ffcb66;
 	--success: #5be584;
 	--border: #3b3e44;
 	--input: #787d84;
