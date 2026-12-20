@@ -1,6 +1,7 @@
 // Scan mode: point the camera at a QR label or an ISBN; the hit shows below with quick actions, and scanning goes on after "Weiter scannen".
 // Without BarcodeDetector (or camera) the code field does the same; QR labels also open from the phone's camera app, because they carry the full /q/<code> URL.
 // Typed ISBNs are checked first.
+
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { isValidIsbn, normalizeIsbn } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
@@ -9,6 +10,7 @@ import { createSignal, Show } from 'solid-js'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { ScanResult } from '~/components/scan/scan-result'
 import { Button } from '~/components/ui/button'
+import { PageHeader } from '~/components/ui/page-header'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
 
@@ -59,14 +61,13 @@ function ScanPage() {
 
 	return (
 		<div class="stack gap-4">
-			<header class="page-header cluster">
-				<h1 class="push-left page-title">{m.scan_title()}</h1>
+			<PageHeader title={m.scan_title()}>
 				<Show when={canAdd()}>
 					<Link to="/items/shelf" class="link small">
 						{m.shelf_link()}
 					</Link>
 				</Show>
-			</header>
+			</PageHeader>
 
 			<Show when={support() === 'yes'}>
 				<CameraScanner paused={!!result() || busy()} onCode={(raw) => void lookup(raw)} />

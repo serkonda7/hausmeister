@@ -181,6 +181,11 @@
 	padding-bottom: var(--space-2);
 }
 
+.page-heading {
+	flex: 1 1 16rem;
+	min-width: 0;
+}
+
 .page-header {
 	padding-bottom: var(--space-3);
 	border-bottom: 1px solid var(--border);

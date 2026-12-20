@@ -1,5 +1,6 @@
 // Loans and transfers: offers of items to the caller, loan requests waiting for them, what they lent out (overdue first), what they borrow, and offers they made.
 // Contacts for external borrowers are one click away.
+
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import type { LoanListRow } from 'shared/src/loans/types'
@@ -8,6 +9,8 @@ import type { TransferListRow } from 'shared/src/transfers/types'
 import { For, type JSX, Show } from 'solid-js'
 import { LoanListCard } from '~/components/loans/loan-actions'
 import { TransferCard } from '~/components/transfers/transfer'
+import { PageHeader } from '~/components/ui/page-header'
+import { QueryStatus } from '~/components/ui/query-status'
 import { loanOverviewQuery } from '~/lib/loans/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { transferOverviewQuery } from '~/lib/transfers/queries'
@@ -64,22 +67,24 @@ function LoansPage() {
 		!tq.data.outgoing.length
 	return (
 		<div class="stack gap-4">
-			<header class="page-header cluster">
-				<h1 class="push-left page-title">{m.loans_title()}</h1>
+			<PageHeader title={m.loans_title()}>
 				<Show when={ctx().user.role !== 'guest'}>
 					<Link to="/contacts" class="link small">
 						{m.contacts_title()}
 					</Link>
 				</Show>
-			</header>
-			<Show when={q.isError}>
-				<p role="alert" class="error-text">
-					{actionErrorText(q.error)}
-				</p>
-			</Show>
-			<Show when={empty()}>
-				<p class="muted">{m.loans_empty()}</p>
-			</Show>
+			</PageHeader>
+			<QueryStatus
+				pending={q.isPending || tq.isPending}
+				error={
+					q.isError
+						? actionErrorText(q.error)
+						: tq.isError
+							? actionErrorText(tq.error)
+							: undefined
+				}
+				empty={empty() ? m.loans_empty() : undefined}
+			/>
 			<TransferGroup
 				id="transfers-incoming"
 				title={m.transfers_group_incoming()}

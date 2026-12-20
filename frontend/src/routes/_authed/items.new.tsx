@@ -19,7 +19,6 @@ import { type FoundBook, IsbnFill } from '~/components/items/isbn-fill'
 import {
 	AcquisitionFields,
 	applyAttributeErrors,
-	FormRow,
 	focusFirstError,
 	ItemBaseFields,
 	NameField,
@@ -30,7 +29,9 @@ import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { VisibilityChoice } from '~/components/items/visibility-choice'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { FormRow } from '~/components/ui/form-row'
 import { Icon, type IconName } from '~/components/ui/icons'
+import { PageHeader } from '~/components/ui/page-header'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { type BaseErrors, emptyBaseValues, parseBaseValues } from '~/lib/items/form'
 import {
@@ -275,9 +276,7 @@ function NewItemPage() {
 	return (
 		<div class="new-item stack">
 			<ItemPageBreadcrumbs current={m.item_new_title()} />
-			<header class="page-header">
-				<h1 class="page-title">{m.item_new_title()}</h1>
-			</header>
+			<PageHeader title={m.item_new_title()} />
 
 			<Show when={created()}>
 				{(c) => (
@@ -336,8 +335,8 @@ function NewItemPage() {
 									placeholder={m.item_type_pick()}
 									options={typeOptions(types.data ?? [])}
 									value={typeId() ?? ''}
-									describedBy={a.describedBy}
-									invalid={a.invalid}
+									describedBy={a['aria-describedby']}
+									invalid={a['aria-invalid']}
 									onChange={(id) => {
 										setTypeId(id)
 										setTypeError(undefined)

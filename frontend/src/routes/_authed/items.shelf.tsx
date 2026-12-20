@@ -2,6 +2,7 @@
 // Books already in the inventory are flagged instead of added twice ("add anyway" is one tap); a book the libraries don't know, or that misses a required field, gets a link to quick add with the ISBN prefilled.
 // Each new book can be undone.
 // Items are created one after the other, in scan order.
+
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
 import { toIsbn13 } from 'shared/src/isbn'
@@ -18,6 +19,7 @@ import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { PageHeader } from '~/components/ui/page-header'
 import { Pill } from '~/components/ui/pill'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { locationsQuery, principalsQuery } from '~/lib/items/queries'
@@ -161,10 +163,7 @@ function ShelfPage() {
 	return (
 		<div class="stack gap-4">
 			<ItemPageBreadcrumbs current={m.shelf_title()} />
-			<header class="page-header stack gap-1">
-				<h1 class="page-title">{m.shelf_title()}</h1>
-				<p class="hint">{m.shelf_intro()}</p>
-			</header>
+			<PageHeader title={m.shelf_title()} description={m.shelf_intro()} />
 
 			<div class="stack gap-4">
 				<div class="columns">

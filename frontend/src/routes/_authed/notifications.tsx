@@ -1,5 +1,6 @@
 // The caller's inbox: low stock, loan requests and answers, transfers, held built-in type changes (admins).
 // Opening the page marks everything as read; entries that were unread keep their "neu" mark until the page is left.
+
 import { useInfiniteQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { formatDateTime } from 'shared/src/format'
@@ -7,7 +8,9 @@ import { notificationText } from 'shared/src/notifications'
 import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createMemo, For, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
+import { PageHeader } from '~/components/ui/page-header'
 import { Pill } from '~/components/ui/pill'
+import { QueryStatus } from '~/components/ui/query-status'
 import { notificationsQuery } from '~/lib/notification-queries'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
@@ -36,17 +39,12 @@ function NotificationsPage() {
 
 	return (
 		<div class="stack gap-4">
-			<header class="page-header">
-				<h1 class="page-title">{m.notifications_title()}</h1>
-			</header>
-			<Show when={q.isError}>
-				<p role="alert" class="error-text">
-					{actionErrorText(q.error)}
-				</p>
-			</Show>
-			<Show when={q.isSuccess && entries().length === 0}>
-				<p class="muted">{m.notifications_empty()}</p>
-			</Show>
+			<PageHeader title={m.notifications_title()} />
+			<QueryStatus
+				pending={q.isPending}
+				error={q.isError ? actionErrorText(q.error) : undefined}
+				empty={!entries().length ? m.notifications_empty() : undefined}
+			/>
 			<ul class="stack" aria-label={m.notifications_title()}>
 				<For each={entries()}>
 					{(n) => (

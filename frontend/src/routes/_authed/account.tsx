@@ -9,6 +9,7 @@ import { GoogleButton } from '~/components/google-button'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { PageHeader } from '~/components/ui/page-header'
 import { showToast } from '~/components/ui/toast'
 import { authClient } from '~/lib/auth-client'
 import { rpc } from '~/lib/rpc'
@@ -37,9 +38,7 @@ function AccountPage() {
 	}
 	return (
 		<div class="stack gap-4">
-			<header class="page-header">
-				<h1 class="page-title">{m.account_title()}</h1>
-			</header>
+			<PageHeader title={m.account_title()} />
 			<ProfileSection />
 			<Show when={methods.data?.enabled || methods.data?.google}>
 				<section class="page-section">

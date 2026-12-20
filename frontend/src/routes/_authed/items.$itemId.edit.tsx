@@ -2,6 +2,7 @@
 // else saved in the meantime, the user keeps their input, sees what the other
 // person changed, and can reload (drop their input) or reapply their own
 // changes on top of the new version. Leaving with unsaved changes asks first.
+
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useBlocker, useNavigate } from '@tanstack/solid-router'
@@ -25,6 +26,7 @@ import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { StatusField } from '~/components/items/status-field'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { PageHeader } from '~/components/ui/page-header'
 import {
 	BASE_LABEL,
 	type BaseErrors,
@@ -269,14 +271,11 @@ function EditForm(props: { initial: ItemDetail }) {
 
 	return (
 		<div class="stack gap-4">
-			<header class="page-header cluster">
-				<h1 class="grow break page-title">
-					{m.item_edit_title({ name: snapshot().base.name })}
-				</h1>
+			<PageHeader title={m.item_edit_title({ name: snapshot().base.name })}>
 				<Link to="/items/$itemId" params={{ itemId: id }} class="link small">
 					{m.common_cancel()}
 				</Link>
-			</header>
+			</PageHeader>
 
 			<Show when={conflict()}>
 				{(c) => (

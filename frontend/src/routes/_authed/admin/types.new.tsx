@@ -3,6 +3,7 @@ import { createFileRoute, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { Show } from 'solid-js'
 import { TypeEditor } from '~/components/item-types/type-editor'
+import { PageHeader } from '~/components/ui/page-header'
 import { guardSection } from '~/lib/admin-sections'
 import { itemTypesQuery } from '~/lib/item-types/queries'
 import { id } from '~/lib/search-params'
@@ -26,9 +27,7 @@ function NewTypePage() {
 	const types = useQuery(() => itemTypesQuery())
 	return (
 		<div class="stack gap-4">
-			<header class="page-header">
-				<h1 class="page-title">{m.types_new_title()}</h1>
-			</header>
+			<PageHeader title={m.types_new_title()} />
 			<Show when={types.data}>
 				{(tree) => (
 					<TypeEditor
