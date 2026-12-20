@@ -6,12 +6,16 @@ import { createFileRoute, Link } from '@tanstack/solid-router'
 import type { LoanListRow } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
 import type { TransferListRow } from 'shared/src/transfers/types'
-import { For, type JSX, Show } from 'solid-js'
+import { createSignal, For, type JSX, Show } from 'solid-js'
+import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
+import { LoanStartActions } from '~/components/loans/item-loans'
 import { LoanListCard } from '~/components/loans/loan-actions'
 import { TransferCard } from '~/components/transfers/transfer'
+import { Button } from '~/components/ui/button'
 import { PageHeader } from '~/components/ui/page-header'
 import { QueryStatus } from '~/components/ui/query-status'
-import { loanOverviewQuery } from '~/lib/loans/queries'
+import { itemQuery } from '~/lib/items/queries'
+import { itemLoansQuery, loanOverviewQuery } from '~/lib/loans/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { transferOverviewQuery } from '~/lib/transfers/queries'
 
@@ -53,7 +57,65 @@ function TransferGroup(props: { id: string; title: string; rows: TransferListRow
 	return <OverviewGroup {...props}>{(t) => <TransferCard t={t} framed />}</OverviewGroup>
 }
 
+function SelectedItem(props: { id: string }) {
+	const ctx = Route.useRouteContext()
+	const detail = useQuery(() => itemQuery(props.id))
+	const loans = useQuery(() => itemLoansQuery(props.id))
+	return (
+		<>
+			<QueryStatus
+				pending={detail.isPending || loans.isPending}
+				error={
+					detail.isError
+						? actionErrorText(detail.error)
+						: loans.isError
+							? actionErrorText(loans.error)
+							: undefined
+				}
+			/>
+			<Show when={detail.data}>
+				{(d) => (
+					<Show when={loans.data}>
+						{(l) => (
+							<LoanStartActions
+								detail={d()}
+								loans={l()}
+								user={ctx().user}
+								showUnavailable
+							/>
+						)}
+					</Show>
+				)}
+			</Show>
+		</>
+	)
+}
+
+function NewLoan() {
+	const [id, setId] = createSignal<string>()
+	return (
+		<section class="page-section inline-fields">
+			<div class="stack">
+				<label class="label-text" for="loan-item">
+					{m.field_kind_item()}
+				</label>
+				<ItemPicker
+					id="loan-item"
+					label={m.field_kind_item()}
+					value={id()}
+					search={searchVisibleItems}
+					onChange={(v) => setId(typeof v === 'string' ? v : undefined)}
+				/>
+			</div>
+			<Show when={id()} keyed>
+				{(value) => <SelectedItem id={value} />}
+			</Show>
+		</section>
+	)
+}
+
 function LoansPage() {
+	const [creating, setCreating] = createSignal(false)
 	const ctx = Route.useRouteContext()
 	const q = useQuery(() => loanOverviewQuery())
 	const tq = useQuery(() => transferOverviewQuery())
@@ -73,7 +135,13 @@ function LoansPage() {
 						{m.contacts_title()}
 					</Link>
 				</Show>
+				<Button aria-expanded={creating()} onClick={() => setCreating((v) => !v)}>
+					{m.loans_new()}
+				</Button>
 			</PageHeader>
+			<Show when={creating()}>
+				<NewLoan />
+			</Show>
 			<QueryStatus
 				pending={q.isPending || tq.isPending}
 				error={

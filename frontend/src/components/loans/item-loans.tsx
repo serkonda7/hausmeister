@@ -36,16 +36,7 @@ export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser 
 							<h2 id="item-loans" class="push-left section-title">
 								{m.loans_section()}
 							</h2>
-							<Show when={l().canCheckout && l().available > 0}>
-								<CheckoutDialog
-									detail={props.detail}
-									loans={l()}
-									user={props.user}
-								/>
-							</Show>
-							<Show when={!l().canCheckout && l().canRequest}>
-								<RequestDialog detail={props.detail} loans={l()} />
-							</Show>
+							<LoanStartActions detail={props.detail} loans={l()} user={props.user} />
 						</div>
 						<Show when={stock()}>
 							<p class="hint" data-testid="loan-available">
@@ -76,6 +67,32 @@ export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser 
 				</Show>
 			)}
 		</Show>
+	)
+}
+
+export function LoanStartActions(props: {
+	detail: ItemDetail
+	loans: ItemLoans
+	user: SessionUser
+	showUnavailable?: boolean
+}) {
+	return (
+		<>
+			<Show when={props.loans.canCheckout && props.loans.available > 0}>
+				<CheckoutDialog detail={props.detail} loans={props.loans} user={props.user} />
+			</Show>
+			<Show when={!props.loans.canCheckout && props.loans.canRequest}>
+				<RequestDialog detail={props.detail} loans={props.loans} />
+			</Show>
+			<Show
+				when={
+					props.showUnavailable &&
+					(props.loans.canCheckout ? props.loans.available <= 0 : !props.loans.canRequest)
+				}
+			>
+				<p class="hint">{m.loans_unavailable()}</p>
+			</Show>
+		</>
 	)
 }
 

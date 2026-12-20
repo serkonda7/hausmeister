@@ -1,12 +1,12 @@
-// Home: search, quick add, requests waiting for the user, what they borrow and lent out, low stock, warranties ending soon (each only when not empty), my items, recently changed.
+// Home: search, quick add, loan summary, low stock, warranties ending soon (each only when not empty), my items, recently changed.
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
+import { formatIsoDay } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
-import type { LoanListRow } from 'shared/src/loans/types'
+import type { LoanOverview } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, For, type JSX, Show } from 'solid-js'
+import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
-import { LoanListCard } from '~/components/loans/loan-actions'
 import { TransferCard } from '~/components/transfers/transfer'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { SearchBar } from '~/components/ui/search-bar'
@@ -67,27 +67,40 @@ function Teaser(props: {
 	)
 }
 
-const LOANS_SHOWN = 3
-
-function LoanTeaser(props: { id: string; title: string; rows: LoanListRow[]; framed?: boolean }) {
+function LoanSummary(props: { overview: LoanOverview }) {
+	const summary = createMemo(() => {
+		const { mine, requests, lentOut } = props.overview
+		const rows = [...mine, ...requests, ...lentOut]
+		let due: string | null = null
+		let overdue = false
+		for (const row of rows) {
+			if (row.status === 'out' && row.dueOn && (!due || row.dueOn < due)) {
+				due = row.dueOn
+				overdue = row.overdue
+			}
+		}
+		return { count: new Set(rows.map((row) => row.id)).size, due, overdue }
+	})
 	return (
-		<Show when={props.rows.length}>
-			<section class="page-section" aria-labelledby={props.id}>
+		<Show when={summary().count}>
+			<section class="page-section">
 				<div class="cluster align-baseline">
-					<h2 id={props.id} class="push-left section-title">
-						{props.title} ({props.rows.length})
+					<h2 class="section-title">
+						{m.loans_summary()} ({summary().count})
 					</h2>
-					<Show when={props.rows.length > LOANS_SHOWN}>
-						<Link to="/loans" class="link small">
-							{m.home_show_all()}
-						</Link>
+					<Show when={summary().due}>
+						{(day) => (
+							<span class={summary().overdue ? 'error-text' : 'hint'}>
+								{summary().overdue
+									? m.loans_overdue_since({ date: formatIsoDay(day()) })
+									: m.loans_next_due({ date: formatIsoDay(day()) })}
+							</span>
+						)}
 					</Show>
+					<Link to="/loans" class="link small">
+						{m.home_show_all()}
+					</Link>
 				</div>
-				<ul class="stack">
-					<For each={props.rows.slice(0, LOANS_SHOWN)}>
-						{(l) => <LoanListCard loan={l} framed={props.framed} />}
-					</For>
-				</ul>
 			</section>
 		</Show>
 	)
@@ -152,23 +165,7 @@ function Home() {
 					</ul>
 				</section>
 			</Show>
-			<LoanTeaser
-				id="home-requests"
-				framed
-				title={m.loans_group_requests()}
-				rows={loans.data?.requests ?? []}
-			/>
-			<LoanTeaser
-				id="home-lent"
-				framed
-				title={m.loans_group_lent_out()}
-				rows={loans.data?.lentOut ?? []}
-			/>
-			<LoanTeaser
-				id="home-borrowed"
-				title={m.loans_group_mine()}
-				rows={loans.data?.mine ?? []}
-			/>
+			<Show when={loans.data}>{(overview) => <LoanSummary overview={overview()} />}</Show>
 
 			<Teaser
 				id="home-low"
