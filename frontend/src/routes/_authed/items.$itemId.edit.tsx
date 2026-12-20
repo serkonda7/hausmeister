@@ -1,3 +1,4 @@
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 // Edit an item (needs `edit`). Optimistic locking made visible: when someone
 // else saved in the meantime, the user keeps their input, sees what the other
 // person changed, and can reload (drop their input) or reapply their own
@@ -5,7 +6,7 @@
 
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createFileRoute, Link, notFound, useBlocker, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { formatAttributeValue } from 'shared/src/item-types/display'
 import { activeFields, suggestsValues } from 'shared/src/item-types/fields'
 import { parseItemsError } from 'shared/src/items/errors'
@@ -137,10 +138,7 @@ function EditForm(props: { initial: ItemDetail }) {
 	const mine = createMemo(() => changedKeys(snapshot(), current()))
 	const dirty = () => !saved() && (mine().base.length > 0 || mine().attributes.length > 0)
 
-	useBlocker({
-		shouldBlockFn: () => dirty() && !window.confirm(m.item_leave_confirm()),
-		enableBeforeUnload: dirty,
-	})
+	useUnsavedChanges(dirty)
 
 	const isStock = () => props.initial.type.tracking === 'stock'
 	let parsed: ReturnType<typeof parseBaseValues> | null = null

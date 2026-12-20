@@ -16,6 +16,7 @@ import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
+import { useFormChanges } from '~/components/unsaved-changes'
 import { maintenanceQuery } from '~/lib/maintenance/queries'
 import { rpc } from '~/lib/rpc'
 import { useItemWrite } from './use-item-write'
@@ -201,6 +202,11 @@ function MaintenanceDialog(props: Props & { state: Dialog; data: Data; close: ()
 	const [busy, setBusy] = createSignal(false)
 	const [uploading, setUploading] = createSignal(false)
 	const [error, setError] = createSignal('')
+	const changes = useFormChanges(
+		() =>
+			unit() !== (task?.unit ?? 'months') || completed() !== today || documents().length > 0,
+	)
+	const requestClose = () => changes.discard(props.close)
 	const titles = {
 		create: m.maintenance_add(),
 		edit: m.maintenance_edit(),
@@ -256,10 +262,10 @@ function MaintenanceDialog(props: Props & { state: Dialog; data: Data; close: ()
 	return (
 		<Modal
 			open
-			onClose={props.close}
+			onClose={requestClose}
 			title={titles[action]}
 			footer={
-				<DialogActions onCancel={props.close}>
+				<DialogActions onCancel={requestClose}>
 					<Button
 						type="submit"
 						form="maintenance-form"
@@ -271,7 +277,12 @@ function MaintenanceDialog(props: Props & { state: Dialog; data: Data; close: ()
 				</DialogActions>
 			}
 		>
-			<form id="maintenance-form" class="inline-fields stack gap-4" onSubmit={submit}>
+			<form
+				ref={changes.ref}
+				id="maintenance-form"
+				class="inline-fields stack gap-4"
+				onSubmit={submit}
+			>
 				<Show when={action === 'stop'}>
 					<p class="break">{m.maintenance_stop_hint({ title: task?.title ?? '' })}</p>
 				</Show>

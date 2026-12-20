@@ -15,6 +15,7 @@ import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
 import { Textarea } from '~/components/ui/textarea'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { itemTransferQuery } from '~/lib/transfers/queries'
@@ -39,6 +40,7 @@ export function TransferForm(props: {
 	const people = useQuery(() => principalsQuery())
 	const [target, setTarget] = createSignal('')
 	const [note, setNote] = createSignal('')
+	const discard = useUnsavedChanges(() => !!target() || !!note())
 	const [error, setError] = createSignal<string>()
 	const [busy, setBusy] = createSignal(false)
 	const options = createMemo(() => {
@@ -106,7 +108,7 @@ export function TransferForm(props: {
 					onInput={(e) => setNote(e.currentTarget.value)}
 				/>
 			</div>
-			<DialogActions onCancel={props.onClose}>
+			<DialogActions onCancel={() => discard(props.onClose)}>
 				<Button disabled={busy()} onClick={submit}>
 					{m.transfers_action_start_confirm()}
 				</Button>

@@ -109,7 +109,7 @@
 	--segmented-control-border: var(--input);
 	--segmented-control-muted: #b7b9bd;
 	--segmented-control-selected-color: #fff;
-	--segmented-control-selected-bg: #058a05;
+	--segmented-control-selected-bg: var(--primary-solid);
 }
 
 @media (min-width: 48rem) and (pointer: fine) {

@@ -14,6 +14,7 @@ import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { loanStatusLabel, loanSummary } from '~/lib/loans/labels'
 import { rpc } from '~/lib/rpc'
 
@@ -56,6 +57,8 @@ function DueDialog(props: { loan: LoanRow }) {
 	const write = useLoanWrite()
 	const [open, setOpen] = createSignal(false)
 	const [due, setDue] = createSignal('')
+	const discard = useUnsavedChanges(() => open() && due() !== (props.loan.dueOn ?? ''))
+	const requestClose = () => discard(() => setOpen(false))
 	const [busy, setBusy] = createSignal(false)
 	async function save() {
 		setBusy(true)
@@ -69,7 +72,7 @@ function DueDialog(props: { loan: LoanRow }) {
 	return (
 		<>
 			<Button
-				variant="ghost"
+				variant="outline"
 				size="sm"
 				onClick={() => {
 					setDue(props.loan.dueOn ?? '')
@@ -80,10 +83,10 @@ function DueDialog(props: { loan: LoanRow }) {
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.loans_action_due()}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button disabled={busy()} onClick={save}>
 							{m.common_save()}
 						</Button>

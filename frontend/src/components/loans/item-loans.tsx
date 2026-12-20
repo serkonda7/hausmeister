@@ -16,6 +16,7 @@ import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { principalsQuery } from '~/lib/items/queries'
 import { contactsQuery, itemLoansQuery } from '~/lib/loans/queries'
 import { rpc } from '~/lib/rpc'
@@ -126,6 +127,10 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 	const [due, setDue] = createSignal('')
 	const [qty, setQty] = createSignal('1')
 	const [note, setNote] = createSignal('')
+	const discard = useUnsavedChanges(
+		() => open() && (who() !== 'me' || qty() !== '1' || !!note() || !!due()),
+	)
+	const requestClose = () => discard(() => setOpen(false))
 	const [error, setError] = createSignal<string>()
 	const [busy, setBusy] = createSignal(false)
 	const others = () => props.loans.canLendToOthers
@@ -195,10 +200,10 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.loans_checkout_title({ name: props.detail.item.name })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button type="submit" form="checkout-form" disabled={busy()}>
 							{m.loans_action_checkout_confirm()}
 						</Button>
@@ -324,6 +329,8 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 	const [due, setDue] = createSignal('')
 	const [qty, setQty] = createSignal('1')
 	const [note, setNote] = createSignal('')
+	const discard = useUnsavedChanges(() => open() && (qty() !== '1' || !!note() || !!due()))
+	const requestClose = () => discard(() => setOpen(false))
 	const [error, setError] = createSignal<string>()
 	const [busy, setBusy] = createSignal(false)
 	const stock = () => props.loans.tracking === 'stock'
@@ -363,10 +370,10 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.loans_request_title({ name: props.detail.item.name })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button type="submit" form="request-form" disabled={busy()}>
 							{m.loans_action_request_confirm()}
 						</Button>

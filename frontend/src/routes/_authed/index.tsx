@@ -125,7 +125,7 @@ function Home() {
 							value={q()}
 							onInput={setQ}
 						/>
-						<Button type="submit" size="lg">
+						<Button type="submit" variant="secondary">
 							{m.items_search_submit()}
 						</Button>
 					</div>

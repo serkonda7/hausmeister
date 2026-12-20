@@ -149,9 +149,6 @@ function ItemsPage() {
 						timer = setTimeout(() => applyText(true), 350)
 					}}
 				/>
-				<button type="submit" class={buttonVariants({ variant: 'secondary' })}>
-					{m.items_search_submit()}
-				</button>
 			</form>
 
 			<div class="row">

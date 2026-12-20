@@ -13,6 +13,7 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { showToast } from '~/components/ui/toast'
+import { useFormChanges } from '~/components/unsaved-changes'
 import { adminInvitesQuery } from '~/lib/admin-queries'
 import { roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
@@ -28,6 +29,12 @@ export function InviteButton() {
 	const [busy, setBusy] = createSignal(false)
 	const refresh = () => qc.invalidateQueries({ queryKey: adminInvitesQuery().queryKey })
 
+	const changes = useFormChanges()
+	const requestClose = () =>
+		changes.discard(() => {
+			setOpen(false)
+			setLink(null)
+		})
 	async function onCreate(e: SubmitEvent) {
 		e.preventDefault()
 		const form = new FormData(e.currentTarget as HTMLFormElement)
@@ -65,17 +72,10 @@ export function InviteButton() {
 			</Button>
 			{/* Keep the native dialog in a stable DOM parent when its content changes. */}
 			<Portal>
-				<Modal
-					open={open()}
-					onClose={() => {
-						setOpen(false)
-						setLink(null)
-					}}
-					title={m.invite_create()}
-				>
+				<Modal open={open()} onClose={requestClose} title={m.invite_create()}>
 					<p class="hint">{m.invite_admin_intro()}</p>
 					<Show when={open() && !link()}>
-						<form class="stack gap-4" onSubmit={onCreate}>
+						<form ref={changes.ref} class="stack gap-4" onSubmit={onCreate}>
 							<div class="invite-fields">
 								<Label for="invite-role">{m.invite_role()}</Label>
 								<Combobox
@@ -100,7 +100,7 @@ export function InviteButton() {
 									required
 								/>
 							</div>
-							<DialogActions onCancel={() => setOpen(false)}>
+							<DialogActions onCancel={requestClose}>
 								<Button type="submit" disabled={busy()}>
 									{m.invite_create()}
 								</Button>

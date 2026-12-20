@@ -1,6 +1,6 @@
 import { DataTable, type DataTableColumn } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createFileRoute, Link, useBlocker } from '@tanstack/solid-router'
+import { createFileRoute, Link } from '@tanstack/solid-router'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { TAG_NAME_MAX } from 'shared/src/items/constants'
 import { itemsErrorText } from 'shared/src/items/errors'
@@ -26,6 +26,7 @@ import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { SearchBar } from '~/components/ui/search-bar'
 import { showToast } from '~/components/ui/toast'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { adminTagsQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
 import { cn } from '~/lib/cn'
@@ -224,18 +225,13 @@ function TagDialog(props: {
 	const [color, setColor] = createSignal(tag.color ?? '#2563eb')
 	const [noColor, setNoColor] = createSignal(tag.color === null)
 
-	const [discardOpen, setDiscardOpen] = createSignal(false)
 	const [saving, setSaving] = createSignal(false)
 	const selectedColor = () => (noColor() ? null : color())
 	const dirty = () => name() !== tag.name || selectedColor() !== tag.color
-	useBlocker({
-		shouldBlockFn: () => dirty() && !window.confirm(m.item_leave_confirm()),
-		enableBeforeUnload: dirty,
-	})
+	const discard = useUnsavedChanges(() => dirty() || !!target())
 	function requestClose() {
 		if (saving()) return
-		if (dirty()) setDiscardOpen(true)
-		else props.close()
+		discard(props.close)
 	}
 
 	async function onEdit(e: SubmitEvent) {
@@ -328,20 +324,12 @@ function TagDialog(props: {
 					</div>
 				</form>
 			</Modal>
-			<ConfirmDialog
-				open={discardOpen()}
-				onClose={() => setDiscardOpen(false)}
-				label={m.common_discard_changes()}
-				question={m.common_discard_confirm()}
-				destructive
-				onConfirm={props.close}
-			/>
 			<Modal
 				open={props.action === 'merge'}
-				onClose={props.close}
+				onClose={requestClose}
 				title={m.admin_tags_merge_title({ name: tag.name })}
 				footer={
-					<DialogActions onCancel={props.close}>
+					<DialogActions onCancel={requestClose}>
 						<Button disabled={!target()} onClick={onMerge}>
 							{m.admin_tags_merge()}
 						</Button>

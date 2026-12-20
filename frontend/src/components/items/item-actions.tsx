@@ -29,6 +29,7 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
+import { useChangeScope, useUnsavedChanges } from '~/components/unsaved-changes'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { statusLabel } from '~/lib/items/labels'
 import { rpc } from '~/lib/rpc'
@@ -122,71 +123,77 @@ export function ItemActionMenu(props: DetailProps) {
 function OwnershipDialog(props: DetailProps & DialogProps & { canOffer: boolean }) {
 	const [mode, setMode] = createSignal<'direct' | 'offer'>('direct')
 	const direct = () => props.detail.permissions.canChangeOwner
+	const { Scope, discard } = useChangeScope()
 	return (
-		<Modal
-			open
-			onClose={props.onClose}
-			title={
-				direct()
-					? m.item_action_owner()
-					: m.transfers_start_title({ name: props.detail.item.name })
-			}
-		>
-			<div class="stack gap-4">
-				<Show when={direct() && props.canOffer}>
-					<SegmentedControl
-						ariaLabel={m.item_action_owner()}
-						value={mode()}
-						onChange={setMode}
-						options={[
-							{ value: 'direct', label: m.item_owner_direct() },
-							{ value: 'offer', label: m.transfers_action_start_confirm() },
-						]}
-					/>
-				</Show>
-				<Show
-					when={direct() && (!props.canOffer || mode() === 'direct')}
-					fallback={<TransferForm {...props} />}
-				>
-					<OwnerForm {...props} />
-				</Show>
-			</div>
-		</Modal>
+		<Scope>
+			<Modal
+				open
+				onClose={() => discard(props.onClose)}
+				title={
+					direct()
+						? m.item_action_owner()
+						: m.transfers_start_title({ name: props.detail.item.name })
+				}
+			>
+				<div class="stack gap-4">
+					<Show when={direct() && props.canOffer}>
+						<SegmentedControl
+							ariaLabel={m.item_action_owner()}
+							value={mode()}
+							onChange={(next) => discard(() => setMode(next))}
+							options={[
+								{ value: 'direct', label: m.item_owner_direct() },
+								{ value: 'offer', label: m.transfers_action_start_confirm() },
+							]}
+						/>
+					</Show>
+					<Show
+						when={direct() && (!props.canOffer || mode() === 'direct')}
+						fallback={<TransferForm {...props} />}
+					>
+						<OwnerForm {...props} />
+					</Show>
+				</div>
+			</Modal>
+		</Scope>
 	)
 }
 
 function AccessDialog(props: DetailProps & DialogProps) {
 	const [mode, setMode] = createSignal<'visibility' | 'share'>('visibility')
+	const { Scope, discard } = useChangeScope()
 	return (
-		<Modal open onClose={props.onClose} title={m.item_action_access()}>
-			<div class="stack gap-4">
-				<Show when={props.detail.grants}>
-					<SegmentedControl
-						ariaLabel={m.item_action_access()}
-						value={mode()}
-						onChange={setMode}
-						options={[
-							{ value: 'visibility', label: m.item_action_visibility() },
-							{ value: 'share', label: m.item_share() },
-						]}
-					/>
-				</Show>
-				<Show
-					when={mode() === 'share' && props.detail.grants}
-					fallback={<VisibilityForm {...props} />}
-				>
-					{(g) => (
-						<ItemSharing
-							itemId={props.detail.item.id}
-							itemName={props.detail.item.name}
-							grants={g()}
-							owner={props.detail.owner}
-							meId={props.user.id}
+		<Scope>
+			<Modal open onClose={() => discard(props.onClose)} title={m.item_action_access()}>
+				<div class="stack gap-4">
+					<Show when={props.detail.grants}>
+						<SegmentedControl
+							ariaLabel={m.item_action_access()}
+							value={mode()}
+							onChange={(next) => discard(() => setMode(next))}
+							options={[
+								{ value: 'visibility', label: m.item_action_visibility() },
+								{ value: 'share', label: m.item_share() },
+							]}
 						/>
-					)}
-				</Show>
-			</div>
-		</Modal>
+					</Show>
+					<Show
+						when={mode() === 'share' && props.detail.grants}
+						fallback={<VisibilityForm {...props} />}
+					>
+						{(g) => (
+							<ItemSharing
+								itemId={props.detail.item.id}
+								itemName={props.detail.item.name}
+								grants={g()}
+								owner={props.detail.owner}
+								meId={props.user.id}
+							/>
+						)}
+					</Show>
+				</div>
+			</Modal>
+		</Scope>
 	)
 }
 
@@ -198,6 +205,13 @@ export function MoveAction(props: { detail: ItemDetail }) {
 		containerItemId: props.detail.item.containerItemId,
 	})
 	const [place, setPlace] = createSignal<Placement>(initial())
+	const discard = useUnsavedChanges(
+		() =>
+			open() &&
+			(place().locationId !== initial().locationId ||
+				place().containerItemId !== initial().containerItemId),
+	)
+	const requestClose = () => discard(() => setOpen(false))
 	const [busy, setBusy] = createSignal(false)
 	async function submit() {
 		setBusy(true)
@@ -223,9 +237,9 @@ export function MoveAction(props: { detail: ItemDetail }) {
 			<Modal
 				title={m.item_action_move()}
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button
 							disabled={busy() || place().containerItemId === ''}
 							onClick={submit}
@@ -250,6 +264,8 @@ export function MoveAction(props: { detail: ItemDetail }) {
 function StatusAction(props: DialogProps) {
 	const write = useItemWrite()
 	const [status, setStatus] = createSignal<ItemStatus>(props.detail.item.status)
+	const discard = useUnsavedChanges(() => status() !== props.detail.item.status)
+	const requestClose = () => discard(props.onClose)
 	async function submit() {
 		const it = props.detail.item
 		const r = await write(
@@ -261,10 +277,10 @@ function StatusAction(props: DialogProps) {
 	return (
 		<Modal
 			open
-			onClose={props.onClose}
+			onClose={requestClose}
 			title={m.item_action_status()}
 			footer={
-				<DialogActions onCancel={props.onClose}>
+				<DialogActions onCancel={requestClose}>
 					<Button disabled={status() === props.detail.item.status} onClick={submit}>
 						{m.common_save()}
 					</Button>
@@ -303,6 +319,8 @@ function TypeAction(props: DialogProps) {
 		),
 	)
 
+	const discard = useUnsavedChanges(() => !!to())
+	const requestClose = () => discard(props.onClose)
 	async function loadPreview() {
 		const it = props.detail.item
 		setBusy(true)
@@ -364,10 +382,10 @@ function TypeAction(props: DialogProps) {
 	return (
 		<Modal
 			open
-			onClose={props.onClose}
+			onClose={requestClose}
 			title={m.item_action_type()}
 			footer={
-				<DialogActions onCancel={props.onClose}>
+				<DialogActions onCancel={requestClose}>
 					<Show
 						when={preview()}
 						fallback={
@@ -464,6 +482,10 @@ function OwnerForm(props: DialogProps & DetailProps) {
 		ownerId: props.detail.owner.id,
 	})
 	const [owner, setOwner] = createSignal<OwnerValue>(current())
+	const discard = useUnsavedChanges(
+		() => owner().ownerKind !== current().ownerKind || owner().ownerId !== current().ownerId,
+	)
+	const requestClose = () => discard(props.onClose)
 	async function submit() {
 		const it = props.detail.item
 		const r = await write(
@@ -497,7 +519,7 @@ function OwnerForm(props: DialogProps & DetailProps) {
 					</p>
 				</Show>
 			</div>
-			<DialogActions onCancel={props.onClose}>
+			<DialogActions onCancel={requestClose}>
 				<Button onClick={submit}>{m.common_save()}</Button>
 			</DialogActions>
 		</div>
@@ -507,6 +529,8 @@ function OwnerForm(props: DialogProps & DetailProps) {
 function VisibilityForm(props: DialogProps) {
 	const write = useItemWrite()
 	const [v, setV] = createSignal(props.detail.item.visibility)
+	const discard = useUnsavedChanges(() => v() !== props.detail.item.visibility)
+	const requestClose = () => discard(props.onClose)
 	async function submit() {
 		const it = props.detail.item
 		const r = await write(
@@ -523,7 +547,7 @@ function VisibilityForm(props: DialogProps) {
 				onChange={setV}
 				householdOwned={props.detail.owner.kind === 'household'}
 			/>
-			<DialogActions onCancel={props.onClose}>
+			<DialogActions onCancel={requestClose}>
 				<Button disabled={v() === props.detail.item.visibility} onClick={submit}>
 					{m.common_save()}
 				</Button>

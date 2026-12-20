@@ -27,6 +27,7 @@ import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
 import { showToast } from '~/components/ui/toast'
+import { useFormChanges, useUnsavedChanges } from '~/components/unsaved-changes'
 import { adminInvitesQuery, adminUsersQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
 import { roleLabel } from '~/lib/labels'
@@ -281,6 +282,8 @@ function UserIdentity(props: { user: AdminUserRow; self: boolean }) {
 }
 
 function ResetPasswordDialog(props: { user: AdminUserRow | null; onClose: () => void }) {
+	const changes = useFormChanges()
+	const requestClose = () => changes.discard(props.onClose)
 	const [pending, setPending] = createSignal(false)
 	async function onSubmit(e: SubmitEvent) {
 		e.preventDefault()
@@ -301,10 +304,10 @@ function ResetPasswordDialog(props: { user: AdminUserRow | null; onClose: () => 
 	return (
 		<Modal
 			open={props.user !== null}
-			onClose={() => props.onClose()}
+			onClose={requestClose}
 			title={m.admin_users_reset_title({ name: props.user?.displayName ?? '' })}
 		>
-			<form class="stack gap-4" onSubmit={onSubmit}>
+			<form ref={changes.ref} class="stack gap-4" onSubmit={onSubmit}>
 				<p class="hint">
 					{m.admin_users_reset_hint({ name: props.user?.displayName ?? '' })}
 				</p>
@@ -318,7 +321,7 @@ function ResetPasswordDialog(props: { user: AdminUserRow | null; onClose: () => 
 						required
 					/>
 				</div>
-				<DialogActions onCancel={props.onClose}>
+				<DialogActions onCancel={requestClose}>
 					<Button type="submit" disabled={pending()}>
 						{m.admin_users_reset_password()}
 					</Button>
@@ -339,6 +342,8 @@ function ReassignDialog(props: {
 	const candidates = () =>
 		props.users.filter((u) => u.id !== props.user?.id && !u.disabled && u.role !== 'guest')
 
+	const discard = useUnsavedChanges(() => target() !== 'household')
+	const requestClose = () => discard(close)
 	function close() {
 		props.onClose()
 		setTarget('household')
@@ -373,7 +378,7 @@ function ReassignDialog(props: {
 	return (
 		<Modal
 			open={props.user !== null}
-			onClose={() => close()}
+			onClose={requestClose}
 			title={m.admin_users_reassign_title({ name: props.user?.displayName ?? '' })}
 		>
 			<form class="stack gap-4" onSubmit={onSubmit}>
@@ -389,7 +394,7 @@ function ReassignDialog(props: {
 						onChange={(v) => v && setTarget(v)}
 					/>
 				</div>
-				<DialogActions onCancel={close}>
+				<DialogActions onCancel={requestClose}>
 					<Button type="submit" disabled={pending()}>
 						{m.admin_users_reassign_confirm()}
 					</Button>

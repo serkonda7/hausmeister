@@ -2,7 +2,7 @@
 // upload keeps the item and the photos and offers a retry.
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createFileRoute, Link, notFound, useBlocker, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { MAX_FILE_BYTES } from 'shared/src/attachments/rules'
 import { goToLogin } from 'shared/src/error-text'
 import { activeFields, type FieldDefinition } from 'shared/src/item-types/fields'
@@ -32,6 +32,7 @@ import { Combobox } from '~/components/ui/combobox'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon, type IconName } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { type BaseErrors, emptyBaseValues, parseBaseValues } from '~/lib/items/form'
 import {
@@ -157,10 +158,7 @@ function NewItemPage() {
 		onSubmit: ({ value }) => save(value.attributes),
 	}))
 
-	useBlocker({
-		shouldBlockFn: () => touched() && !created() && !window.confirm(m.item_leave_confirm()),
-		enableBeforeUnload: () => touched() && !created(),
-	})
+	useUnsavedChanges(() => touched() && !created())
 
 	function addPhotos(list: FileList | null) {
 		if (!list) return

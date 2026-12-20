@@ -1,3 +1,4 @@
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 // Schema editor for one item type: meta data, own fields (add, reorder, rename,
 // hide/unhide, per-kind options), inherited fields read-only, and a live preview
 // of the resulting form. Saving an edit that would change stored values opens
@@ -5,7 +6,7 @@
 
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { Link, useBlocker } from '@tanstack/solid-router'
+import { Link } from '@tanstack/solid-router'
 import { type } from 'arktype'
 import type { ItemTypeSummary, MigrationPreview } from 'backend/src/item-types/service'
 import { parseDecimalDe } from 'shared/src/format'
@@ -129,10 +130,7 @@ export function TypeEditor(props: {
 	const [saved, setSaved] = createSignal(snapshot())
 	const [pendingInput, setPendingInput] = createSignal(false)
 	const dirty = () => !props.readOnly && (pendingInput() || snapshot() !== saved())
-	useBlocker({
-		shouldBlockFn: () => dirty() && !window.confirm(m.item_leave_confirm()),
-		enableBeforeUnload: dirty,
-	})
+	useUnsavedChanges(dirty)
 	const parentQuery = useQuery(() => ({
 		...itemTypeQuery(draft.parentId ?? ''),
 		enabled: !!draft.parentId,

@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from '@tanstack/solid-router'
 import { AppShell } from '~/components/app-shell'
+import { UnsavedChanges } from '~/components/unsaved-changes'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
 
 // Every page under src/routes/_authed/ requires a signed-in, active user.
@@ -24,7 +25,9 @@ function AuthedLayout() {
 	const ctx = Route.useRouteContext()
 	return (
 		<AppShell user={ctx().user}>
-			<Outlet />
+			<UnsavedChanges>
+				<Outlet />
+			</UnsavedChanges>
 		</AppShell>
 	)
 }

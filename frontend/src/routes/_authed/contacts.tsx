@@ -1,3 +1,4 @@
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 // External contacts (admins and members): people without an account who borrow things.
 // Name is enough; e-mail and phone help remind them (email reminders come with v1.2).
 
@@ -86,6 +87,7 @@ function ContactsPage() {
 	const q = useQuery(() => contactsQuery())
 	const [values, setValues] = createSignal(empty())
 	const [error, setError] = createSignal<string>()
+	useUnsavedChanges(() => Object.values(values()).some(Boolean))
 	const refresh = () => qc.invalidateQueries({ queryKey: ['contacts'] })
 
 	async function add(e: SubmitEvent) {
@@ -138,6 +140,15 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 	const [values, setValues] = createSignal(empty())
 	const [error, setError] = createSignal<string>()
 	const c = () => props.contact
+	const discard = useUnsavedChanges(
+		() =>
+			open() &&
+			(values().name !== c().name ||
+				values().email !== (c().email ?? '') ||
+				values().phone !== (c().phone ?? '') ||
+				values().notes !== (c().notes ?? '')),
+	)
+	const requestClose = () => discard(() => setOpen(false))
 	async function save() {
 		if (!values().name.trim()) return setError(m.contacts_error_name())
 		const r = await runAction(() => rpc.contacts.update({ id: c().id, ...toInput(values()) }), {
@@ -199,10 +210,10 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 			</Show>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.contacts_edit_title({ name: c().name })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button onClick={save}>{m.common_save()}</Button>
 					</DialogActions>
 				}

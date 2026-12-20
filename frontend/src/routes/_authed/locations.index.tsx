@@ -10,7 +10,6 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { CreateLocationForm } from '~/components/locations/location-forms'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
-import { Modal } from '~/components/ui/modal'
 import { PageHeader } from '~/components/ui/page-header'
 import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
@@ -121,25 +120,20 @@ function LocationsPage() {
 			</Show>
 			<Show when={creation()} keyed>
 				{({ parent }) => (
-					<Modal
-						open
-						onClose={closeCreation}
+					<CreateLocationForm
 						title={
 							parent
 								? m.locations_subplace_of({ name: parent.name })
 								: m.locations_new_top()
 						}
-					>
-						<CreateLocationForm
-							parentId={parent?.id ?? null}
-							idPrefix="loc-new"
-							onCancel={closeCreation}
-							onCreated={() => {
-								closeCreation()
-								setSearch('')
-							}}
-						/>
-					</Modal>
+						parentId={parent?.id ?? null}
+						idPrefix="loc-new"
+						onCancel={closeCreation}
+						onCreated={() => {
+							closeCreation()
+							setSearch('')
+						}}
+					/>
 				)}
 			</Show>
 		</div>

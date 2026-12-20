@@ -22,6 +22,7 @@ import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { statusLabel } from '~/lib/items/labels'
 import { itemRelationsQuery } from '~/lib/relations/queries'
 import { rpc } from '~/lib/rpc'
@@ -92,6 +93,10 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 	const [open, setOpen] = createSignal(false)
 	const [role, setRole] = createSignal(roleToken(RELATION_ROLES[0]!))
 	const [other, setOther] = createSignal<string>()
+	const discard = useUnsavedChanges(
+		() => open() && (!!other() || role() !== roleToken(RELATION_ROLES[0]!)),
+	)
+	const requestClose = () => discard(() => setOpen(false))
 	const [error, setError] = createSignal<string>()
 	const [busy, setBusy] = createSignal(false)
 	const search = (q: string) => rpc.search.pick({ q, excludeId: props.itemId })
@@ -117,6 +122,7 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 			<Button
 				variant="outline"
 				onClick={() => {
+					setRole(roleToken(RELATION_ROLES[0]!))
 					setOther(undefined)
 					setError(undefined)
 					setOpen(true)
@@ -126,10 +132,10 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.relations_add_title({ name: props.itemName })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button onClick={() => void submit()} disabled={busy()}>
 							{m.relations_add_submit()}
 						</Button>

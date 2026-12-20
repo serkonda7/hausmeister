@@ -11,6 +11,7 @@ import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { stockReasonLabel } from '~/lib/items/labels'
 import { rpc } from '~/lib/rpc'
 import { useItemWrite } from './use-item-write'
@@ -97,6 +98,10 @@ function StockDialog(props: { item: StockItem }) {
 	const [reason, setReason] = createSignal<(typeof STOCK_ADJUST_REASONS)[number]>('used')
 	const [amount, setAmount] = createSignal('')
 	const [note, setNote] = createSignal('')
+	const discard = useUnsavedChanges(
+		() => open() && (reason() !== 'used' || !!amount() || !!note()),
+	)
+	const requestClose = () => discard(() => setOpen(false))
 	const [error, setError] = createSignal<string>()
 	const [busy, setBusy] = createSignal(false)
 
@@ -149,10 +154,10 @@ function StockDialog(props: { item: StockItem }) {
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.stock_adjust_title({ name: props.item.name })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button type="submit" form="stock-form" disabled={busy()}>
 							{m.common_save()}
 						</Button>

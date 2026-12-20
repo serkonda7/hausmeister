@@ -20,6 +20,7 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { Textarea } from '~/components/ui/textarea'
+import { useFormChanges, useUnsavedChanges } from '~/components/unsaved-changes'
 import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
@@ -61,14 +62,32 @@ const readForm = (el: HTMLFormElement) => {
 export function CreateLocationForm(props: {
 	parentId: string | null
 	idPrefix: string
+	title?: string
 	onCreated?: () => void
 	onCancel?: () => void
 }) {
 	const refresh = useRefreshLocations()
 	const [busy, setBusy] = createSignal(false)
 	const [parent, setParent] = createSignal<string | null>(props.parentId)
+	let initialParent = props.parentId
+	const changes = useFormChanges(() => parent() !== initialParent)
+	const requestClose = () =>
+		changes.discard(() => {
+			initialParent = parent()
+			changes.reset()
+			props.onCancel?.()
+		})
 	// Same form instance when navigating between locations: follow the page.
-	createEffect(on(() => props.parentId, setParent, { defer: true }))
+	createEffect(
+		on(
+			() => props.parentId,
+			(value) => {
+				initialParent = value
+				setParent(value)
+			},
+			{ defer: true },
+		),
+	)
 	async function onSubmit(e: SubmitEvent) {
 		e.preventDefault()
 		const el = e.currentTarget as HTMLFormElement
@@ -83,13 +102,16 @@ export function CreateLocationForm(props: {
 			// while their selected values stay. Parent and type carry over to the next one.
 			const name = el.elements.namedItem('name') as HTMLInputElement
 			name.value = ''
+			initialParent = parent()
+			changes.reset()
 			name.focus()
 			await refresh()
 			props.onCreated?.()
 		}
 	}
-	return (
+	const Fields = () => (
 		<form
+			ref={changes.ref}
 			class={
 				props.onCreated ? 'stack gap-4 location-modal-form' : 'inline-form location-form'
 			}
@@ -119,18 +141,27 @@ export function CreateLocationForm(props: {
 				<Label for={`${props.idPrefix}-kind`}>{m.locations_kind()}</Label>
 				<KindSelect id={`${props.idPrefix}-kind`} value={DEFAULT_LOCATION_KIND} />
 			</div>
-			<DialogActions onCancel={props.onCancel}>
+			<DialogActions onCancel={props.onCancel && requestClose}>
 				<Button type="submit" disabled={busy()}>
 					{m.locations_create()}
 				</Button>
 			</DialogActions>
 		</form>
 	)
+	return props.title ? (
+		<Modal open onClose={requestClose} title={props.title}>
+			<Fields />
+		</Modal>
+	) : (
+		<Fields />
+	)
 }
 
 export function EditLocationDialog(props: { location: LocationDetail }) {
 	const refresh = useRefreshLocations()
 	const [open, setOpen] = createSignal(false)
+	const changes = useFormChanges()
+	const requestClose = () => changes.discard(() => setOpen(false))
 	async function onSubmit(e: SubmitEvent) {
 		e.preventDefault()
 		const v = readForm(e.currentTarget as HTMLFormElement)
@@ -147,8 +178,8 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 			<Button variant="outline" onClick={() => setOpen(true)}>
 				{m.locations_edit()}
 			</Button>
-			<Modal open={open()} onClose={() => setOpen(false)} title={m.locations_edit()}>
-				<form class="stack gap-4" onSubmit={onSubmit}>
+			<Modal open={open()} onClose={requestClose} title={m.locations_edit()}>
+				<form ref={changes.ref} class="stack gap-4" onSubmit={onSubmit}>
 					<div class="stack">
 						<Label for="loc-edit-name">{m.locations_name()}</Label>
 						<Input
@@ -172,7 +203,7 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 							value={props.location.notes ?? ''}
 						/>
 					</div>
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button type="submit">{m.common_save()}</Button>
 					</DialogActions>
 				</form>
@@ -185,6 +216,8 @@ export function MoveLocationDialog(props: { location: LocationDetail }) {
 	const refresh = useRefreshLocations()
 	const [open, setOpen] = createSignal(false)
 	const [parent, setParent] = createSignal<string | null>(props.location.parentId)
+	const discard = useUnsavedChanges(() => open() && parent() !== props.location.parentId)
+	const requestClose = () => discard(() => setOpen(false))
 	async function submit() {
 		const r = await runAction(
 			() => rpc.locations.move({ id: props.location.id, parentId: parent() }),
@@ -208,10 +241,10 @@ export function MoveLocationDialog(props: { location: LocationDetail }) {
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.locations_move_title({ name: props.location.name })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button disabled={parent() === props.location.parentId} onClick={submit}>
 							{m.locations_move()}
 						</Button>

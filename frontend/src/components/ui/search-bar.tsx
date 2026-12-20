@@ -21,7 +21,8 @@ export function SearchBar(props: SearchBarProps) {
 	)
 	onMount(() => {
 		// Leave the global shortcut bar alone and avoid opening a touch keyboard.
-		if (props.shortcutKey || matchMedia('(pointer: coarse)').matches || location.hash) return
+		if (props.shortcutKey || location.hash) return
+		if (!matchMedia('(min-width: 64rem) and (pointer: fine) and (hover: hover)').matches) return
 		if (bar instanceof HTMLElement) {
 			bar.querySelector('input')?.focus({ preventScroll: true })
 		}
