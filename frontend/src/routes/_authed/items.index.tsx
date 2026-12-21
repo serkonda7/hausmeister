@@ -118,15 +118,17 @@ function ItemsPage() {
 	return (
 		// `stack` caps its column at the viewport: the sort select's intrinsic
 		// width would otherwise widen the whole page on a phone.
-		<div class="stack gap-4">
+		<div class="stack gap-4 items-index">
 			<PageHeader title={m.nav_items()}>
 				<Show when={!isGuest()}>
 					<Link
 						to="/items/new"
 						search={search().loc ? { loc: search().loc } : {}}
+						aria-label={m.nav_add_item()}
 						class={buttonVariants({ variant: 'default' })}
 					>
-						<Icon name="plus" size={18} /> {m.nav_add_item()}
+						<Icon name="plus" size={18} />{' '}
+						<span class="wide-only">{m.nav_add_item()}</span>
 					</Link>
 				</Show>
 			</PageHeader>

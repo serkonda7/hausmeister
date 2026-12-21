@@ -99,7 +99,7 @@ export function ItemRowView(props: { row: ItemListRow; hideLowStock?: boolean })
 		>
 			<Thumb row={r()} class="item-row-thumb" />
 			<div class="stack gap-half grow">
-				<span class="truncate medium">{r().name}</span>
+				<span class="item-row-name medium">{r().name}</span>
 				<span class="truncate fine-print">
 					{[r().typeName, meta(r())].filter(Boolean).join(' · ')}
 				</span>

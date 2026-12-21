@@ -67,6 +67,13 @@
 	font-size: var(--text-xl);
 	line-height: var(--leading-xl);
 	font-weight: 600;
+
+	@media (width < 40rem) {
+		.page-header & {
+			font-size: var(--text-base);
+			line-height: var(--leading-base);
+		}
+	}
 }
 
 .short-code {

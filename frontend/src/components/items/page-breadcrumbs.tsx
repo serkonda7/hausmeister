@@ -7,7 +7,7 @@ export function ItemPageBreadcrumbs(props: {
 	item?: { id: string; name: string }
 }) {
 	return (
-		<nav aria-label={m.item_breadcrumbs()}>
+		<nav aria-label={m.item_breadcrumbs()} classList={{ 'wide-only': !props.item }}>
 			<ol class="cluster gap-1 small">
 				<li>
 					<Link to="/items" class="link">
@@ -30,7 +30,7 @@ export function ItemPageBreadcrumbs(props: {
 						</li>
 					)}
 				</Show>
-				<li class="row gap-1 breadcrumb">
+				<li class="row gap-1 breadcrumb wide-only">
 					<span aria-hidden="true" class="muted">
 						›
 					</span>

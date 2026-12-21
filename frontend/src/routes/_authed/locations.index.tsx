@@ -159,7 +159,7 @@ function LocationRows(props: { nodes: LocationNode[]; onCreate?: (node: Location
 									<span class="tree-symbol">
 										<Icon name={LOCATION_KIND_ICONS[n.kind]} size={18} />
 									</span>
-									<span class="medium break">{n.name}</span>
+									<span class="medium tree-name">{n.name}</span>
 								</Link>
 							</div>
 						</th>

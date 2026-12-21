@@ -121,9 +121,11 @@ function ProfileSection() {
 				<p class="hint">{m.account_username({ username: ctx().user.username })}</p>
 			</header>
 			<div>
-				<form ref={changes.ref} class="stack gap-3" onSubmit={onSubmit}>
+				<form ref={changes.ref} class="stack gap-3 inline-fields" onSubmit={onSubmit}>
 					<div class="stack">
-						<Label for="displayName">{m.auth_display_name()}</Label>
+						<Label class="label-text" for="displayName">
+							{m.auth_display_name()}
+						</Label>
 						<Input
 							id="displayName"
 							name="displayName"
@@ -191,7 +193,7 @@ function PasswordSection() {
 				<h2 class="section-title">{m.account_password_title()}</h2>
 			</header>
 			<div>
-				<form ref={changes.ref} class="stack gap-3" onSubmit={onSubmit}>
+				<form ref={changes.ref} class="stack gap-3 inline-fields" onSubmit={onSubmit}>
 					{/* Lets password managers attach the new password to the right account. */}
 					<input
 						type="text"
@@ -202,7 +204,9 @@ function PasswordSection() {
 						readOnly
 					/>
 					<div class="stack">
-						<Label for="currentPassword">{m.account_current_password()}</Label>
+						<Label class="label-text" for="currentPassword">
+							{m.account_current_password()}
+						</Label>
 						<Input
 							id="currentPassword"
 							name="currentPassword"
@@ -212,7 +216,9 @@ function PasswordSection() {
 						/>
 					</div>
 					<div class="stack">
-						<Label for="newPassword">{m.account_new_password()}</Label>
+						<Label class="label-text" for="newPassword">
+							{m.account_new_password()}
+						</Label>
 						<Input
 							id="newPassword"
 							name="newPassword"
@@ -222,7 +228,9 @@ function PasswordSection() {
 						/>
 					</div>
 					<div class="stack">
-						<Label for="newPassword2">{m.auth_password_repeat()}</Label>
+						<Label class="label-text" for="newPassword2">
+							{m.auth_password_repeat()}
+						</Label>
 						<Input
 							id="newPassword2"
 							name="newPassword2"

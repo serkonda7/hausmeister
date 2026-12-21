@@ -126,13 +126,17 @@ function UsersPage() {
 			label: m.admin_users_activity(),
 			sortable: true,
 			sortValue: (u) => u.lastActiveAt?.getTime() ?? 0,
-			getValue: (u) =>
-				u.lastActiveAt ? formatDate(u.lastActiveAt) : m.admin_users_no_session(),
+			getValue: (u) => (
+				<span class="user-activity">
+					<span class="activity-label">{m.admin_users_activity()} · </span>
+					{u.lastActiveAt ? formatDate(u.lastActiveAt) : m.admin_users_no_session()}
+				</span>
+			),
 		},
 	]
 	return (
 		<div class="stack gap-4">
-			<header class="page-header split">
+			<header class="page-header split users-header">
 				<h1 class="page-title row">
 					{m.admin_nav_users()} <Pill variant="neutral">{users.data?.length}</Pill>
 				</h1>

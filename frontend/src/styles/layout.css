@@ -128,7 +128,7 @@
    `save-bar-sticky` keeps it stuck at the bottom on desktop too (long forms). */
 .save-bar {
 	position: sticky;
-	bottom: calc(4rem + env(safe-area-inset-bottom));
+	bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
 	z-index: 10;
 	margin-inline: calc(-1 * var(--space-4));
 	border-top: 1px solid var(--border);
@@ -191,9 +191,14 @@
 	border-bottom: 1px solid var(--border);
 	overflow-wrap: anywhere;
 
-	/* Keep the first line aligned even when actions wrap or a subtitle follows. */
-	.page-title {
-		padding-block: calc((max(2.5rem, var(--control-height)) - 1lh) / 2);
+	@media (width < 40rem) {
+		padding-bottom: var(--space-1);
+	}
+
+	@media (min-width: 40rem) {
+		.page-title {
+			padding-block: calc((max(2.5rem, var(--control-height)) - 1lh) / 2);
+		}
 	}
 }
 .page-section {
@@ -219,6 +224,11 @@
 		padding-block: calc((var(--control-height) - var(--leading-sm)) / 2);
 		overflow-wrap: anywhere;
 		hyphens: auto;
+		&.label {
+			min-height: var(--control-height);
+			align-content: center;
+			padding-block: 0;
+		}
 	}
 	> :not(:first-child) {
 		grid-column: 2;
