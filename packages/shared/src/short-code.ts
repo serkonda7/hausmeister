@@ -39,5 +39,5 @@ export function formatShortCode(code: string): string {
 }
 
 export function isShortCode(input: string): boolean {
-	return /^(?:[A-Z]{6}|[0-9]{6})$/.test(normalizeShortCode(input))
+	return /^[A-Z0-9]{6}$/.test(normalizeShortCode(input))
 }
