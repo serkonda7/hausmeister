@@ -381,8 +381,53 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 	}
 }
 
-/* Scan page: big code field. */
+/* Scan page */
+.scan-page {
+	max-width: 36rem;
+	margin-inline: auto;
+
+	.camera video {
+		display: block;
+		aspect-ratio: 4 / 3;
+		max-height: 42svh;
+	}
+	.btn-lg {
+		min-height: 3rem;
+	}
+}
+.scan-start {
+	text-align: center;
+	padding-block: var(--space-6);
+	> .icon {
+		justify-self: center;
+		color: var(--primary);
+	}
+	> .btn {
+		width: min(100%, 18rem);
+		justify-self: center;
+	}
+}
+.scan-entry {
+	display: grid;
+	grid-template-columns: min(30%, 7rem) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--space-2);
+	> .btn {
+		grid-column: 1 / -1;
+	}
+	@media (min-width: 40rem) {
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		> .btn {
+			grid-column: auto;
+		}
+	}
+}
+.scan-shelf {
+	justify-self: center;
+	min-height: var(--control-height);
+}
 .code-input {
+	min-width: 0;
 	height: 3rem;
 	font-size: 1.125rem;
 	line-height: 1.75rem;
