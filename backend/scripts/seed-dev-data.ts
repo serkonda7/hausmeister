@@ -14,6 +14,7 @@
 // This is a dev-only helper: it must never be part of the production image.
 import { hashPassword } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
+import type { LocationKind } from 'shared/src/items/constants'
 import type { CreateItemInput } from 'shared/src/items/inputs'
 import sharp from 'sharp'
 import { uploadAttachment } from '../src/attachments/service'
@@ -39,6 +40,7 @@ import { recordItemEvent } from '../src/history/record'
 import { syncBuiltinTypes } from '../src/item-types/builtin'
 import { getItemType, updateItemType } from '../src/item-types/service'
 import { createItem } from '../src/items/service'
+import { createLocation } from '../src/locations/service'
 import { sampleItemTypes } from './sample-item-types'
 
 const DEV_ADMIN_PASSWORD = 'admin'
@@ -97,18 +99,14 @@ async function seed(db: AppDb, force: boolean) {
 	const ctx: AuthCtx = { userId: adminUser.id, role: 'admin' }
 
 	// --- Catalog: locations and tags -----------------------------------------
-	const ensureLocation = (name: string, kind: string, parentId: string | null) => {
+	const ensureLocation = (name: string, kind: LocationKind, parentId: string | null) => {
 		const existing = db
 			.select({ id: locations.id })
 			.from(locations)
 			.where(eq(locations.name, name))
 			.get()
 		if (existing) return existing.id
-		const id = uuid()
-		db.insert(locations)
-			.values({ id, name, kind, parentId, shortCode: null, notes: null })
-			.run()
-		return id
+		return createLocation(db, ctx, { name, kind, parentId }).id
 	}
 	const upstairs = ensureLocation('OG', 'floor', null)
 	const maxRoom = ensureLocation('Zimmer Max', 'room', upstairs)

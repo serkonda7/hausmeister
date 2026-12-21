@@ -27,7 +27,8 @@ import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { items, locations } from '../db/schema'
 import { recordCatalogEvent, recordItemEvent } from '../history/record'
-import { uniqueShortCode, writeVersioned } from '../items/access'
+import { writeVersioned } from '../items/access'
+import { uniqueLocationCode } from '../items/codes'
 import { ItemsError, parseInput } from '../items/errors'
 import { canSeeLocation, locationChain, locationSubtreeIds, visibleLocationIds } from './visibility'
 
@@ -145,7 +146,7 @@ export function createLocation(
 		const parentId = input.parentId ?? null
 		assertParent(tx, parentId)
 		assertNameFree(tx, parentId, input.name)
-		const shortCode = uniqueShortCode(tx)
+		const shortCode = uniqueLocationCode(tx, parentId, input.name)
 		const row = tx
 			.insert(locations)
 			.values({

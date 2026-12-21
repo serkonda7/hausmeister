@@ -1,11 +1,13 @@
 // Item detail: photos, fields, place, owner, visibility, tags, contents,
 // relations, files, history, sharing, and the actions the caller's level allows.
+
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
 import { formatCents, formatDate, formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { formatShortCode } from 'shared/src/short-code'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { AttachmentFileList } from '~/components/attachments/file-list'
 import { PhotoGallery } from '~/components/attachments/gallery'
@@ -188,9 +190,9 @@ function ItemView(props: { detail: ItemDetail }) {
 						</div>
 					</Show>
 					<Show when={it().shortCode}>
-						<span class="mono muted" data-testid="short-code">
+						<span class="mono muted short-code" data-testid="short-code">
 							<span class="sr-only">{m.item_short_code()}: </span>
-							{it().shortCode}
+							{formatShortCode(it().shortCode ?? '')}
 						</span>
 						<Link to="/labels" search={{ item: [it().id] }} class="link">
 							<Icon name="printer" size={18} />

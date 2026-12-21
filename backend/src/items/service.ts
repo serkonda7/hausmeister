@@ -85,7 +85,8 @@ import { reindexItems, removeFromIndex } from '../search/indexer'
 import { ownerRefs, tagsOfItems } from '../search/query'
 import { recordStockChange } from '../stock/service'
 import { findOrCreateTags, itemTagNames, replaceItemTags } from '../tags/core'
-import { assertVersion, requireItem, uniqueShortCode, writeVersioned } from './access'
+import { assertVersion, requireItem, writeVersioned } from './access'
+import { uniqueItemCode } from './codes'
 import { forbidden, ItemsError, parseInput } from './errors'
 import { itemPath, syncDescendantLocations, visibleItemIds, wouldContainCycle } from './placement'
 import { hiddenReferenceIds, restoreHiddenReferences, stripHiddenReferences } from './references'
@@ -262,7 +263,7 @@ export function createItem(
 		const attributes = validateAttributes(tx, ctx, input.typeId, input.attributes ?? {}, {})
 		const tagRefs = findOrCreateTags(tx, ctx, input.tags ?? [])
 		const priceCents = input.priceCents ?? null
-		const shortCode = uniqueShortCode(tx)
+		const shortCode = uniqueItemCode(tx)
 		const row = tx
 			.insert(items)
 			.values({

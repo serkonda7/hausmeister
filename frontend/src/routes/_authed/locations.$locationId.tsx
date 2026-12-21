@@ -1,12 +1,14 @@
 // One location: breadcrumbs, kind, short code, notes, sub-locations, the
 // items placed directly here (same list components and search function as
 // /items), and create / edit / move / delete for those who may.
+
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { LocationDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { formatShortCode } from 'shared/src/short-code'
 import { For, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
@@ -118,9 +120,9 @@ function LocationView(props: { loc: LocationDetail }) {
 						)}
 					</Show>
 					<Show when={l().shortCode}>
-						<span class="mono muted" data-testid="location-short-code">
+						<span class="mono muted short-code" data-testid="location-short-code">
 							<span class="sr-only">{m.item_short_code()}: </span>
-							{l().shortCode}
+							{formatShortCode(l().shortCode ?? '')}
 						</span>
 						<Link
 							to="/labels"

@@ -1,12 +1,10 @@
-// Loading an item for an operation, with the 404-not-403 rule,
-// optimistic locking and unique short codes.
-import { and, eq, inArray } from 'drizzle-orm'
-import { generateShortCode } from 'shared/src/short-code'
+// Loading an item for an operation, with the 404-not-403 rule and optimistic locking.
+import { and, eq } from 'drizzle-orm'
 import { atLeast, type LeveledItem, loadItemForCtx, type VisibleLevel } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { type Item, items, locations, type NewItem } from '../db/schema'
-import { conflict, forbidden, ItemsError, notFound } from './errors'
+import { type Item, items, type NewItem } from '../db/schema'
+import { conflict, forbidden, notFound } from './errors'
 
 /**
  * The item with the caller's level. ITEM_NOT_FOUND (404) when it does not
@@ -46,28 +44,4 @@ export function writeVersioned(
 		.run() as unknown as { changes: number }
 	if (r.changes !== 1) throw conflict()
 	return version + 1
-}
-
-/** A short code unused by any item and any location (QR labels resolve both). */
-export function uniqueShortCode(db: DbOrTx): string {
-	for (let attempt = 0; attempt < 50; attempt++) {
-		const codes = Array.from({ length: 8 }, () => generateShortCode(6))
-		const taken = new Set([
-			...db
-				.select({ c: items.shortCode })
-				.from(items)
-				.where(inArray(items.shortCode, codes))
-				.all()
-				.map((r) => r.c),
-			...db
-				.select({ c: locations.shortCode })
-				.from(locations)
-				.where(inArray(locations.shortCode, codes))
-				.all()
-				.map((r) => r.c),
-		])
-		const free = codes.find((c) => !taken.has(c))
-		if (free) return free
-	}
-	throw new ItemsError(409, 'INVALID_INPUT', 'short code space exhausted')
 }

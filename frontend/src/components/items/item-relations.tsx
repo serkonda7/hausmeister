@@ -1,5 +1,6 @@
 // Item relations on the item page: grouped by role ("Passende Teile" with their stock, "Passt zu", "Zubehör" …), with add and remove.
 // The server checks every rule again (backend/src/relations/service.ts).
+
 import { useQuery } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
@@ -12,6 +13,7 @@ import {
 	relationRoleLabel,
 	roleToken,
 } from 'shared/src/relations/types'
+import { formatShortCode } from 'shared/src/short-code'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { ItemPicker } from '~/components/item-types/pickers'
@@ -48,7 +50,15 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 					{o().name}
 				</span>
 				<span class="truncate fine-print">
-					{[o().typeName, o().shortCode].filter(Boolean).join(' · ')}
+					{o().typeName}
+					<Show when={o().shortCode}>
+						{(code) => (
+							<>
+								{' '}
+								· <span class="mono short-code">{formatShortCode(code())}</span>
+							</>
+						)}
+					</Show>
 				</span>
 			</Link>
 			<div class="cluster gap-1 no-shrink relation-tools">

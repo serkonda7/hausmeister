@@ -6,6 +6,7 @@ import { type BunSQLiteDatabase, drizzle } from 'drizzle-orm/bun-sqlite'
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator'
 import type { SQLiteTransaction } from 'drizzle-orm/sqlite-core'
 import { getEnv } from '../env'
+import { fillMissingCodes } from '../items/codes'
 import * as schema from './schema'
 
 export type AppDb = BunSQLiteDatabase<typeof schema> & { $client: Database }
@@ -57,6 +58,7 @@ export function openDatabase(path: string, opts: { snapshotBeforeMigrate?: boole
 		sqlite.exec('PRAGMA foreign_keys = OFF')
 		migrate(db, { migrationsFolder: folder })
 		sqlite.exec('PRAGMA foreign_keys = ON')
+		fillMissingCodes(db)
 	} catch (error) {
 		closeDatabase(db)
 		throw error

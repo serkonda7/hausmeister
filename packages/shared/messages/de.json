@@ -992,7 +992,7 @@
   "scan_camera_error": "Die Kamera ließ sich nicht starten. Tippe den Code unten ein.",
   "scan_unsupported": "Dieser Browser kann keine Codes lesen. Tippe den Code unten ein. QR-Etiketten kannst du auch mit der Kamera-App des Handys öffnen.",
   "scan_code_label": "Etikettencode oder ISBN",
-  "scan_code_hint": "Der Code steht unter dem QR-Code auf dem Etikett, z. B. K7M2QX.",
+  "scan_code_hint": "Der Code steht unter dem QR-Code auf dem Etikett, z. B. 012 345 oder KEL REG.",
   "scan_code_submit": "Suchen",
   "scan_isbn_invalid": "Diese ISBN stimmt nicht (Prüfziffer). Bitte noch einmal prüfen.",
   "scan_next": "Weiter scannen",

@@ -9,6 +9,7 @@ import { createFileRoute, type SearchSchemaInput, useNavigate } from '@tanstack/
 import { m } from 'shared/src/paraglide/messages'
 import { labelUrl } from 'shared/src/qr'
 import type { LabelEntry } from 'shared/src/scan/types'
+import { formatShortCode } from 'shared/src/short-code'
 import { createMemo, For, onMount, Show } from 'solid-js'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
 import { locationOptions } from '~/components/items/location-picker'
@@ -68,7 +69,7 @@ function Label(props: { entry: LabelEntry; origin: string; thermal: boolean }) {
 		>
 			<QrCode
 				value={url()}
-				label={m.labels_qr_alt({ code: props.entry.shortCode })}
+				label={m.labels_qr_alt({ code: formatShortCode(props.entry.shortCode) })}
 				class="print-label-qr"
 			/>
 			<div class="print-label-text">
@@ -76,7 +77,7 @@ function Label(props: { entry: LabelEntry; origin: string; thermal: boolean }) {
 				<Show when={props.thermal && props.entry.context}>
 					<span class="print-label-context">{props.entry.context}</span>
 				</Show>
-				<span class="print-label-code">{props.entry.shortCode}</span>
+				<span class="print-label-code">{formatShortCode(props.entry.shortCode)}</span>
 			</div>
 		</div>
 	)
