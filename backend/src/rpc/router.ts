@@ -23,6 +23,7 @@ import { notificationsRpc } from '../notifications/rpc'
 import { relationsRpc } from '../relations/rpc'
 import { scanRpc } from '../scan/rpc'
 import { searchRpc } from '../search/rpc'
+import { sitesRpc, tripsRpc } from '../sites/rpc'
 import { stockRpc } from '../stock/rpc'
 import { tagsRpc } from '../tags/rpc'
 import { transfersRpc } from '../transfers/rpc'
@@ -45,9 +46,11 @@ const router = {
 	relations: relationsRpc,
 	scan: scanRpc,
 	search: searchRpc,
+	sites: sitesRpc,
 	stock: stockRpc,
 	tags: tagsRpc,
 	transfers: transfersRpc,
+	trips: tripsRpc,
 }
 
 export type AppRouter = typeof router
