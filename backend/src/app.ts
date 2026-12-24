@@ -5,6 +5,8 @@
 //   /api/v1/me                          the caller's AuthCtx
 //   /api/v1/items/:itemId/attachments   multipart upload (attachments/upload.ts)
 //   /files/:attachmentId                authorized downloads (attachments/serve.ts)
+//   /api/v1/sites/:siteId/photos        multipart upload of a site photo (sites/upload.ts)
+//   /files/sites/:photoId               authorized site photos (sites/serve.ts)
 //   /health                             public liveness (Docker healthcheck)
 //   everything else                     the built SPA (production; in development Vite serves it and proxies the rest here)
 //
@@ -26,6 +28,8 @@ import { requireAuth } from './http/require-auth'
 import { serveSpa } from './http/static'
 import { typeIconSvg } from './item-types/service'
 import { rpcRoutes } from './rpc/router'
+import { serveSitePhoto } from './sites/serve'
+import { handlePhotoUploadRequest } from './sites/upload'
 
 export function createApp(opts: { publicDir?: string } = {}) {
 	const env = getEnv()
@@ -95,6 +99,22 @@ export function createApp(opts: { publicDir?: string } = {}) {
 	// [?size=thumb][&download=1]. 404 for unknown ids, invisible items and receipts below `edit`.
 	app.get('/files/:attachmentId', requireAuth(), (c) =>
 		serveAttachment(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('attachmentId')),
+	)
+
+	// Multipart `file` + optional `visitId` (one photo). 201 { photo }.
+	app.post('/api/v1/sites/:siteId/photos', requireAuth(), (c) =>
+		handlePhotoUploadRequest(
+			getDb(),
+			c.var.ctx,
+			getBlobStore(),
+			c.req.raw,
+			c.req.param('siteId'),
+		),
+	)
+
+	// [?size=thumb]. Authorized through the site, 404 otherwise.
+	app.get('/files/sites/:photoId', requireAuth(), (c) =>
+		serveSitePhoto(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('photoId')),
 	)
 
 	// Public, unauthenticated: only `ok` and `boots` (see healthStatus). The Docker healthcheck reads the status code, deploy/restore-test.sh both fields.

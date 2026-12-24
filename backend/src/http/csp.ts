@@ -7,8 +7,11 @@
 //   photos and thumbnails           img-src 'self' (/files/:id)
 //   uploader previews               img-src blob: (URL.createObjectURL)
 //   camera capture                  <input capture>, no directive needed
+//   base map tiles and fonts        connect-src, OpenFreeMap only (shared/src/maps.ts)
 //   passkeys                        WebAuthn is not governed by CSP
 // Only production sends it: in development the page comes from Vite's dev server, which injects inline scripts and styles for HMR.
+
+import { MAP_ORIGIN } from 'shared/src/maps'
 
 const CSP = [
 	"default-src 'self'",
@@ -20,7 +23,7 @@ const CSP = [
 	"img-src 'self' blob: data:",
 	"media-src 'self' blob:",
 	"font-src 'self'",
-	"connect-src 'self'",
+	`connect-src 'self' ${MAP_ORIGIN}`,
 	"worker-src 'self'",
 	"manifest-src 'self'",
 	"object-src 'none'",

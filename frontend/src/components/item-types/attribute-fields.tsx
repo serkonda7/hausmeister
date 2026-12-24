@@ -26,7 +26,7 @@ import type { ItemSearchFn } from './pickers'
 
 /** Minimal surface of a Solid TanStack Form that AttributeFields needs. */
 export type AttributesFormLike = {
-	// biome-ignore lint/suspicious/noExplicitAny: field names are dynamic (`attributes.<key>`)
+	// eslint-disable-next-line typescript/no-explicit-any -- field names are dynamic (`attributes.<key>`)
 	Field: (props: any) => JSX.Element
 }
 

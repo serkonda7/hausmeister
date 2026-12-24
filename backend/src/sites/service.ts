@@ -1,0 +1,462 @@
+// Historic sites: list, detail, article with revisions, sharing, sources and
+// linked inventory items. Photos: ./photos.ts, visits: ./visits.ts, trips: ./trips.ts.
+// Who may do what: authz/sites.ts.
+//
+// Site writes pass the `version` they read (VERSION_CONFLICT on mismatch).
+// Sources, photos, visits and links don't touch it.
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import {
+	type AddSourceInput,
+	addSourceInput,
+	byIdInput,
+	type CreateSiteInput,
+	createSiteInput,
+	restoreRevisionInput,
+	type ShareSiteInput,
+	shareSiteInput,
+	siteIdInput,
+	siteItemInput,
+	siteRefInput,
+	type UpdateSiteInput,
+	updateSiteInput,
+	type UpdateSourceInput,
+	updateSourceInput,
+} from 'shared/src/sites/inputs'
+import type { SiteDetail, SiteListRow, SiteRevisionRow } from 'shared/src/sites/types'
+import { enqueueBlobGc } from '../attachments/gc'
+import type { AuthCtx } from '../authz/ctx'
+import { requireItemForCtx } from '../authz/load'
+import { visibleItemsWhere } from '../authz/predicates'
+import { validateGrantPrincipal } from '../authz/principals'
+import {
+	canCreateSite,
+	canSeeVisits,
+	loadSiteForCtx,
+	requireSiteForCtx,
+	siteAtLeast,
+	visibleSitesWhere,
+} from '../authz/sites'
+import type { AppDb, DbOrTx } from '../db/client'
+import {
+	items,
+	itemTypes,
+	type Site,
+	siteGrants,
+	siteItems,
+	sitePhotos,
+	siteRevisions,
+	sites,
+	siteSources,
+	siteVisits,
+	users,
+} from '../db/schema'
+import { conflict, ItemsError, parseInput } from '../items/errors'
+import { kickJobWorker } from '../jobs/worker'
+import { photoOrder, photoRow, sitePhotoList } from './photos'
+import { siteVisitRows } from './visits'
+
+export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
+	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
+	const rows = db.select().from(sites).where(visibleSitesWhere(ctx)).all()
+
+	const visits = new Map(
+		db
+			.select({
+				siteId: siteVisits.siteId,
+				count: sql<number>`count(*)`,
+				last: sql<string>`max(${siteVisits.visitedOn})`,
+			})
+			.from(siteVisits)
+			.where(inArray(siteVisits.siteId, visibleIds))
+			.groupBy(siteVisits.siteId)
+			.all()
+			.map((v) => [v.siteId, v]),
+	)
+	const covers = new Map<string, string>()
+	for (const p of db
+		.select({ id: sitePhotos.id, siteId: sitePhotos.siteId })
+		.from(sitePhotos)
+		.where(inArray(sitePhotos.siteId, visibleIds))
+		.orderBy(asc(sitePhotos.siteId), ...photoOrder)
+		.all()) {
+		if (!covers.has(p.siteId)) covers.set(p.siteId, p.id)
+	}
+
+	const diary = canSeeVisits(ctx)
+	return rows
+		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
+		.map((s) => {
+			const v = visits.get(s.id)
+			return {
+				id: s.id,
+				name: s.name,
+				category: s.category,
+				lat: s.lat,
+				lng: s.lng,
+				condition: s.condition,
+				access: s.access,
+				summary: s.summary,
+				coverPhotoId: covers.get(s.id) ?? null,
+				visited: !!v,
+				visitCount: diary ? (v?.count ?? 0) : 0,
+				lastVisitOn: diary ? (v?.last ?? null) : null,
+			}
+		})
+}
+
+export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteDetail {
+	const { siteId } = parseInput(siteIdInput, raw)
+	const { site: s, level } = requireSiteForCtx(db, ctx, siteId)
+	const photos = sitePhotoList(db, s.id)
+	const sources = db
+		.select()
+		.from(siteSources)
+		.where(eq(siteSources.siteId, s.id))
+		.orderBy(asc(siteSources.number))
+		.all()
+	const linked = db
+		.select({
+			id: items.id,
+			name: items.name,
+			typeName: itemTypes.name,
+			typeIcon: itemTypes.icon,
+		})
+		.from(siteItems)
+		.innerJoin(items, eq(items.id, siteItems.itemId))
+		.innerJoin(itemTypes, eq(itemTypes.id, items.typeId))
+		.where(and(eq(siteItems.siteId, s.id), visibleItemsWhere(ctx)))
+		.orderBy(asc(items.nameSort), asc(items.id))
+		.all()
+	const visited = !!db
+		.select({ id: siteVisits.id })
+		.from(siteVisits)
+		.where(eq(siteVisits.siteId, s.id))
+		.limit(1)
+		.get()
+	const sharedWith = siteAtLeast(level, 'manage')
+		? db
+				.select({ id: users.id, displayName: users.displayName })
+				.from(siteGrants)
+				.innerJoin(users, eq(users.id, siteGrants.principalId))
+				.where(eq(siteGrants.siteId, s.id))
+				.orderBy(asc(users.displayName), asc(users.id))
+				.all()
+		: null
+
+	return {
+		id: s.id,
+		version: s.version,
+		level,
+		name: s.name,
+		category: s.category,
+		lat: s.lat,
+		lng: s.lng,
+		condition: s.condition,
+		access: s.access,
+		accessNote: s.accessNote,
+		heritage: s.heritage,
+		built: s.built,
+		usedUntil: s.usedUntil,
+		summary: s.summary,
+		article: s.article,
+		visibility: s.visibility,
+		visited,
+		createdAt: s.createdAt,
+		updatedAt: s.updatedAt,
+		photos: photos.map((p) => photoRow(ctx, p)),
+		sources: sources.map((q) => ({ id: q.id, number: q.number, text: q.text, url: q.url })),
+		visits: canSeeVisits(ctx) ? siteVisitRows(db, s.id, photos) : [],
+		items: linked,
+		sharedWith,
+	}
+}
+
+function addRevision(db: DbOrTx, ctx: AuthCtx, siteId: string, version: number, article: string) {
+	db.insert(siteRevisions).values({ siteId, version, article, createdBy: ctx.userId }).run()
+}
+
+export function createSite(db: AppDb, ctx: AuthCtx, raw: CreateSiteInput): { id: string } {
+	const input = parseInput(createSiteInput, raw)
+	if (!canCreateSite(ctx)) throw new ItemsError(403, 'SITE_FORBIDDEN')
+	return db.transaction((tx) => {
+		const { id, version } = tx
+			.insert(sites)
+			.values({
+				name: input.name,
+				category: input.category,
+				lat: input.lat,
+				lng: input.lng,
+				condition: input.condition ?? null,
+				access: input.access ?? null,
+				accessNote: input.accessNote ?? null,
+				heritage: input.heritage ?? null,
+				built: input.built ?? null,
+				usedUntil: input.usedUntil ?? null,
+				summary: input.summary ?? null,
+				article: input.article ?? '',
+				visibility: input.visibility ?? 'household',
+				createdBy: ctx.userId,
+			})
+			.returning({ id: sites.id, version: sites.version })
+			.get()
+		if (input.article) addRevision(tx, ctx, id, version, input.article)
+		return { id }
+	})
+}
+
+/** The site at the version the caller read. */
+function requireSiteVersion(
+	db: DbOrTx,
+	ctx: AuthCtx,
+	input: { id: string; version: number },
+	min: 'edit' | 'manage',
+): Site {
+	const { site } = requireSiteForCtx(db, ctx, input.id, min)
+	if (site.version !== input.version) throw conflict()
+	return site
+}
+
+/** Writes `set` as the next version, guarded by the old one; keeps the article's history. */
+function writeSite(db: DbOrTx, ctx: AuthCtx, site: Site, set: Partial<Site>): number {
+	const version = site.version + 1
+	const written = db
+		.update(sites)
+		.set({ ...set, version, updatedAt: new Date() })
+		.where(and(eq(sites.id, site.id), eq(sites.version, site.version)))
+		.returning({ id: sites.id })
+		.get()
+	if (!written) throw conflict()
+	if (set.article !== undefined && set.article !== site.article) {
+		addRevision(db, ctx, site.id, version, set.article)
+	}
+	return version
+}
+
+export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { version: number } {
+	const input = parseInput(updateSiteInput, raw)
+	return db.transaction((tx) => {
+		const site = requireSiteVersion(tx, ctx, input, 'edit')
+		const set: Partial<Site> = {}
+		if (input.name !== undefined) set.name = input.name
+		if (input.category !== undefined) set.category = input.category
+		if (input.lat !== undefined) set.lat = input.lat
+		if (input.lng !== undefined) set.lng = input.lng
+		if (input.condition !== undefined) set.condition = input.condition
+		if (input.access !== undefined) set.access = input.access
+		if (input.accessNote !== undefined) set.accessNote = input.accessNote
+		if (input.heritage !== undefined) set.heritage = input.heritage
+		if (input.built !== undefined) set.built = input.built
+		if (input.usedUntil !== undefined) set.usedUntil = input.usedUntil
+		if (input.summary !== undefined) set.summary = input.summary
+		if (input.article !== undefined) set.article = input.article
+		return { version: writeSite(tx, ctx, site, set) }
+	})
+}
+
+/** Sets the visibility and replaces the list of readers. Needs `manage`. */
+export function shareSite(db: AppDb, ctx: AuthCtx, raw: ShareSiteInput): { version: number } {
+	const input = parseInput(shareSiteInput, raw)
+	return db.transaction((tx) => {
+		const site = requireSiteVersion(tx, ctx, input, 'manage')
+		const before = new Set(
+			tx
+				.select({ id: siteGrants.principalId })
+				.from(siteGrants)
+				.where(eq(siteGrants.siteId, site.id))
+				.all()
+				.map((g) => g.id),
+		)
+		const principalIds = [...new Set(input.principalIds)]
+		for (const principalId of principalIds) {
+			// A grant that exists may be sent back as it is, even if its person was disabled since.
+			if (before.has(principalId)) continue
+			const r = validateGrantPrincipal(tx, { principalId })
+			if (!r.ok) throw new ItemsError(422, 'GRANT_INVALID', r.error)
+		}
+		tx.delete(siteGrants).where(eq(siteGrants.siteId, site.id)).run()
+		for (const principalId of principalIds) {
+			tx.insert(siteGrants).values({ siteId: site.id, principalId }).run()
+		}
+		return { version: writeSite(tx, ctx, site, { visibility: input.visibility }) }
+	})
+}
+
+export function deleteSite(db: AppDb, ctx: AuthCtx, raw: { id: string; version: number }): void {
+	const input = parseInput(siteRefInput, raw)
+	db.transaction((tx) => {
+		const site = requireSiteVersion(tx, ctx, input, 'manage')
+		const hashes = tx
+			.select({ sha256: sitePhotos.sha256 })
+			.from(sitePhotos)
+			.where(eq(sitePhotos.siteId, site.id))
+			.all()
+		const deleted = tx
+			.delete(sites)
+			.where(and(eq(sites.id, site.id), eq(sites.version, site.version)))
+			.returning({ id: sites.id })
+			.get()
+		if (!deleted) throw conflict()
+		enqueueBlobGc(
+			tx,
+			hashes.map((h) => h.sha256),
+		)
+	})
+	kickJobWorker()
+}
+
+// --- Revisions ---------------------------------------------------------------
+
+export function listRevisions(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteRevisionRow[] {
+	const { siteId } = parseInput(siteIdInput, raw)
+	requireSiteForCtx(db, ctx, siteId, 'edit')
+	return db
+		.select({
+			id: siteRevisions.id,
+			version: siteRevisions.version,
+			article: siteRevisions.article,
+			createdAt: siteRevisions.createdAt,
+			author: users.displayName,
+		})
+		.from(siteRevisions)
+		.leftJoin(users, eq(users.id, siteRevisions.createdBy))
+		.where(eq(siteRevisions.siteId, siteId))
+		.orderBy(desc(siteRevisions.version))
+		.all()
+}
+
+/** Writes an old text as the newest one. */
+export function restoreRevision(
+	db: AppDb,
+	ctx: AuthCtx,
+	raw: { id: string; version: number; revisionId: string },
+): { version: number } {
+	const input = parseInput(restoreRevisionInput, raw)
+	return db.transaction((tx) => {
+		const site = requireSiteVersion(tx, ctx, input, 'edit')
+		const revision = tx
+			.select({ article: siteRevisions.article })
+			.from(siteRevisions)
+			.where(and(eq(siteRevisions.id, input.revisionId), eq(siteRevisions.siteId, site.id)))
+			.get()
+		if (!revision) throw new ItemsError(404, 'SITE_REVISION_NOT_FOUND')
+		return { version: writeSite(tx, ctx, site, { article: revision.article }) }
+	})
+}
+
+// --- Sources -----------------------------------------------------------------
+
+/**
+ * One more than any number in use: by a source, or cited in the article or an
+ * old version of it, so that a deleted source's citations never point elsewhere.
+ */
+function nextSourceNumber(db: DbOrTx, site: Site): number {
+	const used = db
+		.select({ number: siteSources.number })
+		.from(siteSources)
+		.where(eq(siteSources.siteId, site.id))
+		.all()
+		.map((s) => s.number)
+	const texts = db
+		.select({ article: siteRevisions.article })
+		.from(siteRevisions)
+		.where(eq(siteRevisions.siteId, site.id))
+		.all()
+	texts.push({ article: site.article })
+	let max = Math.max(0, ...used)
+	for (const { article } of texts) {
+		for (const m of article.matchAll(/\[\^(\d{1,6})\]/g)) max = Math.max(max, Number(m[1]))
+	}
+	return max + 1
+}
+
+export function addSource(
+	db: AppDb,
+	ctx: AuthCtx,
+	raw: AddSourceInput,
+): { id: string; number: number } {
+	const input = parseInput(addSourceInput, raw)
+	return db.transaction((tx) => {
+		const { site } = requireSiteForCtx(tx, ctx, input.siteId, 'edit')
+		return tx
+			.insert(siteSources)
+			.values({
+				siteId: site.id,
+				number: nextSourceNumber(tx, site),
+				text: input.text,
+				url: input.url ?? null,
+			})
+			.returning({ id: siteSources.id, number: siteSources.number })
+			.get()
+	})
+}
+
+/** 404 when unknown or its site is invisible, 403 below `edit`. */
+function requireSourceForEdit(db: DbOrTx, ctx: AuthCtx, sourceId: string) {
+	const source = db.select().from(siteSources).where(eq(siteSources.id, sourceId)).get()
+	const found = source && loadSiteForCtx(db, ctx, source.siteId)
+	if (!source || !found) throw new ItemsError(404, 'SITE_SOURCE_NOT_FOUND')
+	if (!siteAtLeast(found.level, 'edit')) throw new ItemsError(403, 'SITE_FORBIDDEN')
+	return source
+}
+
+export function updateSource(db: AppDb, ctx: AuthCtx, raw: UpdateSourceInput): void {
+	const input = parseInput(updateSourceInput, raw)
+	db.transaction((tx) => {
+		const source = requireSourceForEdit(tx, ctx, input.id)
+		tx.update(siteSources)
+			.set({ text: input.text, url: input.url === undefined ? source.url : input.url })
+			.where(eq(siteSources.id, source.id))
+			.run()
+	})
+}
+
+export function deleteSource(db: AppDb, ctx: AuthCtx, raw: { id: string }): void {
+	const input = parseInput(byIdInput, raw)
+	db.transaction((tx) => {
+		const source = requireSourceForEdit(tx, ctx, input.id)
+		tx.delete(siteSources).where(eq(siteSources.id, source.id)).run()
+	})
+}
+
+// --- Linked inventory items ----------------------------------------------------
+
+type ItemLink = { siteId: string; itemId: string }
+
+/** Edit on the site, and the item visible (an invisible one answers ITEM_NOT_FOUND). */
+function requireLink(db: DbOrTx, ctx: AuthCtx, raw: ItemLink): ItemLink {
+	const input = parseInput(siteItemInput, raw)
+	requireSiteForCtx(db, ctx, input.siteId, 'edit')
+	requireItemForCtx(db, ctx, input.itemId)
+	return input
+}
+
+export function linkItem(db: AppDb, ctx: AuthCtx, raw: ItemLink): void {
+	db.transaction((tx) => {
+		const { siteId, itemId } = requireLink(tx, ctx, raw)
+		tx.insert(siteItems)
+			.values({ siteId, itemId, createdBy: ctx.userId })
+			.onConflictDoNothing()
+			.run()
+	})
+}
+
+export function unlinkItem(db: AppDb, ctx: AuthCtx, raw: ItemLink): void {
+	db.transaction((tx) => {
+		const { siteId, itemId } = requireLink(tx, ctx, raw)
+		tx.delete(siteItems)
+			.where(and(eq(siteItems.siteId, siteId), eq(siteItems.itemId, itemId)))
+			.run()
+	})
+}
+
+/** The visible sites linked to a visible item. */
+export function sitesForItem(db: AppDb, ctx: AuthCtx, itemId: string) {
+	requireItemForCtx(db, ctx, itemId)
+	return db
+		.select({ id: sites.id, name: sites.name, category: sites.category })
+		.from(siteItems)
+		.innerJoin(sites, eq(sites.id, siteItems.siteId))
+		.where(and(eq(siteItems.itemId, itemId), visibleSitesWhere(ctx)))
+		.orderBy(asc(sites.name), asc(sites.id))
+		.all()
+}

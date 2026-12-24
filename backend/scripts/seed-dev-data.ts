@@ -1,6 +1,6 @@
 // Fills the local dev database with an example household in German: users,
 // locations, tags, items, photos, stock movements, loans, transfers, relations,
-// notifications and a little history. Uses the real item service so the
+// notifications, a little history and a few historic sites with a trip. Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
 //   bun run seed-dev-data               # from backend/
@@ -41,6 +41,10 @@ import { syncBuiltinTypes } from '../src/item-types/builtin'
 import { getItemType, updateItemType } from '../src/item-types/service'
 import { createItem } from '../src/items/service'
 import { createLocation } from '../src/locations/service'
+import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
+import { addSource, createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
+import { createTrip } from '../src/sites/trips'
+import { createVisit } from '../src/sites/visits'
 import { sampleItemTypes } from './sample-item-types'
 
 const DEV_ADMIN_PASSWORD = 'admin'
@@ -662,6 +666,16 @@ async function seed(db: AppDb, force: boolean) {
 			},
 		},
 		{
+			key: 'ziegel',
+			type: 'Ersatzteil',
+			input: {
+				name: 'Ziegelstein mit Stempel',
+				description: 'Fundstück von der alten Ziegelei, gestempelt „ZW 1908“.',
+				locationId: attic,
+				tags: ['selten genutzt'],
+			},
+		},
+		{
 			key: 'powerbank',
 			type: 'Elektronik',
 			input: { name: 'Powerbank', tags: ['Elektronik'] },
@@ -951,6 +965,13 @@ async function seed(db: AppDb, force: boolean) {
 		true,
 	)
 
+	await seedSites(db, {
+		admin: ctx,
+		member: { userId: max.id, role: 'member' },
+		guestId: gast.id,
+		brickId: byKey.get('ziegel')!,
+	})
+
 	db.insert(events)
 		.values({
 			id: uuid(),
@@ -966,6 +987,150 @@ async function seed(db: AppDb, force: boolean) {
 	)
 	console.log(`seed-dev-data: admin-Passwort: ${DEV_ADMIN_PASSWORD}`)
 	console.log(`seed-dev-data: Passwort neu angelegter Beispielkonten: ${DEV_PASSWORD}`)
+}
+
+/** Invented places around the Schwäbische Alb. */
+async function seedSites(
+	db: AppDb,
+	who: { admin: AuthCtx; member: AuthCtx; guestId: string; brickId: string },
+) {
+	const { admin, member } = who
+	const source = (siteId: string, text: string, url?: string) =>
+		addSource(db, member, { siteId, text, url: url ?? null })
+	const photo = async (siteId: string, label: string, visitId: string | null = null) =>
+		uploadSitePhoto(db, member, getBlobStore(), {
+			siteId,
+			visitId,
+			fileName: `${label}.jpg`,
+			bytes: await placeholderPhoto(label, '#8d7b68', '#3b2f2f'),
+		})
+
+	const brickworks = createSite(db, member, {
+		name: 'Ziegelei Wiesental',
+		category: 'industry',
+		lat: 48.4112,
+		lng: 9.4968,
+		condition: 'ruin',
+		access: 'permission',
+		accessNote: 'Privatgrund, vorher beim Hof nebenan fragen.',
+		built: '1897',
+		usedUntil: '1968',
+		summary: 'Ringofen mit Schornsteinstumpf am Waldrand.',
+	}).id
+	// Add a source before citing it: a number the article already cites counts as taken.
+	source(brickworks, 'Ortschronik Wiesental, 1987, S. 112')
+	source(brickworks, 'Erzählung einer Anwohnerin, Oktober 2025')
+	updateSite(db, member, {
+		id: brickworks,
+		version: 1,
+		article:
+			'## Geschichte\n\nDie Ziegelei brannte Dachziegel für die Dörfer der Umgebung.[^1]',
+	})
+	updateSite(db, member, {
+		id: brickworks,
+		version: 2,
+		article:
+			'## Geschichte\n\nDie Ziegelei brannte Dachziegel für die Dörfer der Umgebung.[^1] Nach 1968 stand der Ofen leer.[^2]\n\n## Heute\n\n- Ringofen halb eingestürzt\n- Schornstein auf etwa 8 m gekappt',
+	})
+
+	const viaduct = createSite(db, member, {
+		name: 'Viadukt im Seltbachtal',
+		category: 'railway',
+		lat: 48.4641,
+		lng: 9.4235,
+		condition: 'intact',
+		access: 'free',
+		heritage: 'building',
+		built: '1912',
+		usedUntil: '1976',
+		summary: 'Sieben Steinbögen der stillgelegten Nebenbahn.',
+	}).id
+	source(
+		viaduct,
+		'Denkmalliste des Landkreises (erfunden)',
+		'https://example.org/denkmal/viadukt',
+	)
+	updateSite(db, member, {
+		id: viaduct,
+		version: 1,
+		article: 'Über den Viadukt führt heute ein Radweg.[^1]',
+	})
+
+	const castle = createSite(db, admin, {
+		name: 'Burgruine Falkenhalde',
+		category: 'castle',
+		lat: 48.4937,
+		lng: 9.3871,
+		condition: 'remains',
+		access: 'free',
+		heritage: 'ground',
+		built: 'um 1250',
+		summary: 'Mauerreste und Halsgraben über dem Tal.',
+	}).id
+
+	createSite(db, admin, {
+		name: 'Untere Sägmühle',
+		category: 'mill',
+		lat: 48.3724,
+		lng: 9.5513,
+		condition: 'altered',
+		access: 'guided',
+		accessNote: 'Führung am Mühlentag.',
+		summary: 'Noch nicht besucht: Wasserrad soll erhalten sein.',
+	})
+
+	createSite(db, member, {
+		name: 'Alter Bahnhof Hinterwald',
+		category: 'railway',
+		lat: 48.4389,
+		lng: 9.4622,
+		condition: 'gone',
+		usedUntil: '1976',
+		summary: '1990 abgerissen, nur der Bahnsteig ist zu erahnen.',
+	})
+
+	const trip = createTrip(db, member, {
+		title: 'Herbsttour ins Seltbachtal',
+		startedOn: isoInDays(-70),
+		distanceKm: 34,
+		companions: 'Anna, Max',
+		notes: 'Mit dem Rad entlang der alten Bahntrasse.',
+	}).id
+	const atViaduct = createVisit(db, member, {
+		siteId: viaduct,
+		tripId: trip,
+		visitedOn: isoInDays(-70),
+		visitedAt: '10:30',
+		companions: 'Anna, Max',
+		notes: 'Schönes Licht am Vormittag.',
+	}).id
+	const atBrickworks = createVisit(db, member, {
+		siteId: brickworks,
+		tripId: trip,
+		visitedOn: isoInDays(-70),
+		visitedAt: '14:00',
+		notes: 'Ziegel mit Stempel gefunden.',
+	}).id
+	createVisit(db, member, { siteId: castle, visitedOn: isoInDays(-200) })
+
+	await photo(viaduct, 'Viadukt', atViaduct)
+	const now = await photo(brickworks, 'Ringofen heute', atBrickworks)
+	const then = await photo(brickworks, 'Ringofen früher')
+	updatePhoto(db, member, { id: now.id, compare: 'now', dated: 'Oktober 2026' })
+	updatePhoto(db, member, {
+		id: then.id,
+		compare: 'then',
+		dated: 'um 1930',
+		credit: 'Gemeindearchiv (erfunden)',
+	})
+	linkItem(db, member, { siteId: brickworks, itemId: who.brickId })
+
+	shareSite(db, admin, {
+		id: castle,
+		version: 1,
+		visibility: 'household',
+		principalIds: [who.guestId],
+	})
 }
 
 /** A 1200 × 900 JPEG with a diagonal gradient, a few soft circles and a caption. */

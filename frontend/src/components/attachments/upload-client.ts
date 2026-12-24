@@ -9,6 +9,8 @@ import {
 	MAX_FILE_BYTES,
 	uploadUrl,
 } from 'shared/src/attachments/rules'
+import { sitePhotoUploadUrl } from 'shared/src/sites/constants'
+import type { SitePhotoRow } from 'shared/src/sites/types'
 
 /**
  * Phone photos (often 3–8 MB, 12–50 MP) are scaled to CLIENT_MAX_EDGE and
@@ -45,10 +47,40 @@ async function downscaleForUpload(file: File, kind: AttachmentKind): Promise<Fil
 	}
 }
 
-export type UploadResult =
-	{ ok: true; attachment: SerializedAttachment } | { ok: false; error: Error }
+export type UploadFailure = { ok: false; error: Error }
+export type UploadResult = { ok: true; attachment: SerializedAttachment } | UploadFailure
 
-/** Scales the file down where it helps and uploads it. Never throws: network errors come back as an error with the code "NETWORK". */
+/** POSTs one multipart form. Never throws: network errors come back as an error with the code "NETWORK". */
+function postForm<T>(
+	url: string,
+	form: FormData,
+	key: string,
+	onProgress?: (sentFraction: number) => void,
+): Promise<{ ok: true; value: T } | UploadFailure> {
+	return new Promise((resolve) => {
+		const xhr = new XMLHttpRequest()
+		const fail = (code: string) => resolve({ ok: false, error: new Error(code) })
+		xhr.open('POST', url)
+		xhr.responseType = 'json'
+		xhr.upload.onprogress = (e) => {
+			if (e.lengthComputable) onProgress?.(e.loaded / e.total)
+		}
+		xhr.upload.onload = () => onProgress?.(1)
+		xhr.onload = () => {
+			const body = xhr.response as (Record<string, unknown> & { error?: string }) | null
+			if (xhr.status === 201 && body?.[key]) {
+				resolve({ ok: true, value: body[key] as T })
+				return
+			}
+			// The proxy may refuse a large body before the server answers with a code.
+			fail(body?.error ?? (xhr.status === 413 ? 'ATTACHMENTS_TOO_LARGE' : 'SERVER'))
+		}
+		xhr.onerror = () => fail('NETWORK')
+		xhr.send(form)
+	})
+}
+
+/** Scales the file down where it helps and uploads it as an item attachment. */
 export async function uploadFile(
 	itemId: string,
 	kind: AttachmentKind,
@@ -59,31 +91,32 @@ export async function uploadFile(
 	if (file.size > MAX_FILE_BYTES) {
 		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
 	}
-	return new Promise((resolve) => {
-		const xhr = new XMLHttpRequest()
-		const fail = (code: string) => resolve({ ok: false, error: new Error(code) })
-		xhr.open('POST', uploadUrl(itemId))
-		xhr.responseType = 'json'
-		xhr.upload.onprogress = (e) => {
-			if (e.lengthComputable) onProgress?.(e.loaded / e.total)
-		}
-		xhr.upload.onload = () => onProgress?.(1)
-		xhr.onload = () => {
-			const body = xhr.response as {
-				attachment?: SerializedAttachment
-				error?: string
-			} | null
-			if (xhr.status === 201 && body?.attachment) {
-				resolve({ ok: true, attachment: body.attachment })
-				return
-			}
-			// The proxy may refuse a large body before the server answers with a code.
-			fail(body?.error ?? (xhr.status === 413 ? 'ATTACHMENTS_TOO_LARGE' : 'SERVER'))
-		}
-		xhr.onerror = () => fail('NETWORK')
-		const form = new FormData()
-		form.set('kind', kind)
-		form.set('file', file, file.name)
-		xhr.send(form)
-	})
+	const form = new FormData()
+	form.set('kind', kind)
+	form.set('file', file, file.name)
+	const r = await postForm<SerializedAttachment>(
+		uploadUrl(itemId),
+		form,
+		'attachment',
+		onProgress,
+	)
+	return r.ok ? { ok: true, attachment: r.value } : r
+}
+
+/** The same for a photo of a historic site, optionally of one of its visits. */
+export async function uploadSitePhoto(
+	siteId: string,
+	original: File,
+	onProgress?: (sentFraction: number) => void,
+	visitId?: string,
+): Promise<{ ok: true; photo: SitePhotoRow } | UploadFailure> {
+	const file = await downscaleForUpload(original, 'photo')
+	if (file.size > MAX_FILE_BYTES) {
+		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
+	}
+	const form = new FormData()
+	if (visitId) form.set('visitId', visitId)
+	form.set('file', file, file.name)
+	const r = await postForm<SitePhotoRow>(sitePhotoUploadUrl(siteId), form, 'photo', onProgress)
+	return r.ok ? { ok: true, photo: r.value } : r
 }

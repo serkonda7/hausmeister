@@ -33,7 +33,6 @@ import { guardSection } from '~/lib/admin-sections'
 import { roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
-
 import { persistedTableWidths } from '~/lib/table-widths'
 
 const RoleIcon = iconOf('user-circle')

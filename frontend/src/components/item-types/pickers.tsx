@@ -224,7 +224,6 @@ export function ItemPicker(
 								<For each={results()}>
 									{(it, i) => (
 										// Keyboard selection runs through the combobox input (aria-activedescendant).
-										// biome-ignore lint/a11y/useKeyWithClickEvents: see above
 										<div
 											id={`${listId()}-${i()}`}
 											role="option"

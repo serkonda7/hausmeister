@@ -1,0 +1,104 @@
+// Who may do what with historic sites and trips. Every rule of the feature lives here,
+// so a dedicated role can be added in one place.
+//
+//   admin    manage every site
+//   member   own sites: manage; `household` sites: edit; other `private` ones: nothing, or view with a grant
+//   guest    granted sites only, view only
+//
+// "Cannot see" and "does not exist" are the same answer (404); a visible site below the needed level is 403.
+// `siteLevel` and `visibleSitesWhere` are twins: keep them in sync by hand.
+import { eq, or, type SQL, sql } from 'drizzle-orm'
+import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import type { SiteLevel } from 'shared/src/sites/types'
+import type { DbOrTx } from '../db/client'
+import { type Site, siteGrants, sites, type Trip } from '../db/schema'
+import { ItemsError } from '../items/errors'
+import type { AuthCtx } from './ctx'
+
+const RANK: Record<SiteLevel | 'none', number> = { none: 0, view: 1, edit: 2, manage: 3 }
+
+export const siteAtLeast = (level: SiteLevel | 'none', min: SiteLevel): boolean =>
+	RANK[level] >= RANK[min]
+
+/** `granted`: the caller has a row in site_grants for this site. */
+export function siteLevel(
+	ctx: AuthCtx,
+	site: Pick<Site, 'createdBy' | 'visibility'>,
+	granted: boolean,
+): SiteLevel | 'none' {
+	if (ctx.role === 'admin') return 'manage'
+	if (ctx.role === 'member') {
+		if (site.createdBy === ctx.userId) return 'manage'
+		if (site.visibility === 'household') return 'edit'
+	}
+	return granted ? 'view' : 'none'
+}
+
+/** `sites` or an alias of it. */
+export type SitesTableLike = {
+	id: AnySQLiteColumn
+	createdBy: AnySQLiteColumn
+	visibility: AnySQLiteColumn
+}
+
+/** True exactly for the sites where `siteLevel` is not `none`. AND it into every list of sites. */
+export function visibleSitesWhere(ctx: AuthCtx, table: SitesTableLike = sites): SQL {
+	if (ctx.role === 'admin') return sql`1 = 1`
+	const granted = sql`${table.id} in (select ${siteGrants.siteId} from ${siteGrants} where ${eq(siteGrants.principalId, ctx.userId)})`
+	if (ctx.role !== 'member') return granted
+	// created_by is nullable; coalesce keeps the predicate two-valued.
+	return sql`(${or(
+		sql`coalesce(${table.createdBy} = ${ctx.userId}, 0)`,
+		eq(table.visibility, 'household'),
+		granted,
+	)})`
+}
+
+export type LeveledSite = { site: Site; level: SiteLevel }
+
+/** The site with the caller's level, or null when it does not exist or the level is below `min`. */
+export function loadSiteForCtx(
+	db: DbOrTx,
+	ctx: AuthCtx,
+	siteId: string,
+	min: SiteLevel = 'view',
+): LeveledSite | null {
+	const site = db.select().from(sites).where(eq(sites.id, siteId)).get()
+	if (!site) return null
+	const granted = !!db
+		.select({ siteId: siteGrants.siteId })
+		.from(siteGrants)
+		.where(sql`${siteGrants.siteId} = ${siteId} and ${siteGrants.principalId} = ${ctx.userId}`)
+		.get()
+	const level = siteLevel(ctx, site, granted)
+	if (level === 'none' || !siteAtLeast(level, min)) return null
+	return { site, level }
+}
+
+/** SITE_NOT_FOUND (404) when invisible, SITE_FORBIDDEN (403) when visible but below `min`. */
+export function requireSiteForCtx(
+	db: DbOrTx,
+	ctx: AuthCtx,
+	siteId: string,
+	min: SiteLevel = 'view',
+): LeveledSite {
+	const found = loadSiteForCtx(db, ctx, siteId)
+	if (!found) throw new ItemsError(404, 'SITE_NOT_FOUND')
+	if (!siteAtLeast(found.level, min)) throw new ItemsError(403, 'SITE_FORBIDDEN')
+	return found
+}
+
+export const canCreateSite = (ctx: AuthCtx): boolean => ctx.role !== 'guest'
+
+/** Visits are the family's diary: dates, counts, notes and which photo belongs to which visit. */
+export const canSeeVisits = (ctx: AuthCtx): boolean => ctx.role !== 'guest'
+
+export const canUseTrips = (ctx: AuthCtx): boolean => ctx.role !== 'guest'
+
+export function requireTrips(ctx: AuthCtx): void {
+	if (!canUseTrips(ctx)) throw new ItemsError(403, 'TRIP_FORBIDDEN')
+}
+
+/** Everyone who uses trips may edit one; only its creator or an admin deletes it. */
+export const canDeleteTrip = (ctx: AuthCtx, trip: Pick<Trip, 'createdBy'>): boolean =>
+	ctx.role === 'admin' || (canUseTrips(ctx) && trip.createdBy === ctx.userId)

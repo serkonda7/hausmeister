@@ -40,14 +40,16 @@ function containerAncestors(db: DbOrTx, itemId: string): ContainerRow[] {
 /** Every item inside this one, at any depth. */
 function descendantIds(db: DbOrTx, itemId: string): string[] {
 	return db
-		.all<{ id: string }>(sql`
+		.all<{ id: string }>(
+			sql`
       with recursive down(id, depth) as (
         select ${items.id}, 1 from ${items} where ${items.containerItemId} = ${itemId}
         union
         select i.id, down.depth + 1 from ${items} i join down on i.container_item_id = down.id
           where down.depth < ${MAX_DEPTH}
       )
-      select distinct id from down`)
+      select distinct id from down`,
+		)
 		.map((r) => r.id)
 }
 

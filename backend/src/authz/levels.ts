@@ -1,7 +1,7 @@
 // Item permission levels and their resolution rules.
 // Pure functions: no database access. The SQL twin of `itemLevel` lives in
 // ./predicates.ts; keep the two in sync by hand.
-import { type ItemStatus, isGoneStatus } from 'shared/src/items/constants'
+import { isGoneStatus, type ItemStatus } from 'shared/src/items/constants'
 import type { GrantLevel, Item, ItemGrant } from '../db/schema'
 import type { AuthCtx, Role } from './ctx'
 

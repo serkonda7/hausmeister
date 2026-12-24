@@ -13,11 +13,11 @@ import {
 	type ItemRelationKind,
 	type ItemRelations,
 	RELATION_ROLES,
-	RELATIONS_PER_ITEM_MAX,
 	type RelationDirection,
 	type RelationInput,
-	type RelationRow,
 	relationInput,
+	type RelationRow,
+	RELATIONS_PER_ITEM_MAX,
 	roleToken,
 } from 'shared/src/relations/types'
 import { atLeast, itemLevels, type Level, requireItemForCtx, visibleItemsWhere } from '../authz'

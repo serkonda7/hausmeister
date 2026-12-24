@@ -1,0 +1,57 @@
+// Coordinates as people type or paste them: "48.1234, 10.5678",
+// "48,1234 10,5678", "N 48.1234 E 10.5678", "48°07'24\"N 10°34'04\"O".
+
+export type Coordinates = { lat: number; lng: number }
+
+const NUMBER = String.raw`[-+]?\d{1,3}(?:[.,]\d+)?`
+const HEMISPHERE = '[NSEWO]'
+
+/** One coordinate; `prefix` says on which side its letter stands. */
+const coordinate = (n: number, prefix: boolean) => {
+	const letter = `(?<h${n}>${HEMISPHERE})`
+	const value = String.raw`(?<d${n}>${NUMBER})\s*(?:°\s*(?:(?<m${n}>\d{1,2}(?:[.,]\d+)?)\s*'\s*)?(?:(?<s${n}>\d{1,2}(?:[.,]\d+)?)\s*"\s*)?)?`
+	return prefix ? String.raw`(?:${letter}\s*)?${value}` : String.raw`${value}\s*(?:${letter})?`
+}
+const pattern = (prefix: boolean) =>
+	new RegExp(
+		String.raw`^${coordinate(1, prefix)}(?<sep>\s*[;/|]\s*|\s*,\s+|\s+,?\s*|,|(?=${HEMISPHERE}))${coordinate(2, prefix)}$`,
+	)
+const PREFIXED = pattern(true)
+const SUFFIXED = pattern(false)
+
+const num = (s: string | undefined) => (s ? Number(s.replace(',', '.')) : 0)
+
+export function parseCoordinates(text: string): Coordinates | undefined {
+	const s = text
+		.trim()
+		.toUpperCase()
+		.replace(/[’′]/g, "'")
+		.replace(/[”″]|''/g, '"')
+		.replace(/−/g, '-')
+	const g = (/^[NSEWO]/.test(s) ? PREFIXED : SUFFIXED).exec(s)?.groups
+	if (!g) return
+	// A bare comma separates only when both numbers use a decimal point: "48,1234,10,5" and "48,12" stay unclear.
+	if (g.sep === ',' && !(g.d1!.includes('.') && g.d2!.includes('.'))) return
+
+	const one = (n: 1 | 2) => {
+		const degrees = num(g[`d${n}`])
+		const minutes = num(g[`m${n}`])
+		const seconds = num(g[`s${n}`])
+		if (minutes >= 60 || seconds >= 60) return
+		const letter = g[`h${n}`]
+		const sign = g[`d${n}`]!.startsWith('-') || letter === 'S' || letter === 'W' ? -1 : 1
+		return { letter, value: sign * (Math.abs(degrees) + minutes / 60 + seconds / 3600) }
+	}
+	let first = one(1)
+	let second = one(2)
+	if (!first || !second || !first.letter !== !second.letter) return
+	const isLng = (l: string | undefined) => l === 'E' || l === 'O' || l === 'W'
+	if (first.letter) {
+		if (isLng(first.letter) === isLng(second.letter)) return
+		if (isLng(first.letter)) [first, second] = [second, first]
+	}
+	if (Math.abs(first.value) > 90 || Math.abs(second.value) > 180) return
+	return { lat: first.value, lng: second.value }
+}
+
+export const formatCoordinates = (p: Coordinates) => `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`

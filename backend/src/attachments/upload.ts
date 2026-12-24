@@ -37,6 +37,20 @@ async function readLimited(request: Request, limit: number): Promise<Uint8Array<
 	return Bun.concatArrayBuffers(chunks, total, true)
 }
 
+/** The multipart body of an upload, read with the hard byte limit. */
+export async function readUploadForm(request: Request): Promise<FormData> {
+	const contentType = request.headers.get('Content-Type') ?? ''
+	if (!contentType.toLowerCase().startsWith('multipart/form-data')) {
+		throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
+	}
+	const body = await readLimited(request, MAX_BODY_BYTES)
+	try {
+		return await new Response(body, { headers: { 'Content-Type': contentType } }).formData()
+	} catch {
+		throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
+	}
+}
+
 export async function handleUploadRequest(
 	db: AppDb,
 	ctx: AuthCtx,
@@ -46,17 +60,7 @@ export async function handleUploadRequest(
 ): Promise<Response> {
 	// Permission first: no need to read 25 MB for a caller who may not upload.
 	requireItemForCtx(db, ctx, itemId, 'edit')
-	const contentType = request.headers.get('Content-Type') ?? ''
-	if (!contentType.toLowerCase().startsWith('multipart/form-data')) {
-		throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
-	}
-	const body = await readLimited(request, MAX_BODY_BYTES)
-	let form: FormData
-	try {
-		form = await new Response(body, { headers: { 'Content-Type': contentType } }).formData()
-	} catch {
-		throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
-	}
+	const form = await readUploadForm(request)
 	const kind = kindSchema(form.get('kind'))
 	const file = form.get('file')
 	if (kind instanceof type.errors || !(file instanceof Blob)) {

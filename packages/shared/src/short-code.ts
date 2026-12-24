@@ -8,7 +8,7 @@ export function secureRandomInt(maxExclusive: number): number {
 	}
 	const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive
 	const buffer = new Uint32Array(1)
-	let value = 0
+	let value: number
 	do {
 		crypto.getRandomValues(buffer)
 		value = buffer[0]!
@@ -40,4 +40,15 @@ export function formatShortCode(code: string): string {
 
 export function isShortCode(input: string): boolean {
 	return /^[A-Z0-9]{6}$/.test(normalizeShortCode(input))
+}
+
+/**
+ * The short code in a scanned value: a label URL (any host, path /q/CODE) or a bare code.
+ * Null for anything else (EAN, ISBN, foreign QR codes).
+ */
+export function shortCodeFromScan(raw: string): string | null {
+	const v = raw.trim()
+	const m = v.match(/^https?:\/\/[^/\s]+\/q\/([A-Za-z0-9]{6})\/?$/i)
+	const code = normalizeShortCode(m?.[1] ?? v)
+	return isShortCode(code) ? code : null
 }

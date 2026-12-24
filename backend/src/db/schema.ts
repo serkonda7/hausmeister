@@ -49,6 +49,24 @@ export const ITEM_RELATION_KINDS = ['fits', 'accessory_of', 'part_of', 'replaces
 /** Why a stock quantity changed (stock_moves.reason). */
 export const STOCK_REASONS = ['used', 'restocked', 'counted', 'edited', 'other'] as const
 
+/** Historic sites on the map. Same lists as packages/shared/src/sites/constants.ts. */
+export const SITE_CATEGORIES = [
+	'industry',
+	'railway',
+	'mining',
+	'military',
+	'castle',
+	'building',
+	'mill',
+	'religious',
+	'monument',
+	'other',
+] as const
+export const SITE_CONDITIONS = ['intact', 'altered', 'decayed', 'ruin', 'remains', 'gone'] as const
+export const SITE_ACCESS = ['free', 'permission', 'guided', 'closed'] as const
+export const SITE_HERITAGE = ['building', 'ground'] as const
+export const PHOTO_COMPARE = ['then', 'now'] as const
+
 const id = () =>
 	text('id')
 		.primaryKey()
@@ -141,7 +159,9 @@ export const accounts = sqliteTable(
 	(t) => [
 		index('accounts_user_idx').on(t.userId),
 		uniqueIndex('accounts_provider_subject').on(t.providerId, t.accountId),
-		uniqueIndex('accounts_google_user').on(t.userId).where(sql`${t.providerId} = 'google'`),
+		uniqueIndex('accounts_google_user')
+			.on(t.userId)
+			.where(sql`${t.providerId} = 'google'`),
 	],
 )
 
@@ -215,7 +235,10 @@ export const itemTypes = sqliteTable(
 		icon: text('icon'),
 		tracking: text('tracking', { enum: TRACKING_MODES }).notNull().default('individual'),
 		/** Field definitions; shape is owned by the item-type module. */
-		fields: text('fields', { mode: 'json' }).$type<unknown[]>().notNull().default(sql`'[]'`),
+		fields: text('fields', { mode: 'json' })
+			.$type<unknown[]>()
+			.notNull()
+			.default(sql`'[]'`),
 		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
@@ -501,7 +524,9 @@ export const transfers = sqliteTable(
 		resolvedAt: integer('resolved_at', { mode: 'timestamp_ms' }),
 	},
 	(t) => [
-		uniqueIndex('transfers_pending_idx').on(t.itemId).where(sql`status = 'pending'`),
+		uniqueIndex('transfers_pending_idx')
+			.on(t.itemId)
+			.where(sql`status = 'pending'`),
 		index('transfers_to_idx').on(t.toOwnerId, t.status),
 		check('transfers_status', inList('status', TRANSFER_STATUSES)),
 		check('transfers_from_kind', inList('from_owner_kind', OWNER_KINDS)),
@@ -563,7 +588,10 @@ export const jobs = sqliteTable(
 	{
 		id: id(),
 		kind: text('kind').notNull(),
-		payload: text('payload', { mode: 'json' }).$type<unknown>().notNull().default(sql`'{}'`),
+		payload: text('payload', { mode: 'json' })
+			.$type<unknown>()
+			.notNull()
+			.default(sql`'{}'`),
 		runAt: integer('run_at', { mode: 'timestamp_ms' })
 			.notNull()
 			.$defaultFn(() => new Date()),
@@ -647,3 +675,197 @@ export const maintenanceDocuments = sqliteTable(
 	},
 	(t) => [primaryKey({ columns: [t.historyId, t.attachmentId] })],
 )
+
+// --- Historic sites -----------------------------------------------------------
+// Places outside the home (map, wiki article, visits, trips). Unrelated to
+// `locations`, which is the storage tree. Access rules: authz/sites.ts.
+export const sites = sqliteTable(
+	'sites',
+	{
+		id: id(),
+		name: text('name').notNull(),
+		category: text('category', { enum: SITE_CATEGORIES }).notNull(),
+		/** WGS 84 degrees. */
+		lat: real('lat').notNull(),
+		lng: real('lng').notNull(),
+		condition: text('condition', { enum: SITE_CONDITIONS }),
+		access: text('access', { enum: SITE_ACCESS }),
+		accessNote: text('access_note'),
+		heritage: text('heritage', { enum: SITE_HERITAGE }),
+		/** Free text, since datings are often vague ("um 1450", "15. Jh."). */
+		built: text('built'),
+		usedUntil: text('used_until'),
+		summary: text('summary'),
+		/** Small Markdown subset; `[^3]` cites the source with number 3. */
+		article: text('article').notNull().default(''),
+		visibility: text('visibility', { enum: VISIBILITIES }).notNull().default('household'),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+		/** Optimistic locking, as on items. */
+		version: integer('version').notNull().default(1),
+	},
+	(t) => [
+		index('sites_created_by_idx').on(t.createdBy),
+		check('sites_category', inList('category', SITE_CATEGORIES)),
+		check('sites_condition', inList('condition', SITE_CONDITIONS)),
+		check('sites_access', inList('access', SITE_ACCESS)),
+		check('sites_heritage', inList('heritage', SITE_HERITAGE)),
+		check('sites_visibility', inList('visibility', VISIBILITIES)),
+		check('sites_position', sql`lat between -90 and 90 and lng between -180 and 180`),
+	],
+)
+
+/** A grant lets one person (usually a guest) read one site. */
+export const siteGrants = sqliteTable(
+	'site_grants',
+	{
+		siteId: text('site_id')
+			.notNull()
+			.references(() => sites.id, { onDelete: 'cascade' }),
+		principalId: text('principal_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+	},
+	(t) => [
+		primaryKey({ columns: [t.siteId, t.principalId] }),
+		index('site_grants_principal_idx').on(t.principalId),
+	],
+)
+
+/** The article after each change to it, the current text included. */
+export const siteRevisions = sqliteTable(
+	'site_revisions',
+	{
+		id: id(),
+		siteId: text('site_id')
+			.notNull()
+			.references(() => sites.id, { onDelete: 'cascade' }),
+		/** sites.version this text was saved as. */
+		version: integer('version').notNull(),
+		article: text('article').notNull(),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+	},
+	(t) => [uniqueIndex('site_revisions_site_idx').on(t.siteId, t.version)],
+)
+
+export const siteSources = sqliteTable(
+	'site_sources',
+	{
+		id: id(),
+		siteId: text('site_id')
+			.notNull()
+			.references(() => sites.id, { onDelete: 'cascade' }),
+		/** Cited as `[^number]`; never reused within a site, so old citations stay right. */
+		number: integer('number').notNull(),
+		text: text('text').notNull(),
+		url: text('url'),
+		createdAt: createdAt(),
+	},
+	(t) => [uniqueIndex('site_sources_number_idx').on(t.siteId, t.number)],
+)
+
+/** A day out that strings visits together. */
+export const trips = sqliteTable(
+	'trips',
+	{
+		id: id(),
+		title: text('title').notNull(),
+		/** 'YYYY-MM-DD' */
+		startedOn: text('started_on').notNull(),
+		endedOn: text('ended_on'),
+		distanceKm: real('distance_km'),
+		companions: text('companions'),
+		notes: text('notes'),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+		version: integer('version').notNull().default(1),
+	},
+	(t) => [index('trips_started_idx').on(t.startedOn)],
+)
+
+export const siteVisits = sqliteTable(
+	'site_visits',
+	{
+		id: id(),
+		siteId: text('site_id')
+			.notNull()
+			.references(() => sites.id, { onDelete: 'cascade' }),
+		tripId: text('trip_id').references(() => trips.id, { onDelete: 'set null' }),
+		/** 'YYYY-MM-DD' */
+		visitedOn: text('visited_on').notNull(),
+		/** 'HH:MM', orders the stops of a trip. */
+		visitedAt: text('visited_at'),
+		companions: text('companions'),
+		notes: text('notes'),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+	},
+	(t) => [
+		index('site_visits_site_idx').on(t.siteId, t.visitedOn),
+		index('site_visits_trip_idx').on(t.tripId, t.visitedOn),
+	],
+)
+
+/** Photos share the content-addressed blob store with `attachments` (attachments/gc.ts counts both). */
+export const sitePhotos = sqliteTable(
+	'site_photos',
+	{
+		id: id(),
+		siteId: text('site_id')
+			.notNull()
+			.references(() => sites.id, { onDelete: 'cascade' }),
+		visitId: text('visit_id').references(() => siteVisits.id, { onDelete: 'set null' }),
+		sha256: text('sha256').notNull(),
+		mime: text('mime').notNull(),
+		bytes: integer('bytes').notNull(),
+		originalName: text('original_name'),
+		caption: text('caption'),
+		/** Photographer or archive. */
+		credit: text('credit'),
+		/** Free text: "um 1910", "Oktober 2026". */
+		dated: text('dated'),
+		/** The pair of the then/now comparison. */
+		compare: text('compare', { enum: PHOTO_COMPARE }),
+		/** The first photo is the cover. */
+		sort: integer('sort').notNull().default(0),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+	},
+	(t) => [
+		index('site_photos_site_idx').on(t.siteId, t.sort),
+		index('site_photos_visit_idx').on(t.visitId),
+		index('site_photos_sha_idx').on(t.sha256),
+		uniqueIndex('site_photos_compare_idx')
+			.on(t.siteId, t.compare)
+			.where(sql`compare is not null`),
+		check('site_photos_compare', inList('compare', PHOTO_COMPARE)),
+	],
+)
+
+/** Inventory items that belong to a site ("this brick comes from there"). */
+export const siteItems = sqliteTable(
+	'site_items',
+	{
+		siteId: text('site_id')
+			.notNull()
+			.references(() => sites.id, { onDelete: 'cascade' }),
+		itemId: text('item_id')
+			.notNull()
+			.references(() => items.id, { onDelete: 'cascade' }),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+	},
+	(t) => [
+		primaryKey({ columns: [t.siteId, t.itemId] }),
+		index('site_items_item_idx').on(t.itemId),
+	],
+)
+
+export type Site = typeof sites.$inferSelect
+export type SitePhoto = typeof sitePhotos.$inferSelect
+export type SiteVisit = typeof siteVisits.$inferSelect
+export type Trip = typeof trips.$inferSelect

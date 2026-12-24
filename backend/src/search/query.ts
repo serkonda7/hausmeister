@@ -37,18 +37,18 @@ import {
 } from 'shared/src/item-types/tree'
 import {
 	GONE_STATUSES,
-	ITEM_STATUSES,
-	type ItemSort,
 	isGoneStatus,
 	isLowStock,
+	ITEM_STATUSES,
+	type ItemSort,
 	SEARCH_MIN_FTS,
 	SEARCH_PAGE_DEFAULT,
 } from 'shared/src/items/constants'
 import {
 	type AttributeFilter,
 	type SearchFilters,
-	type SearchItemsInput,
 	searchFiltersInput,
+	type SearchItemsInput,
 	searchItemsInput,
 } from 'shared/src/items/inputs'
 import type {

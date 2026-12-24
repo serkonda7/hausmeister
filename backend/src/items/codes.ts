@@ -1,6 +1,6 @@
 import { eq, isNull } from 'drizzle-orm'
 import { normalizeSearchText } from 'shared/src/normalize'
-import { LETTERS, SHORT_CODE_ALPHABET, secureRandomInt } from 'shared/src/short-code'
+import { LETTERS, secureRandomInt, SHORT_CODE_ALPHABET } from 'shared/src/short-code'
 import type { AppDb, DbOrTx } from '../db/client'
 import { items, locations } from '../db/schema'
 import { locationChain } from '../locations/visibility'

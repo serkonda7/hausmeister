@@ -2,6 +2,7 @@
 // through loadAttachmentForCtx, so invisible items, receipts below `edit` and
 // unknown ids all answer the same 404. The body is streamed from disk (Bun.file),
 // single byte ranges are honoured, and the content hash is a strong ETag.
+// serveBlob is shared with site photos (sites/serve.ts).
 import type { AuthCtx } from '../authz/ctx'
 import { loadAttachmentForCtx } from '../authz/serialize'
 import type { AppDb } from '../db/client'
@@ -9,7 +10,8 @@ import { hasThumbnail } from './process'
 import type { BlobStore } from './storage'
 import { ensureThumbnail } from './thumbs'
 
-const notFound = () =>
+/** The one answer for unknown and invisible files. */
+export const fileNotFound = () =>
 	Response.json(
 		{ error: 'NOT_FOUND' },
 		{
@@ -99,8 +101,18 @@ export async function serveAttachment(
 	attachmentId: string,
 ): Promise<Response> {
 	const found = loadAttachmentForCtx(db, ctx, attachmentId)
-	if (!found) return notFound()
-	const { attachment } = found
+	if (!found) return fileNotFound()
+	return serveBlob(store, request, found.attachment)
+}
+
+export type ServedBlob = { id: string; sha256: string; mime: string; originalName: string | null }
+
+/** Answers with a stored blob or its thumbnail. The caller has already authorized the read. */
+export async function serveBlob(
+	store: BlobStore,
+	request: Request,
+	blob: ServedBlob,
+): Promise<Response> {
 	const url = new URL(request.url)
 	const thumb = url.searchParams.get('size') === 'thumb'
 
@@ -109,27 +121,27 @@ export async function serveAttachment(
 	let etag: string
 	let name: string
 	if (thumb) {
-		if (!hasThumbnail(attachment.mime)) return notFound()
+		if (!hasThumbnail(blob.mime)) return fileNotFound()
 		try {
-			path = await ensureThumbnail(store, attachment.sha256)
+			path = await ensureThumbnail(store, blob.sha256)
 		} catch (err) {
-			console.error('[files] thumbnail failed', attachment.id, err)
-			return notFound()
+			console.error('[files] thumbnail failed', blob.id, err)
+			return fileNotFound()
 		}
 		mime = 'image/webp'
-		etag = `"${attachment.sha256}-t"`
-		name = downloadName(attachment.originalName, 'image/webp', 'vorschau')
+		etag = `"${blob.sha256}-t"`
+		name = downloadName(blob.originalName, 'image/webp', 'vorschau')
 	} else {
-		path = store.blobPath(attachment.sha256)
-		mime = attachment.mime
-		etag = `"${attachment.sha256}"`
-		name = downloadName(attachment.originalName, mime, 'datei')
+		path = store.blobPath(blob.sha256)
+		mime = blob.mime
+		etag = `"${blob.sha256}"`
+		name = downloadName(blob.originalName, mime, 'datei')
 	}
 
 	const file = Bun.file(path)
 	if (!(await file.exists())) {
-		console.error('[files] blob missing', attachment.id, attachment.sha256)
-		return notFound()
+		console.error('[files] blob missing', blob.id, blob.sha256)
+		return fileNotFound()
 	}
 	const size = file.size
 	const headers: Record<string, string> = {

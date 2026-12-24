@@ -1,6 +1,5 @@
 // QR codes for labels: the module matrix from `qrcode` and an SVG path for it, so labels render as plain markup on the server and in the browser (no canvas, no data: URLs, nothing for the CSP to allow).
 import QRCode from 'qrcode'
-import { isShortCode, normalizeShortCode } from './short-code'
 
 export type QrMatrix = { size: number; dark: (row: number, col: number) => boolean }
 
@@ -34,14 +33,3 @@ export function qrPath(m: QrMatrix, margin = 2): string {
 /** The URL a label encodes: the phone's camera app opens it too. */
 export const labelUrl = (origin: string, shortCode: string) =>
 	`${origin.replace(/\/+$/, '')}/q/${shortCode}`
-
-/**
- * The short code in a scanned value: a label URL (any host, path /q/CODE) or a bare code.
- * Null for anything else (EAN, ISBN, foreign QR codes).
- */
-export function shortCodeFromScan(raw: string): string | null {
-	const v = raw.trim()
-	const m = v.match(/^https?:\/\/[^/\s]+\/q\/([A-Za-z0-9]{6})\/?$/i)
-	const code = normalizeShortCode(m?.[1] ?? v)
-	return isShortCode(code) ? code : null
-}

@@ -1,4 +1,4 @@
-import { ITEM_STATUSES, type ItemStatus, isGoneStatus } from 'shared/src/items/constants'
+import { isGoneStatus, ITEM_STATUSES, type ItemStatus } from 'shared/src/items/constants'
 import { m } from 'shared/src/paraglide/messages'
 import { Show } from 'solid-js'
 import { Combobox } from '~/components/ui/combobox'
