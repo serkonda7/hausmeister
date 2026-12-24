@@ -1,0 +1,309 @@
+/* The map page (routes/_authed/map.index.tsx): list beside the map; phones
+   show one of the two. The selected entry is a row below the map, so it never
+   covers a pin. */
+@media screen {
+	.shell-main.shell-main-full {
+		max-width: none;
+		height: calc(100dvh - var(--topbar-height));
+		padding: 0 0 calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+		@media (min-width: 48rem) {
+			padding: 0;
+		}
+	}
+}
+
+.mappage {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	grid-template-areas:
+		"head"
+		"main"
+		"card";
+	height: 100%;
+	@media (min-width: 48rem) {
+		grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
+		grid-template-areas:
+			"head map"
+			"list map"
+			"list card";
+	}
+}
+
+.mappage-head {
+	grid-area: head;
+	padding: var(--space-2) var(--space-3);
+	border-bottom: 1px solid var(--border);
+	@media (min-width: 48rem) {
+		padding-top: var(--space-4);
+		border-right: 1px solid var(--border);
+	}
+}
+.mappage-title {
+	@media (width < 48rem) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
+.mappage-filter-toggle {
+	width: var(--control-height);
+	padding: 0;
+	&[data-active] {
+		border-color: var(--primary);
+		color: var(--primary);
+	}
+}
+.mappage-status .segmented-control-segment {
+	padding-inline: var(--space-2);
+}
+@media (min-width: 48rem) {
+	.mappage .mappage-filter-toggle,
+	.mappage .mappage-view {
+		display: none;
+	}
+}
+.mappage-more {
+	@media (width < 48rem) {
+		&:not([data-open]) {
+			display: none;
+		}
+	}
+}
+
+.mappage-list {
+	grid-area: main;
+	min-height: 0;
+	overflow-y: auto;
+	@media (min-width: 48rem) {
+		grid-area: list;
+		border-right: 1px solid var(--border);
+	}
+}
+.mappage-sort {
+	padding: var(--space-1) var(--space-3);
+	border-bottom: 1px solid var(--border);
+}
+.mappage-pad {
+	padding: var(--space-2) var(--space-3);
+}
+.mappage-rows li + li {
+	border-top: 1px solid var(--border);
+}
+.mappage-row {
+	display: flex;
+	gap: var(--space-3);
+	width: 100%;
+	min-height: 3rem;
+	padding: var(--space-2) var(--space-3);
+	text-align: left;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--muted);
+	}
+	&[aria-current="true"] {
+		background: var(--primary-tint);
+	}
+	&:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: -2px;
+	}
+}
+.mappage-row-icon {
+	flex-shrink: 0;
+	padding-top: 0.125rem;
+	color: var(--primary);
+	&.planned {
+		color: var(--warning);
+	}
+	&.gone {
+		color: var(--muted-foreground);
+	}
+}
+
+.mappage-map {
+	grid-area: main;
+	position: relative;
+	min-height: 0;
+	@media (min-width: 48rem) {
+		grid-area: map;
+	}
+	& .site-map {
+		min-height: 0;
+	}
+}
+/* Hidden, not removed: the map keeps its size and view. */
+@media (width < 48rem) {
+	.mappage[data-view="list"] .mappage-map {
+		visibility: hidden;
+	}
+	.mappage[data-view="map"] .mappage-list {
+		display: none;
+	}
+	.mappage[data-view="list"] .mappage-card {
+		display: none;
+	}
+}
+.mappage-fab {
+	position: absolute;
+	z-index: 5;
+	top: var(--space-2);
+	right: var(--space-2);
+	width: var(--control-height);
+	height: var(--control-height);
+	padding: 0;
+	@media (min-width: 48rem) {
+		display: none;
+	}
+}
+
+.mappage-card {
+	grid-area: card;
+	position: relative;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-areas:
+		"cover text close"
+		"actions actions actions";
+	gap: var(--space-2) var(--space-3);
+	padding: var(--space-3);
+	border-top: 1px solid var(--border);
+	background: var(--card);
+	@media (min-width: 48rem) {
+		grid-template-areas:
+			"cover text close"
+			"cover actions actions";
+		grid-template-rows: auto 1fr;
+	}
+}
+.mappage-card-plain {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas: none;
+	justify-items: start;
+}
+.mappage-cover {
+	grid-area: cover;
+	width: 4.5rem;
+	height: 4.5rem;
+	border-radius: var(--radius-md);
+	object-fit: cover;
+	@media (min-width: 48rem) {
+		width: 7rem;
+		height: 7rem;
+	}
+}
+.mappage-cover-empty {
+	display: grid;
+	place-items: center;
+	background: var(--muted);
+	color: var(--muted-foreground);
+}
+.mappage-card-text {
+	grid-area: text;
+	min-width: 0;
+}
+.mappage-summary {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+.mappage-card-close {
+	grid-area: close;
+	display: grid;
+	place-items: center;
+	align-self: start;
+	width: 2.75rem;
+	height: 2.75rem;
+	margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+	border-radius: var(--radius-md);
+	color: var(--muted-foreground);
+	cursor: pointer;
+}
+.mappage-card-actions {
+	grid-area: actions;
+	display: flex;
+	align-items: end;
+	gap: var(--space-2);
+	& > :first-child {
+		flex: 1;
+	}
+	@media (min-width: 48rem) {
+		& > :first-child {
+			flex: 0 0 auto;
+		}
+	}
+}
+.mappage-empty {
+	justify-items: center;
+	padding: var(--space-5) var(--space-4);
+	text-align: center;
+}
+.mappage-card-plain .mappage-empty {
+	justify-self: stretch;
+	padding: 0;
+}
+
+/* The site form (components/sites/site-form*.tsx, position-field.tsx). */
+.siteform {
+	max-width: 42rem;
+	margin-inline: auto;
+	width: 100%;
+}
+.siteform-position-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	& > button {
+		flex: 1 1 8rem;
+		min-height: max(2.75rem, var(--control-height));
+	}
+}
+/* Map, article and thumbnails take the whole width, not only the input column. */
+.inline-fields .stack > .photo-picks {
+	grid-column: 1 / -1;
+}
+.inline-fields .stack > .siteform-map,
+.inline-fields .stack > .siteform-article {
+	grid-column: 1 / -1;
+	display: grid;
+	gap: var(--space-1);
+}
+.siteform-map .site-map {
+	height: 14rem;
+	min-height: 0;
+	border-radius: var(--radius-lg);
+	@media (min-width: 48rem) {
+		height: 18rem;
+	}
+}
+.siteform-article .textarea {
+	min-height: 14rem;
+}
+.siteform-preview {
+	min-height: 14rem;
+	padding: var(--space-3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+}
+/* A 44px hit area around the 32px button. */
+.siteform-photo-remove::after {
+	content: "";
+	position: absolute;
+	inset: -0.375rem;
+}
+.siteform-more > summary {
+	min-height: 2.75rem;
+	align-content: center;
+	border-top: 1px solid var(--border);
+	font-weight: 600;
+	cursor: pointer;
+}
+.siteform-more[open] > summary {
+	margin-bottom: var(--space-3);
+}

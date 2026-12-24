@@ -288,6 +288,8 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	const location = useLocation()
 	const newType = useMatch({ from: '/_authed/admin/types/new', shouldThrow: false })
 	const editType = useMatch({ from: '/_authed/admin/types/$typeId', shouldThrow: false })
+	// The map uses all the room beside the sidebar and does not scroll the page.
+	const map = useMatch({ from: '/_authed/map/', shouldThrow: false })
 	const menuId = createUniqueId()
 	const [menuOpen, setMenuOpen] = createSignal(false)
 	// A tap on an entry navigates; the drawer then gets out of the way.
@@ -315,7 +317,10 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 				<main
 					id="main"
 					class="shell-main"
-					classList={{ 'shell-main-wide': !!newType() || !!editType() }}
+					classList={{
+						'shell-main-wide': !!newType() || !!editType(),
+						'shell-main-full': !!map(),
+					}}
 				>
 					{props.children}
 				</main>

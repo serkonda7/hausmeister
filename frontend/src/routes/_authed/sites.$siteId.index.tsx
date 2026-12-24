@@ -1,0 +1,231 @@
+// A site's page: pictures, article with sources, facts, visits, linked items.
+
+import { useQuery } from '@tanstack/solid-query'
+import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
+import { m } from 'shared/src/paraglide/messages'
+import type { SiteDetail } from 'shared/src/sites/types'
+import { createSignal, Show } from 'solid-js'
+import { ConfirmDialog } from '~/components/confirm-dialog'
+import { isMissing } from '~/components/items/not-found'
+import { Article } from '~/components/sites/article'
+import { SiteFacts } from '~/components/sites/facts'
+import { HistoryDialog } from '~/components/sites/history'
+import { SiteLinkedItems } from '~/components/sites/linked-items'
+import { ExploreNotFound } from '~/components/sites/not-found'
+import { SitePhotos } from '~/components/sites/photos'
+import { ShareDialog } from '~/components/sites/sharing'
+import { SiteSources } from '~/components/sites/sources'
+import { useSiteWrite } from '~/components/sites/use-site-write'
+import { SiteVisits } from '~/components/sites/visits'
+import { Button, buttonVariants } from '~/components/ui/button'
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu'
+import { Icon } from '~/components/ui/icons'
+import { PageHeader } from '~/components/ui/page-header'
+import { principalsQuery } from '~/lib/items/queries'
+import { rpc } from '~/lib/rpc'
+import {
+	siteCategoryLabel,
+	siteConditionLabel,
+	siteHeritageLabel,
+	siteVisibilityLabel,
+} from '~/lib/sites/labels'
+import { forgetSite, siteQuery, tripsQuery } from '~/lib/sites/queries'
+
+export const Route = createFileRoute('/_authed/sites/$siteId/')({
+	loader: async ({ context, params }) => {
+		if (params.siteId.length > 64) throw notFound()
+		const qc = context.queryClient
+		if (context.user.role !== 'guest') {
+			void qc.prefetchQuery(principalsQuery())
+			void qc.prefetchQuery(tripsQuery())
+		}
+		try {
+			const site = await qc.ensureQueryData(siteQuery(params.siteId))
+			return { name: site.name }
+		} catch (err) {
+			if (isMissing(err, ['SITE_NOT_FOUND'])) throw notFound()
+			throw err
+		}
+	},
+	head: ({ loaderData }) => ({
+		meta: [{ title: `${loaderData?.name ?? m.site_not_found_title()} · ${m.app_name()}` }],
+	}),
+	notFoundComponent: () => <ExploreNotFound kind="site" />,
+	component: SitePage,
+})
+
+function SitePage() {
+	const params = Route.useParams()
+	const q = useQuery(() => siteQuery(params().siteId))
+	return (
+		<Show
+			when={q.data}
+			fallback={
+				<Show when={q.isError}>
+					<ExploreNotFound kind="site" />
+				</Show>
+			}
+		>
+			{(site) => (
+				<Show when={site().id} keyed>
+					{(_id) => <SiteView site={site()} />}
+				</Show>
+			)}
+		</Show>
+	)
+}
+
+function SiteView(props: { site: SiteDetail }) {
+	const ctx = Route.useRouteContext()
+	const s = () => props.site
+	const canEdit = () => s().level !== 'view'
+	const isGuest = () => ctx().user.role === 'guest'
+	const [photo, setPhoto] = createSignal<string>()
+	const [history, setHistory] = createSignal(false)
+	const subtitle = () =>
+		[
+			siteCategoryLabel(s().category),
+			s().condition && siteConditionLabel(s().condition!),
+			s().heritage && siteHeritageLabel(s().heritage!),
+		]
+			.filter(Boolean)
+			.join(' · ')
+
+	return (
+		<article class="stack gap-4">
+			<PageHeader title={s().name} description={subtitle()}>
+				<Show when={canEdit()}>
+					<div class="row">
+						<Link
+							to="/sites/$siteId/edit"
+							params={{ siteId: s().id }}
+							class={buttonVariants()}
+						>
+							<Icon name="pencil" size={16} />
+							{m.item_action_edit()}
+						</Link>
+						<Button variant="outline" onClick={() => setHistory(true)}>
+							<Icon name="history" size={16} />
+							{m.site_history()}
+						</Button>
+						<Show when={s().level === 'manage'}>
+							<SiteMenu site={s()} meId={ctx().user.id} />
+						</Show>
+					</div>
+				</Show>
+			</PageHeader>
+
+			<div class="site-layout">
+				<div class="site-main">
+					<div class="site-media">
+						<SitePhotos site={s()} openId={photo()} onOpen={setPhoto} />
+					</div>
+					<div class="site-text stack gap-4">
+						<Show when={s().summary}>
+							<p class="site-summary break">{s().summary}</p>
+						</Show>
+						<Show
+							when={s().article.trim()}
+							fallback={<p class="hint">{m.site_article_empty()}</p>}
+						>
+							<Article markdown={s().article} sources={s().sources} />
+						</Show>
+						<SiteSources site={s()} />
+					</div>
+				</div>
+				<div class="site-side">
+					<div class="site-facts">
+						<SiteFacts site={s()} />
+					</div>
+					<div class="site-more stack gap-4">
+						<Show when={!isGuest()}>
+							<SiteVisits site={s()} onOpenPhoto={setPhoto} />
+						</Show>
+						<SiteLinkedItems site={s()} />
+						<Show when={!isGuest()}>
+							<section class="page-section" aria-label={m.site_visibility()}>
+								<p class="small muted">
+									<Icon
+										name={s().visibility === 'private' ? 'lock' : 'user'}
+										class="icon-inline"
+										size={16}
+									/>
+									{m.site_visible_for({
+										who: siteVisibilityLabel(s().visibility),
+									})}
+								</p>
+								<Show when={s().sharedWith?.length}>
+									<p class="small muted break">
+										{m.site_shared_with({
+											names: (s().sharedWith ?? [])
+												.map((p) => p.displayName)
+												.join(', '),
+										})}
+									</p>
+								</Show>
+							</section>
+						</Show>
+					</div>
+				</div>
+			</div>
+			<HistoryDialog site={s()} open={history()} onClose={() => setHistory(false)} />
+		</article>
+	)
+}
+
+function SiteMenu(props: { site: SiteDetail; meId: string }) {
+	const { write, qc } = useSiteWrite()
+	const navigate = useNavigate()
+	const [dialog, setDialog] = createSignal<'share' | 'delete'>()
+	const close = () => setDialog(undefined)
+
+	const remove = () => {
+		const { id, version, name } = props.site
+		return write(() => rpc.sites.delete({ id, version }), {
+			success: m.site_deleted({ name }),
+			done: async () => {
+				await navigate({ to: '/map', replace: true })
+				forgetSite(qc, id)
+			},
+		})
+	}
+
+	return (
+		<>
+			<DropdownMenu>
+				<DropdownMenuTrigger variant="outline" size="icon" aria-label={m.site_more()}>
+					<Icon name="dots-vertical" size={16} />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent>
+					<DropdownMenuItem onSelect={() => setDialog('share')}>
+						<Icon name="share" size={16} />
+						{m.site_share()}
+					</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => setDialog('delete')}>
+						<Icon name="trash" size={16} />
+						{m.site_delete()}
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+			<ShareDialog
+				site={props.site}
+				meId={props.meId}
+				open={dialog() === 'share'}
+				onClose={close}
+			/>
+			<ConfirmDialog
+				label={m.site_delete()}
+				question={m.site_delete_question({ name: props.site.name })}
+				destructive
+				open={dialog() === 'delete'}
+				onClose={close}
+				onConfirm={remove}
+			/>
+		</>
+	)
+}
