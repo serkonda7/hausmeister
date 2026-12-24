@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { version } from '../../../package.json'
 import type { AppDb } from '../db/client'
 import { getEnv } from '../env'
+import { type EndpointTiming, slowestEndpoints } from '../http/request-timing'
 
 export type SystemStatus = {
 	version: string
@@ -17,6 +18,7 @@ export type SystemStatus = {
 	database: { sizeBytes: number; sqliteVersion: string }
 	/** Latest known backups; null when none was recorded. */
 	backups: { database: Date | null; uploads: Date | null }
+	slowestEndpoints: EndpointTiming[]
 }
 
 /** Reads a timestamp written by deploy/backup-uploads.sh. */
@@ -56,5 +58,6 @@ export function systemStatus(db: AppDb): SystemStatus {
 		},
 		database,
 		backups: { database: readBackupTime('database'), uploads: readBackupTime('uploads') },
+		slowestEndpoints: slowestEndpoints(),
 	}
 }

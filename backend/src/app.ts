@@ -24,6 +24,7 @@ import { applyCsp } from './http/csp'
 import { isCrossSiteWrite } from './http/csrf'
 import type { AppEnv } from './http/env'
 import { errorResponse } from './http/errors'
+import { requestTiming } from './http/request-timing'
 import { requireAuth } from './http/require-auth'
 import { serveSpa } from './http/static'
 import { typeIconSvg } from './item-types/service'
@@ -34,6 +35,8 @@ import { handlePhotoUploadRequest } from './sites/upload'
 export function createApp(opts: { publicDir?: string } = {}) {
 	const env = getEnv()
 	const app = new Hono<AppEnv>()
+
+	app.use(requestTiming)
 
 	app.use(async (c, next) => {
 		if (isCrossSiteWrite(c.req.raw, env.ORIGIN)) {

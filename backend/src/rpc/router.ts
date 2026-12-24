@@ -67,6 +67,7 @@ function findProcedure(path: string): Procedure<unknown, unknown> | undefined {
 export const rpcRoutes = new Hono<AppEnv>().on(['GET', 'POST'], '/:path', async (c) => {
 	const proc = findProcedure(c.req.param('path'))
 	if (!proc) return c.json({ error: 'NOT_FOUND' }, 404)
+	c.set('procedure', c.req.param('path'))
 	const isGet = c.req.method === 'GET'
 	if (isGet && !proc.get) return c.json({ error: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'POST' })
 	try {

@@ -245,6 +245,66 @@ td.admin-items:has(a) {
 	position: relative;
 	min-width: var(--control-height);
 }
+/* Status page (src/routes/_authed/admin/status.tsx). */
+.status-panels {
+	display: grid;
+	gap: var(--space-4);
+	@media (min-width: 64rem) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.status-panel {
+	align-content: start;
+}
+.status-backups {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	gap: var(--space-3) var(--space-4);
+	dd {
+		font-size: var(--text-base);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+}
+.status-facts {
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	> div {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		gap: var(--space-3);
+		padding-block: var(--space-2);
+	}
+	> div + div {
+		border-top: 1px solid var(--border);
+	}
+	> div:last-child {
+		padding-bottom: 0;
+	}
+}
+.admin-table .status-number {
+	width: 1%;
+	text-align: right;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+/* Phones and tablets: the endpoint on its own line, its numbers below. */
+@media (width < 64rem) {
+	.endpoint-table {
+		tr {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+		}
+		:is(th, td):first-child {
+			grid-column: 1 / -1;
+		}
+		.status-number {
+			width: auto;
+			border-top: 0;
+			padding-inline: var(--space-3);
+		}
+	}
+}
 .admin-table tbody tr:has(.type-name) {
 	position: relative;
 	td:not(.type-name):has(a) {
