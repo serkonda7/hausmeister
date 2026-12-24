@@ -7,8 +7,10 @@
 //  - disabled users: session creation is refused (all login methods).
 //  - per-username lockout wraps the HTTP handler (./handler.ts, ./lockout.ts).
 import { passkey } from '@better-auth/passkey'
-import { APIError, betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError } from 'better-auth/api'
+// Without Kysely, which the full entry bundles for its own database drivers.
+import { betterAuth } from 'better-auth/minimal'
 import { username } from 'better-auth/plugins/username'
 import { eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'

@@ -1,5 +1,4 @@
-import { APIError } from 'better-auth'
-import { getOAuthState } from 'better-auth/api'
+import { APIError, getOAuthState } from 'better-auth/api'
 import { type GoogleOptions, verifyGoogleIdToken } from 'better-auth/social-providers'
 import { and, eq } from 'drizzle-orm'
 import type { AppDb } from '../db/client'

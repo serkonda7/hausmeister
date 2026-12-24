@@ -8,21 +8,45 @@ export type RpcErrorBody = { error: string }
 
 type Tagged = { $date: number } | { $map: [unknown, unknown][] } | { $set: unknown[] }
 
-function tag(value: unknown): unknown {
+/** `value` with every Date, Map and Set tagged. Copies only the containers around one, so most answers go to JSON.stringify as they are. */
+function tagAll(value: unknown): unknown {
+	if (value === null || typeof value !== 'object') return value
 	if (value instanceof Date) return { $date: value.getTime() } satisfies Tagged
-	if (value instanceof Map) return { $map: [...value] } satisfies Tagged
-	if (value instanceof Set) return { $set: [...value] } satisfies Tagged
-	return value
+	if (value instanceof Map)
+		return { $map: tagAll([...value]) as [unknown, unknown][] } satisfies Tagged
+	if (value instanceof Set) return { $set: tagAll([...value]) as unknown[] } satisfies Tagged
+	if (Array.isArray(value)) {
+		let copy: unknown[] | undefined
+		for (let i = 0; i < value.length; i++) {
+			const child: unknown = value[i]
+			const tagged = tagAll(child)
+			if (tagged !== child) {
+				copy ??= value.slice()
+				copy[i] = tagged
+			}
+		}
+		return copy ?? value
+	}
+	const obj = value as Record<string, unknown>
+	let copy: Record<string, unknown> | undefined
+	for (const key of Object.keys(obj)) {
+		const child = obj[key]
+		if (child === null || typeof child !== 'object') continue
+		const tagged = tagAll(child)
+		if (tagged !== child) {
+			copy ??= { ...obj }
+			copy[key] = tagged
+		}
+	}
+	return copy ?? value
 }
 
-/** JSON text of `value`; undefined encodes as an empty string. */
+/**
+ * JSON text of `value`; undefined encodes as an empty string.
+ * No JSON.stringify replacer: it calls back into JS for every scalar, which is slow in the compiled server.
+ */
 export function encodeRpc(value: unknown): string {
-	if (value === undefined) return ''
-	// `this[key]` is the raw value: Date.prototype.toJSON has already run on `v`.
-	return JSON.stringify(value, function (this: Record<string, unknown>, key, v) {
-		const raw = this[key]
-		return raw instanceof Date || raw instanceof Map || raw instanceof Set ? tag(raw) : v
-	})
+	return value === undefined ? '' : JSON.stringify(tagAll(value))
 }
 
 // Walk only containers after native JSON parsing. A JSON.parse reviver also

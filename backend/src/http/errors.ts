@@ -1,6 +1,6 @@
 // The error services throw, and how a route or procedure answers it: `{ error: "CODE" }`.
 // Codes reach the UI (packages/shared/src/error-text.ts and items/errors.ts map them to German); anything unexpected is logged and answers 500 INTERNAL, so internals never leave the server.
-import { APIError } from 'better-auth'
+import { APIError } from 'better-auth/api'
 import type { RpcErrorBody } from 'shared/src/rpc'
 
 /** `message` is the code the client gets. Features subclass it with their own codes. */

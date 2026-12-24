@@ -5,7 +5,7 @@
 //   hausmeister healthcheck [--print]  exits 0 when /health answers ok; --print writes its body
 //   hausmeister create-admin-invite    see scripts/create-admin-invite.ts
 //   hausmeister count <boots|items>    row count, read-only (deploy/restore-test.sh)
-//   hausmeister selftest               loads sharp from disk and encodes an image (image build)
+//   hausmeister selftest               loads the sharp addon from disk and encodes an image (image build)
 //
 // Development keeps `bun src/server.ts` and the `bun run` scripts.
 const [command, ...args] = process.argv.slice(2)
