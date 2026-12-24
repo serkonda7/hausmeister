@@ -87,4 +87,6 @@ sudo systemctl start hausmeister-backup
 ./restore-test.sh   # must end with "RESTORE TEST OK"
 ```
 
+The nightly job also records when files and database were last backed up. Admins see both under **Verwaltung → Status**.
+
 After a day, check B2 _Caps & Alerts → Class C → Today_. If it is near 2,500, raise `sync-interval` in `litestream.yml` (e.g. `30m`).

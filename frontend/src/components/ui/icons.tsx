@@ -1,6 +1,7 @@
 // Outline icons from Tabler Icons (https://tabler.io/icons). Add one by importing its component and mapping a name to it.
 // Keep to plain named imports: the `tablerIcons()` Vite plugin rewrites them to per-icon modules, so dev doesn't load the whole package.
 import {
+	IconActivity,
 	IconAddressBook,
 	IconArchive,
 	IconArchiveOff,
@@ -100,6 +101,7 @@ import { type Component, splitProps } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 
 const ICONS = {
+	activity: IconActivity,
 	'address-book': IconAddressBook,
 	archive: IconArchive,
 	'archive-off': IconArchiveOff,

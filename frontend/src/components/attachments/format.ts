@@ -9,6 +9,11 @@ const mb = new Intl.NumberFormat('de-DE', {
 	unit: 'megabyte',
 	maximumFractionDigits: 1,
 })
+const gb = new Intl.NumberFormat('de-DE', {
+	style: 'unit',
+	unit: 'gigabyte',
+	maximumFractionDigits: 1,
+})
 const kb = new Intl.NumberFormat('de-DE', {
 	style: 'unit',
 	unit: 'kilobyte',
@@ -16,6 +21,7 @@ const kb = new Intl.NumberFormat('de-DE', {
 })
 
 export function formatBytes(n: number): string {
+	if (n >= 1_000_000_000) return gb.format(n / 1_000_000_000)
 	return n >= 1_000_000 ? mb.format(n / 1_000_000) : kb.format(Math.max(1, Math.round(n / 1000)))
 }
 

@@ -111,6 +111,9 @@ function MainNav(props: {
 				event.preventDefault()
 				void navigate({ href })
 			}}
+			footer={
+				<span title={m.nav_version({ version: __APP_VERSION__ })}>{__APP_VERSION__}</span>
+			}
 		/>
 	)
 }

@@ -1,4 +1,4 @@
-// Procedures for the admin area (users and invites). All are admin-only: `roles: ['admin']` refuses others before the handler runs, and each service function checks the role again.
+// Procedures for the admin area (users, invites and server status). All are admin-only: `roles: ['admin']` refuses others before the handler runs, and each service function checks the role again.
 // Errors are thrown as HttpError with a code as message (e.g. "LAST_ADMIN"); the UI maps codes to German text (packages/shared/src/error-text.ts).
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
@@ -7,6 +7,7 @@ import type { Role } from '../authz/ctx'
 import { getDb } from '../db/client'
 import { getEnv } from '../env'
 import { procedure } from '../rpc/procedure'
+import { systemStatus } from './status'
 import { changeRole, listUsers, resetUserPassword, setUserDisabled } from './users'
 
 const roles = ['admin'] as const
@@ -49,4 +50,7 @@ export const adminRpc = {
 	revokeInvite: procedure({ roles, input: type({ inviteId: id }) }, ({ ctx, data }) =>
 		revokeInvite(getDb(), ctx, data.inviteId),
 	),
+
+	// --- Status ---------------------------------------------------------------
+	status: procedure({ roles }, () => systemStatus(getDb())),
 }

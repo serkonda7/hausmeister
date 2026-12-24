@@ -17,6 +17,10 @@ const messages = JSON.parse(
 	readFileSync(new URL('../packages/shared/messages/de.json', import.meta.url), 'utf8'),
 ) as Record<string, string>
 
+const { version } = JSON.parse(
+	readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+) as { version: string }
+
 /** index.html is static: fills `%m.key%` placeholders from the German messages at build (and dev) time. */
 function htmlMessages(): Plugin {
 	return {
@@ -64,6 +68,7 @@ function precompress(): Plugin {
 const browserMessages = fileURLToPath(new URL('./node_modules/.cache/paraglide', import.meta.url))
 
 export default defineConfig(({ command }) => ({
+	define: { __APP_VERSION__: JSON.stringify(version) },
 	server: {
 		// SSH port forwards target IPv4 loopback even when localhost resolves to ::1 first.
 		host: '127.0.0.1',

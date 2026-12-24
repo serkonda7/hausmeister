@@ -9,3 +9,11 @@ export const adminInvitesQuery = () =>
 
 export const adminTagsQuery = () =>
 	queryOptions({ queryKey: ['admin', 'tags'], queryFn: () => rpc.tags.list() })
+
+/** Refreshes itself while the status page is open. */
+export const adminStatusQuery = () =>
+	queryOptions({
+		queryKey: ['admin', 'status'],
+		queryFn: () => rpc.admin.status(),
+		refetchInterval: 10_000,
+	})
