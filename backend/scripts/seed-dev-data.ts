@@ -100,7 +100,7 @@ async function seed(db: AppDb, force: boolean) {
 		)
 	}
 	const [adminUser, max, anna, gast] = people as [UserRef, UserRef, UserRef, UserRef]
-	const ctx: AuthCtx = { userId: adminUser.id, role: 'admin' }
+	const ctx: AuthCtx = { userId: adminUser.id, role: 'admin', mapAccess: 'write' }
 
 	// --- Catalog: locations and tags -----------------------------------------
 	const ensureLocation = (name: string, kind: LocationKind, parentId: string | null) => {
@@ -967,7 +967,7 @@ async function seed(db: AppDb, force: boolean) {
 
 	await seedSites(db, {
 		admin: ctx,
-		member: { userId: max.id, role: 'member' },
+		member: { userId: max.id, role: 'member', mapAccess: 'write' },
 		guestId: gast.id,
 		brickId: byKey.get('ziegel')!,
 	})

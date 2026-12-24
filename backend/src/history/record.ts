@@ -57,6 +57,7 @@ type AppAction =
 	| 'invite.revoked'
 	| 'invite.accepted'
 	| 'user.role_changed'
+	| 'user.map_access_changed'
 	| 'user.disabled'
 	| 'user.enabled'
 	| 'user.password_reset'

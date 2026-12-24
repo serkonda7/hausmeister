@@ -27,10 +27,12 @@ function createInviteRow(
 	const tokenHash = Bun.CryptoHasher.hash('sha256', token, 'hex')
 	const id = Bun.randomUUIDv7()
 	const expiresAt = now + opts.hours * 60 * 60 * 1000
+	// As defaultMapAccess() in backend/src/authz/ctx.ts.
+	const mapAccess = opts.role === 'guest' ? 'none' : 'write'
 	db.transaction(() => {
 		db.query(
-			'INSERT INTO invites (id, role, token_hash, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, NULL, ?)',
-		).run(id, opts.role, tokenHash, expiresAt, now)
+			'INSERT INTO invites (id, role, map_access, token_hash, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)',
+		).run(id, opts.role, mapAccess, tokenHash, expiresAt, now)
 		db.query(
 			"INSERT INTO events (id, item_id, actor_id, action, diff, at) VALUES (?, NULL, NULL, 'invite.created', ?, ?)",
 		).run(
@@ -38,6 +40,7 @@ function createInviteRow(
 			JSON.stringify({
 				inviteId: id,
 				role: opts.role,
+				mapAccess,
 				expiresAt: new Date(expiresAt).toISOString(),
 				via: 'cli',
 			}),

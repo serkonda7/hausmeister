@@ -1,4 +1,4 @@
-// A site's visits, newest first. Never shown to guests.
+// A site's visits, newest first. Only shown with the map right.
 import { Link } from '@tanstack/solid-router'
 import { formatIsoDay } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'

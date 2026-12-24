@@ -1,4 +1,4 @@
-// Visits of a site (needs `edit` to write; guests never see them, authz/sites.ts).
+// Visits of a site (needs `edit` to write; without the map right nobody sees them, authz/sites.ts).
 import { desc, eq } from 'drizzle-orm'
 import {
 	byIdInput,
@@ -54,7 +54,7 @@ export function siteVisitRows(
 /** A trip named by a visit: the caller must be allowed to use trips, and it must exist. */
 function checkTrip(db: DbOrTx, ctx: AuthCtx, tripId: string | null | undefined) {
 	if (!tripId) return
-	requireTrips(ctx)
+	requireTrips(ctx, 'write')
 	const trip = db.select({ id: trips.id }).from(trips).where(eq(trips.id, tripId)).get()
 	if (!trip) throw new ItemsError(404, 'TRIP_NOT_FOUND')
 }

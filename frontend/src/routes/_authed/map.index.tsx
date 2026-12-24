@@ -2,7 +2,7 @@
 // Filters, search and the selected entry live in the URL (lib/sites/list-search.ts).
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { SITE_CATEGORIES, type SiteCategory, siteStatus } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
@@ -27,6 +27,9 @@ import { sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/map/')({
 	validateSearch: (raw: Record<string, unknown>): MapSearch => parseMapSearch(raw),
+	beforeLoad: ({ context }) => {
+		if (!context.user.canOpenMap) throw notFound()
+	},
 	loader: async ({ context }) => {
 		await context.queryClient.ensureQueryData(sitesQuery())
 	},
@@ -51,7 +54,7 @@ function MapPage() {
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/map/' })
 	const sites = useQuery(() => sitesQuery())
-	const writer = () => ctx().user.role !== 'guest'
+	const writer = () => ctx().user.mapAccess === 'write'
 	const phone = createPhone()
 	const device = createDevicePosition()
 

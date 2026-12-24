@@ -1,19 +1,26 @@
 // Main navigation (src/components/app-shell.tsx): the sidebar on wide screens
 // and the menu drawer on phones show these groups; the phone's bottom bar
-// shows TAB_BAR. Entries hide for roles not listed (pages guard themselves).
+// shows TAB_BAR. Entries hide for roles not listed and without the map right they
+// need (pages guard themselves).
 
+import type { SessionUser } from 'backend/src/auth/rpc'
 import type { Role } from 'backend/src/authz/ctx'
 import { m } from 'shared/src/paraglide/messages'
 import type { IconName } from '~/components/ui/icons'
 import { ADMIN_SECTIONS } from './admin-sections'
 
-export type NavEntry = {
+type Allowed = {
+	roles?: readonly Role[]
+	/** Needs the map: anything on it (`open`), all of it (`read`), or changing it (`write`). */
+	map?: 'open' | 'read' | 'write'
+}
+
+export type NavEntry = Allowed & {
 	to: string
 	label: () => string
 	icon: IconName
-	roles?: readonly Role[]
 	/** Quick-add shortcut shown next to the entry. */
-	add?: { to: string; label: () => string; roles: readonly Role[] }
+	add?: Allowed & { to: string; label: () => string }
 }
 
 export type NavGroup = { id: string; label: () => string; entries: readonly NavEntry[] }
@@ -63,9 +70,10 @@ const NAV_GROUPS: readonly NavGroup[] = [
 				to: '/map',
 				label: m.nav_map,
 				icon: 'map',
-				add: { to: '/map/new', label: m.nav_map_add, roles: WRITERS },
+				map: 'open',
+				add: { to: '/map/new', label: m.nav_map_add, map: 'write' },
 			},
-			{ to: '/trips', label: m.nav_trips, icon: 'route', roles: WRITERS },
+			{ to: '/trips', label: m.nav_trips, icon: 'route', map: 'read' },
 		],
 	},
 	{
@@ -89,17 +97,25 @@ const NAV_GROUPS: readonly NavGroup[] = [
 /** Bottom bar on phones (the last cell, "Menü", opens the drawer). */
 export const TAB_BAR: readonly NavEntry[] = [NAV_HOME, ...PRIMARY_INVENTORY]
 
-const allowed = (e: { roles?: readonly Role[] }, role: Role) => !e.roles || e.roles.includes(role)
+/** The part of the session user the navigation depends on. */
+type NavUser = Pick<SessionUser, 'role' | 'mapAccess' | 'canOpenMap'>
 
-/** The groups and entries `role` may open; empty groups are dropped. */
-export function navFor(role: Role): NavGroup[] {
+function allowed(e: Allowed, user: NavUser): boolean {
+	if (e.roles && !e.roles.includes(user.role)) return false
+	if (e.map === 'open') return user.canOpenMap
+	if (e.map === 'read') return user.mapAccess !== 'none'
+	return e.map !== 'write' || user.mapAccess === 'write'
+}
+
+/** The groups and entries `user` may open; empty groups are dropped. */
+export function navFor(user: NavUser): NavGroup[] {
 	return NAV_GROUPS.map((g) => ({
 		...g,
-		entries: g.entries.filter((e) => allowed(e, role)),
+		entries: g.entries.filter((e) => allowed(e, user)),
 	})).filter((g) => g.entries.length > 0)
 }
 
-export const canAdd = (e: NavEntry, role: Role) => !!e.add && allowed(e.add, role)
+export const canAdd = (e: NavEntry, user: NavUser) => !!e.add && allowed(e.add, user)
 
 /** Whether `pathname` is the entry's page or below it ("/" only matches itself). */
 export function isActivePath(pathname: string, to: string): boolean {

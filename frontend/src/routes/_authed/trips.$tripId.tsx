@@ -23,13 +23,13 @@ import { forgetTrip, sitesQuery, tripQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/trips/$tripId')({
 	beforeLoad: ({ context }) => {
-		if (context.user.role === 'guest') throw notFound()
+		if (context.user.mapAccess === 'none') throw notFound()
 	},
 	loader: async ({ context, params }) => {
 		if (params.tripId.length > 64) throw notFound()
 		const qc = context.queryClient
 		// Read by the "add stop" dialog.
-		void qc.prefetchQuery(sitesQuery())
+		if (context.user.mapAccess === 'write') void qc.prefetchQuery(sitesQuery())
 		try {
 			const trip = await qc.ensureQueryData(tripQuery(params.tripId))
 			return { title: trip.title }
@@ -162,10 +162,12 @@ function TripView(props: { trip: TripDetail }) {
 		<article class="stack gap-4">
 			<PageHeader title={t().title} description={summary()}>
 				<div class="row">
-					<Button variant="outline" onClick={() => setEditing(true)}>
-						<Icon name="pencil" size={16} />
-						{m.item_action_edit()}
-					</Button>
+					<Show when={t().canEdit}>
+						<Button variant="outline" onClick={() => setEditing(true)}>
+							<Icon name="pencil" size={16} />
+							{m.item_action_edit()}
+						</Button>
+					</Show>
 					<Show when={t().canDelete}>
 						<ConfirmButton
 							label={m.trips_delete()}
@@ -224,10 +226,16 @@ function TripView(props: { trip: TripDetail }) {
 							)}
 						</For>
 					</ol>
-					<Button variant="outline" class="self-start" onClick={() => setAdding(true)}>
-						<Icon name="plus" size={16} />
-						{m.trips_stop_add()}
-					</Button>
+					<Show when={t().canEdit}>
+						<Button
+							variant="outline"
+							class="self-start"
+							onClick={() => setAdding(true)}
+						>
+							<Icon name="plus" size={16} />
+							{m.trips_stop_add()}
+						</Button>
+					</Show>
 				</section>
 			</div>
 

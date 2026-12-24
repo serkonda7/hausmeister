@@ -2,7 +2,7 @@ import { DataTable, type DataTableColumn, SegmentedControl } from '@serkonda7/so
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
 import type { AdminUserRow } from 'backend/src/admin/users'
-import type { Role } from 'backend/src/authz/ctx'
+import type { MapAccess, Role } from 'backend/src/authz/ctx'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { formatDate } from 'shared/src/format'
 import { itemsErrorText } from 'shared/src/items/errors'
@@ -18,6 +18,8 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuLabel,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
 import { iconOf } from '~/components/ui/icons'
@@ -30,7 +32,7 @@ import { showToast } from '~/components/ui/toast'
 import { useFormChanges, useUnsavedChanges } from '~/components/unsaved-changes'
 import { adminInvitesQuery, adminUsersQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
-import { roleLabel } from '~/lib/labels'
+import { mapAccessLabel, roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { persistedTableWidths } from '~/lib/table-widths'
@@ -41,6 +43,7 @@ const Transfer = iconOf('arrows-exchange')
 const Disable = iconOf('user-off')
 const Enable = iconOf('user-check')
 const ROLES: Role[] = ['admin', 'member', 'guest']
+const MAP_ACCESS: MapAccess[] = ['none', 'read', 'write']
 
 export const Route = createFileRoute('/_authed/admin/users')({
 	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/users'),
@@ -68,6 +71,17 @@ function UsersPage() {
 				return true
 			},
 			{ success: m.admin_users_role_changed({ name: u.displayName }) },
+		)
+		await refresh()
+	}
+
+	async function changeMapAccess(u: AdminUserRow, mapAccess: MapAccess) {
+		await runAction(
+			async () => {
+				await rpc.admin.changeMapAccess({ userId: u.id, mapAccess })
+				return true
+			},
+			{ success: m.admin_users_map_changed({ name: u.displayName }) },
 		)
 		await refresh()
 	}
@@ -108,6 +122,18 @@ function UsersPage() {
 			sortable: true,
 			sortValue: (u) => roleLabel(u.role),
 			getValue: (u) => roleLabel(u.role),
+		},
+		{
+			key: 'mapAccess',
+			label: m.map_access(),
+			sortable: true,
+			sortValue: (u) => MAP_ACCESS.indexOf(u.mapAccess),
+			getValue: (u) => (
+				<span class="user-map-access">
+					<span class="activity-label">{m.map_access()} · </span>
+					{mapAccessLabel(u.mapAccess)}
+				</span>
+			),
 		},
 		{
 			key: 'disabled',
@@ -185,6 +211,7 @@ function UsersPage() {
 									<RoleIcon />
 								</DropdownMenuTrigger>
 								<DropdownMenuContent>
+									<DropdownMenuLabel>{m.invite_role()}</DropdownMenuLabel>
 									{ROLES.map((role) => (
 										<DropdownMenuItem
 											disabled={role === u.role}
@@ -193,6 +220,19 @@ function UsersPage() {
 											{roleLabel(role)}
 										</DropdownMenuItem>
 									))}
+									{/* Admins always write. */}
+									<Show when={u.role !== 'admin'}>
+										<DropdownMenuSeparator />
+										<DropdownMenuLabel>{m.map_access()}</DropdownMenuLabel>
+										{MAP_ACCESS.map((access) => (
+											<DropdownMenuItem
+												disabled={access === u.mapAccess}
+												onSelect={() => changeMapAccess(u, access)}
+											>
+												{mapAccessLabel(access)}
+											</DropdownMenuItem>
+										))}
+									</Show>
 								</DropdownMenuContent>
 							</DropdownMenu>
 							<Button

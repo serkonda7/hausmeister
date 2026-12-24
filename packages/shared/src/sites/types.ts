@@ -21,7 +21,7 @@ export type SiteListRow = {
 	summary: string | null
 	coverPhotoId: string | null
 	visited: boolean
-	/** 0 and null for guests: visits are the family's diary. */
+	/** 0 and null without the map right: visits are the family's diary. */
 	visitCount: number
 	lastVisitOn: string | null
 }
@@ -32,7 +32,7 @@ export type SitePhotoRow = {
 	credit: string | null
 	dated: string | null
 	compare: PhotoCompare | null
-	/** Always null for guests. */
+	/** Always null without the map right. */
 	visitId: string | null
 }
 
@@ -79,7 +79,7 @@ export type SiteDetail = {
 	updatedAt: Date
 	photos: SitePhotoRow[]
 	sources: SiteSourceRow[]
-	/** Newest first; empty for guests. */
+	/** Newest first; empty without the map right. */
 	visits: SiteVisitRow[]
 	items: SiteItemRow[]
 	/** The people it is shared with; null below `manage`. */
@@ -124,7 +124,9 @@ export type TripDetail = {
 	distanceKm: number | null
 	companions: string | null
 	notes: string | null
-	/** Creator or admin. Every member may edit. */
+	/** Everyone with the map right `write`. */
+	canEdit: boolean
+	/** Creator or admin. */
 	canDelete: boolean
 	/** By date, then time, then creation. */
 	stops: TripStop[]

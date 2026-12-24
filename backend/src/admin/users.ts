@@ -1,11 +1,17 @@
-// Admin → users: list, change role, disable/enable, reset password.
+// Admin → users: list, change role and map right, disable/enable, reset password.
 // Every operation checks the admin role itself, so it is safe no matter which
 // procedure or route calls it. Guards: the last active admin cannot be
 // demoted or disabled, and nobody can disable themselves.
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
 import { requireRole } from '../auth/context'
 import { endUserSessions, hashNewPassword, storePasswordHash } from '../auth/users'
-import type { AuthCtx, Role } from '../authz/ctx'
+import {
+	type AuthCtx,
+	defaultMapAccess,
+	effectiveMapAccess,
+	type MapAccess,
+	type Role,
+} from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { users } from '../db/schema'
 import { recordEvent } from '../history/record'
@@ -16,6 +22,7 @@ export type AdminUserRow = {
 	username: string
 	displayName: string
 	role: Role
+	mapAccess: MapAccess
 	disabled: boolean
 	createdAt: Date
 	/** Latest session refresh (day precision, Better Auth refreshes daily); null if none. */
@@ -30,6 +37,7 @@ export function listUsers(db: AppDb, ctx: AuthCtx): AdminUserRow[] {
 			username: users.username,
 			displayName: users.displayName,
 			role: users.role,
+			mapAccess: users.mapAccess,
 			disabledAt: users.disabledAt,
 			createdAt: users.createdAt,
 			lastActive: sql<
@@ -44,6 +52,7 @@ export function listUsers(db: AppDb, ctx: AuthCtx): AdminUserRow[] {
 		username: r.username,
 		displayName: r.displayName,
 		role: r.role,
+		mapAccess: effectiveMapAccess(r.role, r.mapAccess),
 		disabled: r.disabledAt !== null,
 		createdAt: r.createdAt,
 		lastActiveAt: r.lastActive === null ? null : new Date(r.lastActive),
@@ -56,6 +65,7 @@ function findUser(db: DbOrTx, userId: string) {
 			id: users.id,
 			username: users.username,
 			role: users.role,
+			mapAccess: users.mapAccess,
 			disabledAt: users.disabledAt,
 		})
 		.from(users)
@@ -80,6 +90,7 @@ function isLastActiveAdmin(db: DbOrTx, target: { role: Role; disabledAt: Date | 
 	return target.role === 'admin' && target.disabledAt === null && activeAdminCount(db) <= 1
 }
 
+/** The map right goes back to what the new role usually gets, so a demoted member keeps no access by accident. */
 export function changeRole(db: AppDb, ctx: AuthCtx, input: { userId: string; role: Role }) {
 	requireRole(ctx, 'admin')
 	db.transaction((tx) => {
@@ -88,7 +99,8 @@ export function changeRole(db: AppDb, ctx: AuthCtx, input: { userId: string; rol
 		if (input.role !== 'admin' && isLastActiveAdmin(tx, target)) {
 			throw new HttpError(409, 'LAST_ADMIN')
 		}
-		tx.update(users).set({ role: input.role }).where(eq(users.id, target.id)).run()
+		const mapAccess = defaultMapAccess(input.role)
+		tx.update(users).set({ role: input.role, mapAccess }).where(eq(users.id, target.id)).run()
 		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'user.role_changed',
@@ -97,6 +109,32 @@ export function changeRole(db: AppDb, ctx: AuthCtx, input: { userId: string; rol
 				username: target.username,
 				from: target.role,
 				to: input.role,
+				mapAccess,
+			},
+		})
+	})
+}
+
+/** Admins always write on the map, so theirs cannot be changed. */
+export function changeMapAccess(
+	db: AppDb,
+	ctx: AuthCtx,
+	input: { userId: string; mapAccess: MapAccess },
+) {
+	requireRole(ctx, 'admin')
+	db.transaction((tx) => {
+		const target = findUser(tx, input.userId)
+		if (target.role === 'admin') throw new HttpError(409, 'ADMIN_MAP_ACCESS')
+		if (target.mapAccess === input.mapAccess) return
+		tx.update(users).set({ mapAccess: input.mapAccess }).where(eq(users.id, target.id)).run()
+		recordEvent(tx, {
+			actorId: ctx.userId,
+			action: 'user.map_access_changed',
+			diff: {
+				userId: target.id,
+				username: target.username,
+				from: target.mapAccess,
+				to: input.mapAccess,
 			},
 		})
 	})

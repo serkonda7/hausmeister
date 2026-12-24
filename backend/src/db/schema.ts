@@ -16,6 +16,8 @@ import {
 } from 'drizzle-orm/sqlite-core'
 
 export const ROLES = ['admin', 'member', 'guest'] as const
+/** The right to the map: sites, visits and trips. Admins always write. */
+export const MAP_ACCESS = ['none', 'read', 'write'] as const
 export const OWNER_KINDS = ['household', 'user'] as const
 export const VISIBILITIES = ['household', 'private'] as const
 export const TRACKING_MODES = ['individual', 'stock'] as const
@@ -111,12 +113,17 @@ export const users = sqliteTable(
 		emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
 		image: text('image'),
 		role: text('role', { enum: ROLES }).notNull().default('member'),
+		/** As set by an admin; read the effective right from AuthCtx (authz/ctx.ts). */
+		mapAccess: text('map_access', { enum: MAP_ACCESS }).notNull().default('none'),
 		locale: text('locale').notNull().default('de-DE'),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 		disabledAt: integer('disabled_at', { mode: 'timestamp_ms' }),
 	},
-	() => [check('users_role', inList('role', ROLES))],
+	() => [
+		check('users_role', inList('role', ROLES)),
+		check('users_map_access', inList('map_access', MAP_ACCESS)),
+	],
 )
 
 // Better Auth owns sessions, accounts (password hash), verifications and passkeys.
@@ -206,6 +213,7 @@ export const invites = sqliteTable(
 	{
 		id: id(),
 		role: text('role', { enum: ROLES }).notNull(),
+		mapAccess: text('map_access', { enum: MAP_ACCESS }).notNull().default('none'),
 		/** SHA-256 of the invite token; the token itself is only in the link. */
 		tokenHash: text('token_hash').notNull().unique(),
 		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
@@ -214,7 +222,10 @@ export const invites = sqliteTable(
 		acceptedAt: integer('accepted_at', { mode: 'timestamp_ms' }),
 		acceptedBy: text('accepted_by').references(() => users.id, { onDelete: 'set null' }),
 	},
-	() => [check('invites_role', inList('role', ROLES))],
+	() => [
+		check('invites_role', inList('role', ROLES)),
+		check('invites_map_access', inList('map_access', MAP_ACCESS)),
+	],
 )
 
 // --- Catalog ----------------------------------------------------------------
@@ -716,7 +727,7 @@ export const sites = sqliteTable(
 	],
 )
 
-/** A grant lets one person (usually a guest) read one site. */
+/** A grant lets one person read one site, even without the map right. */
 export const siteGrants = sqliteTable(
 	'site_grants',
 	{
@@ -865,6 +876,36 @@ export const siteItems = sqliteTable(
 	],
 )
 
+// --- Public links -------------------------------------------------------------
+/**
+ * A link that shows one item or site to anyone who has it, until it expires.
+ * It works only while its creator may still share the target (authz/shares.ts).
+ */
+export const shareLinks = sqliteTable(
+	'share_links',
+	{
+		id: id(),
+		/** SHA-256 of the token; the token itself is only in the link. */
+		tokenHash: text('token_hash').notNull().unique(),
+		itemId: text('item_id').references(() => items.id, { onDelete: 'cascade' }),
+		siteId: text('site_id').references(() => sites.id, { onDelete: 'cascade' }),
+		/** Items: also show condition and attributes. */
+		showDetails: integer('show_details', { mode: 'boolean' }).notNull().default(false),
+		passwordHash: text('password_hash'),
+		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+		createdBy: text('created_by')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		createdAt: createdAt(),
+	},
+	(t) => [
+		index('share_links_item_idx').on(t.itemId),
+		index('share_links_site_idx').on(t.siteId),
+		check('share_links_target', sql`(item_id is null) <> (site_id is null)`),
+	],
+)
+
+export type ShareLink = typeof shareLinks.$inferSelect
 export type Site = typeof sites.$inferSelect
 export type SitePhoto = typeof sitePhotos.$inferSelect
 export type SiteVisit = typeof siteVisits.$inferSelect

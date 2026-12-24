@@ -2,7 +2,8 @@
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import { desc, eq } from 'drizzle-orm'
-import type { Role } from '../authz/ctx'
+import type { MapAccess, Role } from '../authz/ctx'
+import { canOpenMap } from '../authz/sites'
 import { getDb } from '../db/client'
 import { passkeys, users } from '../db/schema'
 import { procedure } from '../rpc/procedure'
@@ -14,6 +15,9 @@ export type SessionUser = {
 	username: string
 	displayName: string
 	role: Role
+	mapAccess: MapAccess
+	/** The map has something to show: the right to it, or a site shared with the user. */
+	canOpenMap: boolean
 }
 
 export const authRpc = {
@@ -26,12 +30,18 @@ export const authRpc = {
 				id: users.id,
 				username: users.username,
 				displayName: users.displayName,
-				role: users.role,
 			})
 			.from(users)
 			.where(eq(users.id, ctx.userId))
 			.get()
-		return u ?? null
+		return u
+			? {
+					...u,
+					role: ctx.role,
+					mapAccess: ctx.mapAccess,
+					canOpenMap: canOpenMap(getDb(), ctx),
+				}
+			: null
 	}),
 
 	/** Account page: change the caller's own display name. */

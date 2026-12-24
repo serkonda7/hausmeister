@@ -15,6 +15,7 @@ const TEXT: Record<string, () => string> = {
 	INVITE_INVALID: m.invite_invalid,
 	NOT_FOUND: m.auth_error_not_found,
 	LAST_ADMIN: m.admin_users_error_last_admin,
+	ADMIN_MAP_ACCESS: m.admin_users_error_admin_map,
 	SELF_DISABLE: m.admin_users_error_self_disable,
 }
 

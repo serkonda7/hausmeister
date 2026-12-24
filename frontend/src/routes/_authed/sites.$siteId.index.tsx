@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
+import type { SessionUser } from 'backend/src/auth/rpc'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, Show } from 'solid-js'
@@ -40,8 +41,9 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	loader: async ({ context, params }) => {
 		if (params.siteId.length > 64) throw notFound()
 		const qc = context.queryClient
-		if (context.user.role !== 'guest') {
-			void qc.prefetchQuery(principalsQuery())
+		if (context.user.mapAccess === 'write') {
+			// Read by the share and visit dialogs. Guests may not list people.
+			if (context.user.role !== 'guest') void qc.prefetchQuery(principalsQuery())
 			void qc.prefetchQuery(tripsQuery())
 		}
 		try {
@@ -84,7 +86,8 @@ function SiteView(props: { site: SiteDetail }) {
 	const ctx = Route.useRouteContext()
 	const s = () => props.site
 	const canEdit = () => s().level !== 'view'
-	const isGuest = () => ctx().user.role === 'guest'
+	/** Not just a single shared entry: visits and visibility are for people with the map right. */
+	const onMap = () => ctx().user.mapAccess !== 'none'
 	const [photo, setPhoto] = createSignal<string>()
 	const [history, setHistory] = createSignal(false)
 	const subtitle = () =>
@@ -114,7 +117,7 @@ function SiteView(props: { site: SiteDetail }) {
 							{m.site_history()}
 						</Button>
 						<Show when={s().level === 'manage'}>
-							<SiteMenu site={s()} meId={ctx().user.id} />
+							<SiteMenu site={s()} user={ctx().user} />
 						</Show>
 					</div>
 				</Show>
@@ -143,11 +146,11 @@ function SiteView(props: { site: SiteDetail }) {
 						<SiteFacts site={s()} />
 					</div>
 					<div class="site-more stack gap-4">
-						<Show when={!isGuest()}>
+						<Show when={onMap()}>
 							<SiteVisits site={s()} onOpenPhoto={setPhoto} />
 						</Show>
 						<SiteLinkedItems site={s()} />
-						<Show when={!isGuest()}>
+						<Show when={onMap()}>
 							<section class="page-section" aria-label={m.site_visibility()}>
 								<p class="small muted">
 									<Icon
@@ -178,7 +181,7 @@ function SiteView(props: { site: SiteDetail }) {
 	)
 }
 
-function SiteMenu(props: { site: SiteDetail; meId: string }) {
+function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 	const { write, qc } = useSiteWrite()
 	const navigate = useNavigate()
 	const [dialog, setDialog] = createSignal<'share' | 'delete'>()
@@ -214,7 +217,7 @@ function SiteMenu(props: { site: SiteDetail; meId: string }) {
 			</DropdownMenu>
 			<ShareDialog
 				site={props.site}
-				meId={props.meId}
+				user={props.user}
 				open={dialog() === 'share'}
 				onClose={close}
 			/>

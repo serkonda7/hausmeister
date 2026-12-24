@@ -1,6 +1,6 @@
 // Authorization: the one module every item feature goes through.
 export { can } from './actions'
-export type { AuthCtx } from './ctx'
+export type { AuthCtx, MapAccess } from './ctx'
 export { atLeast, canChangeOwner, canChangeStatus, canSeeMoney, type Level } from './levels'
 export { eligibleEditors, itemLevels, type LeveledItem, requireItemForCtx } from './load'
 export {
@@ -20,8 +20,9 @@ export {
 export {
 	canCreateSite,
 	canDeleteTrip,
+	canEditTrips,
+	canOpenMap,
 	canSeeVisits,
-	canUseTrips,
 	type LeveledSite,
 	loadSiteForCtx,
 	requireSiteForCtx,

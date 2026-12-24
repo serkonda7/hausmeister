@@ -15,7 +15,7 @@ import { VisitDialog } from './visit-dialog'
 export function MapCard(props: {
 	site: SiteListRow
 	distance?: number
-	/** Admins and members: whether this entry is theirs to write is asked per entry. */
+	/** The map right `write`: whether this entry is theirs to write is asked per entry. */
 	writer: boolean
 	onClose: () => void
 }) {

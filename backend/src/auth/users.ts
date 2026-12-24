@@ -2,7 +2,13 @@
 // These never go through Better Auth's HTTP endpoints (public sign-up is off).
 import { hashPassword } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
-import type { AuthCtx, Role } from '../authz/ctx'
+import {
+	type AuthCtx,
+	defaultMapAccess,
+	effectiveMapAccess,
+	type MapAccess,
+	type Role,
+} from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { accounts, sessions, type User, users } from '../db/schema'
 import { HttpError } from '../http/errors'
@@ -27,6 +33,8 @@ export type CreateUserInput = {
 	password: string
 	displayName: string
 	role: Role
+	/** Default: what the role usually gets. */
+	mapAccess?: MapAccess
 	email?: string | null
 	locale?: string
 }
@@ -37,6 +45,7 @@ export type PreparedUser = {
 	displayUsername: string
 	displayName: string
 	role: Role
+	mapAccess: MapAccess
 	email: string | null
 	locale: string
 } & ({ passwordHash: string } | { googleSubject: string })
@@ -70,6 +79,7 @@ export async function prepareUser(input: CreateUserInput): Promise<PreparedUser>
 		displayUsername: input.username.trim(),
 		displayName,
 		role: input.role,
+		mapAccess: input.mapAccess ?? defaultMapAccess(input.role),
 		email: input.email?.trim() || null,
 		locale: input.locale ?? 'de-DE',
 		passwordHash: await hashPassword(input.password),
@@ -100,6 +110,7 @@ export function insertPreparedUser(tx: DbOrTx, p: PreparedUser): User {
 			authEmail: `${id}@users.invalid`,
 			email: p.email,
 			role: p.role,
+			mapAccess: p.mapAccess,
 			locale: p.locale,
 		})
 		.returning()
@@ -164,12 +175,18 @@ export function updateDisplayName(db: AppDb, userId: string, raw: string): strin
 	return displayName
 }
 
-/** Returns the role of an active user, or null. */
+/** The role and rights of an active user, or null. */
 export function loadAuthCtx(db: AppDb, userId: string): AuthCtx | null {
 	const user = db.$client
-		.query<{ role: Role }, [string]>(
-			'SELECT role FROM users WHERE id = ? AND disabled_at IS NULL',
+		.query<{ role: Role; mapAccess: MapAccess }, [string]>(
+			'SELECT role, map_access AS mapAccess FROM users WHERE id = ? AND disabled_at IS NULL',
 		)
 		.get(userId)
-	return user ? { userId, role: user.role } : null
+	return user
+		? {
+				userId,
+				role: user.role,
+				mapAccess: effectiveMapAccess(user.role, user.mapAccess),
+			}
+		: null
 }

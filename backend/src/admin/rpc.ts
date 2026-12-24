@@ -3,17 +3,18 @@
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import { createInvite, INVITE_MAX_DAYS, listPendingInvites, revokeInvite } from '../auth/invites'
-import type { Role } from '../authz/ctx'
+import type { MapAccess, Role } from '../authz/ctx'
 import { getDb } from '../db/client'
 import { getEnv } from '../env'
 import { procedure } from '../rpc/procedure'
 import { systemStatus } from './status'
-import { changeRole, listUsers, resetUserPassword, setUserDisabled } from './users'
+import { changeMapAccess, changeRole, listUsers, resetUserPassword, setUserDisabled } from './users'
 
 const roles = ['admin'] as const
 const id = type('1 <= string <= 64')
 // Spelled out: ROLES (db/schema.ts) also goes to Drizzle, so the build can't read it. `declare` keeps the two in step.
 const role = type.declare<Role>().type("'admin' | 'member' | 'guest'")
+const mapAccess = type.declare<MapAccess>().type("'none' | 'read' | 'write'")
 
 export const adminRpc = {
 	// --- Users ----------------------------------------------------------------
@@ -21,6 +22,10 @@ export const adminRpc = {
 
 	changeRole: procedure({ roles, input: type({ userId: id, role }) }, ({ ctx, data }) =>
 		changeRole(getDb(), ctx, data),
+	),
+
+	changeMapAccess: procedure({ roles, input: type({ userId: id, mapAccess }) }, ({ ctx, data }) =>
+		changeMapAccess(getDb(), ctx, data),
 	),
 
 	setUserDisabled: procedure(
@@ -39,6 +44,7 @@ export const adminRpc = {
 			roles,
 			input: type({
 				role,
+				'mapAccess?': mapAccess,
 				'expiresInDays?': `1 <= number.integer <= ${INVITE_MAX_DAYS}`,
 			}),
 		},

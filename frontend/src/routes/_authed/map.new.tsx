@@ -35,7 +35,7 @@ import { invalidateSites } from '~/lib/sites/queries'
 export const Route = createFileRoute('/_authed/map/new')({
 	validateSearch: (raw: Record<string, unknown>): NewSiteSearch => parseNewSiteSearch(raw),
 	beforeLoad: ({ context }) => {
-		if (context.user.role === 'guest') throw notFound()
+		if (context.user.mapAccess !== 'write') throw notFound()
 	},
 	head: () => ({ meta: [{ title: `${m.nav_map_add()} · ${m.app_name()}` }] }),
 	component: NewSitePage,

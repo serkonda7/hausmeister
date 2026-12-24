@@ -1,5 +1,5 @@
-// Trips: days out that string visits together. Admins and members only
-// (authz/sites.ts). Stops at sites the caller cannot see are left out in SQL,
+// Trips: days out that string visits together. They need the map right: `read` to see,
+// `write` to change (authz/sites.ts). Stops at sites the caller cannot see are left out in SQL,
 // without a trace and never counted.
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm'
 import {
@@ -12,7 +12,7 @@ import {
 } from 'shared/src/sites/inputs'
 import type { TripDetail, TripListRow } from 'shared/src/sites/types'
 import type { AuthCtx } from '../authz/ctx'
-import { canDeleteTrip, requireTrips, visibleSitesWhere } from '../authz/sites'
+import { canDeleteTrip, canEditTrips, requireTrips, visibleSitesWhere } from '../authz/sites'
 import type { AppDb, DbOrTx } from '../db/client'
 import { sitePhotos, sites, siteVisits, type Trip, trips } from '../db/schema'
 import { conflict, ItemsError, parseInput } from '../items/errors'
@@ -50,7 +50,7 @@ function tripCovers(db: DbOrTx, ctx: AuthCtx): Map<string, string> {
 }
 
 export function listTrips(db: AppDb, ctx: AuthCtx): TripListRow[] {
-	requireTrips(ctx)
+	requireTrips(ctx, 'read')
 	const counts = new Map(
 		db
 			.select({ tripId: siteVisits.tripId, count: sql<number>`count(*)` })
@@ -79,15 +79,15 @@ export function listTrips(db: AppDb, ctx: AuthCtx): TripListRow[] {
 		}))
 }
 
-function requireTrip(db: DbOrTx, ctx: AuthCtx, id: string): Trip {
-	requireTrips(ctx)
+function requireTrip(db: DbOrTx, ctx: AuthCtx, id: string, need: 'read' | 'write'): Trip {
+	requireTrips(ctx, need)
 	const trip = db.select().from(trips).where(eq(trips.id, id)).get()
 	if (!trip) throw new ItemsError(404, 'TRIP_NOT_FOUND')
 	return trip
 }
 
 export function getTrip(db: AppDb, ctx: AuthCtx, raw: { id: string }): TripDetail {
-	const trip = requireTrip(db, ctx, parseInput(byIdInput, raw).id)
+	const trip = requireTrip(db, ctx, parseInput(byIdInput, raw).id, 'read')
 	const where = and(eq(siteVisits.tripId, trip.id), visibleSitesWhere(ctx))
 	const stops = db
 		.select({
@@ -125,6 +125,7 @@ export function getTrip(db: AppDb, ctx: AuthCtx, raw: { id: string }): TripDetai
 		distanceKm: trip.distanceKm,
 		companions: trip.companions,
 		notes: trip.notes,
+		canEdit: canEditTrips(ctx),
 		canDelete: canDeleteTrip(ctx, trip),
 		stops: stops.map((s) => ({
 			visitId: s.visitId,
@@ -154,7 +155,7 @@ function tripValues(input: typeof createTripInput.infer) {
 
 export function createTrip(db: AppDb, ctx: AuthCtx, raw: CreateTripInput): { id: string } {
 	const input = parseInput(createTripInput, raw)
-	requireTrips(ctx)
+	requireTrips(ctx, 'write')
 	return db
 		.insert(trips)
 		.values({ ...tripValues(input), createdBy: ctx.userId })
@@ -165,7 +166,7 @@ export function createTrip(db: AppDb, ctx: AuthCtx, raw: CreateTripInput): { id:
 export function updateTrip(db: AppDb, ctx: AuthCtx, raw: UpdateTripInput): { version: number } {
 	const input = parseInput(updateTripInput, raw)
 	return db.transaction((tx) => {
-		const trip = requireTrip(tx, ctx, input.id)
+		const trip = requireTrip(tx, ctx, input.id, 'write')
 		if (trip.version !== input.version) throw conflict()
 		const version = trip.version + 1
 		const written = tx
@@ -183,7 +184,7 @@ export function updateTrip(db: AppDb, ctx: AuthCtx, raw: UpdateTripInput): { ver
 export function deleteTrip(db: AppDb, ctx: AuthCtx, raw: { id: string; version: number }): void {
 	const input = parseInput(siteRefInput, raw)
 	db.transaction((tx) => {
-		const trip = requireTrip(tx, ctx, input.id)
+		const trip = requireTrip(tx, ctx, input.id, 'write')
 		if (!canDeleteTrip(ctx, trip)) throw new ItemsError(403, 'TRIP_FORBIDDEN')
 		if (trip.version !== input.version) throw conflict()
 		const deleted = tx

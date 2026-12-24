@@ -5,6 +5,9 @@ import { isGoneStatus, type ItemStatus } from 'shared/src/items/constants'
 import type { GrantLevel, Item, ItemGrant } from '../db/schema'
 import type { AuthCtx, Role } from './ctx'
 
+/** What the item rules read of the caller. */
+type ItemCaller = Pick<AuthCtx, 'userId' | 'role'>
+
 /** `none < view < use < edit < manage`. */
 const LEVELS = ['none', 'view', 'use', 'edit', 'manage'] as const
 export type Level = (typeof LEVELS)[number]
@@ -40,7 +43,7 @@ export type GrantRef = Pick<ItemGrant, 'principalId' | 'level'> & {
 	itemId?: string
 }
 
-function ownsItem(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
+function ownsItem(ctx: ItemCaller, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
 	return item.ownerKind === 'user' && item.ownerId === ctx.userId
 }
 
@@ -64,7 +67,11 @@ function grantLevel(
  * household rules and the grants, then capped at the role's ceiling.
  * `grants` are that item's grants (all of them, or only the ones for ctx).
  */
-export function itemLevel(ctx: AuthCtx, item: ItemAuthFields, grants: readonly GrantRef[]): Level {
+export function itemLevel(
+	ctx: ItemCaller,
+	item: ItemAuthFields,
+	grants: readonly GrantRef[],
+): Level {
 	if (ctx.role === 'admin') return 'manage'
 
 	let lvl: Level = 'none'

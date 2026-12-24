@@ -4,7 +4,13 @@
 // user in one synchronous SQLite transaction: the conditional UPDATE makes
 // single use and expiry atomic, so two simultaneous accepts cannot both win.
 import { and, asc, eq, gt, isNull } from 'drizzle-orm'
-import type { AuthCtx, Role } from '../authz/ctx'
+import {
+	type AuthCtx,
+	defaultMapAccess,
+	effectiveMapAccess,
+	type MapAccess,
+	type Role,
+} from '../authz/ctx'
 import type { AppDb } from '../db/client'
 import { invites, users } from '../db/schema'
 import { randomToken } from '../encoding'
@@ -41,7 +47,13 @@ function inviteUrl(origin: string, token: string): string {
 /** Inserts an invite row and returns the one-time token. No role check (internal). */
 function insertInvite(
 	db: AppDb,
-	opts: { role: Role; expiresAt: Date; createdBy: string | null; now?: Date },
+	opts: {
+		role: Role
+		mapAccess: MapAccess
+		expiresAt: Date
+		createdBy: string | null
+		now?: Date
+	},
 ): { id: string; token: string; expiresAt: Date } {
 	const token = generateInviteToken()
 	return db.transaction((tx) => {
@@ -49,6 +61,7 @@ function insertInvite(
 			.insert(invites)
 			.values({
 				role: opts.role,
+				mapAccess: opts.mapAccess,
 				tokenHash: hashInviteToken(token),
 				expiresAt: opts.expiresAt,
 				createdBy: opts.createdBy,
@@ -59,7 +72,12 @@ function insertInvite(
 		recordEvent(tx, {
 			actorId: opts.createdBy,
 			action: 'invite.created',
-			diff: { inviteId: row.id, role: opts.role, expiresAt: opts.expiresAt.toISOString() },
+			diff: {
+				inviteId: row.id,
+				role: opts.role,
+				mapAccess: opts.mapAccess,
+				expiresAt: opts.expiresAt.toISOString(),
+			},
 		})
 		return { id: row.id, token, expiresAt: opts.expiresAt }
 	})
@@ -69,7 +87,7 @@ function insertInvite(
 export function createInvite(
 	db: AppDb,
 	ctx: AuthCtx,
-	input: { role: Role; expiresInDays?: number },
+	input: { role: Role; mapAccess?: MapAccess; expiresInDays?: number },
 	origin: string,
 	now = new Date(),
 ) {
@@ -81,6 +99,7 @@ export function createInvite(
 	const expiresAt = new Date(now.getTime() + days * DAY_MS)
 	const { id, token } = insertInvite(db, {
 		role: input.role,
+		mapAccess: effectiveMapAccess(input.role, input.mapAccess ?? defaultMapAccess(input.role)),
 		expiresAt,
 		createdBy: ctx.userId,
 		now,
@@ -91,6 +110,7 @@ export function createInvite(
 export type PendingInvite = {
 	id: string
 	role: Role
+	mapAccess: MapAccess
 	createdAt: Date
 	expiresAt: Date
 	createdByName: string | null
@@ -103,6 +123,7 @@ export function listPendingInvites(db: AppDb, ctx: AuthCtx, now = new Date()): P
 		.select({
 			id: invites.id,
 			role: invites.role,
+			mapAccess: invites.mapAccess,
 			createdAt: invites.createdAt,
 			expiresAt: invites.expiresAt,
 			createdByName: users.displayName,
@@ -163,7 +184,7 @@ export type AcceptInviteInput = {
  */
 export async function acceptInvite(db: AppDb, input: AcceptInviteInput, now = () => new Date()) {
 	if (!inviteStatus(db, input.token, now())) throw new InviteInvalidError()
-	// Role is set from the claimed row below; "guest" is only a placeholder here.
+	// Role and map right are set from the claimed row below; "guest" is only a placeholder here.
 	const prepared = await prepareUser({ ...input, role: 'guest' })
 	return claimInvite(db, input.token, prepared, now)
 }
@@ -188,11 +209,15 @@ export function claimInvite(
 					gt(invites.expiresAt, at),
 				),
 			)
-			.returning({ id: invites.id, role: invites.role })
+			.returning({ id: invites.id, role: invites.role, mapAccess: invites.mapAccess })
 			.get()
 		if (!claimed) throw new InviteInvalidError()
 		// Any conflict on username or provider identity rolls back the claim as well.
-		const user = insertPreparedUser(tx, { ...prepared, role: claimed.role })
+		const user = insertPreparedUser(tx, {
+			...prepared,
+			role: claimed.role,
+			mapAccess: claimed.mapAccess,
+		})
 		tx.update(invites).set({ acceptedBy: user.id }).where(eq(invites.id, claimed.id)).run()
 		recordEvent(tx, {
 			actorId: user.id,
@@ -202,6 +227,7 @@ export function claimInvite(
 				userId: user.id,
 				username: user.username,
 				role: user.role,
+				mapAccess: user.mapAccess,
 			},
 		})
 		return user
@@ -223,6 +249,7 @@ export function ensureBootstrapInvite(db: AppDb, origin: string, now = new Date(
 		.run()
 	const { token } = insertInvite(db, {
 		role: 'admin',
+		mapAccess: 'write',
 		expiresAt: new Date(now.getTime() + BOOTSTRAP_INVITE_HOURS * 60 * 60 * 1000),
 		createdBy: null,
 		now,

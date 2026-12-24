@@ -1,4 +1,4 @@
-// Trips ("Ausflüge"): cards, newest first. Admins and members only.
+// Trips ("Ausflüge"): cards, newest first. Needs the map right.
 
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
@@ -19,7 +19,7 @@ import { tripsQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/trips/')({
 	beforeLoad: ({ context }) => {
-		if (context.user.role === 'guest') throw notFound()
+		if (context.user.mapAccess === 'none') throw notFound()
 	},
 	loader: ({ context }) => context.queryClient.ensureQueryData(tripsQuery()),
 	head: () => ({ meta: [{ title: `${m.nav_trips()} · ${m.app_name()}` }] }),
@@ -68,16 +68,19 @@ function TripCard(props: { trip: TripListRow }) {
 }
 
 function TripsPage() {
+	const ctx = Route.useRouteContext()
 	const q = useQuery(() => tripsQuery())
 	const navigate = useNavigate()
 	const [creating, setCreating] = createSignal(false)
 	return (
 		<div class="stack gap-4">
 			<PageHeader title={m.nav_trips()}>
-				<Button onClick={() => setCreating(true)}>
-					<Icon name="plus" size={16} />
-					{m.trips_new()}
-				</Button>
+				<Show when={ctx().user.mapAccess === 'write'}>
+					<Button onClick={() => setCreating(true)}>
+						<Icon name="plus" size={16} />
+						{m.trips_new()}
+					</Button>
+				</Show>
 			</PageHeader>
 			<QueryStatus
 				pending={q.isPending}

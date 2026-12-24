@@ -85,13 +85,13 @@ function MainNav(props: {
 		icon: iconOf(entry.icon),
 		active: isActivePath(location().pathname, entry.to),
 		actions:
-			entry.add && canAdd(entry, props.user.role)
+			entry.add && canAdd(entry, props.user)
 				? [{ label: entry.add.label(), icon: iconOf('plus'), href: entry.add.to }]
 				: undefined,
 	})
 	const groups = createMemo((): NavSidebarGroup[] => [
 		{ id: 'home', items: [item(NAV_HOME)] },
-		...navFor(props.user.role).map((group) => ({
+		...navFor(props.user).map((group) => ({
 			id: group.id,
 			label: group.label(),
 			items: group.entries.map(item),

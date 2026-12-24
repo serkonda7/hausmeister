@@ -560,6 +560,7 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 		td:first-child,
 		td[colspan],
 		td.data-table-actions,
+		td:has(.user-map-access),
 		td:has(.user-activity) {
 			grid-column: 1 / -1;
 		}
