@@ -1066,5 +1066,21 @@
   "sites_error_revision_not_found": "Diese Fassung gibt es nicht mehr.",
   "sites_error_visit_not_found": "Diesen Besuch gibt es nicht mehr.",
   "trips_error_not_found": "Diesen Ausflug gibt es nicht mehr.",
-  "trips_error_forbidden": "Nur wer den Ausflug angelegt hat oder ein Admin kann ihn löschen."
+  "trips_error_forbidden": "Nur wer den Ausflug angelegt hat oder ein Admin kann ihn löschen.",
+  "map_label": "Karte",
+  "map_loading": "Karte wird geladen …",
+  "map_zoom_in": "Vergrößern",
+  "map_zoom_out": "Verkleinern",
+  "map_locate": "Mein Standort",
+  "map_locate_failed": "Dein Standort ist nicht verfügbar.",
+  "map_no_webgl": "Dein Browser kann die Karte nicht anzeigen (WebGL fehlt).",
+  "map_load_failed": "Kartendaten konnten nicht geladen werden. Prüfe deine Internetverbindung.",
+  "map_status_visited": "Besucht",
+  "map_status_planned": "Merkliste",
+  "map_status_gone": "Verschwunden",
+  "map_marker_label": "{label}, {status}",
+  "map_cluster": "{count} Einträge, hineinzoomen",
+  "map_stop": "Station {number}: {label}",
+  "map_picker": "Position, ziehen oder mit den Pfeiltasten verschieben",
+  "map_position": "Dein Standort"
 }

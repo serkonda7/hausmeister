@@ -18,6 +18,7 @@
     "@tanstack/solid-router": "1.171.1",
     "arktype": "catalog:",
     "better-auth": "catalog:",
+    "maplibre-gl": "6.23.1",
     "shared": "workspace:*",
     "solid-js": "catalog:"
   },
