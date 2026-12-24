@@ -1,17 +1,22 @@
 // The authorization context every procedure and route works with.
-// Built per request by authCtxFromRequest() (backend/src/auth/context.ts).
-export type Role = 'admin' | 'member' | 'guest'
-/**
- * The right to the map (sites, visits and trips), set per user by an admin.
- * `none` still shows single sites shared with the user (site_grants).
- */
-export type MapAccess = 'none' | 'read' | 'write'
-/** `mapAccess` is the effective right (see `effectiveMapAccess`). */
-export type AuthCtx = { userId: string; role: Role; mapAccess: MapAccess }
+// Built per request by authCtxFromRequest() (backend/src/auth/context.ts) from the user's role.
+import { ADMIN_RIGHTS, ADMIN_ROLE_ID, type Caller, type Rights } from 'shared/src/roles/rights'
 
-/** Admins always write, whatever is stored for them. */
-export const effectiveMapAccess = (role: Role, stored: MapAccess): MapAccess =>
-	role === 'admin' ? 'write' : stored
+/** `admin`: the fixed role with every right. What `rights` allow: `can` (shared/src/roles/rights.ts). */
+export type AuthCtx = Caller & { userId: string }
 
-/** For new accounts and after a role change, unless an admin picks another one. */
-export const defaultMapAccess = (role: Role): MapAccess => (role === 'guest' ? 'none' : 'write')
+/** What a stored role grants. The admin role has every right, whatever its row says. */
+export const callerOf = (role: Rights & { id: string }): Caller =>
+	role.id === ADMIN_ROLE_ID
+		? { admin: true, rights: ADMIN_RIGHTS }
+		: {
+				admin: false,
+				rights: {
+					items: role.items,
+					map: role.map,
+					types: role.types,
+					lending: role.lending,
+					tags: role.tags,
+					links: role.links,
+				},
+			}

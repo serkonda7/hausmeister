@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createSignal, Match, Show, Switch } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { TypeEditor } from '~/components/item-types/type-editor'
@@ -22,7 +23,7 @@ import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/admin/types/$typeId')({
-	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/types'),
+	beforeLoad: ({ context }) => guardSection(context.user, '/admin/types'),
 	loader: ({ context, params }) =>
 		Promise.all([
 			context.queryClient.ensureQueryData(itemTypeQuery(params.typeId)),
@@ -91,7 +92,7 @@ function EditTypePage() {
 								</Show>
 							</div>
 							<div class="cluster">
-								<Show when={ctx().user.role !== 'guest'}>
+								<Show when={can(ctx().user, 'types.create')}>
 									<Link
 										class={buttonVariants({ variant: 'outline', size: 'sm' })}
 										to="/admin/types/new"
@@ -138,8 +139,8 @@ function EditTypePage() {
 						</header>
 
 						<Switch>
-							<Match when={t().editBlock === 'guest'}>
-								<p class="note">{m.types_readonly_guest()}</p>
+							<Match when={t().editBlock === 'no_right'}>
+								<p class="note">{m.types_readonly_no_right()}</p>
 							</Match>
 							<Match when={t().editBlock === 'not_creator'}>
 								<p class="note">{m.types_readonly_not_creator()}</p>

@@ -1,18 +1,18 @@
 // Main navigation (src/components/app-shell.tsx): the sidebar on wide screens
 // and the menu drawer on phones show these groups; the phone's bottom bar
-// shows TAB_BAR. Entries hide for roles not listed and without the map right they
-// need (pages guard themselves).
+// shows TAB_BAR. Entries hide without the right they need (pages guard
+// themselves).
 
 import type { SessionUser } from 'backend/src/auth/rpc'
-import type { Role } from 'backend/src/authz/ctx'
 import { m } from 'shared/src/paraglide/messages'
+import { type Action, can } from 'shared/src/roles/rights'
 import type { IconName } from '~/components/ui/icons'
 import { ADMIN_SECTIONS } from './admin-sections'
 
 type Allowed = {
-	roles?: readonly Role[]
-	/** Needs the map: anything on it (`open`), all of it (`read`), or changing it (`write`). */
-	map?: 'open' | 'read' | 'write'
+	needs?: Action
+	/** The map itself: also for a single shared site. */
+	needsMap?: true
 }
 
 export type NavEntry = Allowed & {
@@ -25,21 +25,19 @@ export type NavEntry = Allowed & {
 
 export type NavGroup = { id: string; label: () => string; entries: readonly NavEntry[] }
 
-const WRITERS: readonly Role[] = ['admin', 'member']
-
 export const NAV_HOME: NavEntry = { to: '/', label: m.nav_home, icon: 'home' }
 
 const ITEMS: NavEntry = {
 	to: '/items',
 	label: m.nav_items,
 	icon: 'package',
-	add: { to: '/items/new', label: m.nav_add_item, roles: WRITERS },
+	add: { to: '/items/new', label: m.nav_add_item, needs: 'items.write' },
 }
 const LOCATIONS: NavEntry = {
 	to: '/locations',
 	label: m.nav_locations,
 	icon: 'map-pin',
-	add: { to: '/locations?create=true', label: m.locations_new_top, roles: WRITERS },
+	add: { to: '/locations?create=true', label: m.locations_new_top, needs: 'items.write' },
 }
 const SCAN: NavEntry = { to: '/scan', label: m.nav_scan, icon: 'scan' }
 
@@ -51,7 +49,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
 		label: m.nav_group_inventory,
 		entries: [
 			...PRIMARY_INVENTORY,
-			{ to: '/labels', label: m.nav_labels, icon: 'qrcode', roles: WRITERS },
+			{ to: '/labels', label: m.nav_labels, icon: 'qrcode', needs: 'items.write' },
 		],
 	},
 	{
@@ -59,7 +57,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
 		label: m.nav_group_lending,
 		entries: [
 			{ to: '/loans', label: m.nav_loans, icon: 'arrows-exchange' },
-			{ to: '/contacts', label: m.contacts_title, icon: 'address-book', roles: WRITERS },
+			{ to: '/contacts', label: m.contacts_title, icon: 'address-book', needs: 'lending' },
 		],
 	},
 	{
@@ -70,10 +68,10 @@ const NAV_GROUPS: readonly NavGroup[] = [
 				to: '/map',
 				label: m.nav_map,
 				icon: 'map',
-				map: 'open',
-				add: { to: '/map/new', label: m.nav_map_add, map: 'write' },
+				needsMap: true,
+				add: { to: '/map/new', label: m.nav_map_add, needs: 'map.write' },
 			},
-			{ to: '/trips', label: m.nav_trips, icon: 'route', map: 'read' },
+			{ to: '/trips', label: m.nav_trips, icon: 'route', needs: 'map.read' },
 		],
 	},
 	{
@@ -85,10 +83,14 @@ const NAV_GROUPS: readonly NavGroup[] = [
 				to: s.to,
 				label: s.label,
 				icon: s.icon,
-				roles: s.roles,
+				needs: s.needs,
 				add:
 					s.to === '/admin/types'
-						? { to: '/admin/types/new', label: m.types_create, roles: WRITERS }
+						? {
+								to: '/admin/types/new',
+								label: m.types_create,
+								needs: 'types.create' as const,
+							}
 						: undefined,
 			})),
 	},
@@ -98,13 +100,10 @@ const NAV_GROUPS: readonly NavGroup[] = [
 export const TAB_BAR: readonly NavEntry[] = [NAV_HOME, ...PRIMARY_INVENTORY]
 
 /** The part of the session user the navigation depends on. */
-type NavUser = Pick<SessionUser, 'role' | 'mapAccess' | 'canOpenMap'>
+type NavUser = Pick<SessionUser, 'admin' | 'rights' | 'canOpenMap'>
 
 function allowed(e: Allowed, user: NavUser): boolean {
-	if (e.roles && !e.roles.includes(user.role)) return false
-	if (e.map === 'open') return user.canOpenMap
-	if (e.map === 'read') return user.mapAccess !== 'none'
-	return e.map !== 'write' || user.mapAccess === 'write'
+	return (!e.needs || can(user, e.needs)) && (!e.needsMap || user.canOpenMap)
 }
 
 /** The groups and entries `user` may open; empty groups are dropped. */

@@ -103,12 +103,10 @@ export const itemsRpc = {
 	}),
 
 	/** Admin: all items of a user to the household or another user. Returns { count }. */
-	reassignUserItems: procedure({ roles: ['admin'], input: reassignItemsInput }, ({ ctx, data }) =>
+	reassignUserItems: procedure({ needs: 'admin', input: reassignItemsInput }, ({ ctx, data }) =>
 		reassignUserItems(itemsDb(), ctx, data),
 	),
 
-	/** Admin/member: owner and grantee candidates for the item pickers. */
-	principals: procedure({ roles: ['admin', 'member'] }, ({ ctx }) =>
-		listPrincipals(itemsDb(), ctx),
-	),
+	/** Owner and grantee candidates for the item pickers. */
+	principals: procedure({ needs: 'people' }, ({ ctx }) => listPrincipals(itemsDb(), ctx)),
 }

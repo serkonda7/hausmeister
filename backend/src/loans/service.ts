@@ -39,7 +39,14 @@ import {
 } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
 import { userName } from '../auth/names'
-import { atLeast, itemLevels, itemsAtLeastWhere, type Level, requireItemForCtx } from '../authz'
+import {
+	atLeast,
+	can,
+	itemLevels,
+	itemsAtLeastWhere,
+	type Level,
+	requireItemForCtx,
+} from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { contacts, type Item, items, itemTypes, type Loan, loans, users } from '../db/schema'
@@ -114,8 +121,7 @@ type Borrower = Pick<Loan, 'borrowerUserId' | 'borrowerContactId'>
 function resolveBorrower(db: DbOrTx, ctx: AuthCtx, input: CheckoutInput['borrower']): Borrower {
 	if (!input || (input.kind === 'user' && input.id === ctx.userId))
 		return { borrowerUserId: ctx.userId, borrowerContactId: null }
-	// Guests lend only to themselves (they cannot even list people or contacts).
-	if (ctx.role === 'guest') throw forbidden()
+	if (!can(ctx, 'lending')) throw forbidden()
 	if (input.kind === 'user') {
 		const u = db
 			.select({ disabledAt: users.disabledAt })
@@ -535,7 +541,7 @@ export function getItemLoans(db: AppDb, ctx: AuthCtx, itemId: string, now = new 
 		available: available(db, item, mode),
 		canCheckout: atLeast(level, 'use') && !gone,
 		canRequest: !gone && !mineOpen,
-		canLendToOthers: atLeast(level, 'use') && ctx.role !== 'guest' && !gone,
+		canLendToOthers: atLeast(level, 'use') && can(ctx, 'lending') && !gone,
 	}
 }
 

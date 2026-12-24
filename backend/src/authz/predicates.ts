@@ -4,8 +4,9 @@
 import { and, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
 import { itemGrants, items } from '../db/schema'
+import { can } from './actions'
 import type { AuthCtx } from './ctx'
-import { atLeast, grantLevelsAtLeast, ROLE_CEILING, type VisibleLevel } from './levels'
+import { atLeast, grantLevelsAtLeast, levelCeiling, type VisibleLevel } from './levels'
 
 /** `items` or an alias of it (`alias(items, "i")`), for self-joins. */
 export type ItemsTableLike = {
@@ -44,14 +45,15 @@ export function itemsAtLeastWhere(
 	min: VisibleLevel,
 	table: ItemsTableLike = items,
 ): SQL {
-	if (ctx.role === 'admin') return TRUE
+	if (ctx.admin) return TRUE
 	// The ceiling caps everything, grants and ownership alike.
-	if (!atLeast(ROLE_CEILING[ctx.role], min)) return FALSE
+	if (!atLeast(levelCeiling(ctx), min)) return FALSE
 
 	const parts: SQL[] = []
-	if (ctx.role === 'member') {
-		// Household-owned items: edit (any visibility).
-		if (atLeast('edit', min)) parts.push(eq(table.ownerKind, 'household'))
+	if (can(ctx, 'items.read')) {
+		// Household-owned items (any visibility): edit, or view without `items.write`.
+		if (atLeast(can(ctx, 'items.write') ? 'edit' : 'view', min))
+			parts.push(eq(table.ownerKind, 'household'))
 		// Someone else's item with household visibility: view.
 		if (atLeast('view', min)) parts.push(eq(table.visibility, 'household'))
 	}

@@ -51,7 +51,7 @@ function actionsFor(ctx: AuthCtx, t: Transfer, level: Level): TransferActions {
 		accept: pending && recipient,
 		decline: pending && recipient,
 		cancel: pending && (t.createdBy === ctx.userId || atLeast(level, 'manage')),
-		force: pending && ctx.role === 'admin' && !recipient,
+		force: pending && ctx.admin && !recipient,
 	}
 }
 

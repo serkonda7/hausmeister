@@ -7,6 +7,7 @@ import { formatCents, formatIsoDay, formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { formatShortCode } from 'shared/src/short-code'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { AttachmentFileList } from '~/components/attachments/file-list'
@@ -68,7 +69,7 @@ export const Route = createFileRoute('/_authed/items/$itemId/')({
 		void qc.prefetchQuery(itemTypesQuery())
 		void qc.prefetchQuery(itemTypesQuery(false))
 		void qc.prefetchQuery(itemSitesQuery(id))
-		if (context.user.role !== 'guest') void qc.prefetchQuery(principalsQuery())
+		if (can(context.user, 'people')) void qc.prefetchQuery(principalsQuery())
 		try {
 			const d = await qc.ensureQueryData(itemQuery(id))
 			if (d.permissions.canEdit) void qc.prefetchQuery(maintenanceQuery(id))
@@ -396,7 +397,7 @@ function ItemView(props: { detail: ItemDetail }) {
 						title={m.item_contents({ count: d().contentsCount })}
 						id="item-contents"
 						actions={
-							<Show when={ctx().user.role !== 'guest'}>
+							<Show when={can(ctx().user, 'items.write')}>
 								<Link
 									to="/items/new"
 									search={{ container: it().id }}
@@ -415,7 +416,7 @@ function ItemView(props: { detail: ItemDetail }) {
 						/>
 					</Section>
 				</Show>
-				<Show when={d().contentsCount === 0 && ctx().user.role !== 'guest'}>
+				<Show when={d().contentsCount === 0 && can(ctx().user, 'items.write')}>
 					<p class="small">
 						<Link to="/items/new" search={{ container: it().id }} class="link">
 							{m.item_add_inside()}

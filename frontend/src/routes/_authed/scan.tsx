@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { isValidIsbn, normalizeIsbn } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import type { CodeLookup } from 'shared/src/scan/types'
 import { createSignal, Show } from 'solid-js'
 import { CameraScanner, useScanSupport } from '~/components/scan/camera-scanner'
@@ -33,7 +34,7 @@ function ScanPage() {
 	const [error, setError] = createSignal<string>()
 	const [result, setResult] = createSignal<CodeLookup>()
 	const [busy, setBusy] = createSignal(false)
-	const canAdd = () => ctx().user.role !== 'guest'
+	const canAdd = () => can(ctx().user, 'items.write')
 
 	async function lookup(raw: string) {
 		const value = raw.trim()

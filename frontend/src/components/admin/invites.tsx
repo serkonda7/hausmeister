@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import type { MapAccess, Role } from 'backend/src/authz/ctx'
 import { formatDateTime } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
@@ -14,8 +13,7 @@ import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { showToast } from '~/components/ui/toast'
 import { useFormChanges } from '~/components/unsaved-changes'
-import { adminInvitesQuery } from '~/lib/admin-queries'
-import { mapAccessLabel, roleLabel } from '~/lib/labels'
+import { adminInvitesQuery, adminRolesQuery } from '~/lib/admin-queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
@@ -26,21 +24,17 @@ export function InviteButton() {
 	const qc = useQueryClient()
 
 	const [link, setLink] = createSignal<string | null>(null)
-	const [role, setRole] = createSignal<Role>('member')
-	/** Undefined: what the role usually gets. */
-	const [pickedAccess, setPickedAccess] = createSignal<MapAccess>()
-	const mapAccess = (): MapAccess =>
-		role() === 'admin' ? 'write' : (pickedAccess() ?? (role() === 'guest' ? 'none' : 'write'))
+	const [role, setRole] = createSignal('')
+	const roles = useQuery(() => adminRolesQuery())
 	const [busy, setBusy] = createSignal(false)
-	const refresh = () => qc.invalidateQueries({ queryKey: adminInvitesQuery().queryKey })
+	const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] })
 
 	const changes = useFormChanges()
 	const requestClose = () =>
 		changes.discard(() => {
 			setOpen(false)
 			setLink(null)
-			setRole('member')
-			setPickedAccess(undefined)
+			setRole('')
 		})
 	async function onCreate(e: SubmitEvent) {
 		e.preventDefault()
@@ -49,7 +43,6 @@ export function InviteButton() {
 		const r = await runAction(() =>
 			rpc.admin.createInvite({
 				role: role(),
-				mapAccess: mapAccess(),
 				expiresInDays: Number(form.get('days')),
 			}),
 		)
@@ -90,31 +83,14 @@ export function InviteButton() {
 									id="invite-role"
 									name="role"
 									value={role()}
-									onChange={(r) => {
-										if (!r) return
-										setRole(r as Role)
-										setPickedAccess(undefined)
-									}}
+									onChange={setRole}
+									placeholder={m.invite_role_pick()}
 									required
-									options={(['member', 'guest', 'admin'] as const).map((r) => ({
-										value: r,
-										label: roleLabel(r),
+									options={(roles.data ?? []).map((r) => ({
+										value: r.id,
+										label: r.name,
 									}))}
 								/>
-								<Show when={role() !== 'admin'}>
-									<Label for="invite-map">{m.map_access()}</Label>
-									<Combobox
-										id="invite-map"
-										name="mapAccess"
-										value={mapAccess()}
-										onChange={(a) => a && setPickedAccess(a as MapAccess)}
-										required
-										options={(['none', 'read', 'write'] as const).map((a) => ({
-											value: a,
-											label: mapAccessLabel(a),
-										}))}
-									/>
-								</Show>
 								<Label for="invite-days">{m.invite_expiry()}</Label>
 								<Input
 									id="invite-days"
@@ -128,7 +104,7 @@ export function InviteButton() {
 								/>
 							</div>
 							<DialogActions onCancel={requestClose}>
-								<Button type="submit" disabled={busy()}>
+								<Button type="submit" disabled={busy() || !role()}>
 									{m.invite_create()}
 								</Button>
 							</DialogActions>
@@ -161,7 +137,7 @@ export function InviteButton() {
 export function PendingInvites() {
 	const qc = useQueryClient()
 	const pending = useQuery(() => adminInvitesQuery())
-	const refresh = () => qc.invalidateQueries({ queryKey: adminInvitesQuery().queryKey })
+	const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] })
 	return (
 		<section class="page-section">
 			<header class="stack gap-1">
@@ -177,12 +153,7 @@ export function PendingInvites() {
 							{(inv) => (
 								<li class="cluster list-row">
 									<div class="push-left stack gap-half">
-										<span class="medium">
-											{roleLabel(inv.role)} ·{' '}
-											{m.invite_map_access({
-												access: mapAccessLabel(inv.mapAccess),
-											})}
-										</span>
+										<span class="medium">{inv.roleName}</span>
 										<span class="fine-print">
 											{m.invite_pending_until({
 												date: formatDateTime(inv.expiresAt),

@@ -1,10 +1,10 @@
 // German labels for enum values. Keys stay English; text comes from the catalog.
 
-import type { MapAccess, Role } from 'backend/src/authz/ctx'
 import { m } from 'shared/src/paraglide/messages'
+import type { Access, TypeAccess } from 'shared/src/roles/rights'
 
-export const mapAccessLabel = (access: MapAccess): string =>
-	({ none: m.map_access_none, read: m.map_access_read, write: m.map_access_write })[access]()
+export const accessLabel = (access: Access): string =>
+	({ none: m.access_none, read: m.access_read, write: m.access_write })[access]()
 
-export const roleLabel = (role: Role): string =>
-	({ admin: m.role_admin, member: m.role_member, guest: m.role_guest })[role]()
+export const typeAccessLabel = (access: TypeAccess): string =>
+	({ none: m.type_access_none, own: m.type_access_own, all: m.type_access_all })[access]()

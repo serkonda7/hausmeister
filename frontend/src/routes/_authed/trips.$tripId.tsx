@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { formatIsoDay, formatNumber } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { sitePhotoUrl } from 'shared/src/sites/constants'
 import type { TripDetail, TripStop } from 'shared/src/sites/types'
 import { createMemo, createSignal, For, Show } from 'solid-js'
@@ -23,13 +24,13 @@ import { forgetTrip, sitesQuery, tripQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/trips/$tripId')({
 	beforeLoad: ({ context }) => {
-		if (context.user.mapAccess === 'none') throw notFound()
+		if (!can(context.user, 'map.read')) throw notFound()
 	},
 	loader: async ({ context, params }) => {
 		if (params.tripId.length > 64) throw notFound()
 		const qc = context.queryClient
 		// Read by the "add stop" dialog.
-		if (context.user.mapAccess === 'write') void qc.prefetchQuery(sitesQuery())
+		if (can(context.user, 'map.write')) void qc.prefetchQuery(sitesQuery())
 		try {
 			const trip = await qc.ensureQueryData(tripQuery(params.tripId))
 			return { title: trip.title }

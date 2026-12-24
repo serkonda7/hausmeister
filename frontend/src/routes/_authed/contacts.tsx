@@ -5,6 +5,7 @@ import { createFileRoute, notFound } from '@tanstack/solid-router'
 import type { ContactInput } from 'shared/src/loans/inputs'
 import type { ContactRow } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
@@ -22,7 +23,7 @@ import { actionErrorText, runAction } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/contacts')({
 	beforeLoad: ({ context }) => {
-		if (context.user.role === 'guest') throw notFound()
+		if (!can(context.user, 'lending')) throw notFound()
 	},
 	loader: ({ context }) => context.queryClient.ensureQueryData(contactsQuery()),
 	head: () => ({ meta: [{ title: `${m.contacts_title()} · ${m.app_name()}` }] }),

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import type { SessionUser } from 'backend/src/auth/rpc'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, Show } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
@@ -42,9 +43,9 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	loader: async ({ context, params }) => {
 		if (params.siteId.length > 64) throw notFound()
 		const qc = context.queryClient
-		if (context.user.mapAccess === 'write') {
-			// Read by the share and visit dialogs. Guests may not list people.
-			if (context.user.role !== 'guest') void qc.prefetchQuery(principalsQuery())
+		if (can(context.user, 'map.write')) {
+			// Read by the share and visit dialogs.
+			void qc.prefetchQuery(principalsQuery())
 			void qc.prefetchQuery(tripsQuery())
 		}
 		try {
@@ -88,7 +89,7 @@ function SiteView(props: { site: SiteDetail }) {
 	const s = () => props.site
 	const canEdit = () => s().level !== 'view'
 	/** Not just a single shared entry: visits and visibility are for people with the map right. */
-	const onMap = () => ctx().user.mapAccess !== 'none'
+	const onMap = () => can(ctx().user, 'map.read')
 	const [photo, setPhoto] = createSignal<string>()
 	const [history, setHistory] = createSignal(false)
 	const subtitle = () =>
@@ -210,10 +211,12 @@ function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 						<Icon name="share" size={16} />
 						{m.site_share()}
 					</DropdownMenuItem>
-					<DropdownMenuItem onSelect={() => setDialog('link')}>
-						<Icon name="link" size={16} />
-						{m.share_link()}
-					</DropdownMenuItem>
+					<Show when={can(props.user, 'links')}>
+						<DropdownMenuItem onSelect={() => setDialog('link')}>
+							<Icon name="link" size={16} />
+							{m.share_link()}
+						</DropdownMenuItem>
+					</Show>
 					<DropdownMenuItem onSelect={() => setDialog('delete')}>
 						<Icon name="trash" size={16} />
 						{m.site_delete()}

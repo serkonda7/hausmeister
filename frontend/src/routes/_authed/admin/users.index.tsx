@@ -2,14 +2,14 @@ import { DataTable, type DataTableColumn, SegmentedControl } from '@serkonda7/so
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
 import type { AdminUserRow } from 'backend/src/admin/users'
-import type { MapAccess, Role } from 'backend/src/authz/ctx'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { formatDate } from 'shared/src/format'
 import { itemsErrorText } from 'shared/src/items/errors'
 import type { ReassignItemsInput } from 'shared/src/items/inputs'
 import { m } from 'shared/src/paraglide/messages'
-import { createMemo, createSignal, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show } from 'solid-js'
 import { InviteButton, PendingInvites } from '~/components/admin/invites'
+import { UserTabs } from '~/components/admin/user-tabs'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
@@ -19,7 +19,6 @@ import {
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuLabel,
-	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
 import { iconOf } from '~/components/ui/icons'
@@ -30,9 +29,8 @@ import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
 import { showToast } from '~/components/ui/toast'
 import { useFormChanges, useUnsavedChanges } from '~/components/unsaved-changes'
-import { adminInvitesQuery, adminUsersQuery } from '~/lib/admin-queries'
+import { adminInvitesQuery, adminRolesQuery, adminUsersQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
-import { mapAccessLabel, roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { persistedTableWidths } from '~/lib/table-widths'
@@ -42,15 +40,14 @@ const Key = iconOf('key')
 const Transfer = iconOf('arrows-exchange')
 const Disable = iconOf('user-off')
 const Enable = iconOf('user-check')
-const ROLES: Role[] = ['admin', 'member', 'guest']
-const MAP_ACCESS: MapAccess[] = ['none', 'read', 'write']
 
-export const Route = createFileRoute('/_authed/admin/users')({
-	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/users'),
+export const Route = createFileRoute('/_authed/admin/users/')({
+	beforeLoad: ({ context }) => guardSection(context.user, '/admin/users'),
 	loader: ({ context }) =>
 		Promise.all([
 			context.queryClient.ensureQueryData(adminUsersQuery()),
 			context.queryClient.ensureQueryData(adminInvitesQuery()),
+			context.queryClient.ensureQueryData(adminRolesQuery()),
 		]),
 	head: () => ({ meta: [{ title: `${m.admin_nav_users()} · ${m.app_name()}` }] }),
 	component: UsersPage,
@@ -60,28 +57,18 @@ function UsersPage() {
 	const ctx = Route.useRouteContext()
 	const qc = useQueryClient()
 	const users = useQuery(() => adminUsersQuery())
+	const roles = useQuery(() => adminRolesQuery())
 	const refresh = () => qc.invalidateQueries({ queryKey: ['admin'] })
 	const [resetFor, setResetFor] = createSignal<AdminUserRow | null>(null)
 	const [reassignFor, setReassignFor] = createSignal<AdminUserRow | null>(null)
 
-	async function changeRole(u: AdminUserRow, role: Role) {
+	async function changeRole(u: AdminUserRow, role: string) {
 		await runAction(
 			async () => {
 				await rpc.admin.changeRole({ userId: u.id, role })
 				return true
 			},
 			{ success: m.admin_users_role_changed({ name: u.displayName }) },
-		)
-		await refresh()
-	}
-
-	async function changeMapAccess(u: AdminUserRow, mapAccess: MapAccess) {
-		await runAction(
-			async () => {
-				await rpc.admin.changeMapAccess({ userId: u.id, mapAccess })
-				return true
-			},
-			{ success: m.admin_users_map_changed({ name: u.displayName }) },
 		)
 		await refresh()
 	}
@@ -103,7 +90,7 @@ function UsersPage() {
 			(u) =>
 				(status() === 'all' || u.disabled === (status() === 'disabled')) &&
 				(!term ||
-					[u.displayName, `@${u.username}`].some((value) =>
+					[u.displayName, `@${u.username}`, u.roleName].some((value) =>
 						value.toLowerCase().includes(term),
 					)),
 		)
@@ -120,20 +107,8 @@ function UsersPage() {
 			key: 'role',
 			label: m.invite_role(),
 			sortable: true,
-			sortValue: (u) => roleLabel(u.role),
-			getValue: (u) => roleLabel(u.role),
-		},
-		{
-			key: 'mapAccess',
-			label: m.map_access(),
-			sortable: true,
-			sortValue: (u) => MAP_ACCESS.indexOf(u.mapAccess),
-			getValue: (u) => (
-				<span class="user-map-access">
-					<span class="activity-label">{m.map_access()} · </span>
-					{mapAccessLabel(u.mapAccess)}
-				</span>
-			),
+			sortValue: (u) => u.roleName,
+			getValue: (u) => u.roleName,
 		},
 		{
 			key: 'disabled',
@@ -167,6 +142,7 @@ function UsersPage() {
 				</h1>
 				<InviteButton />
 			</header>
+			<UserTabs />
 			<div>
 				<div class="user-toolbar split gap-3">
 					<SearchBar
@@ -212,27 +188,16 @@ function UsersPage() {
 								</DropdownMenuTrigger>
 								<DropdownMenuContent>
 									<DropdownMenuLabel>{m.invite_role()}</DropdownMenuLabel>
-									{ROLES.map((role) => (
-										<DropdownMenuItem
-											disabled={role === u.role}
-											onSelect={() => changeRole(u, role)}
-										>
-											{roleLabel(role)}
-										</DropdownMenuItem>
-									))}
-									{/* Admins always write. */}
-									<Show when={u.role !== 'admin'}>
-										<DropdownMenuSeparator />
-										<DropdownMenuLabel>{m.map_access()}</DropdownMenuLabel>
-										{MAP_ACCESS.map((access) => (
+									<For each={roles.data}>
+										{(role) => (
 											<DropdownMenuItem
-												disabled={access === u.mapAccess}
-												onSelect={() => changeMapAccess(u, access)}
+												disabled={role.id === u.role}
+												onSelect={() => changeRole(u, role.id)}
 											>
-												{mapAccessLabel(access)}
+												{role.name}
 											</DropdownMenuItem>
-										))}
-									</Show>
+										)}
+									</For>
 								</DropdownMenuContent>
 							</DropdownMenu>
 							<Button
@@ -383,7 +348,7 @@ function ReassignDialog(props: {
 	const [target, setTarget] = createSignal('household')
 	const [pending, setPending] = createSignal(false)
 	const candidates = () =>
-		props.users.filter((u) => u.id !== props.user?.id && !u.disabled && u.role !== 'guest')
+		props.users.filter((u) => u.id !== props.user?.id && !u.disabled && u.canOwn)
 
 	const discard = useUnsavedChanges(() => target() !== 'household')
 	const requestClose = () => discard(close)

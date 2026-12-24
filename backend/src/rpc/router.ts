@@ -5,9 +5,10 @@ import { Hono } from 'hono'
 import { decodeRpc, encodeRpc } from 'shared/src/rpc'
 import { adminRpc } from '../admin/rpc'
 import { attachmentsRpc } from '../attachments/rpc'
-import { authCtxFromRequest, requireRole } from '../auth/context'
+import { authCtxFromRequest } from '../auth/context'
 import { invitesRpc } from '../auth/invite-rpc'
 import { authRpc } from '../auth/rpc'
+import { requireCan } from '../authz/actions'
 import { contactsRpc } from '../contacts/rpc'
 import { historyRpc } from '../history/rpc'
 import type { AppEnv } from '../http/env'
@@ -76,7 +77,7 @@ export const rpcRoutes = new Hono<AppEnv>().on(['GET', 'POST'], '/:path', async 
 		const ctx = await authCtxFromRequest(c.req.raw)
 		if (!proc.public) {
 			if (!ctx) throw new HttpError(401, 'Not authenticated')
-			if (proc.roles) requireRole(ctx, ...proc.roles)
+			if (proc.needs) requireCan(ctx, proc.needs)
 		}
 		let data: unknown
 		try {

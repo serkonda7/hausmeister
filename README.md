@@ -31,7 +31,7 @@ Open the one-time link in a private browser window within an hour. Production ke
 
 ## Locked out
 ```sh
-docker compose exec app hausmeister create-admin-invite --force   # also: --role member|guest, --hours N
+docker compose exec app hausmeister create-admin-invite --force   # also: --role ROLE (id or name), --hours N
 ```
 
 Open the link and reset the old account under **Verwaltung → Benutzer**. A reset also works for a Google-only account. It sets a local password and ends active sessions. Existing passkeys and Google links remain valid. Disable a compromised account until its sign-in methods are secure.

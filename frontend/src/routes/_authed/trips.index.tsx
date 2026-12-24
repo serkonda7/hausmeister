@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { sitePhotoUrl } from 'shared/src/sites/constants'
 import type { TripListRow } from 'shared/src/sites/types'
 import { createSignal, For, Show } from 'solid-js'
@@ -19,7 +20,7 @@ import { tripsQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/trips/')({
 	beforeLoad: ({ context }) => {
-		if (context.user.mapAccess === 'none') throw notFound()
+		if (!can(context.user, 'map.read')) throw notFound()
 	},
 	loader: ({ context }) => context.queryClient.ensureQueryData(tripsQuery()),
 	head: () => ({ meta: [{ title: `${m.nav_trips()} · ${m.app_name()}` }] }),
@@ -75,7 +76,7 @@ function TripsPage() {
 	return (
 		<div class="stack gap-4">
 			<PageHeader title={m.nav_trips()}>
-				<Show when={ctx().user.mapAccess === 'write'}>
+				<Show when={can(ctx().user, 'map.write')}>
 					<Button onClick={() => setCreating(true)}>
 						<Icon name="plus" size={16} />
 						{m.trips_new()}

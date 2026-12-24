@@ -1,5 +1,5 @@
 // Who may do what with historic sites and trips. Every rule of the feature lives here.
-// It depends on the user's map right (AuthCtx.mapAccess), not on the role; only admins are special.
+// It depends on the map right of the user's role; only admins are special.
 //
 //   admin   manage every site
 //   write   own sites: manage; `household` sites: edit; other `private` ones: nothing, or view with a grant
@@ -27,11 +27,11 @@ export function siteLevel(
 	site: Pick<Site, 'createdBy' | 'visibility'>,
 	granted: boolean,
 ): SiteLevel | 'none' {
-	if (ctx.role === 'admin') return 'manage'
-	if (ctx.mapAccess !== 'none') {
+	if (ctx.admin) return 'manage'
+	if (ctx.rights.map !== 'none') {
 		const own = site.createdBy === ctx.userId
 		if (own || site.visibility === 'household') {
-			if (ctx.mapAccess === 'read') return 'view'
+			if (ctx.rights.map === 'read') return 'view'
 			return own ? 'manage' : 'edit'
 		}
 	}
@@ -47,9 +47,9 @@ export type SitesTableLike = {
 
 /** True exactly for the sites where `siteLevel` is not `none`. AND it into every list of sites. */
 export function visibleSitesWhere(ctx: AuthCtx, table: SitesTableLike = sites): SQL {
-	if (ctx.role === 'admin') return sql`1 = 1`
+	if (ctx.admin) return sql`1 = 1`
 	const granted = sql`${table.id} in (select ${siteGrants.siteId} from ${siteGrants} where ${eq(siteGrants.principalId, ctx.userId)})`
-	if (ctx.mapAccess === 'none') return granted
+	if (ctx.rights.map === 'none') return granted
 	// created_by is nullable; coalesce keeps the predicate two-valued.
 	return sql`(${or(
 		sql`coalesce(${table.createdBy} = ${ctx.userId}, 0)`,
@@ -97,7 +97,7 @@ export function requireSiteForCtx(
  * For the navigation; the lists decide on their own.
  */
 export const canOpenMap = (db: DbOrTx, ctx: AuthCtx): boolean =>
-	ctx.mapAccess !== 'none' ||
+	ctx.rights.map !== 'none' ||
 	!!db
 		.select({ siteId: siteGrants.siteId })
 		.from(siteGrants)
@@ -105,19 +105,19 @@ export const canOpenMap = (db: DbOrTx, ctx: AuthCtx): boolean =>
 		.limit(1)
 		.get()
 
-export const canCreateSite = (ctx: AuthCtx): boolean => ctx.mapAccess === 'write'
+export const canCreateSite = (ctx: AuthCtx): boolean => ctx.rights.map === 'write'
 
 /** Visits are the family's diary: dates, counts, notes and which photo belongs to which visit. */
-export const canSeeVisits = (ctx: AuthCtx): boolean => ctx.mapAccess !== 'none'
+export const canSeeVisits = (ctx: AuthCtx): boolean => ctx.rights.map !== 'none'
 
 /** Everyone who writes on the map may edit every trip. */
-export const canEditTrips = (ctx: AuthCtx): boolean => ctx.mapAccess === 'write'
+export const canEditTrips = (ctx: AuthCtx): boolean => ctx.rights.map === 'write'
 
 export function requireTrips(ctx: AuthCtx, need: 'read' | 'write'): void {
-	const allowed = need === 'write' ? canEditTrips(ctx) : ctx.mapAccess !== 'none'
+	const allowed = need === 'write' ? canEditTrips(ctx) : ctx.rights.map !== 'none'
 	if (!allowed) throw new ItemsError(403, 'TRIP_FORBIDDEN')
 }
 
 /** Only its creator or an admin deletes a trip. */
 export const canDeleteTrip = (ctx: AuthCtx, trip: Pick<Trip, 'createdBy'>): boolean =>
-	ctx.role === 'admin' || (canEditTrips(ctx) && trip.createdBy === ctx.userId)
+	ctx.admin || (canEditTrips(ctx) && trip.createdBy === ctx.userId)

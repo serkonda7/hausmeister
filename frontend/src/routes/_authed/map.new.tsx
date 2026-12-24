@@ -8,6 +8,7 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-ro
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { isoDayInBerlin } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createSignal, onCleanup, Show, untrack } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { uploadSitePhoto } from '~/components/attachments/upload-client'
@@ -35,7 +36,7 @@ import { invalidateSites } from '~/lib/sites/queries'
 export const Route = createFileRoute('/_authed/map/new')({
 	validateSearch: (raw: Record<string, unknown>): NewSiteSearch => parseNewSiteSearch(raw),
 	beforeLoad: ({ context }) => {
-		if (context.user.mapAccess !== 'write') throw notFound()
+		if (!can(context.user, 'map.write')) throw notFound()
 	},
 	head: () => ({ meta: [{ title: `${m.nav_map_add()} · ${m.app_name()}` }] }),
 	component: NewSitePage,

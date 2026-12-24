@@ -104,8 +104,8 @@ function principalText(detail: string): string {
 			return m.items_error_principal_user_not_found()
 		case 'USER_DISABLED':
 			return m.items_error_principal_user_disabled()
-		case 'USER_IS_GUEST':
-			return m.items_error_principal_user_guest()
+		case 'USER_MAY_NOT_OWN':
+			return m.items_error_principal_may_not_own()
 		default:
 			return m.items_error_principal_invalid()
 	}

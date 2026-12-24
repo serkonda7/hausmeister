@@ -4,6 +4,7 @@ import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { SITE_CATEGORIES, type SiteCategory, siteStatus } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { createEffect, createMemo, createSignal, on, onCleanup, Show, untrack } from 'solid-js'
@@ -54,7 +55,7 @@ function MapPage() {
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/map/' })
 	const sites = useQuery(() => sitesQuery())
-	const writer = () => ctx().user.mapAccess === 'write'
+	const writer = () => can(ctx().user, 'map.write')
 	const phone = createPhone()
 	const device = createDevicePosition()
 

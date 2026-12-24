@@ -8,6 +8,7 @@ import { formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { LocationDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { formatShortCode } from 'shared/src/short-code'
 import { For, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
@@ -143,7 +144,7 @@ function LocationView(props: { loc: LocationDetail }) {
 			</header>
 
 			<div class="cluster">
-				<Show when={ctx().user.role !== 'guest'}>
+				<Show when={can(ctx().user, 'items.write')}>
 					<Link
 						to="/items/new"
 						search={{ loc: l().id }}
@@ -156,7 +157,7 @@ function LocationView(props: { loc: LocationDetail }) {
 					<EditLocationDialog location={l()} />
 					<MoveLocationDialog location={l()} />
 				</Show>
-				<DeleteLocationButton location={l()} isAdmin={ctx().user.role === 'admin'} />
+				<DeleteLocationButton location={l()} isAdmin={ctx().user.admin} />
 			</div>
 
 			<section class="page-section" aria-labelledby="loc-children">

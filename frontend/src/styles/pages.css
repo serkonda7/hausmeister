@@ -515,6 +515,31 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 	}
 }
 
+/* Users and roles (src/components/admin/user-tabs.tsx). */
+.page-tabs {
+	display: flex;
+	gap: var(--space-4);
+	border-bottom: 1px solid var(--border);
+	> a {
+		margin-bottom: -1px;
+		border-bottom: 2px solid transparent;
+		padding-block: var(--space-2);
+		font-size: var(--text-sm);
+		font-weight: 500;
+		color: var(--muted-foreground);
+		&:is(:hover, [aria-current="page"]) {
+			color: var(--primary);
+			border-color: currentColor;
+		}
+	}
+}
+.role-rights {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1);
+	padding-block: var(--space-1);
+}
+
 /* Keep sorting and all account actions within reach without sideways scrolling. */
 @media (width < 40rem) {
 	.users-header .btn {
@@ -522,6 +547,10 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 	}
 	.user-toolbar {
 		padding-top: 0;
+	}
+	/* Three uneven columns, few rows: no header to sort by. */
+	.users-table.roles-table thead {
+		display: none;
 	}
 	.users-table {
 		.data-table,
@@ -560,7 +589,7 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 		td:first-child,
 		td[colspan],
 		td.data-table-actions,
-		td:has(.user-map-access),
+		td:has(.role-rights),
 		td:has(.user-activity) {
 			grid-column: 1 / -1;
 		}

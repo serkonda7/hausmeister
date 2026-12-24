@@ -47,11 +47,7 @@ export function ShareDialog(props: {
 }
 
 function Fields(props: { site: SiteDetail; user: SessionUser }) {
-	// Guests with the map right may not list people: they only see and remove existing grants.
-	const principals = useQuery(() => ({
-		...principalsQuery(),
-		enabled: props.user.role !== 'guest',
-	}))
+	const principals = useQuery(() => principalsQuery())
 	const shared = props.site.sharedWith ?? []
 	const [visibility, setVisibility] = createSignal(props.site.visibility)
 	const [people, setPeople] = createSignal(shared.map((p) => p.id))
@@ -66,10 +62,9 @@ function Fields(props: { site: SiteDetail; user: SessionUser }) {
 				.filter((u) => u.id !== props.user.id || shared.some((p) => p.id === u.id))
 				.map((u) => ({
 					value: u.id,
-					label:
-						u.role === 'guest'
-							? m.item_share_guest({ name: u.displayName })
-							: u.displayName,
+					label: u.canOwn
+						? u.displayName
+						: m.item_share_person_role({ name: u.displayName, role: u.roleName }),
 				})),
 		]
 	}

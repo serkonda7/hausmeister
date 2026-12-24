@@ -8,12 +8,10 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
-import { roleLabel } from '~/lib/labels'
 import { rpc } from '~/lib/rpc'
 
 type InviteState =
-	| { kind: 'valid'; role: Parameters<typeof roleLabel>[0]; minLength: number; google: boolean }
-	| { kind: 'invalid' }
+	{ kind: 'valid'; roleName: string; minLength: number; google: boolean } | { kind: 'invalid' }
 
 const inviteQuery = (token: string) =>
 	queryOptions({
@@ -88,9 +86,7 @@ function InvitePage() {
 									<CardTitle>
 										<h2>{m.invite_title()}</h2>
 									</CardTitle>
-									<p class="hint">
-										{m.invite_intro({ role: roleLabel(inv().role) })}
-									</p>
+									<p class="hint">{m.invite_intro({ role: inv().roleName })}</p>
 								</CardHeader>
 								<CardContent>
 									<Show when={inv().google}>

@@ -35,7 +35,7 @@ import { canSeeLocation, locationChain, locationSubtreeIds, visibleLocationIds }
 const notFound = () => new ItemsError(404, 'LOCATION_NOT_FOUND')
 
 function assertCanWrite(ctx: AuthCtx) {
-	if (!can(ctx, 'locations.create')) throw new ItemsError(403, 'LOCATION_FORBIDDEN')
+	if (!can(ctx, 'items.write')) throw new ItemsError(403, 'LOCATION_FORBIDDEN')
 }
 
 function summaries(db: DbOrTx, ctx: AuthCtx): LocationSummary[] {
@@ -90,8 +90,8 @@ export function getLocation(db: AppDb, ctx: AuthCtx, id: string): LocationDetail
 		children: list
 			.filter((l) => l.parentId === id)
 			.sort((a, b) => a.name.localeCompare(b.name, 'de')),
-		canEdit: can(ctx, 'locations.create'),
-		canDelete: ctx.role === 'admin' || (can(ctx, 'locations.create') && empty),
+		canEdit: can(ctx, 'items.write'),
+		canDelete: ctx.admin || (can(ctx, 'items.write') && empty),
 	}
 }
 
@@ -232,8 +232,7 @@ export function deleteLocation(
 	return db.transaction((tx) => {
 		const l = requireLocation(tx, id)
 		// Tells a member that hidden contents exist (accepted trade-off, see isTrulyEmpty).
-		if (ctx.role !== 'admin' && !isTrulyEmpty(tx, l.id))
-			throw new ItemsError(409, 'LOCATION_NOT_EMPTY')
+		if (!ctx.admin && !isTrulyEmpty(tx, l.id)) throw new ItemsError(409, 'LOCATION_NOT_EMPTY')
 		const childIds = tx
 			.select({ id: locations.id })
 			.from(locations)

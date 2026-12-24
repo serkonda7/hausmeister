@@ -6,6 +6,7 @@ import { createFileRoute, Link } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
 import type { LocationNode } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { CreateLocationForm } from '~/components/locations/location-forms'
 import { Button } from '~/components/ui/button'
@@ -34,7 +35,7 @@ function LocationsPage() {
 	const ctx = Route.useRouteContext()
 	const tree = useQuery(() => locationsQuery())
 	const facets = useQuery(() => itemFacetsQuery({}))
-	const canWrite = () => ctx().user.role !== 'guest'
+	const canWrite = () => can(ctx().user, 'items.write')
 	const [search, setSearch] = createSignal('')
 	const results = createMemo(() => matchingTree(tree.data ?? [], search().trim().toLowerCase()))
 	const params = Route.useSearch()

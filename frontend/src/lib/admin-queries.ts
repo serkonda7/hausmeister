@@ -4,6 +4,9 @@ import { rpc } from '~/lib/rpc'
 export const adminUsersQuery = () =>
 	queryOptions({ queryKey: ['admin', 'users'], queryFn: () => rpc.admin.listUsers() })
 
+export const adminRolesQuery = () =>
+	queryOptions({ queryKey: ['admin', 'roles'], queryFn: () => rpc.admin.listRoles() })
+
 export const adminInvitesQuery = () =>
 	queryOptions({ queryKey: ['admin', 'invites'], queryFn: () => rpc.admin.listInvites() })
 

@@ -65,7 +65,7 @@ import {
 	validateOwner,
 	visibleItemsWhere,
 } from '../authz'
-import type { AuthCtx } from '../authz/ctx'
+import { type AuthCtx, callerOf } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import {
 	attachments,
@@ -74,6 +74,7 @@ import {
 	items,
 	itemTypes,
 	locations,
+	roles,
 	users,
 } from '../db/schema'
 import { ATTRIBUTE_PREFIX, recordEvent } from '../history/record'
@@ -175,9 +176,9 @@ function validateAttributes(
 	return r.attributes
 }
 
-/** Members may give items to themselves or the household; admins to anyone valid. */
+/** Everyone may give items to themselves or the household; admins to anyone valid. */
 function assertOwnerAllowed(ctx: AuthCtx, owner: Owner) {
-	if (ctx.role === 'admin') return
+	if (ctx.admin) return
 	if (owner.ownerKind === 'household') return
 	if (owner.ownerKind === 'user' && owner.ownerId === ctx.userId) return
 	throw new ItemsError(403, 'OWNER_NOT_ALLOWED')
@@ -255,7 +256,7 @@ export function createItem(
 	ctx: AuthCtx,
 	raw: CreateItemInput,
 ): { id: string; shortCode: string; version: number } {
-	if (!can(ctx, 'items.create')) throw forbidden()
+	if (!can(ctx, 'items.write')) throw forbidden()
 	const input = parseInput(createItemInput, raw)
 	return db.transaction((tx) => {
 		requireType(tx, input.typeId)
@@ -691,21 +692,23 @@ function grantRows(db: DbOrTx, itemId: string): GrantRow[] {
 			principalId: itemGrants.principalId,
 			level: itemGrants.level,
 			name: users.displayName,
-			role: users.role,
+			role: roles,
 		})
 		.from(itemGrants)
 		.leftJoin(users, eq(users.id, itemGrants.principalId))
+		.leftJoin(roles, eq(roles.id, users.role))
 		.where(eq(itemGrants.itemId, itemId))
 		.all()
 		.map(({ role, name, ...grant }) => ({
 			...grant,
 			name: name ?? m.items_owner_unknown(),
-			isGuest: role === 'guest',
+			roleName: role?.name ?? null,
+			canEdit: !!role && can(callerOf(role), 'items.write'),
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
 }
 
-/** Adds or changes a grant. Guests can be granted at most `use` (their role ceiling). */
+/** Adds or changes a grant. At most `use` for users whose role can't edit items (`levelCeiling`). */
 export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): GrantRow[] {
 	const input = parseInput(setGrantInput, raw)
 	return db.transaction((tx) => {
@@ -714,11 +717,13 @@ export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): Grant
 		if (!r.ok) throw new ItemsError(422, 'GRANT_INVALID', r.error)
 		if (!atLeast('use', input.level)) {
 			const u = tx
-				.select({ role: users.role })
+				.select({ role: roles })
 				.from(users)
+				.innerJoin(roles, eq(roles.id, users.role))
 				.where(eq(users.id, input.principalId))
 				.get()
-			if (u?.role === 'guest') throw new ItemsError(422, 'GRANT_ABOVE_CEILING')
+			if (u && !can(callerOf(u.role), 'items.write'))
+				throw new ItemsError(422, 'GRANT_ABOVE_CEILING')
 		}
 		const key = grantKey(input)
 		const prev = tx.select({ level: itemGrants.level }).from(itemGrants).where(key).get()
@@ -811,7 +816,7 @@ export function reassignUserItems(
 	ctx: AuthCtx,
 	raw: ReassignItemsInput,
 ): { count: number } {
-	if (ctx.role !== 'admin') throw forbidden()
+	if (!ctx.admin) throw forbidden()
 	const input = parseInput(reassignItemsInput, raw)
 	return db.transaction((tx) => {
 		const from = tx

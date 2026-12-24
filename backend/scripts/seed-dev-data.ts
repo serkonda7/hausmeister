@@ -16,11 +16,12 @@ import { hashPassword } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
 import type { LocationKind } from 'shared/src/items/constants'
 import type { CreateItemInput } from 'shared/src/items/inputs'
+import { ADMIN_RIGHTS } from 'shared/src/roles/rights'
 import sharp from 'sharp'
 import { uploadAttachment } from '../src/attachments/service'
 import { getBlobStore } from '../src/attachments/storage'
 import { createUserWithPassword, storePasswordHash } from '../src/auth/users'
-import type { AuthCtx, Role } from '../src/authz/ctx'
+import type { AuthCtx } from '../src/authz/ctx'
 import { type AppDb, closeDatabase, openDatabase } from '../src/db/client'
 import {
 	contacts,
@@ -57,7 +58,7 @@ const uuid = () => Bun.randomUUIDv7()
 
 type SeedItem = { key: string; type: string; input: Omit<CreateItemInput, 'typeId'> }
 
-type UserRef = { id: string; username: string; displayName: string; role: Role }
+type UserRef = { id: string; username: string; displayName: string; role: string }
 
 async function seed(db: AppDb, force: boolean) {
 	const marker = db
@@ -85,9 +86,9 @@ async function seed(db: AppDb, force: boolean) {
 
 	const people: UserRef[] = [admin]
 	for (const p of [
-		{ username: 'max', displayName: 'Max Mustermann', role: 'member' as const },
-		{ username: 'anna', displayName: 'Anna Mustermann', role: 'member' as const },
-		{ username: 'gast', displayName: 'Gast', role: 'guest' as const },
+		{ username: 'max', displayName: 'Max Mustermann', role: 'member' },
+		{ username: 'anna', displayName: 'Anna Mustermann', role: 'member' },
+		{ username: 'gast', displayName: 'Gast', role: 'guest' },
 	]) {
 		const existing = db.select().from(users).where(eq(users.username, p.username)).get()
 		people.push(
@@ -100,7 +101,7 @@ async function seed(db: AppDb, force: boolean) {
 		)
 	}
 	const [adminUser, max, anna, gast] = people as [UserRef, UserRef, UserRef, UserRef]
-	const ctx: AuthCtx = { userId: adminUser.id, role: 'admin', mapAccess: 'write' }
+	const ctx: AuthCtx = { userId: adminUser.id, admin: true, rights: ADMIN_RIGHTS }
 
 	// --- Catalog: locations and tags -----------------------------------------
 	const ensureLocation = (name: string, kind: LocationKind, parentId: string | null) => {
@@ -967,7 +968,11 @@ async function seed(db: AppDb, force: boolean) {
 
 	await seedSites(db, {
 		admin: ctx,
-		member: { userId: max.id, role: 'member', mapAccess: 'write' },
+		member: {
+			userId: max.id,
+			admin: false,
+			rights: { ...ADMIN_RIGHTS, types: 'own', tags: false },
+		},
 		guestId: gast.id,
 		brickId: byKey.get('ziegel')!,
 	})

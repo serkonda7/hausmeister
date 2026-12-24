@@ -1,5 +1,5 @@
 // "Teilen": an item's grants for users (manage only). The server
-// caps guests at `use` (GRANT_ABOVE_CEILING) and validates principals.
+// caps users whose role can't edit items at `use` (GRANT_ABOVE_CEILING) and validates principals.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { GRANT_LEVELS } from 'shared/src/items/constants'
@@ -15,7 +15,7 @@ import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 type Level = (typeof GRANT_LEVELS)[number]
-const GUEST_LEVELS: readonly Level[] = ['view', 'use']
+const CAPPED_LEVELS: readonly Level[] = ['view', 'use']
 
 export function ItemSharing(props: {
 	itemId: string
@@ -32,8 +32,8 @@ export function ItemSharing(props: {
 	const [busy, setBusy] = createSignal(false)
 
 	const refresh = () => qc.invalidateQueries({ queryKey: ['items'] })
-	const isGuest = (id: string) =>
-		principals.data?.users.find((u) => u.id === id)?.role === 'guest'
+	const isCapped = (id: string) =>
+		principals.data?.users.find((u) => u.id === id)?.canOwn === false
 
 	const candidates = createMemo(() => {
 		const taken = new Set(props.grants.map((g) => g.principalId))
@@ -41,13 +41,12 @@ export function ItemSharing(props: {
 			.filter((u) => u.id !== props.meId && u.id !== props.owner.id && !taken.has(u.id))
 			.map((u) => ({
 				value: u.id,
-				label:
-					u.role === 'guest'
-						? m.item_share_guest({ name: u.displayName })
-						: u.displayName,
+				label: u.canOwn
+					? u.displayName
+					: m.item_share_person_role({ name: u.displayName, role: u.roleName }),
 			}))
 	})
-	const levelsFor = (guest: boolean) => (guest ? GUEST_LEVELS : GRANT_LEVELS)
+	const levelsFor = (capped: boolean) => (capped ? CAPPED_LEVELS : GRANT_LEVELS)
 
 	async function add(e: SubmitEvent) {
 		e.preventDefault()
@@ -105,13 +104,13 @@ export function ItemSharing(props: {
 							<li class="cluster list-row">
 								<span class="grow break">
 									{g.name}
-									<Show when={g.isGuest}>
-										<span class="fine-print"> · {m.role_guest()}</span>
+									<Show when={!g.canEdit && g.roleName}>
+										<span class="fine-print"> · {g.roleName}</span>
 									</Show>
 								</span>
 								<SegmentedControl
 									ariaLabel={m.item_share_level_for({ name: g.name })}
-									options={levelsFor(g.isGuest).map((l) => ({
+									options={levelsFor(!g.canEdit).map((l) => ({
 										value: l,
 										label: levelLabel(l),
 									}))}
@@ -143,7 +142,7 @@ export function ItemSharing(props: {
 						placeholder={m.item_share_pick()}
 						onChange={(t) => {
 							setTarget(t)
-							if (isGuest(t) && !GUEST_LEVELS.includes(level())) setLevel('use')
+							if (isCapped(t) && !CAPPED_LEVELS.includes(level())) setLevel('use')
 						}}
 						required
 					/>
@@ -154,7 +153,7 @@ export function ItemSharing(props: {
 					</span>
 					<SegmentedControl
 						labelledBy={`share-${props.itemId}-level`}
-						options={levelsFor(isGuest(target())).map((l) => ({
+						options={levelsFor(isCapped(target())).map((l) => ({
 							value: l,
 							label: levelLabel(l),
 						}))}
@@ -166,7 +165,7 @@ export function ItemSharing(props: {
 					{m.item_share_add()}
 				</Button>
 			</form>
-			<Show when={isGuest(target())}>
+			<Show when={isCapped(target())}>
 				<p class="hint">{m.items_error_grant_above_ceiling()}</p>
 			</Show>
 		</div>

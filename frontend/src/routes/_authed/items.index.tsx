@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
 import { ITEM_SORTS, type ItemSort } from 'shared/src/items/constants'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
 import { ActiveFilterChips, ItemFilterSheet } from '~/components/items/item-filters'
@@ -70,7 +71,9 @@ function ItemsPage() {
 	const facets = useQuery(() => itemFacetsQuery(toSearchFilters(search())))
 	const [total, setTotal] = createSignal<number>()
 	const [preferredView, setPreferredView] = createSignal<ItemView>(savedView())
-	const isGuest = () => ctx().user.role === 'guest'
+	const canAdd = () => can(ctx().user, 'items.write')
+	/** Otherwise there is only what others share with the user. */
+	const seesHousehold = () => can(ctx().user, 'items.read')
 
 	const go = (next: ItemsSearch, replace = false) =>
 		navigate({ search: next as never, replace, resetScroll: false })
@@ -120,7 +123,7 @@ function ItemsPage() {
 		// width would otherwise widen the whole page on a phone.
 		<div class="stack gap-4 items-index">
 			<PageHeader title={m.nav_items()}>
-				<Show when={!isGuest()}>
+				<Show when={canAdd()}>
 					<Link
 						to="/items/new"
 						search={search().loc ? { loc: search().loc } : {}}
@@ -158,7 +161,7 @@ function ItemsPage() {
 					search={search()}
 					facets={facets.data}
 					onChange={(s) => void go(s, true)}
-					showOwnership={!isGuest()}
+					showOwnership={seesHousehold()}
 					total={total()}
 				/>
 				<Combobox
@@ -197,7 +200,7 @@ function ItemsPage() {
 				search={search()}
 				facets={facets.data}
 				onChange={(s) => void go(s, true)}
-				showOwnership={!isGuest()}
+				showOwnership={seesHousehold()}
 			/>
 
 			<ItemResults
@@ -213,9 +216,9 @@ function ItemsPage() {
 							fallback={
 								<>
 									<p class="medium">
-										{isGuest() ? m.items_empty_guest() : m.items_empty()}
+										{seesHousehold() ? m.items_empty() : m.items_empty_guest()}
 									</p>
-									<Show when={!isGuest()}>
+									<Show when={canAdd()}>
 										<Link
 											to="/items/new"
 											class={buttonVariants({ variant: 'default' })}

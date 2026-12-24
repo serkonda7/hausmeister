@@ -3,7 +3,7 @@
 //
 //   bun run create-admin-invite                             # local: ./data/db/app.sqlite
 //   docker compose exec app hausmeister create-admin-invite  # production container
-//   options: --role admin|member|guest  --hours N  --force (when active admins exist)
+//   options: --role ID|NAME (Verwaltung → Benutzer → Rollen)  --hours N  --force (when active admins exist)
 //
 // Plain bun:sqlite on purpose: it doesn't open the app's DB client, so it runs no
 // migrations and starts no jobs. It writes the same rows as
@@ -13,12 +13,9 @@
 import { Database } from 'bun:sqlite'
 import { existsSync } from 'node:fs'
 
-const ROLES = ['admin', 'member', 'guest'] as const
-type Role = (typeof ROLES)[number]
-
 function createInviteRow(
 	db: Database,
-	opts: { role: Role; hours: number; now?: number },
+	opts: { role: string; hours: number; now?: number },
 ): { token: string; expiresAt: Date } {
 	const now = opts.now ?? Date.now()
 	const token = crypto
@@ -27,12 +24,10 @@ function createInviteRow(
 	const tokenHash = Bun.CryptoHasher.hash('sha256', token, 'hex')
 	const id = Bun.randomUUIDv7()
 	const expiresAt = now + opts.hours * 60 * 60 * 1000
-	// As defaultMapAccess() in backend/src/authz/ctx.ts.
-	const mapAccess = opts.role === 'guest' ? 'none' : 'write'
 	db.transaction(() => {
 		db.query(
-			'INSERT INTO invites (id, role, map_access, token_hash, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)',
-		).run(id, opts.role, mapAccess, tokenHash, expiresAt, now)
+			'INSERT INTO invites (id, role, token_hash, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, NULL, ?)',
+		).run(id, opts.role, tokenHash, expiresAt, now)
 		db.query(
 			"INSERT INTO events (id, item_id, actor_id, action, diff, at) VALUES (?, NULL, NULL, 'invite.created', ?, ?)",
 		).run(
@@ -40,7 +35,6 @@ function createInviteRow(
 			JSON.stringify({
 				inviteId: id,
 				role: opts.role,
-				mapAccess,
 				expiresAt: new Date(expiresAt).toISOString(),
 				via: 'cli',
 			}),
@@ -48,6 +42,18 @@ function createInviteRow(
 		)
 	})()
 	return { token, expiresAt: new Date(expiresAt) }
+}
+
+/** The role with this id or name. */
+function findRole(db: Database, wanted: string): { id: string; name: string } {
+	const key = wanted.trim().toLocaleLowerCase('de')
+	const all = db.query('SELECT id, name FROM roles ORDER BY name').all() as {
+		id: string
+		name: string
+	}[]
+	const role =
+		all.find((r) => r.id === wanted) ?? all.find((r) => r.name.toLocaleLowerCase('de') === key)
+	return role ?? fail(`--role must be one of ${all.map((r) => r.name).join(', ')}`)
 }
 
 function activeAdminCount(db: Database): number {
@@ -77,16 +83,14 @@ export function countRows(table: string): number {
 }
 
 export function main(argv: string[]) {
-	let role: Role = 'admin'
+	let wanted = 'admin'
 	let hours = 24
 	let force = false
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i]
 		if (a === '--force') force = true
 		else if (a === '--role') {
-			const v = argv[++i] as Role
-			if (!ROLES.includes(v)) fail(`--role must be one of ${ROLES.join(', ')}`)
-			role = v
+			wanted = argv[++i] ?? ''
 		} else if (a === '--hours') {
 			hours = Number(argv[++i])
 			if (!Number.isInteger(hours) || hours < 1 || hours > 720) fail('--hours must be 1..720')
@@ -99,7 +103,7 @@ export function main(argv: string[]) {
 	const db = new Database(path, { strict: true })
 	db.exec('PRAGMA busy_timeout = 5000')
 	const hasTable = db
-		.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'invites'")
+		.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'roles'")
 		.get()
 	if (!hasTable) fail('tables missing. Start the app once so migrations run.')
 	const admins = activeAdminCount(db)
@@ -109,9 +113,10 @@ export function main(argv: string[]) {
 			2,
 		)
 	}
-	const { token, expiresAt } = createInviteRow(db, { role, hours })
+	const role = findRole(db, wanted)
+	const { token, expiresAt } = createInviteRow(db, { role: role.id, hours })
 	db.close()
-	console.log(`Invite (${role}), valid until ${expiresAt.toISOString()}, usable once:`)
+	console.log(`Invite (${role.name}), valid until ${expiresAt.toISOString()}, usable once:`)
 	console.log(`${origin}/invite/${token}`)
 }
 

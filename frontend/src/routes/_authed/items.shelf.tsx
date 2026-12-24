@@ -10,6 +10,7 @@ import { activeFields, type FieldDefinition, normalizeIsbn } from 'shared/src/it
 import { flattenTree } from 'shared/src/item-types/tree'
 import { parseItemsError } from 'shared/src/items/errors'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createSignal, For, Show } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { typeOptions } from '~/components/item-types/type-options'
@@ -35,7 +36,7 @@ const parseSearch = (raw: Record<string, unknown>): { type?: string; loc?: strin
 export const Route = createFileRoute('/_authed/items/shelf')({
 	validateSearch: parseSearch,
 	beforeLoad: ({ context }) => {
-		if (context.user.role === 'guest') throw notFound()
+		if (!can(context.user, 'items.write')) throw notFound()
 	},
 	loader: ({ context }) =>
 		Promise.all([

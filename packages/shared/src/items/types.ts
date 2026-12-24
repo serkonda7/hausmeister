@@ -98,8 +98,9 @@ export type GrantRow = {
 	principalId: string
 	name: string
 	level: GrantLevel
-	/** For guests the role ceiling caps grants at `use`. */
-	isGuest: boolean
+	roleName: string | null
+	/** False: the user's role caps grants at `use`. */
+	canEdit: boolean
 }
 
 type ItemPermissions = {

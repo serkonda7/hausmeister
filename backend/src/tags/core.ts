@@ -8,7 +8,7 @@
 // it, because refusing would confirm it exists just the same.
 import { and, asc, eq, exists, inArray, not, or, type SQL, sql } from 'drizzle-orm'
 import type { TagRef } from 'shared/src/items/types'
-import { visibleItemsWhere } from '../authz'
+import { can, visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { DbOrTx } from '../db/client'
 import { items, itemTags, tags } from '../db/schema'
@@ -17,11 +17,11 @@ import { recordEvent } from '../history/record'
 export const tagKey = (name: string) => name.trim().toLocaleLowerCase('de')
 
 /**
- * Tags ctx can see: admins all; others the tags on at least one item they can
+ * Tags ctx can see: whoever manages tags all; others the tags on at least one item they can
  * see, plus unused tags. `undefined` means no restriction.
  */
 export function tagVisibleWhere(ctx: AuthCtx, db: DbOrTx): SQL | undefined {
-	if (ctx.role === 'admin') return undefined
+	if (can(ctx, 'tags')) return undefined
 	const onVisible = db
 		.select({ x: sql`1` })
 		.from(itemTags)

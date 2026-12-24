@@ -21,7 +21,7 @@ function throttle(limiter: typeof lookups, headers: Headers) {
 const token = type('1 <= string <= 200')
 
 export const invitesRpc = {
-	/** Role and password minimum for a usable invite, otherwise null. */
+	/** Role name and password minimum for a usable invite, otherwise null. */
 	get: procedure({ public: true, input: type({ token }) }, ({ data, c }) => {
 		throttle(lookups, c.req.raw.headers)
 		const invite = inviteStatus(getDb(), data.token)

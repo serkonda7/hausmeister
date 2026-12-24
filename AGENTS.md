@@ -20,7 +20,8 @@ Self-hosted family asset manager. Bun workspaces, Solid SPA, Hono RPC, Drizzle o
 ## API and security
 
 - Put feature logic in `backend/src/<feature>/service.ts` (`db, ctx`). Frontend and shared import backend types only. Keep shared's tsconfig path mapping to avoid a dependency cycle.
-- Server API = procedures: `procedure({ input, roles }, ({ ctx, data, c }) => …)` in the feature's `rpc.ts`, added to `backend/src/rpc/router.ts`, called as `rpc.<namespace>.<name>(input)` (`frontend/src/lib/rpc.ts`). They require a session unless `public: true` (invite and share pages only). Plain HTTP routes in `app.ts` use `requireAuth(...roles)` and `c.var.ctx`. Admin section routes call `guardSection` in `beforeLoad`.
+- Server API = procedures: `procedure({ input, needs }, ({ ctx, data, c }) => …)` in the feature's `rpc.ts`, added to `backend/src/rpc/router.ts`, called as `rpc.<namespace>.<name>(input)` (`frontend/src/lib/rpc.ts`). They require a session unless `public: true` (invite and share pages only). Plain HTTP routes in `app.ts` use `requireAuth()` and `c.var.ctx`. Admin section routes call `guardSection` in `beforeLoad`.
+- Roles are rows in the `roles` table that admins edit. Never compare role ids or names: ask `can(user, action)` (`packages/shared/src/roles/rights.ts`, both ends) or `requireCan(ctx, action)`. Only `admin` is fixed.
 - **Authorization lives only in `backend/src/authz`.** Lists and search AND `visibleItemsWhere(ctx)` into SQL; never filter items in JS. Load one item with `loadItemForCtx`/`requireItemForCtx`. Never return a raw row: use `serializeItem`/`serializeItemsForCtx` (drops price and receipts below `edit`). Invisible items answer **404, never 403**.
 - Users come only from invites; admin changes go through `backend/src/admin/users.ts` (guards: last admin, self-disable).
 - Production CSP: no inline `<script>`/`<style>` (also not in `index.html`), no `eval`/`new Function`.

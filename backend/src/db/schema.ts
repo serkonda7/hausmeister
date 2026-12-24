@@ -14,10 +14,8 @@ import {
 	text,
 	uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
 
-export const ROLES = ['admin', 'member', 'guest'] as const
-/** The right to the map: sites, visits and trips. Admins always write. */
-export const MAP_ACCESS = ['none', 'read', 'write'] as const
 export const OWNER_KINDS = ['household', 'user'] as const
 export const VISIBILITIES = ['household', 'private'] as const
 export const TRACKING_MODES = ['individual', 'stock'] as const
@@ -94,6 +92,32 @@ export const boots = sqliteTable('boots', {
 
 // --- Identity ---------------------------------------------------------------
 /**
+ * Roles: the rights of the users who have them (shared/src/roles/rights.ts says what each means).
+ * `admin` is fixed (its rights come from code); `member` and `guest` only start out existing.
+ */
+export const roles = sqliteTable(
+	'roles',
+	{
+		id: id(),
+		name: text('name').notNull().unique(),
+		description: text('description'),
+		items: text('items_access', { enum: [...ACCESS] }).notNull(),
+		map: text('map_access', { enum: [...ACCESS] }).notNull(),
+		types: text('types_access', { enum: [...TYPE_ACCESS] }).notNull(),
+		lending: integer('may_lend', { mode: 'boolean' }).notNull(),
+		tags: integer('may_manage_tags', { mode: 'boolean' }).notNull(),
+		links: integer('may_share_links', { mode: 'boolean' }).notNull(),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+	},
+	() => [
+		check('roles_items_access', inList('items_access', ACCESS)),
+		check('roles_map_access', inList('map_access', ACCESS)),
+		check('roles_types_access', inList('types_access', TYPE_ACCESS)),
+	],
+)
+
+/**
  * Users. Shared with Better Auth (model "user", plural "users"):
  *  - Better Auth's required `email` is mapped to `auth_email`, an internal,
  *    synthetic unique value (`<id>@users.invalid`). The real, optional address
@@ -112,18 +136,16 @@ export const users = sqliteTable(
 		email: text('email').unique(),
 		emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
 		image: text('image'),
-		role: text('role', { enum: ROLES }).notNull().default('member'),
-		/** As set by an admin; read the effective right from AuthCtx (authz/ctx.ts). */
-		mapAccess: text('map_access', { enum: MAP_ACCESS }).notNull().default('none'),
+		/** The role's id. */
+		role: text('role')
+			.notNull()
+			.references(() => roles.id),
 		locale: text('locale').notNull().default('de-DE'),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 		disabledAt: integer('disabled_at', { mode: 'timestamp_ms' }),
 	},
-	() => [
-		check('users_role', inList('role', ROLES)),
-		check('users_map_access', inList('map_access', MAP_ACCESS)),
-	],
+	(t) => [index('users_role_idx').on(t.role)],
 )
 
 // Better Auth owns sessions, accounts (password hash), verifications and passkeys.
@@ -208,25 +230,18 @@ export const passkeys = sqliteTable(
 	],
 )
 
-export const invites = sqliteTable(
-	'invites',
-	{
-		id: id(),
-		role: text('role', { enum: ROLES }).notNull(),
-		mapAccess: text('map_access', { enum: MAP_ACCESS }).notNull().default('none'),
-		/** SHA-256 of the invite token; the token itself is only in the link. */
-		tokenHash: text('token_hash').notNull().unique(),
-		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
-		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
-		createdAt: createdAt(),
-		acceptedAt: integer('accepted_at', { mode: 'timestamp_ms' }),
-		acceptedBy: text('accepted_by').references(() => users.id, { onDelete: 'set null' }),
-	},
-	() => [
-		check('invites_role', inList('role', ROLES)),
-		check('invites_map_access', inList('map_access', MAP_ACCESS)),
-	],
-)
+export const invites = sqliteTable('invites', {
+	id: id(),
+	/** The role's id; null once the role of a used or expired invite is deleted. */
+	role: text('role').references(() => roles.id, { onDelete: 'set null' }),
+	/** SHA-256 of the invite token; the token itself is only in the link. */
+	tokenHash: text('token_hash').notNull().unique(),
+	expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+	createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+	createdAt: createdAt(),
+	acceptedAt: integer('accepted_at', { mode: 'timestamp_ms' }),
+	acceptedBy: text('accepted_by').references(() => users.id, { onDelete: 'set null' }),
+})
 
 // --- Catalog ----------------------------------------------------------------
 // Downloaded once on selection. Only validated path coordinates are retained.

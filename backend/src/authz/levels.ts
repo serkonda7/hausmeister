@@ -2,11 +2,13 @@
 // Pure functions: no database access. The SQL twin of `itemLevel` lives in
 // ./predicates.ts; keep the two in sync by hand.
 import { isGoneStatus, type ItemStatus } from 'shared/src/items/constants'
+import type { Caller } from 'shared/src/roles/rights'
 import type { GrantLevel, Item, ItemGrant } from '../db/schema'
-import type { AuthCtx, Role } from './ctx'
+import { can } from './actions'
+import type { AuthCtx } from './ctx'
 
 /** What the item rules read of the caller. */
-type ItemCaller = Pick<AuthCtx, 'userId' | 'role'>
+type ItemCaller = AuthCtx
 
 /** `none < view < use < edit < manage`. */
 const LEVELS = ['none', 'view', 'use', 'edit', 'manage'] as const
@@ -25,12 +27,9 @@ export function grantLevelsAtLeast(min: Level): GrantLevel[] {
 	return LEVELS.filter((l): l is GrantLevel => l !== 'none' && atLeast(l, min))
 }
 
-/** The highest level a role can ever reach on an item. */
-export const ROLE_CEILING: Record<Role, Level> = {
-	admin: 'manage',
-	member: 'manage',
-	guest: 'use',
-}
+/** The highest level the caller's role can ever reach on an item: without `items.write` nobody edits, not even through a grant. */
+export const levelCeiling = (caller: Caller): Level =>
+	caller.admin || can(caller, 'items.write') ? 'manage' : 'use'
 
 /** The item columns the resolution rules read. Any item row (or a select of these) fits. */
 export type ItemAuthFields = Pick<Item, 'id' | 'ownerKind' | 'ownerId' | 'visibility'>
@@ -63,8 +62,8 @@ function grantLevel(
 
 /**
  * The caller's level on one item:
- * admins are always `manage`; otherwise the maximum of ownership, the member
- * household rules and the grants, then capped at the role's ceiling.
+ * admins are always `manage`; otherwise the maximum of ownership, what the role
+ * allows on household items and the grants, then capped at the role's ceiling.
  * `grants` are that item's grants (all of them, or only the ones for ctx).
  */
 export function itemLevel(
@@ -72,17 +71,17 @@ export function itemLevel(
 	item: ItemAuthFields,
 	grants: readonly GrantRef[],
 ): Level {
-	if (ctx.role === 'admin') return 'manage'
+	if (ctx.admin) return 'manage'
 
 	let lvl: Level = 'none'
 	if (ownsItem(ctx, item)) lvl = 'manage'
-	else if (ctx.role === 'member') {
-		if (item.ownerKind === 'household') lvl = 'edit'
+	else if (can(ctx, 'items.read')) {
+		if (item.ownerKind === 'household') lvl = can(ctx, 'items.write') ? 'edit' : 'view'
 		else if (item.visibility === 'household') lvl = 'view'
 	}
 
 	lvl = maxLevel(lvl, grantLevel(ctx, grants, item.id))
-	return minLevel(lvl, ROLE_CEILING[ctx.role])
+	return minLevel(lvl, levelCeiling(ctx))
 }
 
 /** Price and receipts are visible from `edit` up. */
@@ -94,8 +93,8 @@ export const canSeeMoney = (lvl: Level): boolean => atLeast(lvl, 'edit')
  * Which owners may be picked is checked separately.
  */
 export function canChangeOwner(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
-	if (ctx.role === 'admin') return true
-	return ctx.role === 'member' && item.ownerKind === 'user' && item.ownerId === ctx.userId
+	if (ctx.admin) return true
+	return can(ctx, 'items.write') && item.ownerKind === 'user' && item.ownerId === ctx.userId
 }
 
 export function canChangeStatus(level: Level, from: ItemStatus, to: ItemStatus) {

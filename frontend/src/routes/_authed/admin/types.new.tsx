@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, notFound, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { Show } from 'solid-js'
 import { TypeEditor } from '~/components/item-types/type-editor'
@@ -13,8 +13,7 @@ export const Route = createFileRoute('/_authed/admin/types/new')({
 		parent: id(raw.parent),
 	}),
 	beforeLoad: ({ context }) => {
-		guardSection(context.user.role, '/admin/types')
-		if (context.user.role === 'guest') throw notFound()
+		guardSection(context.user, '/admin/types')
 	},
 	loader: ({ context }) => context.queryClient.ensureQueryData(itemTypesQuery()),
 	head: () => ({ meta: [{ title: `${m.types_new_title()} · ${m.app_name()}` }] }),

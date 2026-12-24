@@ -8,6 +8,7 @@ import { activeFields, type FieldDefinition } from 'shared/src/item-types/fields
 import { flattenTree } from 'shared/src/item-types/tree'
 import { parseItemsError } from 'shared/src/items/errors'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createEffect, createSignal, For, type JSX, onCleanup, Show } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { uploadFile } from '~/components/attachments/upload-client'
@@ -64,7 +65,7 @@ const LAST_TYPE_KEY = 'hm.lastTypeId'
 export const Route = createFileRoute('/_authed/items/new')({
 	validateSearch: parseSearch,
 	beforeLoad: ({ context }) => {
-		if (context.user.role === 'guest') throw notFound()
+		if (!can(context.user, 'items.write')) throw notFound()
 	},
 	loaderDeps: ({ search }) => ({ type: search.type }),
 	loader: ({ context, deps }) => {

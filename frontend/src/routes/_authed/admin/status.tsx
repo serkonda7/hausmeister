@@ -14,7 +14,7 @@ import { adminStatusQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
 
 export const Route = createFileRoute('/_authed/admin/status')({
-	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/status'),
+	beforeLoad: ({ context }) => guardSection(context.user, '/admin/status'),
 	loader: ({ context }) => context.queryClient.ensureQueryData(adminStatusQuery()),
 	head: () => ({ meta: [{ title: `${m.admin_nav_status()} · ${m.app_name()}` }] }),
 	component: StatusPage,

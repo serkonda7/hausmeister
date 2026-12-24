@@ -1,18 +1,18 @@
 // Which locations a caller may see.
-//  - admins and members: the whole tree. Locations are household structure,
-//    not anyone's property; members create and edit them.
-//  - guests: only the locations on the path of an item they can see (its
+//  - with the right to household items: the whole tree. Locations are household
+//    structure, not anyone's property; `write` creates and edits them.
+//  - without: only the locations on the path of an item they can see (its
 //    location and ancestors): enough to find the shared thing, and no room
 //    names ("Lenas Zimmer") beyond that.
 import { sql } from 'drizzle-orm'
-import { visibleItemsWhere } from '../authz'
+import { can, visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { DbOrTx } from '../db/client'
 import { items, locations } from '../db/schema'
 
 /** null = every location; otherwise the set of visible location ids. */
 export function visibleLocationIds(db: DbOrTx, ctx: AuthCtx): Set<string> | null {
-	if (ctx.role !== 'guest') return null
+	if (can(ctx, 'items.read')) return null
 	const rows = db.all<{ id: string }>(sql`
     with recursive vis(id) as (
       select distinct ${items.locationId} from ${items}

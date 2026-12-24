@@ -1,62 +1,73 @@
-// Procedures for the admin area (users, invites and server status). All are admin-only: `roles: ['admin']` refuses others before the handler runs, and each service function checks the role again.
+// Procedures for the admin area (users, roles, invites and server status). All are admin-only: `needs: 'admin'` refuses others before the handler runs, and each service function checks the role again.
 // Errors are thrown as HttpError with a code as message (e.g. "LAST_ADMIN"); the UI maps codes to German text (packages/shared/src/error-text.ts).
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
+import { createRoleInput, roleIdSchema, updateRoleInput } from 'shared/src/roles/inputs'
 import { createInvite, INVITE_MAX_DAYS, listPendingInvites, revokeInvite } from '../auth/invites'
-import type { MapAccess, Role } from '../authz/ctx'
 import { getDb } from '../db/client'
 import { getEnv } from '../env'
-import { procedure } from '../rpc/procedure'
+import { ok, procedure } from '../rpc/procedure'
+import { createRole, deleteRole, listRoles, updateRole } from './roles'
 import { systemStatus } from './status'
-import { changeMapAccess, changeRole, listUsers, resetUserPassword, setUserDisabled } from './users'
+import { changeRole, listUsers, resetUserPassword, setUserDisabled } from './users'
 
-const roles = ['admin'] as const
+const needs = 'admin'
 const id = type('1 <= string <= 64')
-// Spelled out: ROLES (db/schema.ts) also goes to Drizzle, so the build can't read it. `declare` keeps the two in step.
-const role = type.declare<Role>().type("'admin' | 'member' | 'guest'")
-const mapAccess = type.declare<MapAccess>().type("'none' | 'read' | 'write'")
 
 export const adminRpc = {
 	// --- Users ----------------------------------------------------------------
-	listUsers: procedure({ roles }, ({ ctx }) => listUsers(getDb(), ctx)),
+	listUsers: procedure({ needs }, ({ ctx }) => listUsers(getDb(), ctx)),
 
-	changeRole: procedure({ roles, input: type({ userId: id, role }) }, ({ ctx, data }) =>
-		changeRole(getDb(), ctx, data),
-	),
-
-	changeMapAccess: procedure({ roles, input: type({ userId: id, mapAccess }) }, ({ ctx, data }) =>
-		changeMapAccess(getDb(), ctx, data),
+	changeRole: procedure(
+		{ needs, input: type({ userId: id, role: roleIdSchema }) },
+		({ ctx, data }) => changeRole(getDb(), ctx, data),
 	),
 
 	setUserDisabled: procedure(
-		{ roles, input: type({ userId: id, disabled: 'boolean' }) },
+		{ needs, input: type({ userId: id, disabled: 'boolean' }) },
 		({ ctx, data }) => setUserDisabled(getDb(), ctx, data),
 	),
 
 	resetPassword: procedure(
-		{ roles, input: type({ userId: id, password: 'string <= 200' }) },
+		{ needs, input: type({ userId: id, password: 'string <= 200' }) },
 		({ ctx, data }) => resetUserPassword(getDb(), ctx, data),
 	),
+
+	// --- Roles ----------------------------------------------------------------
+	listRoles: procedure({ needs }, ({ ctx }) => listRoles(getDb(), ctx)),
+
+	createRole: procedure({ needs, input: createRoleInput }, ({ ctx, data }) =>
+		createRole(getDb(), ctx, data),
+	),
+
+	updateRole: procedure({ needs, input: updateRoleInput }, ({ ctx, data }) => {
+		updateRole(getDb(), ctx, data)
+		return ok
+	}),
+
+	deleteRole: procedure({ needs, input: type({ id: roleIdSchema }) }, ({ ctx, data }) => {
+		deleteRole(getDb(), ctx, data.id)
+		return ok
+	}),
 
 	// --- Invites --------------------------------------------------------------
 	createInvite: procedure(
 		{
-			roles,
+			needs,
 			input: type({
-				role,
-				'mapAccess?': mapAccess,
+				role: roleIdSchema,
 				'expiresInDays?': `1 <= number.integer <= ${INVITE_MAX_DAYS}`,
 			}),
 		},
 		({ ctx, data }) => createInvite(getDb(), ctx, data, getEnv().ORIGIN),
 	),
 
-	listInvites: procedure({ roles }, ({ ctx }) => listPendingInvites(getDb(), ctx)),
+	listInvites: procedure({ needs }, ({ ctx }) => listPendingInvites(getDb(), ctx)),
 
-	revokeInvite: procedure({ roles, input: type({ inviteId: id }) }, ({ ctx, data }) =>
+	revokeInvite: procedure({ needs, input: type({ inviteId: id }) }, ({ ctx, data }) =>
 		revokeInvite(getDb(), ctx, data.inviteId),
 	),
 
 	// --- Status ---------------------------------------------------------------
-	status: procedure({ roles }, () => systemStatus(getDb())),
+	status: procedure({ needs }, () => systemStatus(getDb())),
 }

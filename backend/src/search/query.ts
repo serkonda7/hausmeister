@@ -66,6 +66,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { addDays, REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
 import { userNames } from '../auth/names'
 import {
+	can,
 	moneyVisibleWhere,
 	ownedItemsWhere,
 	serializeItemsForCtx,
@@ -719,7 +720,7 @@ export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): Sear
 	}
 
 	const priceAvailable =
-		ctx.role !== 'guest' &&
+		can(ctx, 'items.read') &&
 		!!db
 			.select({ id: items.id })
 			.from(items)

@@ -1,15 +1,15 @@
-// Tags: list, and admin maintenance (rename, recolour, merge, delete). Items get
+// Tags: list, and maintenance with the `tags` right (rename, recolour, merge, delete). Items get
 // their tags through the item service (./core.ts). Every change
 // that alters an item's tag set writes an item.updated event with a `tags`
 // diff and reindexes the item; renames reindex the tagged items.
 //
-// Listing: admins see every tag; others see the tags that are on at least one
+// Listing: whoever has the `tags` right sees every tag; others see the tags that are on at least one
 // item they can see, plus unused tags (a tag name only used on someone's
 // private items is that person's business). Counts only count visible items.
 import { asc, count, eq, inArray, sql } from 'drizzle-orm'
 import { idSchema, mergeTagsInput, updateTagInput } from 'shared/src/items/inputs'
 import type { TagSummary } from 'shared/src/items/types'
-import { visibleItemsWhere } from '../authz'
+import { can, visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { items, itemTags, tags } from '../db/schema'
@@ -21,8 +21,8 @@ import { itemIdsWithTags, itemTagNames, tagKey, tagVisibleWhere } from './core'
 
 const tagNotFound = () => new ItemsError(404, 'TAG_NOT_FOUND')
 
-function requireAdmin(ctx: AuthCtx) {
-	if (ctx.role !== 'admin') throw new ItemsError(403, 'TAG_FORBIDDEN')
+function requireTagRight(ctx: AuthCtx) {
+	if (!can(ctx, 'tags')) throw new ItemsError(403, 'TAG_FORBIDDEN')
 }
 
 export function listTags(db: AppDb, ctx: AuthCtx): TagSummary[] {
@@ -79,7 +79,7 @@ function requireTag(db: DbOrTx, id: string) {
 
 /** Admin. A name another tag already has (ignoring case) is TAG_NAME_TAKEN: merge instead. */
 export function updateTag(db: AppDb, ctx: AuthCtx, raw: typeof updateTagInput.inferIn) {
-	requireAdmin(ctx)
+	requireTagRight(ctx)
 	const input = parseInput(updateTagInput, raw)
 	db.transaction((tx) => {
 		const t = requireTag(tx, input.id)
@@ -114,7 +114,7 @@ export function mergeTags(
 	ctx: AuthCtx,
 	raw: { sourceId: string; targetId: string },
 ): { items: number } {
-	requireAdmin(ctx)
+	requireTagRight(ctx)
 	const input = parseInput(mergeTagsInput, raw)
 	if (input.sourceId === input.targetId) throw new ItemsError(422, 'TAG_MERGE_SELF')
 	return db.transaction((tx) => {
@@ -142,7 +142,7 @@ export function mergeTags(
 
 /** Admin: removes the tag from every item and deletes it. */
 export function deleteTag(db: AppDb, ctx: AuthCtx, raw: { id: string }): { items: number } {
-	requireAdmin(ctx)
+	requireTagRight(ctx)
 	const id = parseInput(idSchema, raw?.id)
 	return db.transaction((tx) => {
 		const t = requireTag(tx, id)

@@ -32,7 +32,7 @@ import { runAction } from '~/lib/run-action'
 import { persistedTableWidths } from '~/lib/table-widths'
 
 export const Route = createFileRoute('/_authed/admin/tags')({
-	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/tags'),
+	beforeLoad: ({ context }) => guardSection(context.user, '/admin/tags'),
 	loader: ({ context }) => context.queryClient.ensureQueryData(adminTagsQuery()),
 	head: () => ({ meta: [{ title: `${m.admin_nav_tags()} · ${m.app_name()}` }] }),
 	component: TagsPage,

@@ -11,6 +11,7 @@ import type { ItemStatus } from 'shared/src/items/constants'
 import { parseItemsError } from 'shared/src/items/errors'
 import type { ItemDetail, TypeChangeResult } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { ConfirmDialog } from '~/components/confirm-dialog'
@@ -173,9 +174,11 @@ function AccessDialog(props: DetailProps & DialogProps) {
 							value={mode()}
 							onChange={(next) => discard(() => setMode(next))}
 							options={[
-								{ value: 'visibility', label: m.item_action_visibility() },
-								{ value: 'share', label: m.item_share() },
-								{ value: 'link', label: m.share_link_tab() },
+								{ value: 'visibility' as const, label: m.item_action_visibility() },
+								{ value: 'share' as const, label: m.item_share() },
+								...(can(props.user, 'links')
+									? [{ value: 'link' as const, label: m.share_link_tab() }]
+									: []),
 							]}
 						/>
 					</Show>
