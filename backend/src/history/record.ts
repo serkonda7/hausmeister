@@ -33,6 +33,9 @@ type ItemAction =
 	| 'item.attributes_migrated'
 	| 'item.relation_added'
 	| 'item.relation_removed'
+	// diff: { shareId, expiresAt, locked } (locked: has a password).
+	| 'item.share_created'
+	| 'item.share_revoked'
 	// diff: { attachmentId, kind, originalName }; kind_changed has kind: { from, to }.
 	| 'attachment.added'
 	| 'attachment.removed'
@@ -56,6 +59,8 @@ type AppAction =
 	| 'invite.created'
 	| 'invite.revoked'
 	| 'invite.accepted'
+	| 'site.share_created'
+	| 'site.share_revoked'
 	| 'user.role_changed'
 	| 'user.map_access_changed'
 	| 'user.disabled'

@@ -13,6 +13,8 @@ export type MapMarker = MapPoint & {
 	/** A registered icon name, or any other element of about 16px. */
 	icon: IconName | Exclude<JSX.Element, string>
 	status: MapStatus
+	/** Leaves the status out of the accessible name. */
+	hideStatus?: boolean
 }
 
 /** One stop of a route, shown with its position in the list (1, 2, …). */

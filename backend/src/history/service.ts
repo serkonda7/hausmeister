@@ -6,7 +6,7 @@
 //    (attachment.added/removed/kind_changed) is hidden: receipts are money
 //    information, and a file reclassified as a receipt must not keep
 //    its name visible through an older "other" event.
-//  - grant events (item.grant_set / item.grant_removed) only at `manage`:
+//  - grant and public link events (item.grant_* / item.share_*) only at `manage`:
 //    who an item is shared with is the managers' business, like the grant list.
 //  - loan request events (requested, approved, declined, cancelled) and transfer offers (started, declined, cancelled) only at `manage`: they are between the people involved and the item's managers.
 //    Who has the item (item.lent / item.returned) and an accepted transfer (item.owner_changed) are shown to every viewer.
@@ -43,6 +43,8 @@ const MANAGER_ACTIONS = new Set([
 	'item.transfer_started',
 	'item.transfer_declined',
 	'item.transfer_cancelled',
+	'item.share_created',
+	'item.share_revoked',
 ])
 const ATTACHMENT_ACTIONS = new Set([
 	'attachment.added',

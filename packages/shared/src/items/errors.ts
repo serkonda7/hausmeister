@@ -67,6 +67,9 @@ const ITEMS_ERROR_CODES = [
 	'VISIT_NOT_FOUND',
 	'TRIP_NOT_FOUND',
 	'TRIP_FORBIDDEN',
+	'SHARE_NOT_FOUND',
+	'SHARE_EXPIRY_INVALID',
+	'SHARE_PASSWORD_WRONG',
 ] as const
 export type ItemsErrorCode = (typeof ITEMS_ERROR_CODES)[number]
 
@@ -223,6 +226,12 @@ export function itemsErrorText(err: unknown): string {
 			return m.trips_error_not_found()
 		case 'TRIP_FORBIDDEN':
 			return m.trips_error_forbidden()
+		case 'SHARE_NOT_FOUND':
+			return m.share_invalid()
+		case 'SHARE_EXPIRY_INVALID':
+			return m.share_error_expiry()
+		case 'SHARE_PASSWORD_WRONG':
+			return m.share_error_password()
 		default:
 			return errorText(err)
 	}

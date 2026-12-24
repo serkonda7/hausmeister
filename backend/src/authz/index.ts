@@ -17,6 +17,7 @@ export {
 	serializeItem,
 	serializeItemsForCtx,
 } from './serialize'
+export { loadSharedTarget, requireShareTarget, type SharedTarget } from './shares'
 export {
 	canCreateSite,
 	canDeleteTrip,

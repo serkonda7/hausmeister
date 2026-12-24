@@ -11,11 +11,12 @@ import type { ItemStatus } from 'shared/src/items/constants'
 import { parseItemsError } from 'shared/src/items/errors'
 import type { ItemDetail, TypeChangeResult } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
 import { typeOptions } from '~/components/item-types/type-options'
+import { ShareLinks } from '~/components/share/share-links'
 import { TransferForm } from '~/components/transfers/transfer'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
@@ -160,7 +161,7 @@ function OwnershipDialog(props: DetailProps & DialogProps & { canOffer: boolean 
 }
 
 function AccessDialog(props: DetailProps & DialogProps) {
-	const [mode, setMode] = createSignal<'visibility' | 'share'>('visibility')
+	const [mode, setMode] = createSignal<'visibility' | 'share' | 'link'>('visibility')
 	const { Scope, discard } = useChangeScope()
 	return (
 		<Scope>
@@ -174,23 +175,26 @@ function AccessDialog(props: DetailProps & DialogProps) {
 							options={[
 								{ value: 'visibility', label: m.item_action_visibility() },
 								{ value: 'share', label: m.item_share() },
+								{ value: 'link', label: m.share_link_tab() },
 							]}
 						/>
 					</Show>
-					<Show
-						when={mode() === 'share' && props.detail.grants}
-						fallback={<VisibilityForm {...props} />}
-					>
-						{(g) => (
-							<ItemSharing
-								itemId={props.detail.item.id}
-								itemName={props.detail.item.name}
-								grants={g()}
-								owner={props.detail.owner}
-								meId={props.user.id}
-							/>
-						)}
-					</Show>
+					<Switch fallback={<VisibilityForm {...props} />}>
+						<Match when={mode() === 'share' && props.detail.grants}>
+							{(g) => (
+								<ItemSharing
+									itemId={props.detail.item.id}
+									itemName={props.detail.item.name}
+									grants={g()}
+									owner={props.detail.owner}
+									meId={props.user.id}
+								/>
+							)}
+						</Match>
+						<Match when={mode() === 'link'}>
+							<ShareLinks target={{ kind: 'item', id: props.detail.item.id }} />
+						</Match>
+					</Switch>
 				</div>
 			</Modal>
 		</Scope>

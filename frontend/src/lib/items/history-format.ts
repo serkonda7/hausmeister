@@ -1,7 +1,7 @@
 // Turns a history entry's diff into German lines for the item page:
 //   { label: "Ort", from: "Garage", to: "Keller" }
 // plus a one-line summary for grant and attachment events. Pure.
-import { formatCents, formatIsoDay, formatNumber } from 'shared/src/format'
+import { formatCents, formatDate, formatIsoDay, formatNumber } from 'shared/src/format'
 import { formatAttributeValue, formatUnknown } from 'shared/src/item-types/display'
 import type { FieldDefinition } from 'shared/src/item-types/fields'
 import {
@@ -239,6 +239,15 @@ export function formatHistoryEntry(e: HistoryEntry, ctx: HistoryContext): Format
 					name,
 				})
 			: name
+	} else if (e.action === 'item.share_created' || e.action === 'item.share_revoked') {
+		summary = [
+			typeof d.expiresAt === 'string'
+				? m.share_until({ date: formatDate(Date.parse(d.expiresAt) - 1) })
+				: null,
+			d.locked === true ? m.share_with_password() : null,
+		]
+			.filter(Boolean)
+			.join(' · ')
 	} else if (d.reason === 'location_deleted') summary = m.item_history_reason_location_deleted()
 	else if (d.reason === 'container_deleted') summary = m.item_history_reason_container_deleted()
 	else if (d.reason === 'transfer') summary = m.item_history_reason_transfer()

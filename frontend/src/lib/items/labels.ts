@@ -80,6 +80,8 @@ const ACTIONS: Record<string, () => string> = {
 	'item.transfer_cancelled': m.history_action_item_transfer_cancelled,
 	'item.relation_added': m.history_action_item_relation_added,
 	'item.relation_removed': m.history_action_item_relation_removed,
+	'item.share_created': m.history_action_item_share_created,
+	'item.share_revoked': m.history_action_item_share_revoked,
 	'attachment.added': m.history_action_attachment_added,
 	'attachment.removed': m.history_action_attachment_removed,
 	'attachment.kind_changed': m.history_action_attachment_kind_changed,

@@ -16,7 +16,7 @@ import {
 
 const version = type('number.safe & number.integer >= 1')
 const nullIfEmpty = type('string').pipe((v) => (v === '' ? null : v))
-const isoDate = type('string').narrow(
+export const isoDate = type('string').narrow(
 	(s, ctx) => isValidIsoDate(s) || ctx.reject({ message: 'invalid date' }),
 )
 const time = type(/^([01]\d|2[0-3]):[0-5]\d$/)

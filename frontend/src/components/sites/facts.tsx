@@ -9,9 +9,13 @@ import { buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { SITE_CATEGORY_ICONS, siteAccessLabel, siteConditionLabel } from '~/lib/sites/labels'
 
+type Facts = Pick<
+	SiteDetail,
+	'lat' | 'lng' | 'built' | 'usedUntil' | 'condition' | 'access' | 'accessNote'
+>
+
 export function SiteFacts(props: { site: SiteDetail }) {
 	const s = () => props.site
-	const route = () => `https://www.openstreetmap.org/directions?to=${s().lat}%2C${s().lng}`
 	return (
 		<section class="page-section" aria-label={m.site_facts()}>
 			<div class="site-mini-map">
@@ -26,6 +30,17 @@ export function SiteFacts(props: { site: SiteDetail }) {
 					<span class="sr-only">{m.site_on_map()}</span>
 				</Link>
 			</div>
+			<SiteFactList site={s()} />
+		</section>
+	)
+}
+
+/** The way there and the plain facts; also on the public page of a link. */
+export function SiteFactList(props: { site: Facts }) {
+	const s = () => props.site
+	const route = () => `https://www.openstreetmap.org/directions?to=${s().lat}%2C${s().lng}`
+	return (
+		<>
 			<a
 				href={route()}
 				class={buttonVariants({ variant: 'outline' })}
@@ -66,6 +81,6 @@ export function SiteFacts(props: { site: SiteDetail }) {
 					</Show>
 				</dl>
 			</Show>
-		</section>
+		</>
 	)
 }

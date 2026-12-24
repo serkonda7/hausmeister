@@ -573,3 +573,15 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 		}
 	}
 }
+
+/* The public page of a link (src/routes/share.$token.tsx): no shell around it. */
+.shared-page {
+	max-width: 64rem;
+	margin-inline: auto;
+	padding: var(--space-4);
+}
+.shared-map {
+	height: 18rem;
+	overflow: hidden;
+	border-radius: var(--radius-lg);
+}

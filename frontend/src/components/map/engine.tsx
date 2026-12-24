@@ -203,7 +203,9 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			entry.marker.setLngLat([data.lng, data.lat])
 			entry.el.setAttribute(
 				'aria-label',
-				m.map_marker_label({ label: data.label, status: STATUS[data.status]() }),
+				data.hideStatus
+					? data.label
+					: m.map_marker_label({ label: data.label, status: STATUS[data.status]() }),
 			)
 			entry.el.title = data.label
 			paint(entry)

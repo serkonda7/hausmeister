@@ -4,19 +4,28 @@ import { sitePhotoUrl } from 'shared/src/sites/constants'
 import type { SitePhotoRow } from 'shared/src/sites/types'
 import { createSignal } from 'solid-js'
 
-export function CompareSlider(props: { then: SitePhotoRow; now: SitePhotoRow; name: string }) {
+type Side = Pick<SitePhotoRow, 'id' | 'dated'>
+
+export function CompareSlider(props: {
+	then: Side
+	now: Side
+	name: string
+	/** Where the pictures come from (default: the signed-in route). */
+	photoUrl?: (id: string) => string
+}) {
+	const url = (id: string) => (props.photoUrl ?? sitePhotoUrl)(id)
 	const [split, setSplit] = createSignal(50)
 	const thenLabel = () => props.then.dated || m.site_compare_then()
 	const nowLabel = () => props.now.dated || m.site_compare_now()
 	return (
 		<div class="compare" style={{ '--split': `${split()}%` }}>
 			<img
-				src={sitePhotoUrl(props.now.id)}
+				src={url(props.now.id)}
 				alt={m.site_compare_alt({ name: props.name, when: nowLabel() })}
 			/>
 			<img
 				class="compare-then"
-				src={sitePhotoUrl(props.then.id)}
+				src={url(props.then.id)}
 				alt={m.site_compare_alt({ name: props.name, when: thenLabel() })}
 			/>
 			<span class="compare-label compare-label-then" aria-hidden="true">

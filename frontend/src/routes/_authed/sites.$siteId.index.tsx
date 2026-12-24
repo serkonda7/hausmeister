@@ -8,6 +8,7 @@ import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, Show } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { isMissing } from '~/components/items/not-found'
+import { ShareLinksDialog } from '~/components/share/share-links'
 import { Article } from '~/components/sites/article'
 import { SiteFacts } from '~/components/sites/facts'
 import { HistoryDialog } from '~/components/sites/history'
@@ -184,7 +185,7 @@ function SiteView(props: { site: SiteDetail }) {
 function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 	const { write, qc } = useSiteWrite()
 	const navigate = useNavigate()
-	const [dialog, setDialog] = createSignal<'share' | 'delete'>()
+	const [dialog, setDialog] = createSignal<'share' | 'link' | 'delete'>()
 	const close = () => setDialog(undefined)
 
 	const remove = () => {
@@ -209,6 +210,10 @@ function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 						<Icon name="share" size={16} />
 						{m.site_share()}
 					</DropdownMenuItem>
+					<DropdownMenuItem onSelect={() => setDialog('link')}>
+						<Icon name="link" size={16} />
+						{m.share_link()}
+					</DropdownMenuItem>
 					<DropdownMenuItem onSelect={() => setDialog('delete')}>
 						<Icon name="trash" size={16} />
 						{m.site_delete()}
@@ -219,6 +224,11 @@ function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 				site={props.site}
 				user={props.user}
 				open={dialog() === 'share'}
+				onClose={close}
+			/>
+			<ShareLinksDialog
+				target={{ kind: 'site', id: props.site.id }}
+				open={dialog() === 'link'}
 				onClose={close}
 			/>
 			<ConfirmDialog
