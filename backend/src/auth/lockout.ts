@@ -16,25 +16,14 @@
 // State is in memory (single process); a restart clears it.
 import { randomToken } from '../encoding'
 
-export type LockoutConfig = {
-	/** Failures within `windowMs` that trigger a lock. */
-	threshold: number
-	windowMs: number
-	baseLockMs: number
-	maxLockMs: number
-	/** After this long without failures, the lock escalation starts over. */
-	decayMs: number
-	maxKeys: number
-}
-
-export const DEFAULT_LOCKOUT: LockoutConfig = {
-	threshold: 5,
-	windowMs: 15 * 60_000,
-	baseLockMs: 60_000,
-	maxLockMs: 15 * 60_000,
-	decayMs: 60 * 60_000,
-	maxKeys: 10_000,
-}
+/** Failures within WINDOW_MS that trigger a lock. */
+const THRESHOLD = 5
+const WINDOW_MS = 15 * 60_000
+const BASE_LOCK_MS = 60_000
+const MAX_LOCK_MS = 15 * 60_000
+/** After this long without failures, the lock escalation starts over. */
+const DECAY_MS = 60 * 60_000
+const MAX_KEYS = 10_000
 
 type Entry = {
 	failures: number
@@ -48,7 +37,6 @@ export type LockState = { locked: false } | { locked: true; retryAfterMs: number
 
 export class LoginLockout {
 	private entries = new Map<string, Entry>()
-	constructor(readonly config: LockoutConfig = DEFAULT_LOCKOUT) {}
 
 	check(key: string, now = Date.now()): LockState {
 		const e = this.entries.get(key)
@@ -57,23 +45,22 @@ export class LoginLockout {
 	}
 
 	fail(key: string, now = Date.now()) {
-		const c = this.config
 		let e = this.entries.get(key)
 		if (!e) {
-			if (this.entries.size >= c.maxKeys) this.prune(now)
+			if (this.entries.size >= MAX_KEYS) this.prune(now)
 			e = { failures: 0, windowStart: now, lastFailure: now, lockedUntil: 0, strikes: 0 }
 			this.entries.set(key, e)
 		}
 		if (e.lockedUntil > now) return // refused attempts never extend a lock
-		if (now - e.lastFailure > c.decayMs) e.strikes = 0
-		if (now - e.windowStart > c.windowMs) {
+		if (now - e.lastFailure > DECAY_MS) e.strikes = 0
+		if (now - e.windowStart > WINDOW_MS) {
 			e.failures = 0
 			e.windowStart = now
 		}
 		e.failures++
 		e.lastFailure = now
-		if (e.failures >= c.threshold) {
-			e.lockedUntil = now + Math.min(c.baseLockMs * 2 ** e.strikes, c.maxLockMs)
+		if (e.failures >= THRESHOLD) {
+			e.lockedUntil = now + Math.min(BASE_LOCK_MS * 2 ** e.strikes, MAX_LOCK_MS)
 			e.strikes++
 			e.failures = 0
 			e.windowStart = now
@@ -84,17 +71,12 @@ export class LoginLockout {
 		this.entries.delete(key)
 	}
 
-	reset() {
-		this.entries.clear()
-	}
-
 	private prune(now: number) {
-		const c = this.config
 		for (const [k, e] of this.entries) {
-			if (e.lockedUntil <= now && now - e.lastFailure > c.windowMs) this.entries.delete(k)
+			if (e.lockedUntil <= now && now - e.lastFailure > WINDOW_MS) this.entries.delete(k)
 		}
 		for (const k of this.entries.keys()) {
-			if (this.entries.size < c.maxKeys) break
+			if (this.entries.size < MAX_KEYS) break
 			this.entries.delete(k)
 		}
 	}

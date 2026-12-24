@@ -12,15 +12,10 @@
 // Legacy values (fields the type no longer has) have no known kind; a string
 // there that is the id of an existing hidden item is stripped the same way
 // (prepareItemAttributes keeps legacy values on save).
-import { inArray } from 'drizzle-orm'
-import { type FieldDefinition, isMultiple } from 'shared/src/item-types/fields'
+import { type FieldDefinition, isMultiple, listOf } from 'shared/src/item-types/fields'
 import type { AuthCtx } from '../authz/ctx'
 import type { DbOrTx } from '../db/client'
-import { items } from '../db/schema'
-import { visibleItemIds } from './placement'
-
-const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : v == null ? [] : [v])
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { hiddenItemIds, visibleItemIds } from './placement'
 
 /**
  * Ids ctx cannot see: in `item` fields (hidden fields included; missing items
@@ -40,20 +35,9 @@ export function hiddenReferenceIds(
 		if (f.kind === 'item')
 			for (const x of listOf(attributes[f.key])) if (typeof x === 'string') refs.push(x)
 	for (const [k, v] of Object.entries(attributes))
-		if (!known.has(k))
-			for (const x of listOf(v)) if (typeof x === 'string' && UUID.test(x)) legacy.push(x)
-	if (refs.length === 0 && legacy.length === 0) return new Set()
-	const visible = visibleItemIds(db, ctx, [...refs, ...legacy])
-	const hidden = new Set(refs.filter((id) => !visible.has(id)))
-	const candidates = [...new Set(legacy.filter((id) => !visible.has(id)))]
-	for (let i = 0; i < candidates.length; i += 400)
-		for (const r of db
-			.select({ id: items.id })
-			.from(items)
-			.where(inArray(items.id, candidates.slice(i, i + 400)))
-			.all())
-			hidden.add(r.id)
-	return hidden
+		if (!known.has(k)) for (const x of listOf(v)) if (typeof x === 'string') legacy.push(x)
+	const visible = visibleItemIds(db, ctx, refs)
+	return new Set([...refs.filter((id) => !visible.has(id)), ...hiddenItemIds(db, ctx, legacy)])
 }
 
 /** The attributes without hidden ids, and per field how many were removed. */

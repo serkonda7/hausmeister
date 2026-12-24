@@ -8,13 +8,13 @@ import { idSchema } from '../items/inputs'
 const nullIfEmpty = type('string').pipe((v) => (v === '' ? null : v))
 
 /** 'YYYY-MM-DD'; null clears it. */
-export const dueOnSchema = type('string')
+const dueOnSchema = type('string')
 	.narrow((s, ctx) => isValidIsoDate(s) || ctx.reject({ message: 'invalid date' }))
 	.or('null')
 const quantity = type('0 < number <= 1000000000')
 
 /** Who borrows: omitted means the caller. Guests can only borrow for themselves. */
-export const borrowerInput = type({ kind: "'user'", id: idSchema }).or({
+const borrowerInput = type({ kind: "'user'", id: idSchema }).or({
 	kind: "'contact'",
 	id: idSchema,
 })

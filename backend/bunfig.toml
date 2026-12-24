@@ -1,5 +1,2 @@
 # Precompiled ArkType validators for unbundled runs too (see scripts/arktype-preload.ts).
 preload = ["./scripts/arktype-preload.ts"]
-
-[test]
-preload = ["./scripts/arktype-preload.ts"]

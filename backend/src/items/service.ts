@@ -12,9 +12,9 @@
 // Every write checks `version` (VERSION_CONFLICT on mismatch), bumps it,
 // writes an event with a field diff and keeps items_fts in step, all in one
 // transaction. Invisible items are ITEM_NOT_FOUND, exactly like missing ones.
-import { and, asc, count, eq, inArray } from 'drizzle-orm'
+import { and, asc, count, eq } from 'drizzle-orm'
 import { diffFields, type FieldDiff } from 'shared/src/diff'
-import { collectReferences, suggestsValues } from 'shared/src/item-types/fields'
+import { collectReferences, listOf, suggestsValues } from 'shared/src/item-types/fields'
 import {
 	type ChangeItemTypeInput,
 	type ChangeOwnerInput,
@@ -50,6 +50,7 @@ import { normalizeSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
 import { normalizeShortCode } from 'shared/src/short-code'
 import { enqueueBlobGc } from '../attachments/gc'
+import { userNames } from '../auth/names'
 import {
 	atLeast,
 	can,
@@ -58,6 +59,7 @@ import {
 	filterAttachments,
 	type LeveledItem,
 	type Owner,
+	requireItemForCtx,
 	serializeItem,
 	validateGrantPrincipal,
 	validateOwner,
@@ -74,7 +76,7 @@ import {
 	locations,
 	users,
 } from '../db/schema'
-import { ATTRIBUTE_PREFIX, recordItemEvent } from '../history/record'
+import { ATTRIBUTE_PREFIX, recordEvent } from '../history/record'
 import {
 	effectiveFieldsForType,
 	planItemTypeChange,
@@ -85,13 +87,17 @@ import { reindexItems, removeFromIndex } from '../search/indexer'
 import { ownerRefs, tagsOfItems } from '../search/query'
 import { recordStockChange } from '../stock/service'
 import { findOrCreateTags, itemTagNames, replaceItemTags } from '../tags/core'
-import { assertVersion, requireItem, writeVersioned } from './access'
+import { assertVersion, writeVersioned } from './access'
 import { uniqueItemCode } from './codes'
 import { forbidden, ItemsError, parseInput } from './errors'
-import { itemPath, syncDescendantLocations, visibleItemIds, wouldContainCycle } from './placement'
+import {
+	itemPath,
+	syncDescendantLocations,
+	visibleItemIds,
+	visibleItemNames,
+	wouldContainCycle,
+} from './placement'
 import { hiddenReferenceIds, restoreHiddenReferences, stripHiddenReferences } from './references'
-
-const asDb = (tx: DbOrTx) => tx as unknown as AppDb
 
 export function fieldSuggestions(
 	db: AppDb,
@@ -111,7 +117,7 @@ export function fieldSuggestions(
 	for (const { attributes } of rows) {
 		for (const [key, choices] of values) {
 			const raw = attributes[key]
-			for (const value of Array.isArray(raw) ? raw : [raw]) {
+			for (const value of listOf(raw)) {
 				if (typeof value === 'string' && value.trim()) choices.add(value.trim())
 			}
 		}
@@ -144,9 +150,9 @@ function validateAttributes(
 	previous: Record<string, unknown>,
 	carry: Record<string, unknown> = previous,
 ): Record<string, unknown> {
-	const r = prepareItemAttributes(asDb(db), { typeId, attributes, previous: carry })
+	const r = prepareItemAttributes(db, { typeId, attributes, previous: carry })
 	if (!r.ok) throw new ItemsError(422, 'ATTRIBUTES_INVALID', JSON.stringify(r.errors))
-	const fields = effectiveFieldsForType(asDb(db), typeId)
+	const fields = effectiveFieldsForType(db, typeId)
 	const errors: Record<string, string> = {}
 	const before = collectReferences(fields, previous).itemIds
 	const fresh = collectReferences(fields, r.attributes).itemIds.filter(
@@ -156,9 +162,11 @@ function validateAttributes(
 		const visible = visibleItemIds(db, ctx, fresh)
 		for (const f of fields) {
 			if (f.kind !== 'item' || f.hidden) continue
-			const v = r.attributes[f.key]
-			const list = Array.isArray(v) ? v : v === undefined ? [] : [v]
-			if (list.some((id) => fresh.includes(String(id)) && !visible.has(String(id))))
+			if (
+				listOf(r.attributes[f.key]).some(
+					(id) => fresh.includes(String(id)) && !visible.has(String(id)),
+				)
+			)
 				errors[f.key] = m.items_error_reference_unknown()
 		}
 	}
@@ -179,7 +187,7 @@ function checkedOwner(
 	db: DbOrTx,
 	input: { ownerKind: Owner['ownerKind']; ownerId?: string | null },
 ) {
-	const r = validateOwner(asDb(db), input)
+	const r = validateOwner(db, input)
 	if (!r.ok) throw new ItemsError(422, 'OWNER_INVALID', r.error)
 	return r.value
 }
@@ -296,7 +304,7 @@ export function createItem(
 			tagRefs.map((t) => t.id),
 		)
 		const snapshot = pick(row, DIFF_KEYS)
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.created',
 			itemId: row.id,
@@ -335,7 +343,7 @@ const DIFF_KEYS = [
 // --- Read ------------------------------------------------------------------------------
 
 export function getItem(db: AppDb, ctx: AuthCtx, id: string): ItemDetail {
-	const { item, level } = requireItem(db, ctx, id, 'view')
+	const { item, level } = requireItemForCtx(db, ctx, id, 'view')
 	const type = requireType(db, item.typeId, true)
 	const effectiveFields = effectiveFieldsForType(db, item.typeId)
 	const path = itemPath(db, ctx, item)
@@ -362,27 +370,9 @@ export function getItem(db: AppDb, ctx: AuthCtx, id: string): ItemDetail {
 	for (const [k, v] of Object.entries(item.attributes ?? {})) {
 		const kind = kindOf.get(k)
 		if (kind !== 'user' && kind !== 'item') continue
-		for (const x of Array.isArray(v) ? v : [v])
+		for (const x of listOf(v))
 			if (typeof x === 'string') (kind === 'user' ? refUsers : refItems).add(x)
 	}
-	const userNames: Record<string, string> = {}
-	if (refUsers.size)
-		for (const u of db
-			.select({ id: users.id, n: users.displayName })
-			.from(users)
-			.where(inArray(users.id, [...refUsers]))
-			.all())
-			userNames[u.id] = u.n
-	const itemNames: Record<string, string> = {}
-	const visibleRefs = visibleItemIds(db, ctx, [...refItems])
-	if (visibleRefs.size)
-		for (const r of db
-			.select({ id: items.id, n: items.name })
-			.from(items)
-			.where(inArray(items.id, [...visibleRefs]))
-			.all())
-			itemNames[r.id] = r.n
-
 	// Ids of referenced items the caller cannot see never leave the server.
 	const attrs = item.attributes ?? {}
 	const stripped = stripHiddenReferences(
@@ -412,7 +402,10 @@ export function getItem(db: AppDb, ctx: AuthCtx, id: string): ItemDetail {
 		path,
 		contentsCount,
 		attachments: filterAttachments(atts, level),
-		references: { users: userNames, items: itemNames },
+		references: {
+			users: Object.fromEntries(userNames(db, refUsers)),
+			items: Object.fromEntries(visibleItemNames(db, ctx, [...refItems])),
+		},
 		hiddenReferences: stripped.hiddenReferences,
 		permissions: {
 			canUse: atLeast(level, 'use'),
@@ -461,7 +454,7 @@ const EDIT_KEYS = [
 export function updateItem(db: AppDb, ctx: AuthCtx, raw: UpdateItemInput): { version: number } {
 	const input = parseInput(updateItemInput, raw)
 	return db.transaction((tx) => {
-		const found = requireItem(tx, ctx, input.id, 'edit')
+		const found = requireItemForCtx(tx, ctx, input.id, 'edit')
 		const { item } = found
 		assertVersion(item, input.version)
 		const next: Record<string, unknown> = {}
@@ -472,7 +465,7 @@ export function updateItem(db: AppDb, ctx: AuthCtx, raw: UpdateItemInput): { ver
 		let attrsAfter = previous
 		if (input.attributes !== undefined) {
 			// The client never saw references to items hidden from the caller; keep them.
-			const fields = effectiveFieldsForType(asDb(tx), item.typeId)
+			const fields = effectiveFieldsForType(tx, item.typeId)
 			const hidden = hiddenReferenceIds(tx, ctx, fields, previous)
 			const sent = restoreHiddenReferences(fields, input.attributes, previous, hidden)
 			attrsAfter = validateAttributes(tx, ctx, item.typeId, sent, previous)
@@ -509,7 +502,7 @@ export function updateItem(db: AppDb, ctx: AuthCtx, raw: UpdateItemInput): { ver
 				},
 				'edited',
 			)
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.updated',
 			itemId: item.id,
@@ -545,10 +538,10 @@ function writeItemChanges(
 	if (moved) {
 		if (place.locationId !== item.locationId)
 			syncDescendantLocations(tx, item.id, place.locationId)
-		recordItemEvent(tx, { actorId: ctx.userId, action: 'item.moved', itemId: item.id, diff })
+		recordEvent(tx, { actorId: ctx.userId, action: 'item.moved', itemId: item.id, diff })
 	}
 	if (status !== item.status)
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.status_changed',
 			itemId: item.id,
@@ -559,7 +552,7 @@ function writeItemChanges(
 
 function quickChange(db: AppDb, ctx: AuthCtx, input: MoveItemInput | SetItemStatusInput) {
 	return db.transaction((tx) => {
-		const found = requireItem(tx, ctx, input.id, 'use')
+		const found = requireItemForCtx(tx, ctx, input.id, 'use')
 		assertVersion(found.item, input.version)
 		return { version: writeItemChanges(tx, ctx, found, input) }
 	})
@@ -587,15 +580,15 @@ export function changeItemType(
 ): TypeChangeResult {
 	const input = parseInput(changeItemTypeInput, raw)
 	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.id, 'edit')
+		const { item } = requireItemForCtx(tx, ctx, input.id, 'edit')
 		assertVersion(item, input.version)
 		requireType(tx, input.typeId)
 		if (input.typeId === item.typeId) return { status: 'saved', version: item.version }
 		const old = item.attributes ?? {}
-		const plan = planItemTypeChange(asDb(tx), { attributes: old, toTypeId: input.typeId })
+		const plan = planItemTypeChange(tx, { attributes: old, toTypeId: input.typeId })
 		if (!input.confirm) {
 			const { attributes, ...summary } = plan
-			const fields = effectiveFieldsForType(asDb(tx), input.typeId)
+			const fields = effectiveFieldsForType(tx, input.typeId)
 			const shown = stripHiddenReferences(
 				fields,
 				attributes,
@@ -609,7 +602,7 @@ export function changeItemType(
 			typeId: input.typeId,
 			attributes,
 		})
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.type_changed',
 			itemId: item.id,
@@ -639,7 +632,7 @@ export function changeItemOwner(
 ): { version: number; visibility: Item['visibility'] } {
 	const input = parseInput(changeOwnerInput, raw)
 	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.id, 'manage')
+		const { item } = requireItemForCtx(tx, ctx, input.id, 'manage')
 		if (!canChangeOwner(ctx, item)) throw forbidden()
 		assertVersion(item, input.version)
 		const owner = checkedOwner(tx, input.owner)
@@ -654,7 +647,7 @@ export function changeItemOwner(
 		const diff = diffFields(before, after)
 		if (Object.keys(diff).length === 0) return { version: item.version, visibility }
 		const version = writeVersioned(tx, item.id, item.version, after)
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.owner_changed',
 			itemId: item.id,
@@ -671,13 +664,13 @@ export function setItemVisibility(
 ): { version: number } {
 	const input = parseInput(setVisibilityInput, raw)
 	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.id, 'manage')
+		const { item } = requireItemForCtx(tx, ctx, input.id, 'manage')
 		assertVersion(item, input.version)
 		if (item.ownerKind === 'household' && input.visibility === 'private')
 			throw new ItemsError(422, 'HOUSEHOLD_PRIVATE')
 		if (item.visibility === input.visibility) return { version: item.version }
 		const version = writeVersioned(tx, item.id, item.version, { visibility: input.visibility })
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.visibility_changed',
 			itemId: item.id,
@@ -689,40 +682,35 @@ export function setItemVisibility(
 
 // --- Grants (manage) ---------------------------------------------------------------------
 
+const grantKey = (g: RemoveGrantInput) =>
+	and(eq(itemGrants.itemId, g.itemId), eq(itemGrants.principalId, g.principalId))
+
 function grantRows(db: DbOrTx, itemId: string): GrantRow[] {
-	const rows = db.select().from(itemGrants).where(eq(itemGrants.itemId, itemId)).all()
-	const uids = rows.map((g) => g.principalId)
-	const us = new Map(
-		uids.length
-			? db
-					.select({ id: users.id, n: users.displayName, role: users.role })
-					.from(users)
-					.where(inArray(users.id, uids))
-					.all()
-					.map((u) => [u.id, u])
-			: [],
-	)
-	return rows
-		.map((g) => ({
-			principalId: g.principalId,
-			level: g.level,
-			name: us.get(g.principalId)?.n ?? m.items_owner_unknown(),
-			isGuest: us.get(g.principalId)?.role === 'guest',
+	return db
+		.select({
+			principalId: itemGrants.principalId,
+			level: itemGrants.level,
+			name: users.displayName,
+			role: users.role,
+		})
+		.from(itemGrants)
+		.leftJoin(users, eq(users.id, itemGrants.principalId))
+		.where(eq(itemGrants.itemId, itemId))
+		.all()
+		.map(({ role, name, ...grant }) => ({
+			...grant,
+			name: name ?? m.items_owner_unknown(),
+			isGuest: role === 'guest',
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
-}
-
-export function listItemGrants(db: AppDb, ctx: AuthCtx, itemId: string): GrantRow[] {
-	requireItem(db, ctx, itemId, 'manage')
-	return grantRows(db, itemId)
 }
 
 /** Adds or changes a grant. Guests can be granted at most `use` (their role ceiling). */
 export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): GrantRow[] {
 	const input = parseInput(setGrantInput, raw)
 	return db.transaction((tx) => {
-		requireItem(tx, ctx, input.itemId, 'manage')
-		const r = validateGrantPrincipal(asDb(tx), input)
+		requireItemForCtx(tx, ctx, input.itemId, 'manage')
+		const r = validateGrantPrincipal(tx, input)
 		if (!r.ok) throw new ItemsError(422, 'GRANT_INVALID', r.error)
 		if (!atLeast('use', input.level)) {
 			const u = tx
@@ -732,15 +720,12 @@ export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): Grant
 				.get()
 			if (u?.role === 'guest') throw new ItemsError(422, 'GRANT_ABOVE_CEILING')
 		}
-		const key = and(
-			eq(itemGrants.itemId, input.itemId),
-			eq(itemGrants.principalId, input.principalId),
-		)
+		const key = grantKey(input)
 		const prev = tx.select({ level: itemGrants.level }).from(itemGrants).where(key).get()
 		if (prev?.level === input.level) return grantRows(tx, input.itemId)
 		if (prev) tx.update(itemGrants).set({ level: input.level }).where(key).run()
 		else tx.insert(itemGrants).values(input).run()
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.grant_set',
 			itemId: input.itemId,
@@ -756,15 +741,12 @@ export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): Grant
 export function removeItemGrant(db: AppDb, ctx: AuthCtx, raw: RemoveGrantInput): GrantRow[] {
 	const input = parseInput(principalInput, raw)
 	return db.transaction((tx) => {
-		requireItem(tx, ctx, input.itemId, 'manage')
-		const key = and(
-			eq(itemGrants.itemId, input.itemId),
-			eq(itemGrants.principalId, input.principalId),
-		)
+		requireItemForCtx(tx, ctx, input.itemId, 'manage')
+		const key = grantKey(input)
 		const prev = tx.select({ level: itemGrants.level }).from(itemGrants).where(key).get()
 		if (!prev) return grantRows(tx, input.itemId)
 		tx.delete(itemGrants).where(key).run()
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.grant_removed',
 			itemId: input.itemId,
@@ -786,7 +768,7 @@ export function removeItemGrant(db: AppDb, ctx: AuthCtx, raw: RemoveGrantInput):
 export function deleteItem(db: AppDb, ctx: AuthCtx, raw: { id: string; version: number }) {
 	const input = parseInput(itemRefInput, raw)
 	db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.id, 'manage')
+		const { item } = requireItemForCtx(tx, ctx, input.id, 'manage')
 		assertVersion(item, input.version)
 		const inside = tx
 			.select({ id: items.id, version: items.version })
@@ -795,7 +777,7 @@ export function deleteItem(db: AppDb, ctx: AuthCtx, raw: { id: string; version: 
 			.all()
 		for (const c of inside) {
 			writeVersioned(tx, c.id, c.version, { containerItemId: null })
-			recordItemEvent(tx, {
+			recordEvent(tx, {
 				actorId: ctx.userId,
 				action: 'item.moved',
 				itemId: c.id,
@@ -812,7 +794,7 @@ export function deleteItem(db: AppDb, ctx: AuthCtx, raw: { id: string; version: 
 		tx.delete(items).where(eq(items.id, item.id)).run()
 		enqueueBlobGc(tx, shas)
 		removeFromIndex(tx, [item.id])
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.deleted',
 			itemId: item.id,
@@ -850,7 +832,7 @@ export function reassignUserItems(
 			const visibility = owner.ownerKind === 'household' ? 'household' : it.visibility
 			const after = { ...owner, visibility }
 			writeVersioned(tx, it.id, it.version, after)
-			recordItemEvent(tx, {
+			recordEvent(tx, {
 				actorId: ctx.userId,
 				action: 'item.owner_changed',
 				itemId: it.id,

@@ -12,8 +12,8 @@ import { nextDailyInBerlin } from '../jobs/schedule'
 import { addJobHandler, type JobRegistry } from '../jobs/worker'
 import { managerAudience, notify } from '../notifications/service'
 
-export const DATE_REMINDER_JOB = 'reminders.dates'
-export const DATE_REMINDER_KIND = 'date.reminder'
+const DATE_REMINDER_JOB = 'reminders.dates'
+const DATE_REMINDER_KIND = 'date.reminder'
 
 const KEY = /^[a-z][a-z0-9_]{0,47}$/
 
@@ -21,7 +21,7 @@ type TypeRow = { id: string; parentId: string | null; fields: unknown }
 type ReminderFields = Map<string, Map<string, string>>
 
 /** Active reminder field keys and labels per type, including inherited dates. */
-export function reminderFieldsByType(rows: readonly TypeRow[]): ReminderFields {
+function reminderFieldsByType(rows: readonly TypeRow[]): ReminderFields {
 	const byId = new Map(rows.map((r) => [r.id, r]))
 	const out: ReminderFields = new Map()
 	for (const r of rows) {
@@ -138,7 +138,7 @@ function sendMaintenance(db: AppDb, end: string) {
 }
 
 /** Sends the notices that are due on `today`. Returns how many were added. */
-export function sendDateReminderNotices(db: AppDb, today: string = isoDayInBerlin()): number {
+function sendDateReminderNotices(db: AppDb, today: string = isoDayInBerlin()): number {
 	const end = addDays(today, REMINDER_NOTICE_DAYS)
 	const fields = loadReminderFields(db)
 	const where = reminderBetweenWhere(fields, today, end)

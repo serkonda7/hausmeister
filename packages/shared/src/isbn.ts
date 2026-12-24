@@ -13,7 +13,7 @@ export function toIsbn13(input: string): string | null {
 }
 
 /** ISBN-10 for a valid 978-prefixed ISBN-13 (979 has none); the ISBN-10 itself when given one. */
-export function toIsbn10(input: string): string | null {
+function toIsbn10(input: string): string | null {
 	const s = normalizeIsbn(input)
 	if (!isValidIsbn(s)) return null
 	if (s.length === 10) return s

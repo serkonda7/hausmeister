@@ -1,5 +1,5 @@
 // These original type icons ship with the UI and need no download.
-export const BUILTIN_TYPE_ICONS = [
+const BUILTIN_TYPE_ICONS = [
 	'axe',
 	'ball-football',
 	'battery',

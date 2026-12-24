@@ -6,6 +6,7 @@ import {
 	type AttachmentKind,
 	CLIENT_JPEG_QUALITY,
 	CLIENT_MAX_EDGE,
+	MAX_FILE_BYTES,
 	uploadUrl,
 } from 'shared/src/attachments/rules'
 
@@ -16,7 +17,7 @@ import {
  * `photo` kind (receipts stay sharp); anything the browser cannot decode, or a
  * result that is not smaller, is uploaded as is. The server sanitizes anyway.
  */
-export async function downscaleForUpload(file: File, kind: AttachmentKind): Promise<File> {
+async function downscaleForUpload(file: File, kind: AttachmentKind): Promise<File> {
 	if (kind !== 'photo' || file.type !== 'image/jpeg' || file.size < 1_000_000) return file
 	if (typeof createImageBitmap !== 'function') return file
 	try {
@@ -45,24 +46,28 @@ export async function downscaleForUpload(file: File, kind: AttachmentKind): Prom
 }
 
 export type UploadResult =
-	{ ok: true; attachment: SerializedAttachment } | { ok: false; code: string; status: number }
+	{ ok: true; attachment: SerializedAttachment } | { ok: false; error: Error }
 
-/** Uploads one file. Never throws: network errors come back as code "NETWORK". */
-export function uploadFile(
+/** Scales the file down where it helps and uploads it. Never throws: network errors come back as an error with the code "NETWORK". */
+export async function uploadFile(
 	itemId: string,
 	kind: AttachmentKind,
-	file: File,
-	onProgress: (sentFraction: number) => void,
-	signal?: AbortSignal,
+	original: File,
+	onProgress?: (sentFraction: number) => void,
 ): Promise<UploadResult> {
+	const file = await downscaleForUpload(original, kind)
+	if (file.size > MAX_FILE_BYTES) {
+		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
+	}
 	return new Promise((resolve) => {
 		const xhr = new XMLHttpRequest()
+		const fail = (code: string) => resolve({ ok: false, error: new Error(code) })
 		xhr.open('POST', uploadUrl(itemId))
 		xhr.responseType = 'json'
 		xhr.upload.onprogress = (e) => {
-			if (e.lengthComputable) onProgress(e.loaded / e.total)
+			if (e.lengthComputable) onProgress?.(e.loaded / e.total)
 		}
-		xhr.upload.onload = () => onProgress(1)
+		xhr.upload.onload = () => onProgress?.(1)
 		xhr.onload = () => {
 			const body = xhr.response as {
 				attachment?: SerializedAttachment
@@ -72,21 +77,10 @@ export function uploadFile(
 				resolve({ ok: true, attachment: body.attachment })
 				return
 			}
-			const code =
-				xhr.status === 401
-					? 'Not authenticated'
-					: xhr.status === 404
-						? 'NOT_FOUND'
-						: xhr.status === 403
-							? 'FORBIDDEN'
-							: xhr.status === 413
-								? 'ATTACHMENTS_TOO_LARGE' // also when the proxy refuses first
-								: (body?.error ?? 'SERVER')
-			resolve({ ok: false, code, status: xhr.status })
+			// The proxy may refuse a large body before the server answers with a code.
+			fail(body?.error ?? (xhr.status === 413 ? 'ATTACHMENTS_TOO_LARGE' : 'SERVER'))
 		}
-		xhr.onerror = () => resolve({ ok: false, code: 'NETWORK', status: 0 })
-		xhr.onabort = () => resolve({ ok: false, code: 'NETWORK', status: 0 })
-		signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+		xhr.onerror = () => fail('NETWORK')
 		const form = new FormData()
 		form.set('kind', kind)
 		form.set('file', file, file.name)

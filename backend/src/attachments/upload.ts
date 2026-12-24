@@ -6,7 +6,6 @@
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import { ATTACHMENT_KINDS, MAX_BODY_BYTES } from 'shared/src/attachments/rules'
-import { HttpError, httpErrorResponse } from '../auth/context'
 import type { AuthCtx } from '../authz/ctx'
 import { requireItemForCtx } from '../authz/load'
 import type { AppDb } from '../db/client'
@@ -16,15 +15,11 @@ import type { BlobStore } from './storage'
 
 const kindSchema = type.enumerated(...ATTACHMENT_KINDS)
 
-export function attachmentErrorResponse(err: AttachmentError): Response {
-	return Response.json({ error: err.code }, { status: err.status })
-}
-
-class TooLarge extends Error {}
+const tooLarge = () => new AttachmentError(413, 'ATTACHMENTS_TOO_LARGE')
 
 async function readLimited(request: Request, limit: number): Promise<Uint8Array<ArrayBuffer>> {
 	const declared = Number(request.headers.get('Content-Length') ?? 'NaN')
-	if (Number.isFinite(declared) && declared > limit) throw new TooLarge()
+	if (Number.isFinite(declared) && declared > limit) throw tooLarge()
 	if (!request.body) return new Uint8Array()
 	const reader = request.body.getReader()
 	const chunks: Uint8Array[] = []
@@ -35,7 +30,7 @@ async function readLimited(request: Request, limit: number): Promise<Uint8Array<
 		total += value.byteLength
 		if (total > limit) {
 			await reader.cancel().catch(() => {})
-			throw new TooLarge()
+			throw tooLarge()
 		}
 		chunks.push(value)
 	}
@@ -49,42 +44,30 @@ export async function handleUploadRequest(
 	request: Request,
 	itemId: string,
 ): Promise<Response> {
-	try {
-		// Permission first: no need to read 25 MB for a caller who may not upload.
-		requireItemForCtx(db, ctx, itemId, 'edit')
-		const contentType = request.headers.get('Content-Type') ?? ''
-		if (!contentType.toLowerCase().startsWith('multipart/form-data')) {
-			throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
-		}
-		let body: Uint8Array<ArrayBuffer>
-		try {
-			body = await readLimited(request, MAX_BODY_BYTES)
-		} catch (err) {
-			if (err instanceof TooLarge) throw new AttachmentError(413, 'ATTACHMENTS_TOO_LARGE')
-			throw err
-		}
-		let form: FormData
-		try {
-			form = await new Response(body, { headers: { 'Content-Type': contentType } }).formData()
-		} catch {
-			throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
-		}
-		const kind = kindSchema(form.get('kind'))
-		const file = form.get('file')
-		if (kind instanceof type.errors || !(file instanceof Blob)) {
-			throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
-		}
-		// The client's file name is kept for display only; its Content-Type is ignored.
-		const attachment = await uploadAttachment(db, ctx, store, {
-			itemId,
-			kind,
-			fileName: file instanceof File ? file.name : null,
-			bytes: await file.bytes(),
-		})
-		return Response.json({ attachment }, { status: 201 })
-	} catch (err) {
-		if (err instanceof AttachmentError) return attachmentErrorResponse(err)
-		if (err instanceof HttpError) return httpErrorResponse(err)
-		throw err
+	// Permission first: no need to read 25 MB for a caller who may not upload.
+	requireItemForCtx(db, ctx, itemId, 'edit')
+	const contentType = request.headers.get('Content-Type') ?? ''
+	if (!contentType.toLowerCase().startsWith('multipart/form-data')) {
+		throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
 	}
+	const body = await readLimited(request, MAX_BODY_BYTES)
+	let form: FormData
+	try {
+		form = await new Response(body, { headers: { 'Content-Type': contentType } }).formData()
+	} catch {
+		throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
+	}
+	const kind = kindSchema(form.get('kind'))
+	const file = form.get('file')
+	if (kind instanceof type.errors || !(file instanceof Blob)) {
+		throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
+	}
+	// The client's file name is kept for display only; its Content-Type is ignored.
+	const attachment = await uploadAttachment(db, ctx, store, {
+		itemId,
+		kind,
+		fileName: file instanceof File ? file.name : null,
+		bytes: await file.bytes(),
+	})
+	return Response.json({ attachment }, { status: 201 })
 }

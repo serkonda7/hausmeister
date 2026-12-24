@@ -3,19 +3,18 @@
 // Falling below the minimum notifies the item's owners (ownerAudience) once; climbing back withdraws unread notices.
 // Stock changes add up, so adjustments need no version (two phones taking one screw each both count); the item's version still goes up.
 
-import type { StockReason } from 'shared/src/items/constants'
+import { isLowStock, type StockReason } from 'shared/src/items/constants'
 import { type AdjustStockInput, adjustStockInput } from 'shared/src/items/inputs'
+import { requireItemForCtx } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { type Item, stockMoves } from '../db/schema'
-import { recordItemEvent } from '../history/record'
-import { requireItem, writeVersioned } from '../items/access'
+import { recordEvent } from '../history/record'
+import { writeVersioned } from '../items/access'
 import { ItemsError, parseInput } from '../items/errors'
 import { notify, ownerAudience, withdrawNotices } from '../notifications/service'
 
 type StockState = { quantity: number; minQuantity: number | null }
-
-export const isLowStock = (s: StockState) => s.minQuantity !== null && s.quantity < s.minQuantity
 
 /** Rounds away float noise (0.1 + 0.2) at six decimals. */
 const round = (n: number) => Math.round(n * 1e6) / 1e6
@@ -63,7 +62,7 @@ export type StockResult = { quantity: number; version: number; lowStock: boolean
 export function adjustStock(db: AppDb, ctx: AuthCtx, raw: AdjustStockInput): StockResult {
 	const input = parseInput(adjustStockInput, raw)
 	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.id, 'use')
+		const { item } = requireItemForCtx(tx, ctx, input.id, 'use')
 		const before = { quantity: item.quantity, minQuantity: item.minQuantity }
 		const next = round(input.quantity ?? item.quantity + (input.delta ?? 0))
 		if (next < 0) throw new ItemsError(422, 'STOCK_NEGATIVE')
@@ -72,7 +71,7 @@ export function adjustStock(db: AppDb, ctx: AuthCtx, raw: AdjustStockInput): Sto
 		const after = { ...before, quantity: next }
 		const version = writeVersioned(tx, item.id, item.version, { quantity: next })
 		recordStockChange(tx, ctx, item, before, after, input.reason, input.note ?? null)
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.stock_adjusted',
 			itemId: item.id,

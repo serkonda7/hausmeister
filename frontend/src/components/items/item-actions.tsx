@@ -40,7 +40,7 @@ import { ItemSharing } from './item-sharing'
 import { containerName, LocationPicker, type Placement, placementInput } from './location-picker'
 import { OwnerSelect, type OwnerValue } from './owner-picker'
 import { StatusField } from './status-field'
-import { useItemWrite } from './use-item-write'
+import { useItemWrite, useRefreshItems } from './use-item-write'
 import { VisibilityChoice } from './visibility-choice'
 
 type Action = 'status' | 'type' | 'owner' | 'access' | 'delete'
@@ -198,7 +198,7 @@ function AccessDialog(props: DetailProps & DialogProps) {
 }
 
 export function MoveAction(props: { detail: ItemDetail }) {
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
 	const [open, setOpen] = createSignal(false)
 	const initial = (): Placement => ({
 		locationId: props.detail.item.locationId,
@@ -212,15 +212,12 @@ export function MoveAction(props: { detail: ItemDetail }) {
 				place().containerItemId !== initial().containerItemId),
 	)
 	const requestClose = () => discard(() => setOpen(false))
-	const [busy, setBusy] = createSignal(false)
 	async function submit() {
-		setBusy(true)
 		const it = props.detail.item
 		const r = await write(
 			() => rpc.items.move({ id: it.id, version: it.version, ...placementInput(place()) }),
 			{ success: m.item_moved() },
 		)
-		setBusy(false)
 		if (r) setOpen(false)
 	}
 	return (
@@ -262,7 +259,7 @@ export function MoveAction(props: { detail: ItemDetail }) {
 }
 
 function StatusAction(props: DialogProps) {
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
 	const [status, setStatus] = createSignal<ItemStatus>(props.detail.item.status)
 	const discard = useUnsavedChanges(() => status() !== props.detail.item.status)
 	const requestClose = () => discard(props.onClose)
@@ -281,7 +278,10 @@ function StatusAction(props: DialogProps) {
 			title={m.item_action_status()}
 			footer={
 				<DialogActions onCancel={requestClose}>
-					<Button disabled={status() === props.detail.item.status} onClick={submit}>
+					<Button
+						disabled={busy() || status() === props.detail.item.status}
+						onClick={submit}
+					>
 						{m.common_save()}
 					</Button>
 				</DialogActions>
@@ -299,11 +299,10 @@ function StatusAction(props: DialogProps) {
 }
 
 function TypeAction(props: DialogProps) {
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
 	const types = useQuery(() => itemTypesQuery(false))
 	const [to, setTo] = createSignal('')
 	const [preview, setPreview] = createSignal<Extract<TypeChangeResult, { status: 'preview' }>>()
-	const [busy, setBusy] = createSignal(false)
 	const target = useQuery(() => ({ ...itemTypeQuery(to()), enabled: !!to() }))
 	const form = createForm(() => ({
 		defaultValues: { attributes: {} as Record<string, unknown> },
@@ -323,11 +322,9 @@ function TypeAction(props: DialogProps) {
 	const requestClose = () => discard(props.onClose)
 	async function loadPreview() {
 		const it = props.detail.item
-		setBusy(true)
 		const r = await write(() =>
 			rpc.items.changeType({ id: it.id, version: it.version, typeId: to() }),
 		)
-		setBusy(false)
 		if (r?.status === 'preview') setPreview(r)
 	}
 
@@ -336,7 +333,6 @@ function TypeAction(props: DialogProps) {
 		const extra = Object.fromEntries(
 			Object.entries(values).filter(([k]) => preview()?.plan.missingRequired.includes(k)),
 		)
-		setBusy(true)
 		const r = await write(
 			() =>
 				rpc.items.changeType({
@@ -357,7 +353,6 @@ function TypeAction(props: DialogProps) {
 				},
 			},
 		)
-		setBusy(false)
 		if (r?.status === 'saved') {
 			props.onClose()
 		}
@@ -476,7 +471,7 @@ function TypeAction(props: DialogProps) {
 }
 
 function OwnerForm(props: DialogProps & DetailProps) {
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
 	const current = (): OwnerValue => ({
 		ownerKind: props.detail.owner.kind,
 		ownerId: props.detail.owner.id,
@@ -520,14 +515,16 @@ function OwnerForm(props: DialogProps & DetailProps) {
 				</Show>
 			</div>
 			<DialogActions onCancel={requestClose}>
-				<Button onClick={submit}>{m.common_save()}</Button>
+				<Button disabled={busy()} onClick={submit}>
+					{m.common_save()}
+				</Button>
 			</DialogActions>
 		</div>
 	)
 }
 
 function VisibilityForm(props: DialogProps) {
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
 	const [v, setV] = createSignal(props.detail.item.visibility)
 	const discard = useUnsavedChanges(() => v() !== props.detail.item.visibility)
 	const requestClose = () => discard(props.onClose)
@@ -548,7 +545,7 @@ function VisibilityForm(props: DialogProps) {
 				householdOwned={props.detail.owner.kind === 'household'}
 			/>
 			<DialogActions onCancel={requestClose}>
-				<Button disabled={v() === props.detail.item.visibility} onClick={submit}>
+				<Button disabled={busy() || v() === props.detail.item.visibility} onClick={submit}>
 					{m.common_save()}
 				</Button>
 			</DialogActions>
@@ -558,6 +555,7 @@ function VisibilityForm(props: DialogProps) {
 
 function DeleteAction(props: DialogProps) {
 	const qc = useQueryClient()
+	const refresh = useRefreshItems()
 	const navigate = useNavigate()
 	return (
 		<ConfirmDialog
@@ -573,8 +571,7 @@ function DeleteAction(props: DialogProps) {
 					{
 						success: m.item_deleted({ name: it.name }),
 						onError: (err) => {
-							if (parseItemsError(err).code === 'VERSION_CONFLICT')
-								void qc.invalidateQueries({ queryKey: ['items'] })
+							if (parseItemsError(err).code === 'VERSION_CONFLICT') void refresh()
 							return false
 						},
 					},
@@ -582,10 +579,7 @@ function DeleteAction(props: DialogProps) {
 				if (!r) return
 				await navigate({ to: '/items', replace: true })
 				qc.removeQueries({ queryKey: ['items', 'detail', it.id] })
-				await Promise.all([
-					qc.invalidateQueries({ queryKey: ['items'] }),
-					qc.invalidateQueries({ queryKey: ['locations'] }),
-				])
+				await refresh()
 			}}
 		/>
 	)

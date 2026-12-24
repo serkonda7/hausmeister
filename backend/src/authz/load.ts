@@ -1,9 +1,10 @@
 // Loading items together with the caller's level. "Cannot see" and "does not
 // exist" are the same answer (null / 404, never 403).
 import { and, eq, inArray, isNull } from 'drizzle-orm'
-import { HttpError } from '../auth/context'
-import type { AppDb } from '../db/client'
+import { chunks } from '../db/chunks'
+import type { DbOrTx } from '../db/client'
 import { type Item, itemGrants, items, users } from '../db/schema'
+import { forbidden, notFound } from '../items/errors'
 import type { AuthCtx } from './ctx'
 import {
 	atLeast,
@@ -16,14 +17,10 @@ import {
 
 export type LeveledItem<T = Item> = { item: T; level: VisibleLevel }
 
-// Keeps the number of bound parameters well below SQLite's limit.
-const CHUNK = 500
-
 /** The ctx-relevant grants of the given items, grouped by item id. */
-function loadGrants(db: AppDb, ctx: AuthCtx, itemIds: readonly string[]) {
+function loadGrants(db: DbOrTx, ctx: AuthCtx, itemIds: readonly string[]) {
 	const byItem = new Map<string, GrantRef[]>()
-	const ids = [...new Set(itemIds)]
-	for (let i = 0; i < ids.length; i += CHUNK) {
+	for (const ids of chunks([...new Set(itemIds)])) {
 		const rows = db
 			.select({
 				itemId: itemGrants.itemId,
@@ -31,12 +28,7 @@ function loadGrants(db: AppDb, ctx: AuthCtx, itemIds: readonly string[]) {
 				level: itemGrants.level,
 			})
 			.from(itemGrants)
-			.where(
-				and(
-					inArray(itemGrants.itemId, ids.slice(i, i + CHUNK)),
-					eq(itemGrants.principalId, ctx.userId),
-				),
-			)
+			.where(and(inArray(itemGrants.itemId, ids), eq(itemGrants.principalId, ctx.userId)))
 			.all()
 		for (const r of rows) {
 			const list = byItem.get(r.itemId)
@@ -49,10 +41,10 @@ function loadGrants(db: AppDb, ctx: AuthCtx, itemIds: readonly string[]) {
 
 /**
  * The caller's level for each of a page of already-loaded items, keyed by item
- * id, with one grants query per 500 items (none for admins).
+ * id, with one grants query per 400 items (none for admins).
  */
 export function itemLevels(
-	db: AppDb,
+	db: DbOrTx,
 	ctx: AuthCtx,
 	rows: readonly ItemAuthFields[],
 ): Map<string, Level> {
@@ -76,7 +68,7 @@ export function itemLevels(
  * the drop is a safety net, not a filter (filter in SQL).
  */
 export function withLevels<T extends ItemAuthFields>(
-	db: AppDb,
+	db: DbOrTx,
 	ctx: AuthCtx,
 	rows: readonly T[],
 	min: VisibleLevel = 'view',
@@ -95,7 +87,7 @@ export function withLevels<T extends ItemAuthFields>(
  * exist or the caller's level is below `min`; callers answer both with 404.
  */
 export function loadItemForCtx(
-	db: AppDb,
+	db: DbOrTx,
 	ctx: AuthCtx,
 	itemId: string,
 	min: VisibleLevel = 'view',
@@ -108,24 +100,24 @@ export function loadItemForCtx(
 }
 
 /**
- * For procedures: 404 when the caller cannot see the item (or it does not
- * exist), 403 when it can see it but its level is below `min` (the item's
+ * ITEM_NOT_FOUND (404) when the caller cannot see the item (or it does not
+ * exist), ITEM_FORBIDDEN (403) when it can see it but its level is below `min` (the item's
  * existence is no secret then). Returns the item with its level otherwise.
  */
 export function requireItemForCtx(
-	db: AppDb,
+	db: DbOrTx,
 	ctx: AuthCtx,
 	itemId: string,
 	min: VisibleLevel = 'view',
 ): LeveledItem {
 	const found = loadItemForCtx(db, ctx, itemId, 'view')
-	if (!found) throw new HttpError(404, 'Not found')
-	if (!atLeast(found.level, min)) throw new HttpError(403, 'Forbidden')
+	if (!found) throw notFound()
+	if (!atLeast(found.level, min)) throw forbidden()
 	return found
 }
 
 /** Active people who can edit this item. Callers must authorize access before exposing names. */
-export function eligibleEditors(db: AppDb, itemId: string) {
+export function eligibleEditors(db: DbOrTx, itemId: string) {
 	const item = db.select().from(items).where(eq(items.id, itemId)).get()
 	if (!item) return []
 	const grants = db.select().from(itemGrants).where(eq(itemGrants.itemId, itemId)).all()

@@ -35,6 +35,7 @@ import { Icon, iconOf } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { SearchBar } from '~/components/ui/search-bar'
 import { cn } from '~/lib/cn'
+import { useQuickSearch } from '~/lib/items/use-quick-search'
 import { canAdd, isActivePath, NAV_HOME, type NavEntry, navFor, TAB_BAR } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
 
@@ -139,17 +140,9 @@ function SidebarCorner() {
 
 /** Search field of the top bar (wide screens): opens the item list with `q`. */
 function QuickSearch() {
-	const navigate = useNavigate()
-	const [q, setQ] = createSignal('')
+	const { q, setQ, onSubmit } = useQuickSearch()
 	return (
-		<form
-			class="quick-search"
-			onSubmit={(e) => {
-				e.preventDefault()
-				const text = q().trim()
-				void navigate({ to: '/items', search: (text ? { q: text } : {}) as never })
-			}}
-		>
+		<form class="quick-search" onSubmit={onSubmit}>
 			<SearchBar
 				class="full-width"
 				value={q()}

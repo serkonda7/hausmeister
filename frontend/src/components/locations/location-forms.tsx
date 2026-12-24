@@ -12,6 +12,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createSignal, on, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { LocationSelect } from '~/components/items/location-picker'
+import { useItemWrite, useRefreshItems } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
@@ -24,15 +25,6 @@ import { useFormChanges, useUnsavedChanges } from '~/components/unsaved-changes'
 import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
-
-export function useRefreshLocations() {
-	const qc = useQueryClient()
-	return () =>
-		Promise.all([
-			qc.invalidateQueries({ queryKey: ['locations'] }),
-			qc.invalidateQueries({ queryKey: ['items'] }),
-		])
-}
 
 function KindSelect(props: { id: string; value: LocationKind; name?: string }) {
 	return (
@@ -66,8 +58,7 @@ export function CreateLocationForm(props: {
 	onCreated?: () => void
 	onCancel?: () => void
 }) {
-	const refresh = useRefreshLocations()
-	const [busy, setBusy] = createSignal(false)
+	const { write, busy } = useItemWrite()
 	const [parent, setParent] = createSignal<string | null>(props.parentId)
 	let initialParent = props.parentId
 	const changes = useFormChanges(() => parent() !== initialParent)
@@ -92,11 +83,9 @@ export function CreateLocationForm(props: {
 		e.preventDefault()
 		const el = e.currentTarget as HTMLFormElement
 		const v = readForm(el)
-		setBusy(true)
-		const r = await runAction(() => rpc.locations.create({ ...v, parentId: parent() }), {
+		const r = await write(() => rpc.locations.create({ ...v, parentId: parent() }), {
 			success: m.locations_created({ name: v.name.trim() }),
 		})
-		setBusy(false)
 		if (r) {
 			// Clear only the name; `form.reset()` would blank the comboboxes' text inputs
 			// while their selected values stay. Parent and type carry over to the next one.
@@ -105,7 +94,6 @@ export function CreateLocationForm(props: {
 			initialParent = parent()
 			changes.reset()
 			name.focus()
-			await refresh()
 			props.onCreated?.()
 		}
 	}
@@ -158,20 +146,17 @@ export function CreateLocationForm(props: {
 }
 
 export function EditLocationDialog(props: { location: LocationDetail }) {
-	const refresh = useRefreshLocations()
+	const { write, busy } = useItemWrite()
 	const [open, setOpen] = createSignal(false)
 	const changes = useFormChanges()
 	const requestClose = () => changes.discard(() => setOpen(false))
 	async function onSubmit(e: SubmitEvent) {
 		e.preventDefault()
 		const v = readForm(e.currentTarget as HTMLFormElement)
-		const r = await runAction(() => rpc.locations.update({ id: props.location.id, ...v }), {
+		const r = await write(() => rpc.locations.update({ id: props.location.id, ...v }), {
 			success: m.locations_saved(),
 		})
-		if (r) {
-			setOpen(false)
-			await refresh()
-		}
+		if (r) setOpen(false)
 	}
 	return (
 		<>
@@ -204,7 +189,9 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 						/>
 					</div>
 					<DialogActions onCancel={requestClose}>
-						<Button type="submit">{m.common_save()}</Button>
+						<Button type="submit" disabled={busy()}>
+							{m.common_save()}
+						</Button>
 					</DialogActions>
 				</form>
 			</Modal>
@@ -213,20 +200,17 @@ export function EditLocationDialog(props: { location: LocationDetail }) {
 }
 
 export function MoveLocationDialog(props: { location: LocationDetail }) {
-	const refresh = useRefreshLocations()
+	const { write, busy } = useItemWrite()
 	const [open, setOpen] = createSignal(false)
 	const [parent, setParent] = createSignal<string | null>(props.location.parentId)
 	const discard = useUnsavedChanges(() => open() && parent() !== props.location.parentId)
 	const requestClose = () => discard(() => setOpen(false))
 	async function submit() {
-		const r = await runAction(
+		const r = await write(
 			() => rpc.locations.move({ id: props.location.id, parentId: parent() }),
 			{ success: m.locations_moved() },
 		)
-		if (r) {
-			setOpen(false)
-			await refresh()
-		}
+		if (r) setOpen(false)
 	}
 	return (
 		<>
@@ -245,7 +229,10 @@ export function MoveLocationDialog(props: { location: LocationDetail }) {
 				title={m.locations_move_title({ name: props.location.name })}
 				footer={
 					<DialogActions onCancel={requestClose}>
-						<Button disabled={parent() === props.location.parentId} onClick={submit}>
+						<Button
+							disabled={busy() || parent() === props.location.parentId}
+							onClick={submit}
+						>
 							{m.locations_move()}
 						</Button>
 					</DialogActions>
@@ -267,7 +254,7 @@ export function MoveLocationDialog(props: { location: LocationDetail }) {
 }
 
 export function DeleteLocationButton(props: { location: LocationDetail; isAdmin: boolean }) {
-	const refresh = useRefreshLocations()
+	const refresh = useRefreshItems()
 	const navigate = useNavigate()
 	const qc = useQueryClient()
 	const notEmpty = () => props.location.totalCount > 0 || props.location.children.length > 0

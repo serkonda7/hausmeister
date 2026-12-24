@@ -8,7 +8,7 @@ import { TypeIcon } from '~/components/item-types/type-icon'
 import { ItemBreadcrumbs } from '~/components/items/breadcrumbs'
 import { ItemRowView } from '~/components/items/item-card'
 import { StockControl } from '~/components/items/stock-control'
-import { useLoanWrite } from '~/components/loans/loan-actions'
+import { useItemWrite } from '~/components/items/use-item-write'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Pill } from '~/components/ui/pill'
 import { statusLabel } from '~/lib/items/labels'
@@ -29,7 +29,7 @@ function Frame(props: { title: JSX.Element; children: JSX.Element }) {
 function ItemResult(props: { id: string }) {
 	const d = useQuery(() => itemQuery(props.id))
 	const l = useQuery(() => itemLoansQuery(props.id))
-	const write = useLoanWrite()
+	const { write } = useItemWrite({ inbox: true })
 	return (
 		<Show when={d.data}>
 			{(detail) => {
@@ -87,9 +87,13 @@ function ItemResult(props: { id: string }) {
 																	rpc.loans.return({
 																		loanId: loan.id,
 																	}),
-																m.loans_returned_toast({
-																	name: it().name,
-																}),
+																{
+																	success: m.loans_returned_toast(
+																		{
+																			name: it().name,
+																		},
+																	),
+																},
 															)
 														}
 													>
@@ -106,7 +110,11 @@ function ItemResult(props: { id: string }) {
 													void write(
 														() =>
 															rpc.loans.checkout({ itemId: it().id }),
-														m.loans_lent_toast({ name: it().name }),
+														{
+															success: m.loans_lent_toast({
+																name: it().name,
+															}),
+														},
 													)
 												}
 											>

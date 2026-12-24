@@ -192,14 +192,13 @@ export function Maintenance(props: Props) {
 function MaintenanceDialog(props: Props & { state: Dialog; data: Data; close: () => void }) {
 	const { action, task } = props.state
 	const files = useQuery(() => attachmentsQuery(props.itemId))
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
 	const today = isoDayInBerlin()
 	const earliest = addDays(task && task.dueOn > today ? task.dueOn : today, 1)
 	const last = props.data.history.find((h) => h.taskId === task?.id)
 	const [completed, setCompleted] = createSignal(today)
 	const [unit, setUnit] = createSignal(task?.unit ?? 'months')
 	const [documents, setDocuments] = createSignal<string[]>([])
-	const [busy, setBusy] = createSignal(false)
 	const [uploading, setUploading] = createSignal(false)
 	const [error, setError] = createSignal('')
 	const changes = useFormChanges(
@@ -234,7 +233,6 @@ function MaintenanceDialog(props: Props & { state: Dialog; data: Data; close: ()
 			assigneeId: read('assignee') || null,
 			dueOn,
 		}
-		setBusy(true)
 		const result = await write(() => {
 			if (action === 'create') return rpc.maintenance.change({ action, itemId, ...schedule })
 			const ref = { itemId, taskId: task.id, version: task.version }
@@ -256,7 +254,6 @@ function MaintenanceDialog(props: Props & { state: Dialog; data: Data; close: ()
 					})
 			}
 		})
-		setBusy(false)
 		if (result) props.close()
 	}
 	return (

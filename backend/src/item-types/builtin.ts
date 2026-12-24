@@ -23,15 +23,21 @@ import { resolveFields, typeAndDescendantIds, validateTypeTree } from 'shared/sr
 import type { TrackingMode } from 'shared/src/item-types/type-input'
 import type { AppDb, AppTx } from '../db/client'
 import { builtinTypeConflicts, builtinTypes, events, items, itemTypes } from '../db/schema'
+import { recordEvent } from '../history/record'
 import { adminAudience, notify } from '../notifications/service'
-import { reindexItemsOfTypes } from '../search/indexer'
-import { fieldChanges, loadTypes, type TypeRecord } from './service'
+import {
+	fieldChanges,
+	type ItemMigration,
+	loadTypes,
+	saveMigrations,
+	type TypeRecord,
+} from './service'
 import { STARTER_TEMPLATES, type StarterTemplate } from './templates'
 
 /** Marker of the one-time seeding before builtin_types existed; read only to adopt such instances. */
 const LEGACY_SEEDED_ACTION = 'item_type.templates_seeded'
 
-export type BuiltinBase = {
+type BuiltinBase = {
 	name: string
 	icon: string | null
 	tracking: TrackingMode
@@ -206,21 +212,18 @@ function createBuiltin(tx: AppTx, t: StarterTemplate, parentId: string | null): 
 	tx.insert(builtinTypes)
 		.values({ key: t.key, typeId: id, base: asBase(t) })
 		.run()
-	tx.insert(events)
-		.values({
-			itemId: null,
-			actorId: null,
-			action: 'item_type.created',
-			diff: {
-				typeId: id,
-				builtin: t.key,
-				name: record.name,
-				parentId: record.parentId,
-				tracking: record.tracking,
-				fields: record.fields,
-			},
-		})
-		.run()
+	recordEvent(tx, {
+		actorId: null,
+		action: 'item_type.created',
+		diff: {
+			typeId: id,
+			builtin: t.key,
+			name: record.name,
+			parentId: record.parentId,
+			tracking: record.tracking,
+			fields: record.fields,
+		},
+	})
 	return id
 }
 
@@ -294,13 +297,6 @@ function mergeFields(
 	return out
 }
 
-type Migration = {
-	id: string
-	before: Record<string, unknown>
-	after: Record<string, unknown>
-	converted: string[]
-}
-
 function updateBuiltin(
 	tx: AppTx,
 	key: string,
@@ -313,7 +309,7 @@ function updateBuiltin(
 	if (!current) return { updated: false, held: [] }
 	const held = new Set<string>()
 	let next: TypeRecord
-	let migrations: Migration[]
+	let migrations: ItemMigration[]
 	// Each round holds back at least one more key, or ends.
 	for (;;) {
 		next = {
@@ -372,40 +368,12 @@ function updateBuiltin(
 		.set({ name: next.name, icon: next.icon, tracking: next.tracking, fields: next.fields })
 		.where(eq(itemTypes.id, typeId))
 		.run()
-	for (const mig of migrations) {
-		const row = tx
-			.select({ version: items.version })
-			.from(items)
-			.where(eq(items.id, mig.id))
-			.get()
-		tx.update(items)
-			.set({ attributes: mig.after, version: (row?.version ?? 1) + 1 })
-			.where(eq(items.id, mig.id))
-			.run()
-		tx.insert(events)
-			.values({
-				itemId: mig.id,
-				actorId: null,
-				action: 'item.attributes_migrated',
-				diff: {
-					typeId,
-					removed: [],
-					converted: mig.converted,
-					attributes: diffFields(mig.before, mig.after),
-				},
-			})
-			.run()
-	}
-	// Search index: migrated values and renamed labels of the type and its subtypes.
-	reindexItemsOfTypes(tx, typeAndDescendantIds(types, typeId))
-	tx.insert(events)
-		.values({
-			itemId: null,
-			actorId: null,
-			action: 'item_type.updated',
-			diff: { typeId, builtin: key, changes: meta, fields, migratedItems: migrations.length },
-		})
-		.run()
+	saveMigrations(tx, null, typeId, migrations)
+	recordEvent(tx, {
+		actorId: null,
+		action: 'item_type.updated',
+		diff: { typeId, builtin: key, changes: meta, fields, migratedItems: migrations.length },
+	})
 	return { updated: true, held: [...held] }
 }
 
@@ -418,9 +386,9 @@ function planItems(
 	nextTypes: TypeRecord[],
 	typeId: string,
 	changed: ReadonlySet<string>,
-): { removing: Set<string>; migrations: Migration[] } {
+): { removing: Set<string>; migrations: ItemMigration[] } {
 	const removing = new Set<string>()
-	const migrations: Migration[] = []
+	const migrations: ItemMigration[] = []
 	if (changed.size === 0) return { removing, migrations }
 	const ids = typeAndDescendantIds(nextTypes, typeId)
 	const effective = new Map(ids.map((id) => [id, resolveFields(nextTypes, id)]))
@@ -438,7 +406,7 @@ function planItems(
 			if (converted.length === 0) continue
 			const after = { ...before }
 			for (const k of converted) after[k] = plan.attributes[k]
-			migrations.push({ id: row.id, before, after, converted })
+			migrations.push({ id: row.id, before, after, converted, removed: [] })
 		}
 	}
 	return { removing, migrations }

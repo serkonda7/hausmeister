@@ -26,30 +26,28 @@ import {
 	requestLoanInput,
 	setLoanDueInput,
 } from 'shared/src/loans/inputs'
-import type {
-	ItemLoans,
-	LoanActions,
-	LoanBorrower,
-	LoanListRow,
-	LoanOverview,
-	LoanRow,
+import {
+	type ItemLoans,
+	isPendingLoan,
+	type LoanActions,
+	type LoanBorrower,
+	type LoanListRow,
+	type LoanOverview,
+	type LoanRow,
+	OPEN_LOAN_STATUSES,
+	PENDING_LOAN_STATUSES,
 } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
-import { atLeast, itemLevels, itemsAtLeastWhere, type Level } from '../authz'
+import { userName } from '../auth/names'
+import { atLeast, itemLevels, itemsAtLeastWhere, type Level, requireItemForCtx } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { contacts, type Item, items, itemTypes, type Loan, loans, users } from '../db/schema'
-import { recordItemEvent } from '../history/record'
-import { requireItem, writeVersioned } from '../items/access'
+import { recordEvent } from '../history/record'
+import { writeVersioned } from '../items/access'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
+import { linkedItems } from '../items/linked'
 import { managerAudience, notify } from '../notifications/service'
-
-const asDb = (tx: DbOrTx) => tx as unknown as AppDb
-const OPEN = ['requested', 'approved', 'out'] as const
-
-const userName = (db: DbOrTx, id: string) =>
-	db.select({ n: users.displayName }).from(users).where(eq(users.id, id)).get()?.n ??
-	m.history_unknown_actor()
 
 function tracking(db: DbOrTx, item: Pick<Item, 'typeId'>): 'individual' | 'stock' {
 	return (
@@ -111,51 +109,62 @@ function syncStatus(tx: DbOrTx, item: Item, out: boolean): { from: string; to: s
 	return null
 }
 
-type Borrower = { userId: string | null; contactId: string | null; name: string }
+type Borrower = Pick<Loan, 'borrowerUserId' | 'borrowerContactId'>
 
 function resolveBorrower(db: DbOrTx, ctx: AuthCtx, input: CheckoutInput['borrower']): Borrower {
 	if (!input || (input.kind === 'user' && input.id === ctx.userId))
-		return { userId: ctx.userId, contactId: null, name: userName(db, ctx.userId) }
+		return { borrowerUserId: ctx.userId, borrowerContactId: null }
 	// Guests lend only to themselves (they cannot even list people or contacts).
 	if (ctx.role === 'guest') throw forbidden()
 	if (input.kind === 'user') {
 		const u = db
-			.select({ n: users.displayName, disabledAt: users.disabledAt })
+			.select({ disabledAt: users.disabledAt })
 			.from(users)
 			.where(eq(users.id, input.id))
 			.get()
 		if (!u || u.disabledAt) throw new ItemsError(422, 'LOAN_BORROWER_INVALID')
-		return { userId: input.id, contactId: null, name: u.n }
+		return { borrowerUserId: input.id, borrowerContactId: null }
 	}
-	const c = db.select({ n: contacts.name }).from(contacts).where(eq(contacts.id, input.id)).get()
+	const c = db.select({ id: contacts.id }).from(contacts).where(eq(contacts.id, input.id)).get()
 	if (!c) throw new ItemsError(422, 'CONTACT_NOT_FOUND')
-	return { userId: null, contactId: input.id, name: c.n }
+	return { borrowerUserId: null, borrowerContactId: input.id }
 }
 
 /** How a loan's borrower appears in events: users by id (resolved live), contacts by name. */
-function borrowerDiff(b: Pick<Loan, 'borrowerUserId' | 'borrowerContactId'>, name: string) {
-	return b.borrowerUserId ? { borrowerUserId: b.borrowerUserId } : { borrowerName: name }
-}
-
-function borrowerOf(db: DbOrTx, loan: Loan): Borrower {
-	if (loan.borrowerUserId)
-		return {
-			userId: loan.borrowerUserId,
-			contactId: null,
-			name: userName(db, loan.borrowerUserId),
-		}
-	const c = loan.borrowerContactId
+function borrowerDiff(db: DbOrTx, loan: Borrower) {
+	if (loan.borrowerUserId) return { borrowerUserId: loan.borrowerUserId }
+	const contact = loan.borrowerContactId
 		? db
-				.select({ n: contacts.name })
+				.select({ name: contacts.name })
 				.from(contacts)
 				.where(eq(contacts.id, loan.borrowerContactId))
 				.get()
 		: undefined
-	return {
-		userId: null,
-		contactId: loan.borrowerContactId,
-		name: c?.n ?? m.loans_contact_deleted(),
-	}
+	return { borrowerName: contact?.name ?? m.loans_contact_deleted() }
+}
+
+/** The item changed hands: updates its status and writes the event every viewer sees. */
+function recordHandover(
+	tx: DbOrTx,
+	ctx: AuthCtx,
+	action: 'item.lent' | 'item.returned',
+	loan: Loan,
+	item: Item,
+) {
+	const lent = action === 'item.lent'
+	const status = syncStatus(tx, item, lent)
+	recordEvent(tx, {
+		actorId: ctx.userId,
+		action,
+		itemId: item.id,
+		diff: {
+			loanId: loan.id,
+			...borrowerDiff(tx, loan),
+			...(tracking(tx, item) === 'stock' ? { lentQuantity: loan.quantity } : {}),
+			...(lent && loan.dueOn ? { dueOn: loan.dueOn } : {}),
+			...(status ? { status } : {}),
+		},
+	})
 }
 
 // --- Loading a loan for an action ------------------------------------------------
@@ -171,7 +180,7 @@ function loadLoan(db: DbOrTx, ctx: AuthCtx, loanId: string): LoadedLoan {
 	if (!loan) throw new ItemsError(404, 'LOAN_NOT_FOUND')
 	const item = db.select().from(items).where(eq(items.id, loan.itemId)).get()
 	if (!item) throw new ItemsError(404, 'LOAN_NOT_FOUND')
-	const level = itemLevels(asDb(db), ctx, [item]).get(item.id) ?? 'none'
+	const level = itemLevels(db, ctx, [item]).get(item.id) ?? 'none'
 	const involved = loan.borrowerUserId === ctx.userId || loan.requestedBy === ctx.userId
 	if (!involved && (level === 'none' || (loan.status !== 'out' && !atLeast(level, 'manage'))))
 		throw new ItemsError(404, 'LOAN_NOT_FOUND')
@@ -186,11 +195,11 @@ function actionsFor(ctx: AuthCtx, loan: Loan, level: Level): LoanActions {
 	const s = loan.status
 	return {
 		approve: manage && s === 'requested',
-		decline: manage && (s === 'requested' || s === 'approved'),
+		decline: manage && isPendingLoan(loan),
 		handOver: s === 'approved' && (use || borrower),
 		return: s === 'out' && (use || borrower || loan.lentBy === ctx.userId),
-		cancel: (borrower || requester) && (s === 'requested' || s === 'approved'),
-		changeDue: OPEN.includes(s as (typeof OPEN)[number]) && (use || loan.lentBy === ctx.userId),
+		cancel: (borrower || requester) && isPendingLoan(loan),
+		changeDue: (isPendingLoan(loan) || s === 'out') && (use || loan.lentBy === ctx.userId),
 	}
 }
 
@@ -208,7 +217,7 @@ function assertStatus(loan: Loan, ...allowed: Loan['status'][]) {
 export function checkoutItem(db: AppDb, ctx: AuthCtx, raw: CheckoutInput): { loanId: string } {
 	const input = parseInput(checkoutInput, raw)
 	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.itemId, 'use')
+		const { item } = requireItemForCtx(tx, ctx, input.itemId, 'use')
 		const borrower = resolveBorrower(tx, ctx, input.borrower)
 		const quantity = assertAvailable(tx, item, input.quantity)
 		const now = new Date()
@@ -217,8 +226,7 @@ export function checkoutItem(db: AppDb, ctx: AuthCtx, raw: CheckoutInput): { loa
 			.values({
 				itemId: item.id,
 				quantity,
-				borrowerUserId: borrower.userId,
-				borrowerContactId: borrower.contactId,
+				...borrower,
 				status: 'out',
 				note: input.note ?? null,
 				requestedBy: ctx.userId,
@@ -228,19 +236,7 @@ export function checkoutItem(db: AppDb, ctx: AuthCtx, raw: CheckoutInput): { loa
 			})
 			.returning()
 			.get()
-		const status = syncStatus(tx, item, true)
-		recordItemEvent(tx, {
-			actorId: ctx.userId,
-			action: 'item.lent',
-			itemId: item.id,
-			diff: {
-				loanId: loan.id,
-				...borrowerDiff(loan, borrower.name),
-				...(tracking(tx, item) === 'stock' ? { lentQuantity: quantity } : {}),
-				...(loan.dueOn ? { dueOn: loan.dueOn } : {}),
-				...(status ? { status } : {}),
-			},
-		})
+		recordHandover(tx, ctx, 'item.lent', loan, item)
 		return { loanId: loan.id }
 	})
 }
@@ -249,7 +245,7 @@ export function checkoutItem(db: AppDb, ctx: AuthCtx, raw: CheckoutInput): { loa
 export function requestLoan(db: AppDb, ctx: AuthCtx, raw: RequestLoanInput): { loanId: string } {
 	const input = parseInput(requestLoanInput, raw)
 	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.itemId, 'view')
+		const { item } = requireItemForCtx(tx, ctx, input.itemId, 'view')
 		if (isGoneStatus(item.status)) throw new ItemsError(422, 'LOAN_ITEM_GONE')
 		const mode = tracking(tx, item)
 		if (mode === 'individual' && input.quantity !== undefined && input.quantity !== 1)
@@ -263,7 +259,7 @@ export function requestLoan(db: AppDb, ctx: AuthCtx, raw: RequestLoanInput): { l
 				and(
 					eq(loans.itemId, item.id),
 					eq(loans.borrowerUserId, ctx.userId),
-					inArray(loans.status, ['requested', 'approved']),
+					inArray(loans.status, [...PENDING_LOAN_STATUSES]),
 				),
 			)
 			.get()
@@ -281,7 +277,7 @@ export function requestLoan(db: AppDb, ctx: AuthCtx, raw: RequestLoanInput): { l
 			})
 			.returning()
 			.get()
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.loan_requested',
 			itemId: item.id,
@@ -317,24 +313,13 @@ function handOut(
 ) {
 	assertAvailable(tx, item, tracking(tx, item) === 'stock' ? loan.quantity : undefined)
 	const due = dueOn === undefined ? loan.dueOn : dueOn
-	tx.update(loans)
+	const out = tx
+		.update(loans)
 		.set({ status: 'out', outAt: new Date(), lentBy: ctx.userId, dueOn: due })
 		.where(eq(loans.id, loan.id))
-		.run()
-	const status = syncStatus(tx, item, true)
-	const b = borrowerOf(tx, loan)
-	recordItemEvent(tx, {
-		actorId: ctx.userId,
-		action: 'item.lent',
-		itemId: item.id,
-		diff: {
-			loanId: loan.id,
-			...borrowerDiff(loan, b.name),
-			...(tracking(tx, item) === 'stock' ? { lentQuantity: loan.quantity } : {}),
-			...(due ? { dueOn: due } : {}),
-			...(status ? { status } : {}),
-		},
-	})
+		.returning()
+		.get()
+	recordHandover(tx, ctx, 'item.lent', out, item)
 }
 
 /** Manage: requested -> approved (or straight to out with handOver). */
@@ -348,7 +333,7 @@ export function approveLoan(db: AppDb, ctx: AuthCtx, raw: ApproveLoanInput) {
 			.set({ status: 'approved', decidedBy: ctx.userId, decidedAt: new Date(), dueOn })
 			.where(eq(loans.id, loan.id))
 			.run()
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.loan_approved',
 			itemId: item.id,
@@ -380,7 +365,7 @@ export function declineLoan(db: AppDb, ctx: AuthCtx, raw: LoanRefInput) {
 			.set({ status: 'declined', decidedBy: ctx.userId, decidedAt: new Date() })
 			.where(eq(loans.id, loan.id))
 			.run()
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.loan_declined',
 			itemId: item.id,
@@ -402,10 +387,10 @@ export function cancelLoan(db: AppDb, ctx: AuthCtx, raw: LoanRefInput) {
 	const input = parseInput(loanRefInput, raw)
 	db.transaction((tx) => {
 		const { loan, item, level } = loadLoan(tx, ctx, input.loanId)
-		assertStatus(loan, 'requested', 'approved')
+		assertStatus(loan, ...PENDING_LOAN_STATUSES)
 		allow(actionsFor(ctx, loan, level).cancel)
 		tx.update(loans).set({ status: 'cancelled' }).where(eq(loans.id, loan.id)).run()
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.loan_cancelled',
 			itemId: item.id,
@@ -440,19 +425,7 @@ export function returnLoan(db: AppDb, ctx: AuthCtx, raw: LoanRefInput) {
 			.set({ status: 'returned', returnedAt: new Date(), returnedBy: ctx.userId })
 			.where(eq(loans.id, loan.id))
 			.run()
-		const status = syncStatus(tx, item, false)
-		const b = borrowerOf(tx, loan)
-		recordItemEvent(tx, {
-			actorId: ctx.userId,
-			action: 'item.returned',
-			itemId: item.id,
-			diff: {
-				loanId: loan.id,
-				...borrowerDiff(loan, b.name),
-				...(tracking(tx, item) === 'stock' ? { lentQuantity: loan.quantity } : {}),
-				...(status ? { status } : {}),
-			},
-		})
+		recordHandover(tx, ctx, 'item.returned', loan, item)
 	})
 }
 
@@ -461,11 +434,11 @@ export function setLoanDue(db: AppDb, ctx: AuthCtx, raw: { loanId: string; dueOn
 	const input = parseInput(setLoanDueInput, raw)
 	db.transaction((tx) => {
 		const { loan, item, level } = loadLoan(tx, ctx, input.loanId)
-		assertStatus(loan, ...OPEN)
+		assertStatus(loan, ...OPEN_LOAN_STATUSES)
 		allow(actionsFor(ctx, loan, level).changeDue)
 		if (loan.dueOn === input.dueOn) return
 		tx.update(loans).set({ dueOn: input.dueOn }).where(eq(loans.id, loan.id)).run()
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.loan_due_changed',
 			itemId: item.id,
@@ -538,14 +511,14 @@ function toRow(ctx: AuthCtx, l: JoinedLoan, level: Level, today: string): LoanRo
 
 /** The loan part of the item page (view). */
 export function getItemLoans(db: AppDb, ctx: AuthCtx, itemId: string, now = new Date()): ItemLoans {
-	const { item, level } = requireItem(db, ctx, itemId, 'view')
+	const { item, level } = requireItemForCtx(db, ctx, itemId, 'view')
 	const manage = atLeast(level, 'manage')
 	const seeAll = manage
-		? inArray(loans.status, [...OPEN])
+		? inArray(loans.status, [...OPEN_LOAN_STATUSES])
 		: or(
 				eq(loans.status, 'out'),
 				and(
-					inArray(loans.status, ['requested', 'approved']),
+					inArray(loans.status, [...PENDING_LOAN_STATUSES]),
 					or(eq(loans.borrowerUserId, ctx.userId), eq(loans.requestedBy, ctx.userId)),
 				),
 			)
@@ -555,9 +528,7 @@ export function getItemLoans(db: AppDb, ctx: AuthCtx, itemId: string, now = new 
 	)
 	const mode = tracking(db, item)
 	const gone = isGoneStatus(item.status)
-	const mineOpen = open.some(
-		(l) => l.mine && (l.status === 'requested' || l.status === 'approved'),
-	)
+	const mineOpen = open.some((l) => l.mine && isPendingLoan(l))
 	return {
 		open,
 		tracking: mode,
@@ -574,48 +545,25 @@ export function getLoanOverview(db: AppDb, ctx: AuthCtx, now = new Date()): Loan
 	const managed = itemsAtLeastWhere(ctx, 'manage')
 	const withItems = (where: SQL) => {
 		const rows = joinedLoans(db, where)
-		if (rows.length === 0) return [] as LoanListRow[]
-		const ids = [...new Set(rows.map((r) => r.itemId))]
-		const its = db
-			.select({
-				id: items.id,
-				name: items.name,
-				shortCode: items.shortCode,
-				ownerKind: items.ownerKind,
-				ownerId: items.ownerId,
-				visibility: items.visibility,
-				typeIcon: itemTypes.icon,
-			})
-			.from(items)
-			.innerJoin(itemTypes, eq(itemTypes.id, items.typeId))
-			.where(inArray(items.id, ids))
-			.all()
-		const byId = new Map(its.map((i) => [i.id, i]))
-		const levels = itemLevels(db, ctx, its)
-		return rows.flatMap((l) => {
-			const it = byId.get(l.itemId)
-			if (!it) return []
-			const level = levels.get(it.id) ?? 'none'
-			return [
-				{
-					...toRow(ctx, l, level, today),
-					item: {
-						id: it.id,
-						name: it.name,
-						shortCode: level === 'none' ? null : it.shortCode,
-						typeIcon: it.typeIcon,
-						visible: level !== 'none',
-					},
-				},
-			]
+		const linked = linkedItems(
+			db,
+			ctx,
+			rows.map((r) => r.itemId),
+		)
+		return rows.flatMap((l): LoanListRow[] => {
+			const found = linked.get(l.itemId)
+			return found ? [{ ...toRow(ctx, l, found.level, today), item: found.item }] : []
 		})
 	}
 	const mine = withItems(
-		and(eq(loans.borrowerUserId, ctx.userId), inArray(loans.status, [...OPEN])) as SQL,
+		and(
+			eq(loans.borrowerUserId, ctx.userId),
+			inArray(loans.status, [...OPEN_LOAN_STATUSES]),
+		) as SQL,
 	)
 	const requests = withItems(
 		and(
-			inArray(loans.status, ['requested', 'approved']),
+			inArray(loans.status, [...PENDING_LOAN_STATUSES]),
 			sql`${loans.itemId} in (select ${items.id} from ${items} where ${managed})`,
 		) as SQL,
 	).filter((l) => !l.mine)

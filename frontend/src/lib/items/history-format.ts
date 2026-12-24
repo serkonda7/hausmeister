@@ -1,7 +1,7 @@
 // Turns a history entry's diff into German lines for the item page:
 //   { label: "Ort", from: "Garage", to: "Keller" }
 // plus a one-line summary for grant and attachment events. Pure.
-import { formatCents, formatDate, formatIsoDay, formatNumber } from 'shared/src/format'
+import { formatCents, formatIsoDay, formatNumber } from 'shared/src/format'
 import { formatAttributeValue, formatUnknown } from 'shared/src/item-types/display'
 import type { FieldDefinition } from 'shared/src/item-types/fields'
 import {
@@ -131,7 +131,7 @@ function labelFor(key: string, ctx: HistoryContext): string {
 	}
 }
 
-export function formatHistoryValue(key: string, v: JsonValue | undefined, ctx: HistoryContext) {
+function formatHistoryValue(key: string, v: JsonValue | undefined, ctx: HistoryContext) {
 	if (empty(v)) return NONE
 	if (key.startsWith(ATTR)) {
 		const field = ctx.fields.find((f) => f.key === key.slice(ATTR.length))
@@ -155,7 +155,7 @@ export function formatHistoryValue(key: string, v: JsonValue | undefined, ctx: H
 		case 'priceCents':
 			return typeof v === 'number' ? formatCents(v) : formatUnknown(v)
 		case 'acquiredOn':
-			return typeof v === 'string' ? formatDate(`${v}T12:00:00Z`) : formatUnknown(v)
+			return typeof v === 'string' ? formatIsoDay(v) : formatUnknown(v)
 		case 'dueOn':
 			return typeof v === 'string' ? formatIsoDay(v) : formatUnknown(v)
 		case 'locationId':

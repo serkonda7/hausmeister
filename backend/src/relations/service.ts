@@ -8,7 +8,7 @@
 // Each change is an event on both items (item.relation_added / item.relation_removed, diff { relation, direction, relatedItemId }); the history drops it for a reader who cannot see the other item.
 import { and, asc, eq, or, type SQL, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
-import { isGoneStatus } from 'shared/src/items/constants'
+import { isGoneStatus, isLowStock } from 'shared/src/items/constants'
 import {
 	type ItemRelationKind,
 	type ItemRelations,
@@ -18,24 +18,24 @@ import {
 	type RelationInput,
 	type RelationRow,
 	relationInput,
+	roleToken,
 } from 'shared/src/relations/types'
-import { atLeast, itemLevels, type Level, visibleItemsWhere } from '../authz'
+import { atLeast, itemLevels, type Level, requireItemForCtx, visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { itemRelations, items, itemTypes } from '../db/schema'
-import { recordItemEvent } from '../history/record'
-import { requireItem } from '../items/access'
+import { recordEvent } from '../history/record'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
 
 /** Kinds that must not loop back to where they started. */
 const ACYCLIC: ReadonlySet<ItemRelationKind> = new Set(['accessory_of', 'part_of', 'replaces'])
 const MAX_DEPTH = 100
 
-const roleOrder = new Map(RELATION_ROLES.map((r, i) => [`${r.kind}:${r.direction}`, i]))
+const roleOrder = new Map(RELATION_ROLES.map((r, i) => [roleToken(r), i]))
 
 /** The relations of an item the caller can see, from that item's side. */
 export function listItemRelations(db: AppDb, ctx: AuthCtx, itemId: string): ItemRelations {
-	const { item, level } = requireItem(db, ctx, itemId, 'view')
+	const { item, level } = requireItemForCtx(db, ctx, itemId, 'view')
 	const other = alias(items, 'other')
 	const otherType = alias(itemTypes, 'other_type')
 	const select = {
@@ -102,15 +102,13 @@ export function listItemRelations(db: AppDb, ctx: AuthCtx, itemId: string): Item
 				quantity: o.quantity,
 				unit: o.unit,
 				minQuantity: o.minQuantity,
-				lowStock: o.minQuantity !== null && o.quantity < o.minQuantity,
+				lowStock: isLowStock(o),
 			},
 		}
 	})
 	// Stable by role; within a role the SQL order (name) stays.
 	relations.sort(
-		(a, b) =>
-			(roleOrder.get(`${a.kind}:${a.direction}`) ?? 0) -
-			(roleOrder.get(`${b.kind}:${b.direction}`) ?? 0),
+		(a, b) => (roleOrder.get(roleToken(a)) ?? 0) - (roleOrder.get(roleToken(b)) ?? 0),
 	)
 	return { relations, canAdd: canEditHere }
 }
@@ -118,8 +116,8 @@ export function listItemRelations(db: AppDb, ctx: AuthCtx, itemId: string): Item
 /** Both items visible (else ITEM_NOT_FOUND), edit on at least one (else ITEM_FORBIDDEN). */
 function requireRelationAccess(db: DbOrTx, ctx: AuthCtx, input: RelationInput) {
 	if (input.fromItemId === input.toItemId) throw new ItemsError(422, 'RELATION_SELF')
-	const from = requireItem(db, ctx, input.fromItemId, 'view')
-	const to = requireItem(db, ctx, input.toItemId, 'view')
+	const from = requireItemForCtx(db, ctx, input.fromItemId, 'view')
+	const to = requireItemForCtx(db, ctx, input.toItemId, 'view')
 	const editable = (l: Level) => atLeast(l, 'edit')
 	if (!editable(from.level) && !editable(to.level)) throw forbidden()
 	return { from: from.item, to: to.item }
@@ -155,13 +153,13 @@ function recordBoth(
 	r: RelationInput,
 ) {
 	const actorId = ctx.userId
-	recordItemEvent(db, {
+	recordEvent(db, {
 		actorId,
 		action,
 		itemId: r.fromItemId,
 		diff: { relation: r.kind, direction: 'out', relatedItemId: r.toItemId },
 	})
-	recordItemEvent(db, {
+	recordEvent(db, {
 		actorId,
 		action,
 		itemId: r.toItemId,

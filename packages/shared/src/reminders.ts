@@ -10,7 +10,7 @@ export function addDays(day: string, n: number): string {
 }
 
 /** Calendar days from `today` to `day` (negative when it is past). */
-export function daysBetween(today: string, day: string): number {
+function daysBetween(today: string, day: string): number {
 	return Math.round((utcDay(day) - utcDay(today)) / DAY_MS)
 }
 

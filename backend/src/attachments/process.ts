@@ -18,7 +18,7 @@ import { type SniffedMime, sniffMime } from 'shared/src/mime-sniff'
 import sharp, { type Metadata, type SharpOptions } from 'sharp'
 import { AttachmentError } from './errors'
 
-export type StoredMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'
+type StoredMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'
 
 export type PreparedFile = { mime: StoredMime; data: Uint8Array }
 

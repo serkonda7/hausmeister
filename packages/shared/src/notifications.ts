@@ -12,11 +12,11 @@
 //   transfer.cancelled  { actorName }                       to the new owner(s)
 //   date.reminder     { until, field, label }                    to the item's managers, REMINDER_NOTICE_DAYS ahead (packages/shared/src/reminders.ts)
 
-import { formatDate, formatNumber } from './format'
+import { formatIsoDay, formatNumber } from './format'
 import type { JsonObject } from './items/types'
 import { m } from './paraglide/messages'
 
-export const NOTIFICATION_KINDS = [
+const NOTIFICATION_KINDS = [
 	'item_type.conflict',
 	'stock.low',
 	'loan.requested',
@@ -49,7 +49,7 @@ export type NotificationPage = {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const day = (v: unknown) =>
-	typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(`${v}T12:00:00Z`) : ''
+	typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatIsoDay(v) : ''
 
 /** One German sentence for the inbox. `itemName` falls back to the payload's, then a placeholder. */
 export function notificationText(n: Pick<NotificationEntry, 'kind' | 'item' | 'payload'>): string {

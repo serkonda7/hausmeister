@@ -1,12 +1,12 @@
 // Item permission levels and their resolution rules.
 // Pure functions: no database access. The SQL twin of `itemLevel` lives in
 // ./predicates.ts; keep the two in sync by hand.
-import { type ItemStatus, MANAGE_STATUSES } from 'shared/src/items/constants'
+import { type ItemStatus, isGoneStatus } from 'shared/src/items/constants'
 import type { GrantLevel, Item, ItemGrant } from '../db/schema'
 import type { AuthCtx, Role } from './ctx'
 
 /** `none < view < use < edit < manage`. */
-export const LEVELS = ['none', 'view', 'use', 'edit', 'manage'] as const
+const LEVELS = ['none', 'view', 'use', 'edit', 'manage'] as const
 export type Level = (typeof LEVELS)[number]
 /** Any level that lets the caller see the item at all. */
 export type VisibleLevel = Exclude<Level, 'none'>
@@ -14,8 +14,8 @@ export type VisibleLevel = Exclude<Level, 'none'>
 const RANK: Record<Level, number> = { none: 0, view: 1, use: 2, edit: 3, manage: 4 }
 
 export const atLeast = (lvl: Level, min: Level): boolean => RANK[lvl] >= RANK[min]
-export const maxLevel = (a: Level, b: Level): Level => (RANK[a] >= RANK[b] ? a : b)
-export const minLevel = (a: Level, b: Level): Level => (RANK[a] <= RANK[b] ? a : b)
+const maxLevel = (a: Level, b: Level): Level => (RANK[a] >= RANK[b] ? a : b)
+const minLevel = (a: Level, b: Level): Level => (RANK[a] <= RANK[b] ? a : b)
 
 /** Grant levels (as stored in item_grants.level) that are >= min. */
 export function grantLevelsAtLeast(min: Level): GrantLevel[] {
@@ -40,12 +40,12 @@ export type GrantRef = Pick<ItemGrant, 'principalId' | 'level'> & {
 	itemId?: string
 }
 
-export function ownsItem(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
+function ownsItem(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
 	return item.ownerKind === 'user' && item.ownerId === ctx.userId
 }
 
 /** The highest direct grant, before applying the role ceiling. */
-export function grantLevel(
+function grantLevel(
 	ctx: Pick<AuthCtx, 'userId'>,
 	grants: readonly GrantRef[],
 	itemId?: string,
@@ -83,7 +83,7 @@ export const canSeeMoney = (lvl: Level): boolean => atLeast(lvl, 'edit')
 
 /**
  * Who may change an item's owner directly, without the new owner accepting: an admin, or the item's direct user owner.
- * Everyone else with `manage` offers a transfer instead (server/transfers), or a grantee could take the item and lock the owner out.
+ * Everyone else with `manage` offers a transfer instead (../transfers), or a grantee could take the item and lock the owner out.
  * Which owners may be picked is checked separately.
  */
 export function canChangeOwner(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
@@ -92,8 +92,5 @@ export function canChangeOwner(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'own
 }
 
 export function canChangeStatus(level: Level, from: ItemStatus, to: ItemStatus) {
-	return atLeast(
-		level,
-		MANAGE_STATUSES.includes(from) || MANAGE_STATUSES.includes(to) ? 'manage' : 'use',
-	)
+	return atLeast(level, isGoneStatus(from) || isGoneStatus(to) ? 'manage' : 'use')
 }

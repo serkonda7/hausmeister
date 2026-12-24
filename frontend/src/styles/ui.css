@@ -142,11 +142,6 @@
 .card-content {
 	padding: 0 var(--space-4) var(--space-4);
 }
-.card-footer {
-	display: flex;
-	align-items: center;
-	padding: 0 var(--space-4) var(--space-4);
-}
 
 /* Plain bordered box (no shadow): grouped content inside a page or card. */
 .panel {
@@ -156,10 +151,6 @@
 	border-radius: var(--radius-lg);
 	background: var(--card);
 	padding: var(--space-4);
-}
-.panel-tight {
-	border-radius: var(--radius-md);
-	padding: var(--space-3);
 }
 /* Grey box for notes and read-only text. */
 .note {

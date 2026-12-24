@@ -21,7 +21,7 @@
 // normalize to "not set".
 import '../arktype.config'
 import { type } from 'arktype'
-import { formatDate, formatNumber } from '../format'
+import { formatIsoDay, formatNumber } from '../format'
 import { isValidIsoDate } from '../iso-date'
 import { m } from '../paraglide/messages'
 
@@ -45,21 +45,19 @@ export type FieldKind = (typeof FIELD_KINDS)[number]
 
 /** Kinds that support `multiple: true` (a list of values). */
 export const MULTIPLE_KINDS: readonly FieldKind[] = ['text', 'url', 'user', 'item']
-/** Kinds with `min`/`max` bounds (numbers, or 'YYYY-MM-DD' for date). */
-export const RANGE_KINDS: readonly FieldKind[] = ['integer', 'decimal', 'measure', 'date']
 
 export const ISBN_LOOKUPS = ['dnb', 'openlibrary', 'google'] as const
 export type IsbnLookup = (typeof ISBN_LOOKUPS)[number]
 
-export const FIELD_KEY_PATTERN = /^[a-z][a-z0-9_]{0,47}$/
-export const MAX_FIELDS = 100
-export const TEXT_MAX = 500
-export const LONGTEXT_MAX = 20_000
-export const MULTIPLE_MAX = 50
+const FIELD_KEY_PATTERN = /^[a-z][a-z0-9_]{0,47}$/
+const MAX_FIELDS = 100
+const TEXT_MAX = 500
+const LONGTEXT_MAX = 20_000
+const MULTIPLE_MAX = 50
 
 // --- Definition schema --------------------------------------------------------
 
-export const fieldKeySchema = type.string.matching(FIELD_KEY_PATTERN, () => m.field_def_error_key())
+const fieldKeySchema = type.string.matching(FIELD_KEY_PATTERN, () => m.field_def_error_key())
 
 const labelError = () => m.field_def_error_label()
 const labelSchema = type('string.trim').to(
@@ -189,9 +187,11 @@ export function parseStoredFields(raw: unknown): FieldDefinition[] {
 	return out
 }
 
-export const supportsMultiple = (
-	f: FieldDefinition,
-): f is FieldDefinition & { multiple?: boolean } => MULTIPLE_KINDS.includes(f.kind)
+const supportsMultiple = (f: FieldDefinition): f is FieldDefinition & { multiple?: boolean } =>
+	MULTIPLE_KINDS.includes(f.kind)
+/** A stored value as a list: multiple-valued fields hold arrays, the others one value or nothing. */
+export const listOf = (v: unknown): unknown[] => (Array.isArray(v) ? v : v == null ? [] : [v])
+
 export const isMultiple = (f: FieldDefinition) =>
 	f.kind === 'multiselect' || (supportsMultiple(f) && f.multiple === true)
 export const suggestsValues = (f: FieldDefinition) =>
@@ -236,7 +236,7 @@ export function isValidIsbn(input: string): boolean {
 	return false
 }
 
-export function isValidHttpUrl(input: string): boolean {
+function isValidHttpUrl(input: string): boolean {
 	if (input.length > 2000) return false
 	try {
 		const u = new URL(input)
@@ -366,9 +366,9 @@ function checkValue(field: FieldDefinition, v: unknown, lenient: boolean): Field
 		case 'date': {
 			if (typeof v !== 'string' || !isValidIsoDate(v)) return fail(m.field_error_date())
 			if (!lenient && field.min && v < field.min)
-				return fail(m.field_error_date_min({ min: formatDate(`${field.min}T12:00:00Z`) }))
+				return fail(m.field_error_date_min({ min: formatIsoDay(field.min) }))
 			if (!lenient && field.max && v > field.max)
-				return fail(m.field_error_date_max({ max: formatDate(`${field.max}T12:00:00Z`) }))
+				return fail(m.field_error_date_max({ max: formatIsoDay(field.max) }))
 			return pass(v)
 		}
 		case 'select':
@@ -408,7 +408,7 @@ export function checkField(
 	return checkValue(field, value, opts.lenient === true)
 }
 
-export type AttributeErrors = Record<string, string>
+type AttributeErrors = Record<string, string>
 export type PrepareResult =
 	{ ok: true; attributes: Record<string, unknown> } | { ok: false; errors: AttributeErrors }
 
@@ -457,7 +457,7 @@ export function collectReferences(
 	for (const f of activeFields(fields)) {
 		if (f.kind !== 'user' && f.kind !== 'item') continue
 		const v = attributes[f.key]
-		const list = Array.isArray(v) ? v : v === undefined ? [] : [v]
+		const list = listOf(v)
 		for (const id of list)
 			if (typeof id === 'string') (f.kind === 'user' ? userIds : itemIds).add(id)
 	}

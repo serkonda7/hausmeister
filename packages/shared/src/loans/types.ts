@@ -1,9 +1,14 @@
 // Shapes returned by the loan and contact procedures.
 import type { LoanStatus } from 'backend/src/db/schema'
+import type { LinkedItem } from '../items/types'
 
 export type { LoanStatus }
+/** Asked for, not handed out yet. */
+export const PENDING_LOAN_STATUSES = ['requested', 'approved'] as const satisfies LoanStatus[]
 /** Loans that still block or wait for something. */
-export const OPEN_LOAN_STATUSES = ['requested', 'approved', 'out'] as const satisfies LoanStatus[]
+export const OPEN_LOAN_STATUSES = [...PENDING_LOAN_STATUSES, 'out'] as const satisfies LoanStatus[]
+export const isPendingLoan = (loan: { status: LoanStatus }) =>
+	loan.status === 'requested' || loan.status === 'approved'
 
 /** A user borrower, or a contact (id null once the contact was deleted). */
 export type LoanBorrower =
@@ -54,16 +59,7 @@ export type ItemLoans = {
 	canLendToOthers: boolean
 }
 
-export type LoanListRow = LoanRow & {
-	item: {
-		id: string
-		name: string
-		shortCode: string | null
-		typeIcon: string | null
-		/** The caller can open the item page. */
-		visible: boolean
-	}
-}
+export type LoanListRow = LoanRow & { item: LinkedItem }
 
 export type LoanOverview = {
 	/** Loans where the caller borrows (requested, approved, out). */

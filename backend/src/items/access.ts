@@ -1,26 +1,8 @@
-// Loading an item for an operation, with the 404-not-403 rule and optimistic locking.
+// Optimistic locking for item writes.
 import { and, eq } from 'drizzle-orm'
-import { atLeast, type LeveledItem, loadItemForCtx, type VisibleLevel } from '../authz'
-import type { AuthCtx } from '../authz/ctx'
-import type { AppDb, DbOrTx } from '../db/client'
+import type { DbOrTx } from '../db/client'
 import { type Item, items, type NewItem } from '../db/schema'
-import { conflict, forbidden, notFound } from './errors'
-
-/**
- * The item with the caller's level. ITEM_NOT_FOUND (404) when it does not
- * exist or is invisible; ITEM_FORBIDDEN (403) when visible but below `min`.
- */
-export function requireItem(
-	db: DbOrTx,
-	ctx: AuthCtx,
-	id: string,
-	min: VisibleLevel = 'view',
-): LeveledItem {
-	const found = loadItemForCtx(db as AppDb, ctx, id, 'view')
-	if (!found) throw notFound()
-	if (!atLeast(found.level, min)) throw forbidden()
-	return found
-}
+import { conflict } from './errors'
 
 /** VERSION_CONFLICT (409) unless the caller edited the current version. */
 export function assertVersion(item: Pick<Item, 'version'>, version: number) {
@@ -37,11 +19,12 @@ export function writeVersioned(
 	version: number,
 	set: Partial<NewItem>,
 ): number {
-	const r = db
+	const written = db
 		.update(items)
 		.set({ ...set, version: version + 1, updatedAt: new Date() })
 		.where(and(eq(items.id, id), eq(items.version, version)))
-		.run() as unknown as { changes: number }
-	if (r.changes !== 1) throw conflict()
+		.returning({ id: items.id })
+		.get()
+	if (!written) throw conflict()
 	return version + 1
 }

@@ -63,7 +63,7 @@ export function baseValuesFromItem(d: Pick<ItemDetail, 'item' | 'tags'>): EditVa
 	}
 }
 
-export type BaseFieldKey = Exclude<keyof ItemBaseValues, 'tags'> | 'tags'
+type BaseFieldKey = Exclude<keyof ItemBaseValues, 'tags'> | 'tags'
 export type BaseErrors = Partial<Record<BaseFieldKey, string>>
 
 export type ParsedBase = {

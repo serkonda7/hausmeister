@@ -3,16 +3,14 @@
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
-import { MAX_FILE_BYTES } from 'shared/src/attachments/rules'
-import { goToLogin } from 'shared/src/error-text'
+import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { activeFields, type FieldDefinition } from 'shared/src/item-types/fields'
 import { flattenTree } from 'shared/src/item-types/tree'
 import { parseItemsError } from 'shared/src/items/errors'
 import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createSignal, For, type JSX, onCleanup, Show } from 'solid-js'
 import { createStore } from 'solid-js/store'
-import { attachmentErrorText } from '~/components/attachments/errors'
-import { downscaleForUpload, uploadFile } from '~/components/attachments/upload-client'
+import { uploadFile } from '~/components/attachments/upload-client'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
 import { typeOptions } from '~/components/item-types/type-options'
 import { type FoundBook, IsbnFill } from '~/components/items/isbn-fill'
@@ -26,6 +24,7 @@ import {
 import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
 import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
+import { useRefreshItems } from '~/components/items/use-item-write'
 import { VisibilityChoice } from '~/components/items/visibility-choice'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
@@ -42,7 +41,7 @@ import {
 	tagsQuery,
 } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
-import { runAction } from '~/lib/run-action'
+import { actionErrorText, runAction } from '~/lib/run-action'
 import { id, str } from '~/lib/search-params'
 
 type NewItemSearch = {
@@ -91,6 +90,7 @@ function NewItemPage() {
 	const search = Route.useSearch()
 	const navigate = useNavigate()
 	const qc = useQueryClient()
+	const refreshItems = useRefreshItems()
 	const types = useQuery(() => itemTypesQuery(false))
 
 	const [typeId, setTypeId] = createSignal<string | null>(search().type ?? null)
@@ -231,11 +231,7 @@ function NewItemPage() {
 			// ignore
 		}
 		setCreated({ id: r.id })
-		await Promise.all([
-			qc.invalidateQueries({ queryKey: ['items'] }),
-			qc.invalidateQueries({ queryKey: ['locations'] }),
-			qc.invalidateQueries({ queryKey: ['tags'] }),
-		])
+		await Promise.all([refreshItems(), qc.invalidateQueries({ queryKey: ['tags'] })])
 		await uploadAll()
 	}
 
@@ -248,14 +244,10 @@ function NewItemPage() {
 		while (photos().length) {
 			const p = photos()[0]!
 			setUploadStatus(m.item_new_uploading({ total: photos().length }))
-			const file = await downscaleForUpload(p.file, 'photo')
-			const r =
-				file.size > MAX_FILE_BYTES
-					? ({ ok: false, code: 'ATTACHMENTS_TOO_LARGE', status: 413 } as const)
-					: await uploadFile(c.id, 'photo', file, () => {})
+			const r = await uploadFile(c.id, 'photo', p.file)
 			if (!r.ok) {
-				if (r.code === 'Not authenticated') return goToLogin()
-				setUploadError(attachmentErrorText(r.code))
+				if (isSignedOutError(r.error)) return goToLogin()
+				setUploadError(actionErrorText(r.error))
 				setUploadStatus('')
 				setBusy(false)
 				return

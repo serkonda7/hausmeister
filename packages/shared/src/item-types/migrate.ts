@@ -73,7 +73,7 @@ function candidates(field: FieldDefinition, value: unknown): unknown[] {
 }
 
 /** Migrates one stored value to `field`. */
-export function migrateValue(
+function migrateValue(
 	field: FieldDefinition,
 	value: unknown,
 ): { status: 'kept' | 'converted'; value: unknown } | { status: 'removed' } {
@@ -128,14 +128,3 @@ export function planAttributes(
 /** Whether applying the plan changes stored data in a way the user must confirm. */
 export const planNeedsConfirmation = (p: MigrationPlan) =>
 	p.removed.length > 0 || p.converted.length > 0
-
-/**
- * Preview and result of changing an item's TYPE: the same planner with the new
- * type's effective fields. Values for keys the new type lacks become legacy.
- */
-export function planTypeChange(
-	newTypeFields: readonly FieldDefinition[],
-	attributes: Record<string, unknown>,
-): MigrationPlan {
-	return planAttributes(newTypeFields, attributes)
-}

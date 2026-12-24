@@ -4,42 +4,42 @@
 // user in one synchronous SQLite transaction: the conditional UPDATE makes
 // single use and expiry atomic, so two simultaneous accepts cannot both win.
 import { and, asc, eq, gt, isNull } from 'drizzle-orm'
-import { recordEvent } from '../audit'
 import type { AuthCtx, Role } from '../authz/ctx'
 import type { AppDb } from '../db/client'
 import { invites, users } from '../db/schema'
 import { randomToken } from '../encoding'
-import { HttpError, requireRole } from './context'
+import { recordEvent } from '../history/record'
+import { HttpError } from '../http/errors'
+import { requireRole } from './context'
 import { insertPreparedUser, type PreparedUser, prepareUser } from './users'
 
-export const INVITE_DEFAULT_DAYS = 7
+const INVITE_DEFAULT_DAYS = 7
 export const INVITE_MAX_DAYS = 30
 /** Bootstrap invites (first admin) are short-lived. */
-export const BOOTSTRAP_INVITE_HOURS = 24
+const BOOTSTRAP_INVITE_HOURS = 24
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** The single error for unknown, used, expired and revoked tokens. */
-export class InviteInvalidError extends Error {
-	readonly code = 'INVITE_INVALID'
+export class InviteInvalidError extends HttpError {
 	constructor() {
-		super('INVITE_INVALID')
+		super(422, 'INVITE_INVALID')
 	}
 }
 
-export function generateInviteToken(): string {
+function generateInviteToken(): string {
 	return randomToken(32)
 }
 
-export function hashInviteToken(token: string): string {
+function hashInviteToken(token: string): string {
 	return Bun.CryptoHasher.hash('sha256', token, 'hex')
 }
 
-export function inviteUrl(origin: string, token: string): string {
+function inviteUrl(origin: string, token: string): string {
 	return `${origin}/invite/${token}`
 }
 
 /** Inserts an invite row and returns the one-time token. No role check (internal). */
-export function insertInvite(
+function insertInvite(
 	db: AppDb,
 	opts: { role: Role; expiresAt: Date; createdBy: string | null; now?: Date },
 ): { id: string; token: string; expiresAt: Date } {

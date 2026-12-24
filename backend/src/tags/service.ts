@@ -1,5 +1,5 @@
-// Tags: attach/detach on items (needs `edit`, creates tags by name on the fly),
-// list, and admin maintenance (rename, recolour, merge, delete). Every change
+// Tags: list, and admin maintenance (rename, recolour, merge, delete). Items get
+// their tags through the item service (./core.ts). Every change
 // that alters an item's tag set writes an item.updated event with a `tags`
 // diff and reindexes the item; renames reindex the tagged items.
 //
@@ -13,7 +13,7 @@ import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { items, itemTags, tags } from '../db/schema'
-import { recordCatalogEvent, recordItemEvent } from '../history/record'
+import { recordEvent } from '../history/record'
 import { writeVersioned } from '../items/access'
 import { ItemsError, parseInput } from '../items/errors'
 import { reindexItems } from '../search/indexer'
@@ -45,24 +45,30 @@ export function listTags(db: AppDb, ctx: AuthCtx): TagSummary[] {
 		.map((t) => ({ ...t, count: counts.get(t.id) ?? 0 }))
 }
 
-/** Records an item's tag change (event, version bump, reindex). */
-function tagChanged(
-	db: DbOrTx,
-	ctx: AuthCtx,
-	item: { id: string; version: number },
-	from: string[],
-	bump = true,
-): number {
-	const to = itemTagNames(db, item.id)
-	const version = bump ? writeVersioned(db, item.id, item.version, {}) : item.version
-	recordItemEvent(db, {
-		actorId: ctx.userId,
-		action: 'item.updated',
-		itemId: item.id,
-		diff: { tags: { from, to } },
-	})
-	reindexItems(db, [item.id])
-	return version
+/**
+ * Runs `change` on the tags of `itemIds`, then gives each item its version bump,
+ * event and new index row.
+ */
+function changeTagsOf(tx: DbOrTx, ctx: AuthCtx, itemIds: readonly string[], change: () => void) {
+	const before = new Map(itemIds.map((id) => [id, itemTagNames(tx, id)]))
+	change()
+	if (itemIds.length === 0) return
+	const rows = tx
+		.select({ id: items.id, version: items.version })
+		.from(items)
+		.where(inArray(items.id, [...itemIds]))
+		.all()
+	const versions = new Map(rows.map((r) => [r.id, r.version]))
+	for (const id of itemIds) {
+		writeVersioned(tx, id, versions.get(id)!, {})
+		recordEvent(tx, {
+			actorId: ctx.userId,
+			action: 'item.updated',
+			itemId: id,
+			diff: { tags: { from: before.get(id) ?? [], to: itemTagNames(tx, id) } },
+		})
+	}
+	reindexItems(tx, itemIds)
 }
 
 function requireTag(db: DbOrTx, id: string) {
@@ -85,7 +91,7 @@ export function updateTag(db: AppDb, ctx: AuthCtx, raw: typeof updateTagInput.in
 				.some((o) => o.id !== t.id && tagKey(o.name) === tagKey(input.name))
 			if (clash) throw new ItemsError(409, 'TAG_NAME_TAKEN')
 			tx.update(tags).set({ name: input.name }).where(eq(tags.id, t.id)).run()
-			recordCatalogEvent(tx, {
+			recordEvent(tx, {
 				actorId: ctx.userId,
 				action: 'tag.renamed',
 				diff: { tagId: t.id, name: { from: t.name, to: input.name } },
@@ -94,7 +100,7 @@ export function updateTag(db: AppDb, ctx: AuthCtx, raw: typeof updateTagInput.in
 		}
 		if (t.color === input.color) return
 		tx.update(tags).set({ color: input.color }).where(eq(tags.id, t.id)).run()
-		recordCatalogEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'tag.recolored',
 			diff: { tagId: t.id, color: { from: t.color, to: input.color } },
@@ -115,23 +121,12 @@ export function mergeTags(
 		const source = requireTag(tx, input.sourceId)
 		const target = requireTag(tx, input.targetId)
 		const affected = itemIdsWithTags(tx, [source.id])
-		const before = new Map(affected.map((id) => [id, itemTagNames(tx, id)]))
-		for (const id of affected)
-			tx.insert(itemTags).values({ itemId: id, tagId: target.id }).onConflictDoNothing().run()
-		tx.delete(tags).where(eq(tags.id, source.id)).run()
-		const versions = new Map(
-			affected.length
-				? tx
-						.select({ id: items.id, version: items.version })
-						.from(items)
-						.where(inArray(items.id, affected))
-						.all()
-						.map((r) => [r.id, r.version])
-				: [],
-		)
-		for (const id of affected)
-			tagChanged(tx, ctx, { id, version: versions.get(id)! }, before.get(id) ?? [])
-		recordCatalogEvent(tx, {
+		changeTagsOf(tx, ctx, affected, () => {
+			for (const itemId of affected)
+				tx.insert(itemTags).values({ itemId, tagId: target.id }).onConflictDoNothing().run()
+			tx.delete(tags).where(eq(tags.id, source.id)).run()
+		})
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'tag.merged',
 			diff: {
@@ -152,21 +147,10 @@ export function deleteTag(db: AppDb, ctx: AuthCtx, raw: { id: string }): { items
 	return db.transaction((tx) => {
 		const t = requireTag(tx, id)
 		const affected = itemIdsWithTags(tx, [t.id])
-		const before = new Map(affected.map((i) => [i, itemTagNames(tx, i)]))
-		tx.delete(tags).where(eq(tags.id, t.id)).run()
-		const versions = new Map(
-			affected.length
-				? tx
-						.select({ id: items.id, version: items.version })
-						.from(items)
-						.where(inArray(items.id, affected))
-						.all()
-						.map((r) => [r.id, r.version])
-				: [],
-		)
-		for (const i of affected)
-			tagChanged(tx, ctx, { id: i, version: versions.get(i)! }, before.get(i) ?? [])
-		recordCatalogEvent(tx, {
+		changeTagsOf(tx, ctx, affected, () => {
+			tx.delete(tags).where(eq(tags.id, t.id)).run()
+		})
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'tag.deleted',
 			diff: { tagId: t.id, name: t.name, items: affected.length },

@@ -26,7 +26,6 @@ import {
 	deleteItem,
 	fieldSuggestions,
 	getItem,
-	listItemGrants,
 	moveItem,
 	reassignUserItems,
 	removeItemGrant,
@@ -86,9 +85,6 @@ export const itemsRpc = {
 	),
 
 	/** Manage. GrantRow[]. */
-	listGrants: procedure({ input: type({ itemId: idSchema }) }, ({ ctx, data }) =>
-		listItemGrants(itemsDb(), ctx, data.itemId),
-	),
 
 	/** Manage. Adds or changes a grant; returns the item's GrantRow[]. */
 	setGrant: procedure({ input: setGrantInput }, ({ ctx, data }) =>

@@ -36,7 +36,7 @@ import {
 	users,
 } from '../src/db/schema'
 import { getEnv } from '../src/env'
-import { recordItemEvent } from '../src/history/record'
+import { recordEvent } from '../src/history/record'
 import { syncBuiltinTypes } from '../src/item-types/builtin'
 import { getItemType, updateItemType } from '../src/item-types/service'
 import { createItem } from '../src/items/service'
@@ -729,7 +729,7 @@ async function seed(db: AppDb, force: boolean) {
 		['staubsaugerbeutel', 'staubsauger'],
 		['kaffeevollautomat', 'kaffeemaschine-alt'],
 	]) {
-		recordItemEvent(db, {
+		recordEvent(db, {
 			actorId: adminUser.id,
 			action: 'item.relation_added',
 			itemId: byKey.get(key)!,
@@ -863,7 +863,7 @@ async function seed(db: AppDb, force: boolean) {
 		)
 		.run()
 	for (const [key, delta, quantityAfter, , note] of stock) {
-		recordItemEvent(db, {
+		recordEvent(db, {
 			actorId: adminUser.id,
 			action: 'item.stock_adjusted',
 			itemId: byKey.get(key)!,
@@ -871,21 +871,21 @@ async function seed(db: AppDb, force: boolean) {
 			at: inDays(-2),
 		})
 	}
-	recordItemEvent(db, {
+	recordEvent(db, {
 		actorId: anna.id,
 		action: 'item.lent',
 		itemId: byKey.get('wasserwaage')!,
 		diff: { status: { from: 'available', to: 'on_loan' } },
 		at: inDays(-28),
 	})
-	recordItemEvent(db, {
+	recordEvent(db, {
 		actorId: adminUser.id,
 		action: 'item.returned',
 		itemId: byKey.get('wasserwaage')!,
 		diff: { status: { from: 'on_loan', to: 'needs_repair' } },
 		at: inDays(-22),
 	})
-	recordItemEvent(db, {
+	recordEvent(db, {
 		actorId: adminUser.id,
 		action: 'item.status_changed',
 		itemId: byKey.get('kinderschuh')!,

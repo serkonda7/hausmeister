@@ -2,6 +2,19 @@ import { m } from 'shared/src/paraglide/messages'
 import { type JSX, Show } from 'solid-js'
 import { cn } from '~/lib/cn'
 
+/** The star after a required field's label, read out as a word. */
+export function RequiredMark() {
+	return (
+		<>
+			<span aria-hidden="true" class="danger">
+				{' '}
+				*
+			</span>
+			<span class="sr-only"> ({m.field_required_mark()})</span>
+		</>
+	)
+}
+
 /** Label, control, optional hint and error, wired with aria-describedby. */
 export function FormRow(props: {
 	id: string
@@ -27,11 +40,7 @@ export function FormRow(props: {
 			<label for={props.id} class="label-text">
 				{props.label}
 				<Show when={props.required}>
-					<span aria-hidden="true" class="danger">
-						{' '}
-						*
-					</span>
-					<span class="sr-only"> ({m.field_required_mark()})</span>
+					<RequiredMark />
 				</Show>
 			</label>
 			{props.children({

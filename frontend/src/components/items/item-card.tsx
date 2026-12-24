@@ -20,7 +20,7 @@ import type { ItemView } from '~/lib/items/list-search'
 import { itemListQuery } from '~/lib/items/queries'
 import { actionErrorText } from '~/lib/run-action'
 
-export const itemCountText = (n: number) =>
+const itemCountText = (n: number) =>
 	n === 1 ? m.items_count_one() : m.items_count({ count: formatNumber(n) })
 
 function Thumb(props: { row: ItemListRow; class?: string }) {
@@ -64,7 +64,7 @@ function StatusPills(props: { row: ItemListRow; hideLowStock?: boolean }) {
 
 const meta = (r: ItemListRow) => [r.locationName, r.owner.name].filter(Boolean).join(' · ')
 
-export function ItemCard(props: { row: ItemListRow }) {
+function ItemCard(props: { row: ItemListRow }) {
 	const r = () => props.row
 	return (
 		<Link

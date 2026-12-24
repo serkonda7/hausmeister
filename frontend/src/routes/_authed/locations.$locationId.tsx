@@ -19,6 +19,7 @@ import {
 	MoveLocationDialog,
 } from '~/components/locations/location-forms'
 import { LocationTree } from '~/components/locations/location-tree'
+import { BreadcrumbItem, Breadcrumbs } from '~/components/ui/breadcrumbs'
 import { buttonVariants } from '~/components/ui/button'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
@@ -75,39 +76,27 @@ function LocationView(props: { loc: LocationDetail }) {
 	const l = () => props.loc
 	return (
 		<div class="stack gap-4">
-			<nav aria-label={m.item_breadcrumbs()} class="small">
-				<ol class="cluster gap-1">
-					<li>
-						<Link to="/locations" class="link">
-							{m.nav_locations()}
-						</Link>
-					</li>
-					<For each={l().path}>
-						{(p) => (
-							<li class="row gap-1">
-								<span aria-hidden="true" class="muted">
-									›
-								</span>
-								<Link
-									to="/locations/$locationId"
-									params={{ locationId: p.id }}
-									class="break link"
-								>
-									{p.name}
-								</Link>
-							</li>
-						)}
-					</For>
-					<li class="row gap-1" aria-current="page">
-						<span aria-hidden="true" class="muted">
-							›
-						</span>
-						<span aria-current="page" class="break">
-							{l().name}
-						</span>
-					</li>
-				</ol>
-			</nav>
+			<Breadcrumbs class="small">
+				<BreadcrumbItem first>
+					<Link to="/locations" class="link">
+						{m.nav_locations()}
+					</Link>
+				</BreadcrumbItem>
+				<For each={l().path}>
+					{(p) => (
+						<BreadcrumbItem>
+							<Link
+								to="/locations/$locationId"
+								params={{ locationId: p.id }}
+								class="break link"
+							>
+								{p.name}
+							</Link>
+						</BreadcrumbItem>
+					)}
+				</For>
+				<BreadcrumbItem current>{l().name}</BreadcrumbItem>
+			</Breadcrumbs>
 
 			<header class="page-header stack">
 				<h1 class="break page-title">{l().name}</h1>

@@ -3,7 +3,7 @@
 
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
-import { formatCents, formatDate, formatNumber } from 'shared/src/format'
+import { formatCents, formatIsoDay, formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -73,7 +73,7 @@ export const Route = createFileRoute('/_authed/items/$itemId/')({
 			await sections
 			return { name: d.item.name }
 		} catch (err) {
-			if (isMissing(err, ['ITEM_NOT_FOUND', 'NOT_FOUND'])) throw notFound()
+			if (isMissing(err, ['ITEM_NOT_FOUND'])) throw notFound()
 			throw err
 		}
 	},
@@ -357,7 +357,7 @@ function ItemView(props: { detail: ItemDetail }) {
 								<Show when={it().acquiredOn}>
 									{(a) => (
 										<Fact label={m.item_field_acquired_on()}>
-											{formatDate(`${a()}T12:00:00Z`)}
+											{formatIsoDay(a())}
 										</Fact>
 									)}
 								</Show>

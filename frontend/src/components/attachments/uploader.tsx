@@ -9,23 +9,18 @@ import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQueryClient } from '@tanstack/solid-query'
 import type { Level } from 'backend/src/authz/levels'
 import type { SerializedAttachment } from 'backend/src/authz/serialize'
-import {
-	ACCEPT_ATTR,
-	ATTACHMENT_KINDS,
-	type AttachmentKind,
-	MAX_FILE_BYTES,
-} from 'shared/src/attachments/rules'
-import { goToLogin } from 'shared/src/error-text'
+import { ACCEPT_ATTR, ATTACHMENT_KINDS, type AttachmentKind } from 'shared/src/attachments/rules'
+import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { cn } from '~/lib/cn'
-import { attachmentErrorText } from './errors'
+import { actionErrorText } from '~/lib/run-action'
 import { canEditAttachments, formatBytes, KIND_LABEL } from './format'
 import { attachmentsQueryKey } from './queries'
-import { downscaleForUpload, uploadFile } from './upload-client'
+import { uploadFile } from './upload-client'
 
 type Status = 'waiting' | 'preparing' | 'uploading' | 'processing' | 'done' | 'error'
 type Entry = {
@@ -86,7 +81,9 @@ export function AttachmentUploader(props: {
 			update(next.id, { status: 'preparing' })
 			const id = next.id
 			void run(id)
-				.catch(() => update(id, { status: 'error', error: attachmentErrorText('SERVER') }))
+				.catch(() =>
+					update(id, { status: 'error', error: actionErrorText(new Error('SERVER')) }),
+				)
 				.finally(() => {
 					active--
 					pump()
@@ -97,14 +94,13 @@ export function AttachmentUploader(props: {
 	async function run(id: number) {
 		const entry = entries.find((e) => e.id === id)
 		if (!entry) return
-		const file = await downscaleForUpload(entry.file, entry.kind)
-		if (file.size > MAX_FILE_BYTES) {
-			update(id, { status: 'error', error: attachmentErrorText('ATTACHMENTS_TOO_LARGE') })
-			return
-		}
-		update(id, { status: 'uploading', progress: 0 })
-		const r = await uploadFile(props.itemId, entry.kind, file, (p) =>
-			update(id, p >= 1 ? { status: 'processing', progress: 1 } : { progress: p }),
+		const r = await uploadFile(props.itemId, entry.kind, entry.file, (p) =>
+			update(
+				id,
+				p >= 1
+					? { status: 'processing', progress: 1 }
+					: { status: 'uploading', progress: p },
+			),
 		)
 		if (r.ok) {
 			await qc.invalidateQueries({ queryKey: attachmentsQueryKey(props.itemId) })
@@ -113,11 +109,8 @@ export function AttachmentUploader(props: {
 			setTimeout(() => setEntries((e) => e.filter((x) => x.id !== id)), 2500)
 			return
 		}
-		if (r.code === 'Not authenticated') {
-			goToLogin()
-			return
-		}
-		update(id, { status: 'error', error: attachmentErrorText(r.code) })
+		if (isSignedOutError(r.error)) return goToLogin()
+		update(id, { status: 'error', error: actionErrorText(r.error) })
 	}
 
 	function retry(id: number) {

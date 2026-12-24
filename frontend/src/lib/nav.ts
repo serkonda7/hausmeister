@@ -38,7 +38,7 @@ const SCAN: NavEntry = { to: '/scan', label: m.nav_scan, icon: 'scan' }
 
 const PRIMARY_INVENTORY = [ITEMS, LOCATIONS, SCAN]
 
-export const NAV_GROUPS: readonly NavGroup[] = [
+const NAV_GROUPS: readonly NavGroup[] = [
 	{
 		id: 'inventory',
 		label: m.nav_group_inventory,

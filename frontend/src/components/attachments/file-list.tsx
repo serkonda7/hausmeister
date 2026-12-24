@@ -22,7 +22,7 @@ import { Combobox } from '~/components/ui/combobox'
 import { Icon } from '~/components/ui/icons'
 import { cn } from '~/lib/cn'
 import { rpc } from '~/lib/rpc'
-import { runAttachmentAction as act } from './action'
+import { runAction } from '~/lib/run-action'
 import { canEditAttachments, formatBytes, KIND_LABEL } from './format'
 import { attachmentsQuery, attachmentsQueryKey } from './queries'
 
@@ -45,21 +45,26 @@ export function AttachmentFileList(props: {
 		const j = index + delta
 		if (j < 0 || j >= ids.length) return
 		;[ids[index], ids[j]] = [ids[j]!, ids[index]!]
-		const r = await act(() => rpc.attachments.reorder({ itemId: props.itemId, order: ids }))
+		const r = await runAction(() =>
+			rpc.attachments.reorder({ itemId: props.itemId, order: ids }),
+		)
 		if (r) qc.setQueryData(attachmentsQueryKey(props.itemId), r)
 	}
 
 	async function changeKind(attachmentId: string, kind: AttachmentKind) {
-		const r = await act(
-			() => rpc.attachments.setKind({ attachmentId, kind }),
-			m.attachments_kind_changed(),
-		)
+		const r = await runAction(() => rpc.attachments.setKind({ attachmentId, kind }), {
+			success: m.attachments_kind_changed(),
+		})
 		await refresh()
 		return r
 	}
 
 	async function remove(attachmentId: string) {
-		if (await act(() => rpc.attachments.delete({ attachmentId }), m.attachments_deleted())) {
+		if (
+			await runAction(() => rpc.attachments.delete({ attachmentId }), {
+				success: m.attachments_deleted(),
+			})
+		) {
 			await refresh()
 		}
 	}

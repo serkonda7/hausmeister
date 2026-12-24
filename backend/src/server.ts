@@ -7,7 +7,7 @@ import { ensureBootstrapInvite } from './auth/invites'
 import { getDb } from './db/client'
 import { getEnv } from './env'
 import { syncBuiltinTypes } from './item-types/builtin'
-import { registerAllJobHandlers } from './jobs/handlers'
+import { createJobRegistry } from './jobs/handlers'
 import { startJobWorker } from './jobs/worker'
 import { itemsDb } from './search/ready'
 import { installGracefulShutdown } from './shutdown'
@@ -34,8 +34,7 @@ function start() {
 		)
 	}
 	// Job worker: thumbnails, blob cleanup, reminders.
-	registerAllJobHandlers()
-	startJobWorker(db)
+	startJobWorker(db, createJobRegistry())
 
 	// Production serves the built SPA too; in development Vite does and proxies the API here.
 	const app = createApp({ publicDir: env.isProduction ? env.PUBLIC_DIR : undefined })

@@ -17,11 +17,11 @@ import {
 import type { AttributeFilter, SearchFilters, SearchItemsInput } from 'shared/src/items/inputs'
 import { flag, id, listOf, oneOf } from '~/lib/search-params'
 
-export const ITEM_VIEWS = ['grid', 'list'] as const
+const ITEM_VIEWS = ['grid', 'list'] as const
 export type ItemView = (typeof ITEM_VIEWS)[number]
 
 /** An owner filter as a URL token: "household" or "user:<id>". */
-export type OwnerToken = string
+type OwnerToken = string
 
 export type ItemsSearch = {
 	q?: string
@@ -139,7 +139,7 @@ export function parseItemsSearch(raw: Record<string, unknown>): ItemsSearch {
 }
 
 /** Removes empty and default values (keeps URLs short and comparable). */
-export function cleanSearch(s: ItemsSearch): ItemsSearch {
+function cleanSearch(s: ItemsSearch): ItemsSearch {
 	const out: ItemsSearch = {}
 	if (s.q?.trim()) out.q = s.q.trim()
 	if (s.type) out.type = s.type
@@ -165,7 +165,7 @@ export function cleanSearch(s: ItemsSearch): ItemsSearch {
 export const defaultSort = (s: Pick<ItemsSearch, 'q'>): ItemSort =>
 	s.q?.trim() ? 'relevance' : 'name_asc'
 
-export function isActiveAttributeFilter(f: AttributeFilter): boolean {
+function isActiveAttributeFilter(f: AttributeFilter): boolean {
 	return (f.values?.length ?? 0) > 0 || f.min !== undefined || f.max !== undefined
 }
 
@@ -185,7 +185,7 @@ export function setAttributeFilter(s: ItemsSearch, f: AttributeFilter): ItemsSea
 	return cleanSearch({ ...s, attr: isActiveAttributeFilter(f) ? [...rest, f] : rest })
 }
 
-export function parseOwnerToken(
+function parseOwnerToken(
 	t: OwnerToken,
 ): { ownerKind: 'household' } | { ownerKind: 'user'; ownerId: string } | null {
 	if (t === 'household') return { ownerKind: 'household' }

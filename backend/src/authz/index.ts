@@ -1,56 +1,30 @@
 // Authorization: the one module every item feature goes through.
-export { APP_ACTIONS, type AppAction, can } from './actions'
-export type { AuthCtx, Role } from './ctx'
+export { can } from './actions'
+export type { AuthCtx } from './ctx'
 export {
 	atLeast,
 	canChangeOwner,
 	canChangeStatus,
 	canSeeMoney,
-	type GrantRef,
-	grantLevel,
-	grantLevelsAtLeast,
-	type ItemAuthFields,
-	itemLevel,
-	LEVELS,
 	type Level,
-	maxLevel,
-	minLevel,
-	ownsItem,
-	ROLE_CEILING,
-	type VisibleLevel,
 } from './levels'
 export {
 	eligibleEditors,
 	itemLevels,
 	type LeveledItem,
-	loadItemForCtx,
 	requireItemForCtx,
-	withLevels,
 } from './load'
 export {
-	type ItemsTableLike,
 	itemsAtLeastWhere,
 	moneyVisibleWhere,
 	ownedItemsWhere,
 	visibleItemsWhere,
 } from './predicates'
+export { type Owner, validateGrantPrincipal, validateOwner } from './principals'
 export {
-	type Checked,
-	type Owner,
-	type OwnerInput,
-	type PrincipalError,
-	type PrincipalInput,
-	validateGrantPrincipal,
-	validateOwner,
-} from './principals'
-export {
-	canReadAttachment,
 	filterAttachments,
-	loadAttachmentForCtx,
-	type ReadableAttachment,
 	type SerializedAttachment,
 	type SerializedItem,
 	serializeItem,
 	serializeItemsForCtx,
-	serializeLeveled,
 } from './serialize'

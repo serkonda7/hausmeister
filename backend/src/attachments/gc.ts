@@ -20,7 +20,7 @@ export const GC_JOB = 'attachments.gc'
 export const SWEEP_JOB = 'attachments.sweep'
 export const THUMB_JOB = 'attachments.thumbnail'
 
-export function isBlobReferenced(db: DbOrTx, sha256: string): boolean {
+function isBlobReferenced(db: DbOrTx, sha256: string): boolean {
 	return !!db
 		.select({ id: attachments.id })
 		.from(attachments)

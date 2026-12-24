@@ -6,13 +6,7 @@ import type { SearchFilters, SearchItemsInput } from 'shared/src/items/inputs'
 import type { HistoryPage } from 'shared/src/items/types'
 import { rpc } from '~/lib/rpc'
 
-export const itemSearchQuery = (input: SearchItemsInput) =>
-	queryOptions({
-		queryKey: ['items', 'search', input],
-		queryFn: () => rpc.search.items(input),
-	})
-
-/** Paged list (keyset cursor) for "load more" / infinite scroll. Same input as itemSearchQuery minus cursor. */
+/** Paged list (keyset cursor) for "load more" / infinite scroll. */
 export const itemListQuery = (input: Omit<SearchItemsInput, 'cursor'>) =>
 	infiniteQueryOptions({
 		queryKey: ['items', 'list', input],
@@ -38,12 +32,6 @@ export const itemQuery = (id: string) =>
 	queryOptions({
 		queryKey: ['items', 'detail', id],
 		queryFn: () => rpc.items.get({ id }),
-	})
-
-export const itemGrantsQuery = (itemId: string) =>
-	queryOptions({
-		queryKey: ['items', 'grants', itemId],
-		queryFn: () => rpc.items.listGrants({ itemId }),
 	})
 
 /** An item's history, newest first, 20 entries per page. */

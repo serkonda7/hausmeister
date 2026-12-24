@@ -29,14 +29,18 @@ import { statusLabel } from '~/lib/items/labels'
 import { itemRelationsQuery } from '~/lib/relations/queries'
 import { rpc } from '~/lib/rpc'
 
-/** The stored relation behind a row seen from `itemId`. */
-const toInput = (itemId: string, r: RelationRow): RelationInput =>
+/** The stored relation between `itemId` and `otherId`, seen from `itemId`. */
+const relationInput = (
+	itemId: string,
+	r: Pick<RelationRow, 'direction' | 'kind'>,
+	otherId: string,
+): RelationInput =>
 	r.direction === 'out'
-		? { fromItemId: itemId, toItemId: r.other.id, kind: r.kind }
-		: { fromItemId: r.other.id, toItemId: itemId, kind: r.kind }
+		? { fromItemId: itemId, toItemId: otherId, kind: r.kind }
+		: { fromItemId: otherId, toItemId: itemId, kind: r.kind }
 
 function RelatedRow(props: { itemId: string; row: RelationRow }) {
-	const write = useItemWrite()
+	const { write } = useItemWrite()
 	const o = () => props.row.other
 	return (
 		<li class="relation-row" data-testid="relation-row">
@@ -87,9 +91,15 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 						confirmLabel={m.relations_remove()}
 						variant="ghost"
 						onConfirm={() =>
-							write(() => rpc.relations.remove(toInput(props.itemId, props.row)), {
-								success: m.relations_removed_toast(),
-							})
+							write(
+								() =>
+									rpc.relations.remove(
+										relationInput(props.itemId, props.row, o().id),
+									),
+								{
+									success: m.relations_removed_toast(),
+								},
+							)
 						}
 					/>
 				</Show>
@@ -99,7 +109,7 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 }
 
 function AddRelation(props: { itemId: string; itemName: string }) {
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
 	const [open, setOpen] = createSignal(false)
 	const [role, setRole] = createSignal(roleToken(RELATION_ROLES[0]!))
 	const [other, setOther] = createSignal<string>()
@@ -108,22 +118,15 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 	)
 	const requestClose = () => discard(() => setOpen(false))
 	const [error, setError] = createSignal<string>()
-	const [busy, setBusy] = createSignal(false)
 	const search = (q: string) => rpc.search.pick({ q, excludeId: props.itemId })
 
 	async function submit() {
 		const target = other()
 		if (!target) return setError(m.relations_error_pick())
 		const r = RELATION_ROLES.find((x) => roleToken(x) === role()) ?? RELATION_ROLES[0]!
-		const data: RelationInput =
-			r.direction === 'out'
-				? { fromItemId: props.itemId, toItemId: target, kind: r.kind }
-				: { fromItemId: target, toItemId: props.itemId, kind: r.kind }
-		setBusy(true)
-		const done = await write(() => rpc.relations.add(data), {
+		const done = await write(() => rpc.relations.add(relationInput(props.itemId, r, target)), {
 			success: m.relations_added_toast(),
 		})
-		setBusy(false)
 		if (done) setOpen(false)
 	}
 

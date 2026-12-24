@@ -26,7 +26,7 @@ export type BookLookup =
 
 type Parsed = Omit<BookData, 'isbn' | 'source'>
 
-export const USER_AGENT = 'Hausmeister/1.1 (self-hosted household inventory)'
+const USER_AGENT = 'Hausmeister/1.1 (self-hosted household inventory)'
 const TIMEOUT_MS = 6000
 
 // --- Small text helpers ------------------------------------------------------------
@@ -119,7 +119,7 @@ function marcFields(record: string): Field[] {
 
 const subOf = (f: Field | undefined, code: string) => f?.sub.find(([c]) => c === code)?.[1]
 
-export function parseDnb(xml: string): Parsed | null {
+function parseDnb(xml: string): Parsed | null {
 	if (!/<numberOfRecords>\s*[1-9]/.test(xml)) return null
 	const record = xml.split(/<\/recordData>/)[0] ?? ''
 	const fields = marcFields(record)
@@ -163,7 +163,7 @@ type OlBook = {
 	pagination?: string
 }
 
-export function parseOpenLibrary(json: unknown): Parsed | null {
+function parseOpenLibrary(json: unknown): Parsed | null {
 	const first = json && typeof json === 'object' ? Object.values(json)[0] : undefined
 	const b = first as OlBook | undefined
 	const title = clean(b?.title)
@@ -192,7 +192,7 @@ type GVolume = {
 	language?: string
 }
 
-export function parseGoogleBooks(json: unknown): Parsed | null {
+function parseGoogleBooks(json: unknown): Parsed | null {
 	const items = (json as { items?: { volumeInfo?: GVolume }[] } | null)?.items
 	const v = items?.[0]?.volumeInfo
 	const title = clean(v?.title)

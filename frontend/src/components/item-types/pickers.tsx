@@ -1,5 +1,6 @@
 // Pickers for `user` and `item` fields.
 import { useQuery } from '@tanstack/solid-query'
+import { listOf } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
@@ -8,7 +9,7 @@ import { Pill } from '~/components/ui/pill'
 import { pickerUsersQuery } from '~/lib/item-types/queries'
 import { rpc } from '~/lib/rpc'
 
-export type PickerUser = { id: string; displayName: string }
+const idsOf = (value: unknown) => listOf(value).filter((id): id is string => typeof id === 'string')
 
 /**
  * Active users from the server (cached); id -> name lookup for display. Only
@@ -39,12 +40,7 @@ export function UserPicker(
 	},
 ) {
 	const { query, users } = usePickerUsers()
-	const selected = () =>
-		Array.isArray(props.value)
-			? (props.value as string[])
-			: typeof props.value === 'string'
-				? [props.value]
-				: []
+	const selected = () => idsOf(props.value)
 	// Keep ids of users that are no longer listed (e.g. disabled) visible and selectable.
 	const options = () => [
 		...selected()
@@ -118,12 +114,7 @@ export function ItemPicker(
 	let seq = 0
 	onCleanup(() => clearTimeout(timer))
 
-	const selected = () =>
-		Array.isArray(props.value)
-			? (props.value as string[])
-			: typeof props.value === 'string'
-				? [props.value]
-				: []
+	const selected = () => idsOf(props.value)
 	const nameOf = (id: string) => names.get(id) ?? props.itemName?.(id) ?? m.field_unknown_item()
 	const listId = () => `${props.id}-results`
 

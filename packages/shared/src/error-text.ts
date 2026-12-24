@@ -22,6 +22,15 @@ export function errorCode(err: unknown): string | undefined {
 	return err instanceof Error ? err.message : undefined
 }
 
+/** Splits "CODE:detail" messages; `detail` is empty without a colon. */
+export function splitErrorCode(err: unknown): { code: string; detail: string } {
+	const raw = typeof err === 'string' ? err : (errorCode(err) ?? '')
+	const i = raw.indexOf(':')
+	return i === -1
+		? { code: raw, detail: '' }
+		: { code: raw.slice(0, i), detail: raw.slice(i + 1) }
+}
+
 export function errorText(err: unknown): string {
 	const code = errorCode(err)
 	return (code && TEXT[code]?.()) || m.error_generic()

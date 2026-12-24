@@ -23,13 +23,13 @@ const SHA_RE = /^[0-9a-f]{64}$/
 
 export const isSha256 = (s: string) => SHA_RE.test(s)
 
-export function sha256Hex(bytes: Uint8Array): string {
+function sha256Hex(bytes: Uint8Array): string {
 	return Bun.CryptoHasher.hash('sha256', bytes, 'hex')
 }
 
 export type BlobStore = ReturnType<typeof createBlobStore>
 
-export function createBlobStore(rootDir: string) {
+function createBlobStore(rootDir: string) {
 	const root = resolve(rootDir)
 	const tmpDir = join(root, 'tmp')
 
@@ -88,12 +88,11 @@ export function createBlobStore(rootDir: string) {
 		thumbPath,
 
 		/** Stores bytes under their sha256 (no-op when that blob already exists: dedup). */
-		async put(bytes: Uint8Array): Promise<{ sha256: string; created: boolean }> {
+		async put(bytes: Uint8Array): Promise<string> {
 			const sha256 = sha256Hex(bytes)
 			const target = blobPath(sha256)
-			if (existsSync(target)) return { sha256, created: false }
-			await writeAtomic(target, bytes)
-			return { sha256, created: true }
+			if (!existsSync(target)) await writeAtomic(target, bytes)
+			return sha256
 		},
 
 		/**
@@ -123,7 +122,7 @@ export function createBlobStore(rootDir: string) {
 
 let instance: BlobStore | undefined
 
-/** The process-wide store on UPLOAD_DIR. Tests use createBlobStore(tempDir). */
+/** The process-wide store on UPLOAD_DIR. */
 export function getBlobStore(): BlobStore {
 	instance ??= createBlobStore(getEnv().UPLOAD_DIR)
 	return instance

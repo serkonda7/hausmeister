@@ -26,6 +26,7 @@ import { containerName, LocationPicker, placementInput } from '~/components/item
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { StatusField } from '~/components/items/status-field'
+import { useRefreshItems } from '~/components/items/use-item-write'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { PageHeader } from '~/components/ui/page-header'
 import {
@@ -100,6 +101,7 @@ const pick = <T extends object>(o: T, keys: readonly (keyof T)[]) =>
 
 function EditForm(props: { initial: ItemDetail }) {
 	const qc = useQueryClient()
+	const refreshItems = useRefreshItems()
 	const navigate = useNavigate()
 	const id = untrack(() => props.initial.item.id)
 	const fields = untrack(() => props.initial.type.effectiveFields)
@@ -184,11 +186,7 @@ function EditForm(props: { initial: ItemDetail }) {
 		if (!r) return
 		setSaved(true)
 		setConflict(null)
-		await Promise.all([
-			qc.invalidateQueries({ queryKey: ['items'] }),
-			qc.invalidateQueries({ queryKey: ['tags'] }),
-			qc.invalidateQueries({ queryKey: ['locations'] }),
-		])
+		await Promise.all([refreshItems(), qc.invalidateQueries({ queryKey: ['tags'] })])
 		await navigate({ to: '/items/$itemId', params: { itemId: id } })
 	}
 

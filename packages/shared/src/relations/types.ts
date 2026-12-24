@@ -22,7 +22,7 @@ export const relationInput = type({
 export type RelationInput = typeof relationInput.infer
 
 /** The other item of a relation, as the caller may see it (no money). */
-export type RelatedItem = {
+type RelatedItem = {
 	id: string
 	name: string
 	shortCode: string | null

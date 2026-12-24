@@ -13,12 +13,12 @@ import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { rpc } from '~/lib/rpc'
-import { runAttachmentAction as act } from './action'
+import { runAction } from '~/lib/run-action'
 import { canEditAttachments } from './format'
 import { attachmentsQuery, attachmentsQueryKey } from './queries'
 
 /** Thumbnails shown before "Alle n Fotos anzeigen" (two rows on a phone). */
-export const GALLERY_PREVIEW = 6
+const GALLERY_PREVIEW = 6
 
 export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: boolean }) {
 	const qc = useQueryClient()
@@ -48,7 +48,9 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 		const j = i + delta
 		if (j < 0 || j >= ids.length) return
 		;[ids[i], ids[j]] = [ids[j]!, ids[i]!]
-		const r = await act(() => rpc.attachments.reorder({ itemId: props.itemId, order: ids }))
+		const r = await runAction(() =>
+			rpc.attachments.reorder({ itemId: props.itemId, order: ids }),
+		)
 		if (r) {
 			qc.setQueryData(attachmentsQueryKey(props.itemId), r)
 			setOpen(j)
@@ -58,10 +60,9 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 	async function cover() {
 		const p = current()
 		if (!p) return
-		const r = await act(
-			() => rpc.attachments.setCover({ attachmentId: p.id }),
-			m.attachments_cover_set(),
-		)
+		const r = await runAction(() => rpc.attachments.setCover({ attachmentId: p.id }), {
+			success: m.attachments_cover_set(),
+		})
 		if (r) {
 			qc.setQueryData(attachmentsQueryKey(props.itemId), r)
 			setOpen(0)
@@ -71,10 +72,9 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 	async function remove() {
 		const p = current()
 		if (!p) return
-		const r = await act(
-			() => rpc.attachments.delete({ attachmentId: p.id }),
-			m.attachments_deleted(),
-		)
+		const r = await runAction(() => rpc.attachments.delete({ attachmentId: p.id }), {
+			success: m.attachments_deleted(),
+		})
 		if (r) {
 			const left = photos().length - 1
 			setOpen(left > 0 ? Math.min(open() ?? 0, left - 1) : null)

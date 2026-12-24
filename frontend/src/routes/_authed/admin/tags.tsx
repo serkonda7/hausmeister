@@ -1,9 +1,7 @@
 import { DataTable, type DataTableColumn } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
-import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { TAG_NAME_MAX } from 'shared/src/items/constants'
-import { itemsErrorText } from 'shared/src/items/errors'
 import type { TagSummary } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, Show } from 'solid-js'
@@ -25,12 +23,12 @@ import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { SearchBar } from '~/components/ui/search-bar'
-import { showToast } from '~/components/ui/toast'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { adminTagsQuery } from '~/lib/admin-queries'
 import { guardSection } from '~/lib/admin-sections'
 import { cn } from '~/lib/cn'
 import { rpc } from '~/lib/rpc'
+import { runAction } from '~/lib/run-action'
 import { persistedTableWidths } from '~/lib/table-widths'
 
 export const Route = createFileRoute('/_authed/admin/tags')({
@@ -39,26 +37,6 @@ export const Route = createFileRoute('/_authed/admin/tags')({
 	head: () => ({ meta: [{ title: `${m.admin_nav_tags()} · ${m.app_name()}` }] }),
 	component: TagsPage,
 })
-
-/** Like runAction, but maps the tag error codes to their German text. */
-async function runItemsAction<T>(
-	fn: () => Promise<T>,
-	opts: { success?: string | ((r: T) => string) } = {},
-): Promise<T | undefined> {
-	try {
-		const r = await fn()
-		const text = typeof opts.success === 'function' ? opts.success(r) : opts.success
-		if (text) showToast({ title: text, variant: 'success' })
-		return r
-	} catch (err) {
-		if (isSignedOutError(err)) {
-			goToLogin()
-			return undefined
-		}
-		showToast({ title: itemsErrorText(err), variant: 'error' })
-		return undefined
-	}
-}
 
 type TagAction = 'edit' | 'merge' | 'delete'
 
@@ -238,7 +216,7 @@ function TagDialog(props: {
 		e.preventDefault()
 		if (!dirty() || saving()) return
 		setSaving(true)
-		const r = await runItemsAction(
+		const r = await runAction(
 			() => rpc.tags.update({ id: tag.id, name: name(), color: selectedColor() }),
 			{
 				success: m.admin_tags_saved(),
@@ -254,7 +232,7 @@ function TagDialog(props: {
 	async function onMerge() {
 		const targetId = target()
 		if (!targetId) return
-		const r = await runItemsAction(() => rpc.tags.merge({ sourceId: tag.id, targetId }), {
+		const r = await runAction(() => rpc.tags.merge({ sourceId: tag.id, targetId }), {
 			success: (res) => m.admin_tags_merged({ count: res.items }),
 		})
 		if (r) {
@@ -272,7 +250,7 @@ function TagDialog(props: {
 				destructive
 				question={m.admin_tags_delete_confirm({ name: tag.name, count: tag.count })}
 				onConfirm={async () => {
-					await runItemsAction(() => rpc.tags.delete({ id: tag.id }), {
+					await runAction(() => rpc.tags.delete({ id: tag.id }), {
 						success: (res) => m.admin_tags_deleted({ count: res.items }),
 					})
 					await props.refresh()

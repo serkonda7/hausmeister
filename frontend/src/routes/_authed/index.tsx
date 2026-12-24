@@ -1,6 +1,6 @@
 // Home: search, quick add, loan summary, low stock, warranties ending soon (each only when not empty), my items, recently changed.
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, Link } from '@tanstack/solid-router'
 import { formatIsoDay } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { LoanOverview } from 'shared/src/loans/types'
@@ -12,6 +12,7 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { SearchBar } from '~/components/ui/search-bar'
 import { itemListQuery } from '~/lib/items/queries'
+import { useQuickSearch } from '~/lib/items/use-quick-search'
 import { loanOverviewQuery } from '~/lib/loans/queries'
 import { transferOverviewQuery } from '~/lib/transfers/queries'
 
@@ -116,23 +117,15 @@ const moreLink = (search: Record<string, unknown>, label: string) => (
 
 function Home() {
 	const ctx = Route.useRouteContext()
-	const navigate = useNavigate()
 	const loans = useQuery(() => loanOverviewQuery())
 	const transfers = useQuery(() => transferOverviewQuery())
 	const isGuest = () => ctx().user.role === 'guest'
-	const [q, setQ] = createSignal('')
+	const { q, setQ, onSubmit } = useQuickSearch()
 
 	return (
 		<div class="stack gap-4">
 			<header class="page-header stack gap-4">
-				<form
-					class="stack"
-					onSubmit={(e) => {
-						e.preventDefault()
-						const text = q().trim()
-						void navigate({ to: '/items', search: (text ? { q: text } : {}) as never })
-					}}
-				>
+				<form class="stack" onSubmit={onSubmit}>
 					<div class="row">
 						<SearchBar
 							class="grow"

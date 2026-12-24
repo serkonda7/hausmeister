@@ -10,10 +10,10 @@ import { principalsQuery } from '~/lib/items/queries'
 
 export type OwnerValue = { ownerKind: OwnerKind; ownerId: string | null }
 
-export const ownerValueToken = (v: OwnerValue) =>
+const ownerValueToken = (v: OwnerValue) =>
 	v.ownerKind === 'household' ? 'household' : `${v.ownerKind}:${v.ownerId}`
 
-export function tokenToOwner(t: string): OwnerValue {
+function tokenToOwner(t: string): OwnerValue {
 	if (t.startsWith('user:')) return { ownerKind: 'user', ownerId: t.slice(5) }
 	return { ownerKind: 'household', ownerId: null }
 }

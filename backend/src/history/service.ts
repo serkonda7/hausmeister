@@ -22,14 +22,14 @@ import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import { historyInput } from 'shared/src/items/inputs'
 import type { HistoryEntry, HistoryPage, JsonObject } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
-import { atLeast, canSeeMoney, type Level } from '../authz'
+import { userNames } from '../auth/names'
+import { atLeast, canSeeMoney, type Level, requireItemForCtx } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
+import { decodeCursor, encodeCursor, isTimeCursor } from '../cursor'
 import type { AppDb } from '../db/client'
-import { attachments, type Event, events, items, locations, users } from '../db/schema'
-import { decodeCursor, encodeCursor } from '../encoding'
-import { requireItem } from '../items/access'
-import { ItemsError, parseInput } from '../items/errors'
-import { visibleItemIds } from '../items/placement'
+import { attachments, type Event, events, locations } from '../db/schema'
+import { parseInput } from '../items/errors'
+import { hiddenItemIds, visibleItemNames } from '../items/placement'
 import { canSeeLocation, visibleLocationIds } from '../locations/visibility'
 
 const MONEY_KEYS = ['priceCents', 'currency']
@@ -51,8 +51,7 @@ const ATTACHMENT_ACTIONS = new Set([
 ])
 const RELATION_ACTIONS = new Set(['item.relation_added', 'item.relation_removed'])
 /** Stands in for the id of an item the caller cannot see (no name resolves to it). */
-export const HIDDEN_ITEM = 'hidden'
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const HIDDEN_ITEM = 'hidden'
 
 function walkStrings(v: unknown, fn: (s: string) => string): unknown {
 	if (typeof v === 'string') return fn(v)
@@ -76,7 +75,7 @@ const isReceiptKind = (kind: unknown): boolean =>
  * Ids of attachments that are receipts now or were at any point (by their
  * events), for redactEvent. Pass itemIds to limit the lookup to some items.
  */
-export function receiptAttachmentIds(db: AppDb, itemIds?: readonly string[]): Set<string> {
+function receiptAttachmentIds(db: AppDb, itemIds?: readonly string[]): Set<string> {
 	const out = new Set<string>()
 	const now = db
 		.select({ id: attachments.id })
@@ -111,7 +110,7 @@ export function receiptAttachmentIds(db: AppDb, itemIds?: readonly string[]): Se
  * `receipts` (receiptAttachmentIds) hides every event of an attachment that
  * is or was a receipt; without it only the event's own kind is checked.
  */
-export function redactEvent(
+function redactEvent(
 	e: Pick<Event, 'action' | 'diff'>,
 	level: Level,
 	receipts: ReadonlySet<string> = new Set(),
@@ -139,18 +138,6 @@ export function redactEvent(
 	return diff
 }
 
-type Cursor = { at: number; id: string }
-
-function decode(raw: string): Cursor {
-	try {
-		const c = decodeCursor(raw) as Cursor
-		if (typeof c?.at === 'number' && typeof c?.id === 'string') return c
-	} catch {
-		// fall through
-	}
-	throw new ItemsError(422, 'CURSOR_INVALID')
-}
-
 /** Newest first. Pass `nextCursor` back as `cursor` for older entries. */
 export function getItemHistory(
 	db: AppDb,
@@ -158,11 +145,11 @@ export function getItemHistory(
 	raw: { itemId: string; cursor?: string; limit?: number },
 ): HistoryPage {
 	const input = parseInput(historyInput, raw)
-	const { item, level } = requireItem(db, ctx, input.itemId, 'view')
+	const { item, level } = requireItemForCtx(db, ctx, input.itemId, 'view')
 	const limit = input.limit ?? 50
 	const conds = [eq(events.itemId, input.itemId)]
 	if (input.cursor) {
-		const c = decode(input.cursor)
+		const c = decodeCursor(input.cursor, isTimeCursor)
 		conds.push(
 			or(
 				sql`${events.at} < ${c.at}`,
@@ -202,19 +189,10 @@ export function getItemHistory(
 	const candidates = new Set<string>()
 	for (const e of entries)
 		walkStrings(e.diff, (x) => {
-			if (UUID.test(x)) candidates.add(x)
+			candidates.add(x)
 			return x
 		})
-	const seen = visibleItemIds(db, ctx, [...candidates])
-	const unseen = [...candidates].filter((id) => !seen.has(id))
-	const hiddenItems = new Set<string>()
-	for (let i = 0; i < unseen.length; i += 400)
-		for (const r of db
-			.select({ id: items.id })
-			.from(items)
-			.where(inArray(items.id, unseen.slice(i, i + 400)))
-			.all())
-			hiddenItems.add(r.id)
+	const hiddenItems = hiddenItemIds(db, ctx, candidates)
 	// A relation to an item the caller cannot see is left out entirely (the relation list hides it too).
 	for (let i = entries.length - 1; i >= 0; i--) {
 		const e = entries[i]!
@@ -231,7 +209,7 @@ export function getItemHistory(
 	// Ids to name: actors, owners and grantees, containers,
 	// locations, referenced items.
 	const people = new Set<string>()
-	const itemIds = new Set<string>(seen)
+	const itemIds = new Set(candidates)
 	const locIds = new Set<string>()
 	const collect = (v: unknown, into: Set<string>) => {
 		if (typeof v === 'string') into.add(v)
@@ -249,25 +227,7 @@ export function getItemHistory(
 		collect(e.diff.containerItemId, itemIds)
 		collect(e.diff.locationId, locIds)
 	}
-	const ids = [...people]
-	const userNames: Record<string, string> = {}
-	if (ids.length) {
-		for (const u of db
-			.select({ id: users.id, n: users.displayName })
-			.from(users)
-			.where(inArray(users.id, ids))
-			.all())
-			userNames[u.id] = u.n
-	}
-	const itemNames: Record<string, string> = {}
-	const visible = visibleItemIds(db, ctx, [...itemIds])
-	if (visible.size)
-		for (const r of db
-			.select({ id: items.id, n: items.name })
-			.from(items)
-			.where(inArray(items.id, [...visible]))
-			.all())
-			itemNames[r.id] = r.n
+	const names = userNames(db, people)
 	const locNames: Record<string, string> = {}
 	if (locIds.size) {
 		const vis = visibleLocationIds(db, ctx)
@@ -283,10 +243,14 @@ export function getItemHistory(
 		entries: entries.map(({ actorId, ...e }) => ({
 			...e,
 			actor: actorId
-				? { id: actorId, name: userNames[actorId] ?? m.history_unknown_actor() }
+				? { id: actorId, name: names.get(actorId) ?? m.history_unknown_actor() }
 				: null,
 		})),
 		nextCursor,
-		names: { users: userNames, items: itemNames, locations: locNames },
+		names: {
+			users: Object.fromEntries(names),
+			items: Object.fromEntries(visibleItemNames(db, ctx, [...itemIds])),
+			locations: locNames,
+		},
 	}
 }

@@ -16,7 +16,7 @@ import { existsSync } from 'node:fs'
 const ROLES = ['admin', 'member', 'guest'] as const
 type Role = (typeof ROLES)[number]
 
-export function createInviteRow(
+function createInviteRow(
 	db: Database,
 	opts: { role: Role; hours: number; now?: number },
 ): { token: string; expiresAt: Date } {
@@ -47,7 +47,7 @@ export function createInviteRow(
 	return { token, expiresAt: new Date(expiresAt) }
 }
 
-export function activeAdminCount(db: Database): number {
+function activeAdminCount(db: Database): number {
 	const row = db
 		.query("SELECT count(*) AS n FROM users WHERE role = 'admin' AND disabled_at IS NULL")
 		.get() as { n: number }
