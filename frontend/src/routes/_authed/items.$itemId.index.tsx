@@ -24,6 +24,7 @@ import { Maintenance } from '~/components/items/maintenance'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { StockControl } from '~/components/items/stock-control'
 import { ItemLoansSection } from '~/components/loans/item-loans'
+import { ItemSites } from '~/components/sites/item-sites'
 import { TransferBanner } from '~/components/transfers/transfer'
 import { buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
@@ -39,6 +40,7 @@ import {
 import { itemLoansQuery } from '~/lib/loans/queries'
 import { maintenanceQuery } from '~/lib/maintenance/queries'
 import { itemRelationsQuery } from '~/lib/relations/queries'
+import { itemSitesQuery } from '~/lib/sites/queries'
 import { itemTransferQuery } from '~/lib/transfers/queries'
 
 const contentsInput = (containerId: string): SearchItemsInput => ({
@@ -65,6 +67,7 @@ export const Route = createFileRoute('/_authed/items/$itemId/')({
 		void qc.prefetchInfiniteQuery(itemHistoryPagesQuery(id))
 		void qc.prefetchQuery(itemTypesQuery())
 		void qc.prefetchQuery(itemTypesQuery(false))
+		void qc.prefetchQuery(itemSitesQuery(id))
 		if (context.user.role !== 'guest') void qc.prefetchQuery(principalsQuery())
 		try {
 			const d = await qc.ensureQueryData(itemQuery(id))
@@ -387,6 +390,7 @@ function ItemView(props: { detail: ItemDetail }) {
 					</Show>
 				</div>
 				<ItemLoansSection detail={d()} user={ctx().user} />
+				<ItemSites itemId={it().id} />
 				<Show when={d().contentsCount > 0}>
 					<Section
 						title={m.item_contents({ count: d().contentsCount })}

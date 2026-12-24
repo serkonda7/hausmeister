@@ -56,6 +56,19 @@ const NAV_GROUPS: readonly NavGroup[] = [
 		],
 	},
 	{
+		id: 'explore',
+		label: m.nav_group_explore,
+		entries: [
+			{
+				to: '/map',
+				label: m.nav_map,
+				icon: 'map',
+				add: { to: '/map/new', label: m.nav_map_add, roles: WRITERS },
+			},
+			{ to: '/trips', label: m.nav_trips, icon: 'route', roles: WRITERS },
+		],
+	},
+	{
 		id: 'admin',
 		label: m.admin_nav_title,
 		entries: [...ADMIN_SECTIONS]
