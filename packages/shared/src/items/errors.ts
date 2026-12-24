@@ -59,6 +59,14 @@ const ITEMS_ERROR_CODES = [
 	'RELATION_NOT_FOUND',
 	'RELATION_CYCLE',
 	'RELATION_LIMIT',
+	'SITE_NOT_FOUND',
+	'SITE_FORBIDDEN',
+	'SITE_PHOTO_NOT_FOUND',
+	'SITE_SOURCE_NOT_FOUND',
+	'SITE_REVISION_NOT_FOUND',
+	'VISIT_NOT_FOUND',
+	'TRIP_NOT_FOUND',
+	'TRIP_FORBIDDEN',
 ] as const
 export type ItemsErrorCode = (typeof ITEMS_ERROR_CODES)[number]
 
@@ -199,6 +207,22 @@ export function itemsErrorText(err: unknown): string {
 			return m.relations_error_cycle()
 		case 'RELATION_LIMIT':
 			return m.relations_error_limit({ max: detail || '200' })
+		case 'SITE_NOT_FOUND':
+			return m.sites_error_not_found()
+		case 'SITE_FORBIDDEN':
+			return m.sites_error_forbidden()
+		case 'SITE_PHOTO_NOT_FOUND':
+			return m.sites_error_photo_not_found()
+		case 'SITE_SOURCE_NOT_FOUND':
+			return m.sites_error_source_not_found()
+		case 'SITE_REVISION_NOT_FOUND':
+			return m.sites_error_revision_not_found()
+		case 'VISIT_NOT_FOUND':
+			return m.sites_error_visit_not_found()
+		case 'TRIP_NOT_FOUND':
+			return m.trips_error_not_found()
+		case 'TRIP_FORBIDDEN':
+			return m.trips_error_forbidden()
 		default:
 			return errorText(err)
 	}
