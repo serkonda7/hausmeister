@@ -12,10 +12,10 @@
   "dependencies": {
     "@better-auth/passkey": "catalog:",
     "@serkonda7/solid-components": "0.13.1",
-    "@tabler/icons-solidjs": "3.60.0",
+    "@tabler/icons-solidjs": "3.61.0",
     "@tanstack/solid-form": "1.33.6",
     "@tanstack/solid-query": "5.108.9",
-    "@tanstack/solid-router": "1.170.44",
+    "@tanstack/solid-router": "1.171.1",
     "arktype": "catalog:",
     "better-auth": "catalog:",
     "shared": "workspace:*",
@@ -24,9 +24,9 @@
   "devDependencies": {
     "@ark/aot": "catalog:",
     "@inlang/paraglide-js": "catalog:",
-    "@tanstack/router-plugin": "1.170.1",
+    "@tanstack/router-plugin": "1.170.3",
     "backend": "workspace:*",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vite-plugin-solid": "2.11.17"
   }
 }

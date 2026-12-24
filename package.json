@@ -22,15 +22,15 @@
   "packageManager": "bun@1.5.0",
   "catalog": {
     "@ark/aot": "3.0.11",
-    "@better-auth/passkey": "1.7.31",
+    "@better-auth/passkey": "1.7.32",
     "@inlang/paraglide-js": "3.5.1",
     "arktype": "3.0.11",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "qrcode": "1.5.4",
     "solid-js": "1.9.21"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@types/bun": "1.5.0",
     "turbo": "2.11.17"
   }
