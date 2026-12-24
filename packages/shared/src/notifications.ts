@@ -16,6 +16,7 @@ import { formatIsoDay, formatNumber } from './format'
 import type { JsonObject } from './items/types'
 import { m } from './paraglide/messages'
 
+// eslint-disable-next-line typescript/no-unused-vars -- source of the type below
 const NOTIFICATION_KINDS = [
 	'item_type.conflict',
 	'stock.low',

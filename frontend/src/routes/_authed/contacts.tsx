@@ -1,8 +1,6 @@
-import { useUnsavedChanges } from '~/components/unsaved-changes'
+import { useQuery, useQueryClient } from '@tanstack/solid-query'
 // External contacts (admins and members): people without an account who borrow things.
 // Name is enough; e-mail and phone help remind them (email reminders come with v1.2).
-
-import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, notFound } from '@tanstack/solid-router'
 import type { ContactInput } from 'shared/src/loans/inputs'
 import type { ContactRow } from 'shared/src/loans/types'
@@ -17,6 +15,7 @@ import { Modal } from '~/components/ui/modal'
 import { PageHeader } from '~/components/ui/page-header'
 import { QueryStatus } from '~/components/ui/query-status'
 import { Textarea } from '~/components/ui/textarea'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { contactsQuery } from '~/lib/loans/queries'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText, runAction } from '~/lib/run-action'

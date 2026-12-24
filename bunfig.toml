@@ -1,0 +1,14 @@
+# Lint and format settings (`bun run lint`, `bun run lint:ci`). Indentation comes from .editorconfig.
+[lint.rules]
+"no-empty" = ["error", { allowEmptyCatch = true }]
+# Reports Solid's `ref={variable}` as never assigned.
+"no-unassigned-vars" = "off"
+
+[fmt]
+printWidth = 100
+semi = false
+singleQuote = true
+ignorePatterns = ["**/*.md", "**/*.css", "**/*.yml", "**/*.yaml", "backend/drizzle/**"]
+
+[fmt.sortImports]
+newlinesBetween = false

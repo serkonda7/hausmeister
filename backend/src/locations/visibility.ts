@@ -48,13 +48,15 @@ export function locationChain(db: DbOrTx, locationId: string): LocationCrumb[] {
 /** Ids of the location and all its descendants. */
 export function locationSubtreeIds(db: DbOrTx, locationId: string): string[] {
 	return db
-		.all<{ id: string }>(sql`
+		.all<{ id: string }>(
+			sql`
       with recursive down(id, depth) as (
         select ${locationId}, 0
         union all
         select l.id, down.depth + 1 from ${locations} l join down on l.parent_id = down.id
           where down.depth < 100
       )
-      select distinct id from down`)
+      select distinct id from down`,
+		)
 		.map((r) => r.id)
 }

@@ -20,8 +20,8 @@ import {
 	type TransferActions,
 	type TransferListRow,
 	type TransferOverview,
-	type TransferRow,
 	transferRefInput,
+	type TransferRow,
 } from 'shared/src/transfers/types'
 import { userName, userNames } from '../auth/names'
 import {

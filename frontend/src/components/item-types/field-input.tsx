@@ -12,8 +12,8 @@ import {
 	type JSX,
 	Match,
 	Show,
-	Switch,
 	splitProps,
+	Switch,
 } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'

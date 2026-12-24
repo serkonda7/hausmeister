@@ -27,8 +27,8 @@ import {
 	setLoanDueInput,
 } from 'shared/src/loans/inputs'
 import {
-	type ItemLoans,
 	isPendingLoan,
+	type ItemLoans,
 	type LoanActions,
 	type LoanBorrower,
 	type LoanListRow,

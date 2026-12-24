@@ -1,10 +1,8 @@
-import { useUnsavedChanges } from '~/components/unsaved-changes'
+import { createForm } from '@tanstack/solid-form'
 // Edit an item (needs `edit`). Optimistic locking made visible: when someone
 // else saved in the meantime, the user keeps their input, sees what the other
 // person changed, and can reload (drop their input) or reapply their own
 // changes on top of the new version. Leaving with unsaved changes asks first.
-
-import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { formatAttributeValue } from 'shared/src/item-types/display'
@@ -29,6 +27,7 @@ import { StatusField } from '~/components/items/status-field'
 import { useRefreshItems } from '~/components/items/use-item-write'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { PageHeader } from '~/components/ui/page-header'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import {
 	BASE_LABEL,
 	type BaseErrors,
@@ -39,7 +38,7 @@ import {
 } from '~/lib/items/form'
 import { statusLabel } from '~/lib/items/labels'
 import { fieldSuggestionsQuery, itemQuery, locationsQuery } from '~/lib/items/queries'
-import { type RpcInput, rpc } from '~/lib/rpc'
+import { rpc, type RpcInput } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/items/$itemId/edit')({

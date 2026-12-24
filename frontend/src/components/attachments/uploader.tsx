@@ -163,7 +163,7 @@ export function AttachmentUploader(props: {
 						/>
 					</div>
 				</Show>
-				{/* biome-ignore lint/a11y/noStaticElementInteractions: drop target only; the buttons inside are the accessible way in */}
+				{/* Drop target only; the buttons inside are the accessible way in. */}
 				<div
 					class={cn('dropzone', dragging() && 'dropzone-active')}
 					onDragEnter={(e) => {

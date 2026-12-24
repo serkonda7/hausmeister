@@ -126,7 +126,6 @@ input:where([type="button"], [type="reset"], [type="submit"]),
 
 /* Important in the lowest layer beats every later layer: `hidden` always hides. */
 [hidden]:where(:not([hidden="until-found"])) {
-	/* biome-ignore lint/complexity/noImportantStyles: see above */
 	display: none !important;
 }
 

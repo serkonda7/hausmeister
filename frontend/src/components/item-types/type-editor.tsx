@@ -1,10 +1,8 @@
-import { useUnsavedChanges } from '~/components/unsaved-changes'
+import { SegmentedControl } from '@serkonda7/solid-components'
 // Schema editor for one item type: meta data, own fields (add, reorder, rename,
 // hide/unhide, per-kind options), inherited fields read-only, and a live preview
 // of the resulting form. Saving an edit that would change stored values opens
 // the migration preview dialog first.
-
-import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
 import { type } from 'arktype'
@@ -53,6 +51,7 @@ import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { Textarea } from '~/components/ui/textarea'
 import { showToast } from '~/components/ui/toast'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { cn } from '~/lib/cn'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
 import { itemTypeQuery } from '~/lib/item-types/queries'
@@ -98,13 +97,11 @@ export function TypeEditor(props: {
 		icon: props.initial.icon,
 		tracking: props.initial.tracking,
 		parentId: props.initial.parentId,
-		fields: structuredClone(unwrap(props.initial.fields)).map(
-			(def): DraftField => ({
-				uid: nextUid(),
-				saved: props.mode === 'edit',
-				def,
-			}),
-		),
+		fields: structuredClone(unwrap(props.initial.fields)).map((def): DraftField => ({
+			uid: nextUid(),
+			saved: props.mode === 'edit',
+			def,
+		})),
 	})
 	const [errors, setErrors] = createSignal<{
 		meta: Record<string, string>

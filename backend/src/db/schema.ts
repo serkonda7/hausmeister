@@ -141,7 +141,9 @@ export const accounts = sqliteTable(
 	(t) => [
 		index('accounts_user_idx').on(t.userId),
 		uniqueIndex('accounts_provider_subject').on(t.providerId, t.accountId),
-		uniqueIndex('accounts_google_user').on(t.userId).where(sql`${t.providerId} = 'google'`),
+		uniqueIndex('accounts_google_user')
+			.on(t.userId)
+			.where(sql`${t.providerId} = 'google'`),
 	],
 )
 
@@ -215,7 +217,10 @@ export const itemTypes = sqliteTable(
 		icon: text('icon'),
 		tracking: text('tracking', { enum: TRACKING_MODES }).notNull().default('individual'),
 		/** Field definitions; shape is owned by the item-type module. */
-		fields: text('fields', { mode: 'json' }).$type<unknown[]>().notNull().default(sql`'[]'`),
+		fields: text('fields', { mode: 'json' })
+			.$type<unknown[]>()
+			.notNull()
+			.default(sql`'[]'`),
 		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
@@ -501,7 +506,9 @@ export const transfers = sqliteTable(
 		resolvedAt: integer('resolved_at', { mode: 'timestamp_ms' }),
 	},
 	(t) => [
-		uniqueIndex('transfers_pending_idx').on(t.itemId).where(sql`status = 'pending'`),
+		uniqueIndex('transfers_pending_idx')
+			.on(t.itemId)
+			.where(sql`status = 'pending'`),
 		index('transfers_to_idx').on(t.toOwnerId, t.status),
 		check('transfers_status', inList('status', TRANSFER_STATUSES)),
 		check('transfers_from_kind', inList('from_owner_kind', OWNER_KINDS)),
@@ -563,7 +570,10 @@ export const jobs = sqliteTable(
 	{
 		id: id(),
 		kind: text('kind').notNull(),
-		payload: text('payload', { mode: 'json' }).$type<unknown>().notNull().default(sql`'{}'`),
+		payload: text('payload', { mode: 'json' })
+			.$type<unknown>()
+			.notNull()
+			.default(sql`'{}'`),
 		runAt: integer('run_at', { mode: 'timestamp_ms' })
 			.notNull()
 			.$defaultFn(() => new Date()),

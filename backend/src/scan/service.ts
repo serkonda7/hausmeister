@@ -1,7 +1,7 @@
 // Resolve QR labels and ISBNs, including both ISBN-10 and ISBN-13.
 // Invisible items never match.
 import { and, eq, or, sql } from 'drizzle-orm'
-import { isBooklandEan, isbnVariants, toIsbn13 } from 'shared/src/isbn'
+import { isbnVariants, isBooklandEan, toIsbn13 } from 'shared/src/isbn'
 import { normalizeIsbn } from 'shared/src/item-types/fields'
 import { shortCodeFromScan } from 'shared/src/qr'
 import type { CodeLookup } from 'shared/src/scan/types'

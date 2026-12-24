@@ -65,6 +65,7 @@ export const uploadUrl = (itemId: string) =>
  * Error codes of the attachment API (HTTP JSON `{ error }` and procedure
  * error messages). The UI maps them to German in components/attachments/errors.ts.
  */
+// eslint-disable-next-line typescript/no-unused-vars -- source of the type below
 const ATTACHMENT_ERRORS = [
 	'ATTACHMENTS_TOO_LARGE',
 	'ATTACHMENTS_EMPTY',
@@ -85,7 +86,7 @@ export type AttachmentErrorCode = (typeof ATTACHMENT_ERRORS)[number]
 export function cleanFileName(name: string | null | undefined): string | null {
 	if (!name) return null
 	const base = name.split(/[\\/]/).pop() ?? ''
-	// biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control characters is the point
+	// eslint-disable-next-line no-control-regex -- stripping control characters is the point
 	const cleaned = base.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮]/g, '').trim()
 	if (!cleaned || cleaned === '.' || cleaned === '..') return null
 	return cleaned.slice(0, 200)

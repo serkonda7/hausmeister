@@ -27,7 +27,10 @@ export function tagVisibleWhere(ctx: AuthCtx, db: DbOrTx): SQL | undefined {
 		.from(itemTags)
 		.innerJoin(items, eq(items.id, itemTags.itemId))
 		.where(and(eq(itemTags.tagId, tags.id), visibleItemsWhere(ctx)))
-	const used = db.select({ x: sql`1` }).from(itemTags).where(eq(itemTags.tagId, tags.id))
+	const used = db
+		.select({ x: sql`1` })
+		.from(itemTags)
+		.where(eq(itemTags.tagId, tags.id))
 	return or(exists(onVisible), not(exists(used)))
 }
 

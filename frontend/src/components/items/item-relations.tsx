@@ -8,9 +8,9 @@ import { m } from 'shared/src/paraglide/messages'
 import {
 	RELATION_ROLES,
 	type RelationInput,
-	type RelationRow,
 	relationRoleChoice,
 	relationRoleLabel,
+	type RelationRow,
 	roleToken,
 } from 'shared/src/relations/types'
 import { formatShortCode } from 'shared/src/short-code'

@@ -1,8 +1,8 @@
 import {
 	Combobox as BaseCombobox,
-	MultiCombobox as BaseMultiCombobox,
 	type ComboboxOption,
 	type ComboboxProps,
+	MultiCombobox as BaseMultiCombobox,
 	type MultiComboboxProps,
 } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
