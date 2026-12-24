@@ -6,10 +6,10 @@
 //   if (e.code === "VERSION_CONFLICT") refetch and tell the user
 //   itemsErrorText(err)              // German text (falls back to errorText)
 
-import { errorText } from '../error-text'
+import { errorText, splitErrorCode } from '../error-text'
 import { m } from '../paraglide/messages'
 
-export const ITEMS_ERROR_CODES = [
+const ITEMS_ERROR_CODES = [
 	'ITEM_NOT_FOUND',
 	'ITEM_FORBIDDEN',
 	'VERSION_CONFLICT',
@@ -70,10 +70,7 @@ export type ParsedItemsError = {
 }
 
 export function parseItemsError(err: unknown): ParsedItemsError {
-	const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
-	const i = raw.indexOf(':')
-	const head = i === -1 ? raw : raw.slice(0, i)
-	const detail = i === -1 ? '' : raw.slice(i + 1)
+	const { code: head, detail } = splitErrorCode(err)
 	const code = (ITEMS_ERROR_CODES as readonly string[]).includes(head)
 		? (head as ItemsErrorCode)
 		: null

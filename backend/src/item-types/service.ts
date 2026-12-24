@@ -12,10 +12,11 @@
 //  - guests change nothing.
 
 import { type ArkErrors, type } from 'arktype'
-import { and, asc, count, eq, inArray, isNull, ne, or } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { diffFields } from 'shared/src/diff'
 import {
 	type FieldDefinition,
+	listOf,
 	parseStoredFields,
 	prepareAttributes,
 } from 'shared/src/item-types/fields'
@@ -44,13 +45,15 @@ import {
 	updateItemTypeInput,
 } from 'shared/src/item-types/type-input'
 import { m } from 'shared/src/paraglide/messages'
-import { HttpError } from '../auth/context'
+import { userNames } from '../auth/names'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { events, items, itemTypes, typeIcons, users } from '../db/schema'
+import { builtinTypes, items, itemTypes, typeIcons, users } from '../db/schema'
+import { recordEvent } from '../history/record'
+import { HttpError } from '../http/errors'
 import { reindexItemsOfTypes } from '../search/indexer'
 
-export type ItemTypeErrorCode =
+type ItemTypeErrorCode =
 	| 'NOT_FOUND'
 	| 'FORBIDDEN'
 	| 'NOT_CREATOR'
@@ -68,7 +71,7 @@ export type ItemTypeErrorCode =
  * Errors carry a code as the message ("KEY_COLLISION:voltage" with a detail),
  * which reaches the client as the error code (shared/src/rpc.ts); the UI maps it to German text.
  */
-export class ItemTypeError extends HttpError {
+class ItemTypeError extends HttpError {
 	constructor(
 		status: 403 | 404 | 409 | 422,
 		public readonly code: ItemTypeErrorCode,
@@ -108,15 +111,10 @@ function findType(types: TypeRecord[], id: string): TypeRecord {
 }
 
 /** Effective (inherited + own) fields of a type; hidden fields included. */
-export function effectiveFieldsForType(db: AppDb, typeId: string): EffectiveField[] {
+export function effectiveFieldsForType(db: DbOrTx, typeId: string): EffectiveField[] {
 	const types = loadTypes(db)
 	findType(types, typeId)
 	return resolveFields(types, typeId)
-}
-
-/** The type's id plus all descendant ids, for "type = Tool" item filters. */
-export function typeIdsWithDescendants(db: AppDb, typeId: string): string[] {
-	return typeAndDescendantIds(loadTypes(db), typeId)
 }
 
 // --- Permissions -------------------------------------------------------------------
@@ -129,9 +127,9 @@ const blockingItemsFor = (userId: string) =>
 		and(eq(items.ownerKind, 'user'), ne(items.ownerId, userId)),
 	)
 
-export type EditBlock = 'guest' | 'not_creator' | 'in_use_by_others'
+type EditBlock = 'guest' | 'not_creator' | 'in_use_by_others'
 
-function editBlock(db: AppDb, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord): EditBlock | null {
+function editBlock(db: DbOrTx, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord): EditBlock | null {
 	if (ctx.role === 'admin') return null
 	if (ctx.role !== 'member') return 'guest'
 	if (t.createdBy !== ctx.userId) return 'not_creator'
@@ -145,14 +143,21 @@ function editBlock(db: AppDb, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord):
 	return blocked ? 'in_use_by_others' : null
 }
 
-function assertCanEdit(db: AppDb, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord) {
+function assertCanEdit(db: DbOrTx, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord) {
 	const block = editBlock(db, ctx, types, t)
 	if (block === 'guest') throw new ItemTypeError(403, 'FORBIDDEN')
 	if (block === 'not_creator') throw new ItemTypeError(403, 'NOT_CREATOR')
 	if (block === 'in_use_by_others') throw new ItemTypeError(403, 'IN_USE_BY_OTHERS')
 }
 
-function assertCanCreate(ctx: AuthCtx) {
+function loadEditable(db: DbOrTx, ctx: AuthCtx, id: string) {
+	const types = loadTypes(db)
+	const t = findType(types, id)
+	assertCanEdit(db, ctx, types, t)
+	return { types, t }
+}
+
+function assertNoGuest(ctx: AuthCtx) {
 	if (ctx.role !== 'admin' && ctx.role !== 'member') throw new ItemTypeError(403, 'FORBIDDEN')
 }
 
@@ -166,6 +171,7 @@ export type ItemTypeSummary = {
 	tracking: TrackingMode
 	archivedAt: Date | null
 	createdBy: string | null
+	builtinFieldKeys: string[]
 	/** Own active fields. */
 	fieldCount: number
 	/** Whether this type has an active ISBN field, including inherited fields. */
@@ -194,9 +200,24 @@ function blockingCountsByType(db: AppDb, userId: string): Map<string, number> {
 	return new Map(rows.map((r) => [r.typeId, r.n]))
 }
 
+/** Field keys that come from a built-in template, per type id (see ./builtin.ts). */
+function builtinFieldKeys(db: AppDb): Map<string, string[]> {
+	const out = new Map<string, string[]>()
+	for (const { typeId, base } of db.select().from(builtinTypes).all()) {
+		const { fields } = (base ?? {}) as { fields?: unknown }
+		if (typeId)
+			out.set(
+				typeId,
+				parseStoredFields(fields).map((f) => f.key),
+			)
+	}
+	return out
+}
+
 function summary(
 	t: TypeRecord,
 	types: TypeRecord[],
+	builtin: ReadonlyMap<string, string[]>,
 	itemCount: number | null,
 	canEdit: boolean,
 ): ItemTypeSummary {
@@ -208,6 +229,7 @@ function summary(
 		tracking: t.tracking,
 		archivedAt: t.archivedAt,
 		createdBy: t.createdBy,
+		builtinFieldKeys: builtin.get(t.id) ?? [],
 		fieldCount: t.fields.filter((f) => !f.hidden).length,
 		hasIsbn: resolveFields(types, t.id).some((f) => !f.hidden && f.kind === 'isbn'),
 		itemCount,
@@ -225,11 +247,12 @@ export function listItemTypes(
 	const counts = ctx.role === 'admin' ? directItemCounts(db) : null
 	const blocking =
 		ctx.role === 'member' ? subtreeTotals(types, blockingCountsByType(db, ctx.userId)) : null
+	const builtin = builtinFieldKeys(db)
 	let list = types.map((t) => {
 		const canEdit =
 			ctx.role === 'admin' ||
 			(blocking !== null && t.createdBy === ctx.userId && blocking.get(t.id) === 0)
-		return summary(t, types, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
+		return summary(t, types, builtin, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
 	})
 	if (opts.includeArchived === false) list = list.filter((t) => !t.archivedAt)
 	return buildTree(list)
@@ -256,7 +279,7 @@ export function getItemType(db: AppDb, ctx: AuthCtx, id: string): ItemTypeDetail
 			: null
 	const block = editBlock(db, ctx, types, t)
 	return {
-		...summary(t, types, itemCount, block === null),
+		...summary(t, types, builtinFieldKeys(db), itemCount, block === null),
 		editBlock: block,
 		fields: t.fields,
 		effectiveFields: resolveFields(types, id),
@@ -276,7 +299,7 @@ export function getItemType(db: AppDb, ctx: AuthCtx, id: string): ItemTypeDetail
  * referenced users itself (ItemDetail.references.users).
  */
 export function listActiveUsers(db: AppDb, ctx: AuthCtx): { id: string; displayName: string }[] {
-	if (ctx.role !== 'admin' && ctx.role !== 'member') throw new ItemTypeError(403, 'FORBIDDEN')
+	assertNoGuest(ctx)
 	return db
 		.select({ id: users.id, displayName: users.displayName })
 		.from(users)
@@ -305,10 +328,7 @@ function assertParent(types: TypeRecord[], parentId: string | null) {
 		throw new ItemTypeError(422, 'PARENT_NOT_FOUND')
 }
 
-const logEvent = (db: AppDb, actorId: string, action: string, diff: unknown) =>
-	db.insert(events).values({ itemId: null, actorId, action, diff }).run()
-
-function cachedIcon(db: AppDb, name: string) {
+function cachedIcon(db: DbOrTx, name: string) {
 	return db.select().from(typeIcons).where(eq(typeIcons.name, name)).get()
 }
 
@@ -356,11 +376,11 @@ export async function createItemType(
 	ctx: AuthCtx,
 	raw: CreateItemTypeInput,
 ): Promise<{ id: string }> {
-	assertCanCreate(ctx)
+	assertNoGuest(ctx)
 	const input = parseOrThrow(createItemTypeInput, raw)
 	const icon = needsDownload(db, input.icon) ? await downloadIcon(input.icon) : null
 	return db.transaction((tx) => {
-		const types = loadTypes(tx as unknown as AppDb)
+		const types = loadTypes(tx)
 		assertParent(types, input.parentId)
 		const id = Bun.randomUUIDv7()
 		const now = new Date()
@@ -387,12 +407,16 @@ export async function createItemType(
 				createdBy: ctx.userId,
 			})
 			.run()
-		logEvent(tx as unknown as AppDb, ctx.userId, 'item_type.created', {
-			typeId: id,
-			name: input.name,
-			parentId: input.parentId,
-			tracking: input.tracking,
-			fields: input.fields,
+		recordEvent(tx, {
+			actorId: ctx.userId,
+			action: 'item_type.created',
+			diff: {
+				typeId: id,
+				name: input.name,
+				parentId: input.parentId,
+				tracking: input.tracking,
+				fields: input.fields,
+			},
 		})
 		return { id }
 	})
@@ -417,10 +441,8 @@ type PlannedUpdate = {
  * tree, and plans the attribute migration of every item of the type and its
  * subtypes (their effective fields change with it).
  */
-function planUpdate(db: AppDb, ctx: AuthCtx, input: UpdateItemTypeInput): PlannedUpdate {
-	const types = loadTypes(db)
-	const type = findType(types, input.id)
-	assertCanEdit(db, ctx, types, type)
+function planUpdate(db: DbOrTx, ctx: AuthCtx, input: UpdateItemTypeInput): PlannedUpdate {
+	const { types, t: type } = loadEditable(db, ctx, input.id)
 	assertParent(types, input.parentId)
 	if (wouldCreateCycle(types, type.id, input.parentId)) throw new ItemTypeError(409, 'CYCLE')
 
@@ -501,13 +523,11 @@ export async function updateItemType(
 	const input = parseOrThrow(updateItemTypeInput, raw)
 	let icon = null
 	if (needsDownload(db, input.icon)) {
-		const types = loadTypes(db)
-		assertCanEdit(db, ctx, types, findType(types, input.id))
+		loadEditable(db, ctx, input.id)
 		icon = await downloadIcon(input.icon)
 	}
 	return db.transaction((tx) => {
-		const d = tx as unknown as AppDb
-		const { type, next, changes, preview } = planUpdate(d, ctx, input)
+		const { type, next, changes, preview } = planUpdate(tx, ctx, input)
 		if (changes.length > 0 && input.confirmAffected !== changes.length)
 			return { status: 'confirm', preview }
 
@@ -522,48 +542,71 @@ export async function updateItemType(
 			})
 			.where(eq(itemTypes.id, type.id))
 			.run()
-		for (const c of changes) {
-			const current = tx
-				.select({ version: items.version })
-				.from(items)
-				.where(eq(items.id, c.id))
-				.get()
-			tx.update(items)
-				.set({ attributes: c.plan.attributes, version: (current?.version ?? 1) + 1 })
-				.where(eq(items.id, c.id))
-				.run()
-			tx.insert(events)
-				.values({
-					itemId: c.id,
-					actorId: ctx.userId,
-					action: 'item.attributes_migrated',
-					diff: {
-						typeId: type.id,
-						removed: c.plan.removed,
-						converted: c.plan.converted,
-						attributes: diffFields(c.before, c.plan.attributes),
-					},
-				})
-				.run()
-		}
-		// Search index: migrated values and renamed labels of the type and its subtypes.
-		reindexItemsOfTypes(tx, typeIdsWithDescendants(d, type.id))
+		saveMigrations(
+			tx,
+			ctx.userId,
+			type.id,
+			changes.map(({ id, before, plan }) => ({
+				id,
+				before,
+				after: plan.attributes,
+				converted: plan.converted,
+				removed: plan.removed,
+			})),
+		)
 		const meta = diffFields(
 			{ name: type.name, icon: type.icon, tracking: type.tracking, parentId: type.parentId },
 			{ name: next.name, icon: next.icon, tracking: next.tracking, parentId: next.parentId },
 		)
-		logEvent(d, ctx.userId, 'item_type.updated', {
-			typeId: type.id,
-			changes: meta,
-			fields: fieldChanges(type.fields, next.fields),
-			migratedItems: changes.length,
+		recordEvent(tx, {
+			actorId: ctx.userId,
+			action: 'item_type.updated',
+			diff: {
+				typeId: type.id,
+				changes: meta,
+				fields: fieldChanges(type.fields, next.fields),
+				migratedItems: changes.length,
+			},
 		})
 		return { status: 'saved', migratedItems: changes.length }
 	})
 }
 
+export type ItemMigration = {
+	id: string
+	before: Record<string, unknown>
+	after: Record<string, unknown>
+	converted: string[]
+	removed: string[]
+}
+
+/**
+ * Writes the migrated attributes of the items of a changed type (already saved), each with a version bump and event,
+ * and reindexes all items of the type and its subtypes: labels may have changed too.
+ */
+export function saveMigrations(
+	tx: DbOrTx,
+	actorId: string | null,
+	typeId: string,
+	migrations: readonly ItemMigration[],
+) {
+	for (const { id, before, after, converted, removed } of migrations) {
+		tx.update(items)
+			.set({ attributes: after, version: sql`${items.version} + 1` })
+			.where(eq(items.id, id))
+			.run()
+		recordEvent(tx, {
+			actorId,
+			action: 'item.attributes_migrated',
+			itemId: id,
+			diff: { typeId, removed, converted, attributes: diffFields(before, after) },
+		})
+	}
+	reindexItemsOfTypes(tx, typeAndDescendantIds(loadTypes(tx), typeId))
+}
+
 /** Compact per-key summary of field definition changes for the event log. */
-function fieldChanges(before: FieldDefinition[], after: FieldDefinition[]) {
+export function fieldChanges(before: FieldDefinition[], after: FieldDefinition[]) {
 	const old = new Map(before.map((f) => [f.key, f]))
 	const out: Record<string, { from: unknown; to: unknown }> = {}
 	for (const f of after) {
@@ -582,17 +625,16 @@ export function archiveItemType(
 	input: { id: string; archived: boolean },
 ): void {
 	db.transaction((tx) => {
-		const d = tx as unknown as AppDb
-		const types = loadTypes(d)
-		const t = findType(types, input.id)
-		assertCanEdit(d, ctx, types, t)
+		const { t } = loadEditable(tx, ctx, input.id)
 		if (Boolean(t.archivedAt) === input.archived) return
 		tx.update(itemTypes)
 			.set({ archivedAt: input.archived ? new Date() : null })
 			.where(eq(itemTypes.id, t.id))
 			.run()
-		logEvent(d, ctx.userId, input.archived ? 'item_type.archived' : 'item_type.unarchived', {
-			typeId: t.id,
+		recordEvent(tx, {
+			actorId: ctx.userId,
+			action: input.archived ? 'item_type.archived' : 'item_type.unarchived',
+			diff: { typeId: t.id },
 		})
 	})
 }
@@ -600,20 +642,21 @@ export function archiveItemType(
 /** Deletes a type without items and without subtypes (otherwise 409: archive instead). */
 export function deleteItemType(db: AppDb, ctx: AuthCtx, input: { id: string }): void {
 	db.transaction((tx) => {
-		const d = tx as unknown as AppDb
-		const types = loadTypes(d)
-		const t = findType(types, input.id)
-		assertCanEdit(d, ctx, types, t)
+		const { types, t } = loadEditable(tx, ctx, input.id)
 		if (types.some((x) => x.parentId === t.id)) throw new ItemTypeError(409, 'HAS_CHILDREN')
 		const used = tx.select({ n: count() }).from(items).where(eq(items.typeId, t.id)).get()
 		if ((used?.n ?? 0) > 0) throw new ItemTypeError(409, 'HAS_ITEMS')
 		tx.delete(itemTypes).where(eq(itemTypes.id, t.id)).run()
-		logEvent(d, ctx.userId, 'item_type.deleted', {
-			typeId: t.id,
-			name: t.name,
-			parentId: t.parentId,
-			tracking: t.tracking,
-			fields: t.fields,
+		recordEvent(tx, {
+			actorId: ctx.userId,
+			action: 'item_type.deleted',
+			diff: {
+				typeId: t.id,
+				name: t.name,
+				parentId: t.parentId,
+				tracking: t.tracking,
+				fields: t.fields,
+			},
 		})
 	})
 }
@@ -626,7 +669,7 @@ export function deleteItemType(db: AppDb, ctx: AuthCtx, input: { id: string }): 
  * fields of the new type are still empty. Write `plan.attributes` on confirm.
  */
 export function planItemTypeChange(
-	db: AppDb,
+	db: DbOrTx,
 	input: { attributes: Record<string, unknown>; toTypeId: string },
 ): MigrationPlan {
 	return planAttributes(effectiveFieldsForType(db, input.toTypeId), input.attributes ?? {})
@@ -639,7 +682,7 @@ export function planItemTypeChange(
  * feature's job (they need the visibility predicate).
  */
 export function prepareItemAttributes(
-	db: AppDb,
+	db: DbOrTx,
 	input: {
 		typeId: string
 		attributes: Record<string, unknown>
@@ -651,25 +694,10 @@ export function prepareItemAttributes(
 	if (!r.ok) return r
 	const userFields = fields.filter((f) => f.kind === 'user' && !f.hidden)
 	if (userFields.length === 0) return r
-	const ids = new Set<string>()
-	for (const f of userFields) {
-		const v = r.attributes[f.key]
-		for (const id of Array.isArray(v) ? v : v === undefined ? [] : [v]) ids.add(String(id))
-	}
-	if (ids.size === 0) return r
-	const known = new Set(
-		db
-			.select({ id: users.id })
-			.from(users)
-			.where(inArray(users.id, [...ids]))
-			.all()
-			.map((u) => u.id),
-	)
+	const idsOf = (f: FieldDefinition) => listOf(r.attributes[f.key]).map(String)
+	const known = userNames(db, userFields.flatMap(idsOf))
 	const errors: Record<string, string> = {}
-	for (const f of userFields) {
-		const v = r.attributes[f.key]
-		const list = Array.isArray(v) ? v : v === undefined ? [] : [v]
-		if (list.some((id) => !known.has(String(id)))) errors[f.key] = m.field_error_unknown_user()
-	}
+	for (const f of userFields)
+		if (idsOf(f).some((id) => !known.has(id))) errors[f.key] = m.field_error_unknown_user()
 	return Object.keys(errors).length ? { ok: false, errors } : r
 }

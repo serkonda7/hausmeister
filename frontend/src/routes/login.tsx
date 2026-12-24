@@ -86,9 +86,11 @@ function LoginPage() {
 						</Button>
 					</div>
 					<div class="divider">{m.login_or()}</div>
-					<form class="stack gap-4" onSubmit={onSubmit}>
+					<form class="stack gap-4 inline-fields" onSubmit={onSubmit}>
 						<div class="stack">
-							<Label for="username">{m.login_username()}</Label>
+							<Label class="label-text" for="username">
+								{m.login_username()}
+							</Label>
 							<Input
 								id="username"
 								name="username"
@@ -98,7 +100,9 @@ function LoginPage() {
 							/>
 						</div>
 						<div class="stack">
-							<Label for="password">{m.login_password()}</Label>
+							<Label class="label-text" for="password">
+								{m.login_password()}
+							</Label>
 							<Input
 								id="password"
 								name="password"

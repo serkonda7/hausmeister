@@ -36,14 +36,14 @@ const LOCATIONS: NavEntry = {
 }
 const SCAN: NavEntry = { to: '/scan', label: m.nav_scan, icon: 'scan' }
 
-export const NAV_GROUPS: readonly NavGroup[] = [
+const PRIMARY_INVENTORY = [ITEMS, LOCATIONS, SCAN]
+
+const NAV_GROUPS: readonly NavGroup[] = [
 	{
 		id: 'inventory',
 		label: m.nav_group_inventory,
 		entries: [
-			ITEMS,
-			LOCATIONS,
-			SCAN,
+			...PRIMARY_INVENTORY,
 			{ to: '/labels', label: m.nav_labels, icon: 'qrcode', roles: WRITERS },
 		],
 	},
@@ -58,21 +58,23 @@ export const NAV_GROUPS: readonly NavGroup[] = [
 	{
 		id: 'admin',
 		label: m.admin_nav_title,
-		entries: ADMIN_SECTIONS.map((s) => ({
-			to: s.to,
-			label: s.label,
-			icon: s.icon,
-			roles: s.roles,
-			add:
-				s.to === '/admin/types'
-					? { to: '/admin/types/new', label: m.types_create, roles: WRITERS }
-					: undefined,
-		})),
+		entries: [...ADMIN_SECTIONS]
+			.sort((a, b) => Number(a.to === '/admin/users') - Number(b.to === '/admin/users'))
+			.map((s) => ({
+				to: s.to,
+				label: s.label,
+				icon: s.icon,
+				roles: s.roles,
+				add:
+					s.to === '/admin/types'
+						? { to: '/admin/types/new', label: m.types_create, roles: WRITERS }
+						: undefined,
+			})),
 	},
 ]
 
 /** Bottom bar on phones (the last cell, "Menü", opens the drawer). */
-export const TAB_BAR: readonly NavEntry[] = [NAV_HOME, ITEMS, SCAN, LOCATIONS]
+export const TAB_BAR: readonly NavEntry[] = [NAV_HOME, ...PRIMARY_INVENTORY]
 
 const allowed = (e: { roles?: readonly Role[] }, role: Role) => !e.roles || e.roles.includes(role)
 

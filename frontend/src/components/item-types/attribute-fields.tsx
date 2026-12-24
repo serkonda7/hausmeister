@@ -19,6 +19,7 @@ import {
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, type JSX, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
+import { RequiredMark } from '~/components/ui/form-row'
 import { fieldSuggestionsQuery } from '~/lib/items/queries'
 import { FieldInput, isGroupInput } from './field-input'
 import type { ItemSearchFn } from './pickers'
@@ -135,11 +136,7 @@ function FieldRow(props: {
 		<>
 			{props.field.label}
 			<Show when={required()}>
-				<span aria-hidden="true" class="danger">
-					{' '}
-					*
-				</span>
-				<span class="sr-only"> ({m.field_required_mark()})</span>
+				<RequiredMark />
 			</Show>
 		</>
 	)

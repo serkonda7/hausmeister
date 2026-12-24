@@ -2,7 +2,7 @@
 import type { IsbnLookup } from './item-types/fields'
 import type { JsonObject } from './items/types'
 
-export type BookInfo = {
+type BookInfo = {
 	isbn: string
 	title: string
 	subtitle: string | null

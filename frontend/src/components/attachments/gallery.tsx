@@ -13,14 +13,14 @@ import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { rpc } from '~/lib/rpc'
-import { runAttachmentAction as act } from './action'
+import { runAction } from '~/lib/run-action'
 import { canEditAttachments } from './format'
 import { attachmentsQuery, attachmentsQueryKey } from './queries'
 
 /** Thumbnails shown before "Alle n Fotos anzeigen" (two rows on a phone). */
-export const GALLERY_PREVIEW = 6
+const GALLERY_PREVIEW = 6
 
-export function PhotoGallery(props: { itemId: string; level: Level }) {
+export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: boolean }) {
 	const qc = useQueryClient()
 	const q = useQuery(() => attachmentsQuery(props.itemId))
 	const photos = createMemo(() => (q.data?.attachments ?? []).filter((a) => a.kind === 'photo'))
@@ -29,9 +29,11 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 	const [all, setAll] = createSignal(false)
 	// The viewer still pages through every photo; only the grid is shortened.
 	const shown = createMemo(() =>
-		all() || photos().length <= GALLERY_PREVIEW + 1
-			? photos()
-			: photos().slice(0, GALLERY_PREVIEW),
+		props.coverOnly
+			? photos().slice(0, 1)
+			: all() || photos().length <= GALLERY_PREVIEW + 1
+				? photos()
+				: photos().slice(0, GALLERY_PREVIEW),
 	)
 	const current = () => {
 		const i = open()
@@ -46,7 +48,9 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 		const j = i + delta
 		if (j < 0 || j >= ids.length) return
 		;[ids[i], ids[j]] = [ids[j]!, ids[i]!]
-		const r = await act(() => rpc.attachments.reorder({ itemId: props.itemId, order: ids }))
+		const r = await runAction(() =>
+			rpc.attachments.reorder({ itemId: props.itemId, order: ids }),
+		)
 		if (r) {
 			qc.setQueryData(attachmentsQueryKey(props.itemId), r)
 			setOpen(j)
@@ -56,10 +60,9 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 	async function cover() {
 		const p = current()
 		if (!p) return
-		const r = await act(
-			() => rpc.attachments.setCover({ attachmentId: p.id }),
-			m.attachments_cover_set(),
-		)
+		const r = await runAction(() => rpc.attachments.setCover({ attachmentId: p.id }), {
+			success: m.attachments_cover_set(),
+		})
 		if (r) {
 			qc.setQueryData(attachmentsQueryKey(props.itemId), r)
 			setOpen(0)
@@ -69,10 +72,9 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 	async function remove() {
 		const p = current()
 		if (!p) return
-		const r = await act(
-			() => rpc.attachments.delete({ attachmentId: p.id }),
-			m.attachments_deleted(),
-		)
+		const r = await runAction(() => rpc.attachments.delete({ attachmentId: p.id }), {
+			success: m.attachments_deleted(),
+		})
 		if (r) {
 			const left = photos().length - 1
 			setOpen(left > 0 ? Math.min(open() ?? 0, left - 1) : null)
@@ -92,13 +94,17 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 					</Show>
 				}
 			>
-				<ul class="photo-grid" aria-label={m.attachments_photos()}>
+				<ul
+					classList={{ 'photo-grid': !props.coverOnly }}
+					aria-label={m.attachments_photos()}
+				>
 					<For each={shown()}>
 						{(p, i) => (
 							<li class="relative">
 								<button
 									type="button"
 									class="photo-tile focus-ring"
+									classList={{ 'item-cover': props.coverOnly }}
 									onClick={() => setOpen(i())}
 								>
 									<img
@@ -112,13 +118,20 @@ export function PhotoGallery(props: { itemId: string; level: Level }) {
 									/>
 								</button>
 								<Show when={i() === 0 && photos().length > 1}>
-									<span class="photo-badge">{m.attachments_cover()}</span>
+									<span class="photo-badge">
+										{props.coverOnly
+											? m.attachments_photo_title({
+													n: 1,
+													total: photos().length,
+												})
+											: m.attachments_cover()}
+									</span>
 								</Show>
 							</li>
 						)}
 					</For>
 				</ul>
-				<Show when={photos().length > shown().length || all()}>
+				<Show when={!props.coverOnly && (photos().length > shown().length || all())}>
 					<Show when={photos().length > GALLERY_PREVIEW + 1}>
 						<Button
 							variant="outline"

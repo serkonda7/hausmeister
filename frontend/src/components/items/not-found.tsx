@@ -1,6 +1,7 @@
 // The friendly page for an item or location that does not exist or that the
 // caller may not see; both look exactly the same.
 import { Link } from '@tanstack/solid-router'
+import { splitErrorCode } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 import { buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
@@ -39,7 +40,6 @@ export function NotFoundCard(props: { kind: 'item' | 'location' }) {
 
 /** Loader helper: true for errors that mean "show the not-found page". */
 export function isMissing(err: unknown, codes: readonly string[]): boolean {
-	const msg = err instanceof Error ? err.message : ''
-	const code = msg.split(':')[0] ?? ''
+	const { code } = splitErrorCode(err)
 	return codes.includes(code) || code === 'INVALID_INPUT'
 }

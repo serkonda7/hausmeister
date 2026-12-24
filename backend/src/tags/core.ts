@@ -12,7 +12,7 @@ import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { DbOrTx } from '../db/client'
 import { items, itemTags, tags } from '../db/schema'
-import { recordCatalogEvent } from '../history/record'
+import { recordEvent } from '../history/record'
 
 export const tagKey = (name: string) => name.trim().toLocaleLowerCase('de')
 
@@ -61,7 +61,7 @@ export function findOrCreateTags(db: DbOrTx, ctx: AuthCtx, names: readonly strin
 				.values({ name })
 				.returning({ id: tags.id, name: tags.name, color: tags.color })
 				.get()
-			recordCatalogEvent(db, {
+			recordEvent(db, {
 				actorId: ctx.userId,
 				action: 'tag.created',
 				diff: { tagId: t.id, name },

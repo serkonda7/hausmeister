@@ -1,7 +1,7 @@
 // Who may own an item and who may receive a grant.
 // Used by the items feature before it writes owner_kind/owner_id or item_grants.
 import { eq } from 'drizzle-orm'
-import type { AppDb } from '../db/client'
+import type { DbOrTx } from '../db/client'
 import { type Item, type ItemGrant, users } from '../db/schema'
 
 export type OwnerInput = { ownerKind: Item['ownerKind']; ownerId?: string | null }
@@ -10,7 +10,7 @@ export type Owner =
 
 export type PrincipalInput = Pick<ItemGrant, 'principalId'>
 
-export type PrincipalError =
+type PrincipalError =
 	| 'OWNER_KIND_INVALID'
 	| 'HOUSEHOLD_WITH_ID'
 	| 'ID_REQUIRED'
@@ -20,7 +20,7 @@ export type PrincipalError =
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: PrincipalError }
 
-function checkUser(db: AppDb, id: string, allowGuest: boolean): PrincipalError | null {
+function checkUser(db: DbOrTx, id: string, allowGuest: boolean): PrincipalError | null {
 	const u = db
 		.select({ role: users.role, disabledAt: users.disabledAt })
 		.from(users)
@@ -37,7 +37,7 @@ function checkUser(db: AppDb, id: string, allowGuest: boolean): PrincipalError |
  * user. Returns the normalized
  * owner. Whether the caller may assign it is the items feature's rule.
  */
-export function validateOwner(db: AppDb, input: OwnerInput): Checked<Owner> {
+export function validateOwner(db: DbOrTx, input: OwnerInput): Checked<Owner> {
 	const id = input.ownerId ?? null
 	switch (input.ownerKind) {
 		case 'household':
@@ -61,7 +61,7 @@ export function validateOwner(db: AppDb, input: OwnerInput): Checked<Owner> {
  * are what grants are for). A guest's effective level is
  * still capped at `use` by the role ceiling.
  */
-export function validateGrantPrincipal(db: AppDb, input: PrincipalInput): Checked<PrincipalInput> {
+export function validateGrantPrincipal(db: DbOrTx, input: PrincipalInput): Checked<PrincipalInput> {
 	if (!input.principalId) return { ok: false, error: 'ID_REQUIRED' }
 	const err = checkUser(db, input.principalId, true)
 	return err

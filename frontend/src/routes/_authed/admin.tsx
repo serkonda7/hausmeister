@@ -9,7 +9,7 @@ import {
 } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { For, Show } from 'solid-js'
-import { TypeBreadcrumbs } from '~/components/item-types/type-breadcrumbs'
+import { BreadcrumbItem, Breadcrumbs } from '~/components/ui/breadcrumbs'
 import { ADMIN_AREA_ROLES, sectionsFor } from '~/lib/admin-sections'
 import { itemTypeQuery } from '~/lib/item-types/queries'
 
@@ -61,5 +61,18 @@ function AdminBreadcrumbs() {
 	const typeId = () => editType()?.params.typeId
 	const type = useQuery(() => ({ ...itemTypeQuery(typeId() ?? ''), enabled: !!typeId() }))
 	const current = () => (newType() ? m.types_new_title() : typeId() ? type.data?.name : undefined)
-	return <Show when={current()}>{(name) => <TypeBreadcrumbs current={name()} />}</Show>
+	return (
+		<Show when={current()}>
+			{(name) => (
+				<Breadcrumbs class="small">
+					<BreadcrumbItem first>
+						<Link to="/admin/types" class="link">
+							{m.types_title()}
+						</Link>
+					</BreadcrumbItem>
+					<BreadcrumbItem current>{name()}</BreadcrumbItem>
+				</Breadcrumbs>
+			)}
+		</Show>
+	)
 }

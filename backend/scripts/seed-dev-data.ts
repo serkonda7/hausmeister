@@ -1,5 +1,5 @@
 // Fills the local dev database with an example household in German: users,
-// locations, tags, items, stock movements, loans, transfers, relations,
+// locations, tags, items, photos, stock movements, loans, transfers, relations,
 // notifications and a little history. Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
@@ -14,7 +14,11 @@
 // This is a dev-only helper: it must never be part of the production image.
 import { hashPassword } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
+import type { LocationKind } from 'shared/src/items/constants'
 import type { CreateItemInput } from 'shared/src/items/inputs'
+import sharp from 'sharp'
+import { uploadAttachment } from '../src/attachments/service'
+import { getBlobStore } from '../src/attachments/storage'
 import { createUserWithPassword, storePasswordHash } from '../src/auth/users'
 import type { AuthCtx, Role } from '../src/authz/ctx'
 import { type AppDb, closeDatabase, openDatabase } from '../src/db/client'
@@ -32,9 +36,11 @@ import {
 	users,
 } from '../src/db/schema'
 import { getEnv } from '../src/env'
-import { recordItemEvent } from '../src/history/record'
-import { seedStarterTemplates } from '../src/item-types/seed'
+import { recordEvent } from '../src/history/record'
+import { syncBuiltinTypes } from '../src/item-types/builtin'
+import { getItemType, updateItemType } from '../src/item-types/service'
 import { createItem } from '../src/items/service'
+import { createLocation } from '../src/locations/service'
 import { sampleItemTypes } from './sample-item-types'
 
 const DEV_ADMIN_PASSWORD = 'admin'
@@ -93,18 +99,14 @@ async function seed(db: AppDb, force: boolean) {
 	const ctx: AuthCtx = { userId: adminUser.id, role: 'admin' }
 
 	// --- Catalog: locations and tags -----------------------------------------
-	const ensureLocation = (name: string, kind: string, parentId: string | null) => {
+	const ensureLocation = (name: string, kind: LocationKind, parentId: string | null) => {
 		const existing = db
 			.select({ id: locations.id })
 			.from(locations)
 			.where(eq(locations.name, name))
 			.get()
 		if (existing) return existing.id
-		const id = uuid()
-		db.insert(locations)
-			.values({ id, name, kind, parentId, shortCode: null, notes: null })
-			.run()
-		return id
+		return createLocation(db, ctx, { name, kind, parentId }).id
 	}
 	const upstairs = ensureLocation('OG', 'floor', null)
 	const maxRoom = ensureLocation('Zimmer Max', 'room', upstairs)
@@ -137,7 +139,7 @@ async function seed(db: AppDb, force: boolean) {
 		if (!tag) db.insert(tags).values({ id: uuid(), name, color }).run()
 	}
 
-	seedStarterTemplates(db)
+	syncBuiltinTypes(db)
 	for (const type of sampleItemTypes) {
 		const existing = db
 			.select({ id: itemTypes.id })
@@ -158,6 +160,21 @@ async function seed(db: AppDb, force: boolean) {
 			.get()
 		if (!row) throw new Error(`seed-dev-data: missing item type "${name}".`)
 		return row.id
+	}
+
+	const book = getItemType(db, ctx, typeId('Buch'))
+	if (!book.effectiveFields.some((field) => field.key === 'illustrator')) {
+		await updateItemType(db, ctx, {
+			id: book.id,
+			name: book.name,
+			icon: book.icon,
+			tracking: book.tracking,
+			parentId: book.parentId,
+			fields: [
+				...book.fields,
+				{ key: 'illustrator', label: 'Illustration von', kind: 'text' },
+			],
+		})
 	}
 
 	// --- Items ----------------------------------------------------------------
@@ -188,12 +205,11 @@ async function seed(db: AppDb, force: boolean) {
 				tags: ['Bücher', 'wichtig'],
 				attributes: {
 					authors: ['Antoine de Saint-Exupéry'],
+					illustrator: 'Antoine de Saint-Exupéry',
 					isbn: '9783161484100',
 					publisher: 'Karl Rauch Verlag',
 					year: 1948,
-					format: 'Gebunden',
 					language: 'Deutsch',
-					read_by: [max.id],
 				},
 			},
 		},
@@ -210,7 +226,6 @@ async function seed(db: AppDb, force: boolean) {
 					authors: ['C. S. Lewis'],
 					publisher: 'Schneider Verlag',
 					year: 1956,
-					format: 'Taschenbuch',
 					language: 'Deutsch',
 				},
 			},
@@ -227,7 +242,6 @@ async function seed(db: AppDb, force: boolean) {
 					authors: ['Jacob Grimm', 'Wilhelm Grimm'],
 					publisher: 'Reclam',
 					year: 2015,
-					format: 'Gebunden',
 					language: 'Deutsch',
 				},
 			},
@@ -245,7 +259,6 @@ async function seed(db: AppDb, force: boolean) {
 					authors: ['Familie Mustermann'],
 					publisher: 'Self publishing',
 					year: 2021,
-					format: 'Gebunden',
 					language: 'Deutsch',
 				},
 			},
@@ -648,9 +661,44 @@ async function seed(db: AppDb, force: boolean) {
 				attributes: { brand: 'Miele', model: 'Compact C1', serial: 'MIELE-C1-0099' },
 			},
 		},
+		{
+			key: 'powerbank',
+			type: 'Elektronik',
+			input: { name: 'Powerbank', tags: ['Elektronik'] },
+		},
+		{
+			key: 'ladekabel',
+			type: 'Elektronik',
+			input: { name: 'USB-C-Ladekabel', tags: ['Elektronik'] },
+		},
+		{
+			key: 'kopfhoerer',
+			type: 'Elektronik',
+			input: { name: 'Bluetooth-Kopfhörer', tags: ['Elektronik'] },
+		},
 	]
 
 	for (const item of sampleItems) add(item)
+
+	// --- Photos -----------------------------------------------------------------
+	// Generated placeholder pictures go through the real upload path (re-encode,
+	// blob store, event); the dev server's job worker renders the thumbnails.
+	const samplePhotos: [key: string, label: string, from: string, to: string][] = [
+		['akkuschrauber', 'Akkuschrauber', '#1c7ed6', '#0b3d6e'],
+		['akkuschrauber', 'Akkus und Koffer', '#2f9e44', '#14532d'],
+		['kaffeevollautomat', 'Kaffeevollautomat', '#f08c00', '#7c2d12'],
+		['kleiner-prinz', 'Der kleine Prinz', '#7048e8', '#2e1065'],
+		['winterjacke', 'Winterjacke', '#495057', '#111827'],
+	]
+	const store = getBlobStore()
+	for (const [key, label, from, to] of samplePhotos) {
+		await uploadAttachment(db, ctx, store, {
+			itemId: byKey.get(key)!,
+			kind: 'photo',
+			fileName: `${key}.jpg`,
+			bytes: await placeholderPhoto(label, from, to),
+		})
+	}
 
 	// Personal items: Anna may view Max's laptop, Gast sees nothing private.
 	db.insert(itemRelations)
@@ -681,7 +729,7 @@ async function seed(db: AppDb, force: boolean) {
 		['staubsaugerbeutel', 'staubsauger'],
 		['kaffeevollautomat', 'kaffeemaschine-alt'],
 	]) {
-		recordItemEvent(db, {
+		recordEvent(db, {
 			actorId: adminUser.id,
 			action: 'item.relation_added',
 			itemId: byKey.get(key)!,
@@ -815,7 +863,7 @@ async function seed(db: AppDb, force: boolean) {
 		)
 		.run()
 	for (const [key, delta, quantityAfter, , note] of stock) {
-		recordItemEvent(db, {
+		recordEvent(db, {
 			actorId: adminUser.id,
 			action: 'item.stock_adjusted',
 			itemId: byKey.get(key)!,
@@ -823,21 +871,21 @@ async function seed(db: AppDb, force: boolean) {
 			at: inDays(-2),
 		})
 	}
-	recordItemEvent(db, {
+	recordEvent(db, {
 		actorId: anna.id,
 		action: 'item.lent',
 		itemId: byKey.get('wasserwaage')!,
 		diff: { status: { from: 'available', to: 'on_loan' } },
 		at: inDays(-28),
 	})
-	recordItemEvent(db, {
+	recordEvent(db, {
 		actorId: adminUser.id,
 		action: 'item.returned',
 		itemId: byKey.get('wasserwaage')!,
 		diff: { status: { from: 'on_loan', to: 'needs_repair' } },
 		at: inDays(-22),
 	})
-	recordItemEvent(db, {
+	recordEvent(db, {
 		actorId: adminUser.id,
 		action: 'item.status_changed',
 		itemId: byKey.get('kinderschuh')!,
@@ -918,6 +966,21 @@ async function seed(db: AppDb, force: boolean) {
 	)
 	console.log(`seed-dev-data: admin-Passwort: ${DEV_ADMIN_PASSWORD}`)
 	console.log(`seed-dev-data: Passwort neu angelegter Beispielkonten: ${DEV_PASSWORD}`)
+}
+
+/** A 1200 × 900 JPEG with a diagonal gradient, a few soft circles and a caption. */
+async function placeholderPhoto(label: string, from: string, to: string): Promise<Uint8Array> {
+	const escaped = label.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900">
+	<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+		<stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/>
+	</linearGradient></defs>
+	<rect width="1200" height="900" fill="url(#g)"/>
+	<circle cx="920" cy="220" r="260" fill="#fff" fill-opacity="0.08"/>
+	<circle cx="260" cy="700" r="320" fill="#fff" fill-opacity="0.06"/>
+	<text x="600" y="470" text-anchor="middle" font-family="sans-serif" font-size="84" font-weight="700" fill="#fff">${escaped}</text>
+</svg>`
+	return new Uint8Array(await sharp(Buffer.from(svg)).jpeg({ quality: 85 }).toBuffer())
 }
 
 const force = process.argv.includes('--force')

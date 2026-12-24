@@ -8,6 +8,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { levelLabel } from '~/lib/items/labels'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
@@ -27,6 +28,7 @@ export function ItemSharing(props: {
 	const principals = useQuery(() => principalsQuery())
 	const [target, setTarget] = createSignal('')
 	const [level, setLevel] = createSignal<Level>('view')
+	useUnsavedChanges(() => !!target() || level() !== 'view')
 	const [busy, setBusy] = createSignal(false)
 
 	const refresh = () => qc.invalidateQueries({ queryKey: ['items'] })

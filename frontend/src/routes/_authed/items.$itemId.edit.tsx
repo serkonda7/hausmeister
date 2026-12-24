@@ -1,10 +1,12 @@
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 // Edit an item (needs `edit`). Optimistic locking made visible: when someone
 // else saved in the meantime, the user keeps their input, sees what the other
 // person changed, and can reload (drop their input) or reapply their own
 // changes on top of the new version. Leaving with unsaved changes asks first.
+
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createFileRoute, Link, notFound, useBlocker, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { formatAttributeValue } from 'shared/src/item-types/display'
 import { activeFields, suggestsValues } from 'shared/src/item-types/fields'
 import { parseItemsError } from 'shared/src/items/errors'
@@ -20,18 +22,23 @@ import {
 	ItemBaseFields,
 	NameField,
 } from '~/components/items/item-form'
+import { containerName, LocationPicker, placementInput } from '~/components/items/location-picker'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
+import { StatusField } from '~/components/items/status-field'
+import { useRefreshItems } from '~/components/items/use-item-write'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { PageHeader } from '~/components/ui/page-header'
 import {
 	BASE_LABEL,
 	type BaseErrors,
 	baseValuesFromItem,
 	changedKeys,
-	type ItemBaseValues,
+	type EditValues,
 	parseBaseValues,
 } from '~/lib/items/form'
-import { fieldSuggestionsQuery, itemQuery } from '~/lib/items/queries'
+import { statusLabel } from '~/lib/items/labels'
+import { fieldSuggestionsQuery, itemQuery, locationsQuery } from '~/lib/items/queries'
 import { type RpcInput, rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
@@ -39,6 +46,7 @@ export const Route = createFileRoute('/_authed/items/$itemId/edit')({
 	loader: async ({ context, params }) => {
 		if (params.itemId.length > 64) throw notFound()
 		try {
+			void context.queryClient.prefetchQuery(locationsQuery())
 			const d = await context.queryClient.ensureQueryData(itemQuery(params.itemId))
 			if (d.type.effectiveFields.some(suggestsValues))
 				void context.queryClient.prefetchQuery(fieldSuggestionsQuery(d.item.typeId))
@@ -85,13 +93,15 @@ function EditItemPage() {
 	)
 }
 
-type Snapshot = { version: number; base: ItemBaseValues; attributes: Record<string, unknown> }
+const editLabels = { ...BASE_LABEL, status: m.item_field_status, place: m.item_field_location }
+type Snapshot = { version: number; base: EditValues; attributes: Record<string, unknown> }
 
 const pick = <T extends object>(o: T, keys: readonly (keyof T)[]) =>
 	Object.fromEntries(keys.map((k) => [k, o[k]])) as Partial<T>
 
 function EditForm(props: { initial: ItemDetail }) {
 	const qc = useQueryClient()
+	const refreshItems = useRefreshItems()
 	const navigate = useNavigate()
 	const id = untrack(() => props.initial.item.id)
 	const fields = untrack(() => props.initial.type.effectiveFields)
@@ -107,7 +117,7 @@ function EditForm(props: { initial: ItemDetail }) {
 	})
 
 	const [snapshot, setSnapshot] = createSignal<Snapshot>(untrack(() => snap(props.initial)))
-	const [base, setBase] = createStore<ItemBaseValues>(structuredClone(snapshot().base))
+	const [base, setBase] = createStore<EditValues>(structuredClone(snapshot().base))
 	const [errors, setErrors] = createSignal<BaseErrors>({})
 	const [busy, setBusy] = createSignal(false)
 	const [saved, setSaved] = createSignal(false)
@@ -130,16 +140,13 @@ function EditForm(props: { initial: ItemDetail }) {
 	const mine = createMemo(() => changedKeys(snapshot(), current()))
 	const dirty = () => !saved() && (mine().base.length > 0 || mine().attributes.length > 0)
 
-	useBlocker({
-		shouldBlockFn: () => dirty() && !window.confirm(m.item_leave_confirm()),
-		enableBeforeUnload: dirty,
-	})
+	useUnsavedChanges(dirty)
 
 	const isStock = () => props.initial.type.tracking === 'stock'
 	let parsed: ReturnType<typeof parseBaseValues> | null = null
 	async function onSubmit(e?: SubmitEvent) {
 		e?.preventDefault()
-		if (busy()) return
+		if (busy() || conflict() || base.place.containerItemId === '') return
 		parsed = parseBaseValues(base, { withPrice: true, stock: isStock() })
 		setErrors(parsed.ok ? {} : parsed.errors)
 		await form.handleSubmit()
@@ -156,6 +163,8 @@ function EditForm(props: { initial: ItemDetail }) {
 					id,
 					version: snapshot().version,
 					...data,
+					...(mine().base.includes('status') ? { status: base.status } : {}),
+					...(mine().base.includes('place') ? placementInput(base.place) : {}),
 					attributes: onlyActive(attrs),
 				} as RpcInput<'items', 'update'>),
 			{
@@ -177,10 +186,7 @@ function EditForm(props: { initial: ItemDetail }) {
 		if (!r) return
 		setSaved(true)
 		setConflict(null)
-		await Promise.all([
-			qc.invalidateQueries({ queryKey: ['items'] }),
-			qc.invalidateQueries({ queryKey: ['tags'] }),
-		])
+		await Promise.all([refreshItems(), qc.invalidateQueries({ queryKey: ['tags'] })])
 		await navigate({ to: '/items/$itemId', params: { itemId: id } })
 	}
 
@@ -217,7 +223,7 @@ function EditForm(props: { initial: ItemDetail }) {
 		const mineNow = mine()
 		const cur = current()
 		const s = snap(c.latest)
-		const nextBase = { ...s.base, ...pick(unwrap(cur.base), mineNow.base) } as ItemBaseValues
+		const nextBase = { ...s.base, ...pick(unwrap(cur.base), mineNow.base) } as EditValues
 		const nextAttrs = { ...s.attributes }
 		for (const k of mineNow.attributes) {
 			if (cur.attributes[k] === undefined) delete nextAttrs[k]
@@ -230,25 +236,42 @@ function EditForm(props: { initial: ItemDetail }) {
 		await onSubmit()
 	}
 
-	const theirValue = (key: string, d: ItemDetail) => {
-		if (key in BASE_LABEL) {
-			const v = baseValuesFromItem(d)[key as keyof ItemBaseValues]
-			return Array.isArray(v) ? v.join(', ') || '—' : v || '—'
-		}
-		const f = fields.find((x) => x.key === key)
-		return (f && formatAttributeValue(f, d.item.attributes[key])) || '—'
+	const theirValue = (key: keyof EditValues, d: ItemDetail) => {
+		if (key === 'status') return statusLabel(d.item.status)
+		if (key === 'place')
+			return (
+				d.path
+					.map((c) => (c.kind === 'hidden' ? m.items_hidden_container() : c.name))
+					.join(' › ') || m.item_no_location()
+			)
+		const v = baseValuesFromItem(d)[key]
+		return Array.isArray(v) ? v.join(', ') || '—' : v || '—'
+	}
+	function conflicts(d: ItemDetail, changes: ReturnType<typeof changedKeys>) {
+		return [
+			...changes.base.map((k) => ({
+				label: editLabels[k](),
+				value: theirValue(k, d),
+				both: mine().base.includes(k),
+			})),
+			...changes.attributes.map((k) => {
+				const field = fields.find((f) => f.key === k)
+				return {
+					label: field?.label ?? k,
+					value: (field && formatAttributeValue(field, d.item.attributes[k])) || '—',
+					both: mine().attributes.includes(k),
+				}
+			}),
+		]
 	}
 
 	return (
 		<div class="stack gap-4">
-			<header class="page-header cluster">
-				<h1 class="grow break page-title">
-					{m.item_edit_title({ name: snapshot().base.name })}
-				</h1>
+			<PageHeader title={m.item_edit_title({ name: snapshot().base.name })}>
 				<Link to="/items/$itemId" params={{ itemId: id }} class="link small">
 					{m.common_cancel()}
 				</Link>
-			</header>
+			</PageHeader>
 
 			<Show when={conflict()}>
 				{(c) => (
@@ -265,19 +288,11 @@ function EditForm(props: { initial: ItemDetail }) {
 							<div class="stack gap-1 small">
 								<p class="medium">{m.item_conflict_their_changes()}</p>
 								<ul class="bullets">
-									<For each={[...c().theirs.base, ...c().theirs.attributes]}>
-										{(k) => (
+									<For each={conflicts(c().latest, c().theirs)}>
+										{(change) => (
 											<li class="break">
-												{k in BASE_LABEL
-													? BASE_LABEL[k as keyof ItemBaseValues]()
-													: (fields.find((f) => f.key === k)?.label ?? k)}
-												: {theirValue(k, c().latest)}
-												<Show
-													when={
-														(mine().base as string[]).includes(k) ||
-														mine().attributes.includes(k)
-													}
-												>
+												{change.label}: {change.value}
+												<Show when={change.both}>
 													<span class="danger">
 														{' '}
 														· {m.item_conflict_both()}
@@ -301,12 +316,27 @@ function EditForm(props: { initial: ItemDetail }) {
 				)}
 			</Show>
 
-			<form class="stack gap-5" noValidate onSubmit={onSubmit}>
+			<form class="stack gap-5 inline-fields" noValidate onSubmit={onSubmit}>
 				<NameField
 					id="edit-name"
 					value={base.name}
 					onInput={(v) => setBase('name', v)}
 					error={errors().name}
+				/>
+				<StatusField
+					id="edit-status"
+					initial={snapshot().base.status}
+					canManage={props.initial.permissions.canManage}
+					value={base.status}
+					onChange={(s) => setBase('status', s)}
+				/>
+				<LocationPicker
+					compact
+					id="edit-place"
+					value={base.place}
+					onChange={(place) => setBase('place', place)}
+					excludeItemId={id}
+					containerName={containerName(props.initial)}
 				/>
 				<ItemBaseFields
 					idPrefix="edit"
@@ -342,7 +372,11 @@ function EditForm(props: { initial: ItemDetail }) {
 					</section>
 				</Show>
 				<div class="save-bar cluster gap-2">
-					<Button type="submit" size="lg" disabled={busy() || !!conflict()}>
+					<Button
+						type="submit"
+						size="lg"
+						disabled={busy() || !!conflict() || base.place.containerItemId === ''}
+					>
 						{busy() ? m.item_saving() : m.common_save()}
 					</Button>
 					<Link

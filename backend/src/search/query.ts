@@ -40,6 +40,7 @@ import {
 	ITEM_STATUSES,
 	type ItemSort,
 	isGoneStatus,
+	isLowStock,
 	SEARCH_MIN_FTS,
 	SEARCH_PAGE_DEFAULT,
 } from 'shared/src/items/constants'
@@ -63,6 +64,7 @@ import type {
 import { normalizeSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
 import { addDays, REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
+import { userNames } from '../auth/names'
 import {
 	moneyVisibleWhere,
 	ownedItemsWhere,
@@ -70,7 +72,8 @@ import {
 	visibleItemsWhere,
 } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
-import type { AppDb, DbOrTx } from '../db/client'
+import { decodeCursor, encodeCursor } from '../cursor'
+import type { DbOrTx } from '../db/client'
 import {
 	attachments,
 	items,
@@ -79,9 +82,7 @@ import {
 	locations,
 	maintenanceTasks,
 	tags,
-	users,
 } from '../db/schema'
-import { decodeCursor as decodeJsonCursor, encodeCursor as encodeJsonCursor } from '../encoding'
 import { loadTypes } from '../item-types/service'
 import { ItemsError, parseInput } from '../items/errors'
 import { visibleItemIds } from '../items/placement'
@@ -91,7 +92,7 @@ import { itemsFts } from './fts'
 
 // --- Search text -----------------------------------------------------------------
 
-export type PreparedText = {
+type PreparedText = {
 	mode: 'all' | 'fts' | 'prefix'
 	/** FTS5 MATCH expression (words >= 3 chars, each a quoted phrase, ANDed). */
 	match: string | null
@@ -99,7 +100,7 @@ export type PreparedText = {
 	short: string[]
 }
 
-export function prepareSearchText(q: string | undefined): PreparedText {
+function prepareSearchText(q: string | undefined): PreparedText {
 	const words = normalizeSearchText(q ?? '')
 		.split(' ')
 		.filter(Boolean)
@@ -134,7 +135,7 @@ function textCondition(p: PreparedText, joined: boolean): SQL | undefined {
 
 // --- Filters ---------------------------------------------------------------------
 
-export type Dim =
+type Dim =
 	| 'q'
 	| 'type'
 	| 'owner'
@@ -152,6 +153,11 @@ export type Dim =
 type Conditions = Map<Dim, SQL>
 
 const FALSE = sql`1 = 0`
+const valueList = (values: readonly (string | number)[]) =>
+	sql.join(
+		values.map((v) => sql`${v}`),
+		sql`, `,
+	)
 
 const jsonPath = (key: string, sub = '') => `$."${key}"${sub}`
 const scalar = (v: string | number | boolean) => (typeof v === 'boolean' ? (v ? 1 : 0) : v)
@@ -166,10 +172,7 @@ function attributeCondition(field: EffectiveField, f: AttributeFilter): SQL | un
 			const vals = textual ? values.map((v) => String(v).toLowerCase()) : values
 			const col = textual ? sql`lower(je.value)` : sql`je.value`
 			parts.push(
-				sql`exists (select 1 from json_each(${items.attributes}, ${jsonPath(field.key)}) je where ${col} in (${sql.join(
-					vals.map((v) => sql`${v}`),
-					sql`, `,
-				)}))`,
+				sql`exists (select 1 from json_each(${items.attributes}, ${jsonPath(field.key)}) je where ${col} in (${valueList(vals)}))`,
 			)
 		}
 		return parts.length ? and(...parts) : undefined
@@ -177,28 +180,18 @@ function attributeCondition(field: EffectiveField, f: AttributeFilter): SQL | un
 	const sub = field.kind === 'measure' ? '.value' : ''
 	const ex = sql`json_extract(${items.attributes}, ${jsonPath(field.key, sub)})`
 	if (values.length) {
-		if (textual) {
-			parts.push(
-				sql`lower(${ex}) in (${sql.join(
-					values.map((v) => sql`${String(v).toLowerCase()}`),
-					sql`, `,
-				)})`,
-			)
-		} else {
-			parts.push(
-				sql`${ex} in (${sql.join(
-					values.map((v) => sql`${v}`),
-					sql`, `,
-				)})`,
-			)
-		}
+		parts.push(
+			textual
+				? sql`lower(${ex}) in (${valueList(values.map((v) => String(v).toLowerCase()))})`
+				: sql`${ex} in (${valueList(values)})`,
+		)
 	}
 	if (f.min !== undefined) parts.push(sql`${ex} >= ${f.min}`)
 	if (f.max !== undefined) parts.push(sql`${ex} <= ${f.max}`)
 	return parts.length ? and(...parts) : undefined
 }
 
-export type BuildOptions = {
+type BuildOptions = {
 	/** items_fts is joined (relevance sort): MATCH goes into WHERE directly. */
 	joined?: boolean
 	text?: PreparedText
@@ -207,7 +200,7 @@ export type BuildOptions = {
 }
 
 /** One SQL condition per active filter dimension (visibility not included). */
-export function buildConditions(
+function buildConditions(
 	db: DbOrTx,
 	ctx: AuthCtx,
 	f: SearchFilters,
@@ -311,7 +304,7 @@ export function buildConditions(
 }
 
 /** visibleItemsWhere(ctx) AND every condition except the omitted dimensions. */
-export function whereOf(ctx: AuthCtx, conds: Conditions, omit: readonly Dim[] = []): SQL {
+function whereOf(ctx: AuthCtx, conds: Conditions, omit: readonly Dim[] = []): SQL {
 	const parts: SQL[] = []
 	for (const [dim, condition] of conds) if (!omit.includes(dim)) parts.push(condition)
 	return and(...parts, visibleItemsWhere(ctx)) as SQL
@@ -358,28 +351,19 @@ function sortSpec(sort: ItemSort, ctx: AuthCtx): SortSpec {
 	}
 }
 
-type Cursor = { s: ItemSort; k: (string | number | null)[] }
+type Cursor = { s: ItemSort; k: (string | number)[] }
 
-function encodeCursor(c: Cursor): string {
-	return encodeJsonCursor(c)
-}
-
-function decodeCursor(raw: string, sort: ItemSort, n: number): Cursor {
-	try {
-		const c = decodeJsonCursor(raw) as Cursor
-		if (
-			c &&
-			c.s === sort &&
+const isCursorFor =
+	(sort: ItemSort, keys: number) =>
+	(value: unknown): value is Cursor => {
+		const c = value as Partial<Cursor> | null
+		return (
+			c?.s === sort &&
 			Array.isArray(c.k) &&
-			c.k.length === n &&
+			c.k.length === keys &&
 			c.k.every((v) => typeof v === 'string' || typeof v === 'number')
 		)
-			return c
-	} catch {
-		// fall through
 	}
-	throw new ItemsError(422, 'CURSOR_INVALID')
-}
 
 // --- Rows ----------------------------------------------------------------------------
 
@@ -412,24 +396,18 @@ export function ownerRefs(
 	db: DbOrTx,
 	owners: readonly { ownerKind: OwnerRef['kind']; ownerId: string | null }[],
 ): (o: { ownerKind: OwnerRef['kind']; ownerId: string | null }) => OwnerRef {
-	const userIds = [
-		...new Set(owners.filter((o) => o.ownerKind === 'user').map((o) => o.ownerId!)),
-	]
-	const un = new Map(
-		userIds.length
-			? db
-					.select({ id: users.id, n: users.displayName })
-					.from(users)
-					.where(inArray(users.id, userIds))
-					.all()
-					.map((r) => [r.id, r.n])
-			: [],
+	const names = userNames(
+		db,
+		owners.flatMap((o) => (o.ownerKind === 'user' && o.ownerId ? [o.ownerId] : [])),
 	)
 	const hh = owners.some((o) => o.ownerKind === 'household') ? m.items_owner_household() : ''
 	return (o) => ({
 		kind: o.ownerKind,
 		id: o.ownerId,
-		name: o.ownerKind === 'household' ? hh : (un.get(o.ownerId!) ?? m.items_owner_unknown()),
+		name:
+			o.ownerKind === 'household'
+				? hh
+				: (names.get(o.ownerId ?? '') ?? m.items_owner_unknown()),
 	})
 }
 
@@ -471,13 +449,13 @@ export function toListRows(
 		ctx,
 		rows.map((r) => r.containerItemId),
 	)
-	return serializeItemsForCtx(db as AppDb, ctx, rows).map((r) => ({
+	return serializeItemsForCtx(db, ctx, rows).map((r) => ({
 		...r,
 		containerItemId:
 			r.containerItemId && containers.has(r.containerItemId) ? r.containerItemId : null,
 		owner: owner(r),
 		gone: isGoneStatus(r.status),
-		lowStock: r.minQuantity !== null && r.quantity < r.minQuantity,
+		lowStock: isLowStock(r),
 		tags: tagMap.get(r.id) ?? [],
 	}))
 }
@@ -511,12 +489,9 @@ export function searchItems(
 	const filter = whereOf(ctx, conds)
 	const where = [filter]
 	if (input.cursor) {
-		const c = decodeCursor(input.cursor, sort, spec.keys.length)
+		const c = decodeCursor(input.cursor, isCursorFor(sort, spec.keys.length))
 		const lhs = sql.join(spec.keys, sql`, `)
-		const rhs = sql.join(
-			c.k.map((v) => sql`${v}`),
-			sql`, `,
-		)
+		const rhs = valueList(c.k)
 		where.push(spec.dir === 'asc' ? sql`(${lhs}) > (${rhs})` : sql`(${lhs}) < (${rhs})`)
 	}
 	const keyCols = Object.fromEntries(
@@ -547,7 +522,7 @@ export function searchItems(
 	const last = rows.at(-1)
 	const nextCursor =
 		hasMore && last
-			? encodeCursor({ s: sort, k: spec.keys.map((_, i) => last.cursor[`k${i}`] ?? null) })
+			? encodeCursor({ s: sort, k: spec.keys.map((_, i) => last.cursor[`k${i}`]) })
 			: null
 
 	// An unpaginated first page already tells us the total. Otherwise count
@@ -602,14 +577,12 @@ export function pickItems(
 		.orderBy(...sort.keys.map((key) => asc(key)))
 		.limit(20)
 		.all()
-	return serializeItemsForCtx(db as AppDb, ctx, rows).map(
-		({ id, name, shortCode, typeName }) => ({
-			id,
-			name,
-			shortCode,
-			typeName,
-		}),
-	)
+	return serializeItemsForCtx(db, ctx, rows).map(({ id, name, shortCode, typeName }) => ({
+		id,
+		name,
+		shortCode,
+		typeName,
+	}))
 }
 
 // --- Facets ------------------------------------------------------------------------------
@@ -782,28 +755,20 @@ function valueFacet(db: DbOrTx, field: EffectiveField, where: SQL): AttributeFac
         select json_extract(${items.attributes}, ${jsonPath(field.key)}) as v, count(*) as n from ${items}
         where ${where} and json_extract(${items.attributes}, ${jsonPath(field.key)}) is not null
         group by v order by n desc limit 50`)
-	let userNames = new Map<string, string>()
-	if (field.kind === 'user') {
-		const ids = rows.map((r) => String(r.v))
-		userNames = new Map(
-			ids.length
-				? db
-						.select({ id: users.id, n: users.displayName })
-						.from(users)
-						.where(inArray(users.id, ids))
-						.all()
-						.map((u) => [u.id, u.n])
-				: [],
-		)
-	}
+	const names =
+		field.kind === 'user'
+			? userNames(
+					db,
+					rows.map((r) => String(r.v)),
+				)
+			: new Map<string, string>()
 	const values = rows.map((r) => {
 		let value: string | number | boolean = r.v
 		let label = String(r.v)
 		if (field.kind === 'boolean') {
 			value = r.v === 1
 			label = value ? m.field_yes() : m.field_no()
-		} else if (field.kind === 'user')
-			label = userNames.get(String(r.v)) ?? m.field_unknown_user()
+		} else if (field.kind === 'user') label = names.get(String(r.v)) ?? m.field_unknown_user()
 		return { value, label, count: r.n }
 	})
 	if (field.kind === 'select' || field.kind === 'multiselect')

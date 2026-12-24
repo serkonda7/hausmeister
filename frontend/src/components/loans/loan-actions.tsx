@@ -1,32 +1,20 @@
 // One loan with the actions the caller may take (LoanRow.actions): approve, decline, hand over, return, withdraw, change the due date.
 // Used on the item page and the loans overview.
-import { useQueryClient } from '@tanstack/solid-query'
-import { Link } from '@tanstack/solid-router'
 import { formatIsoDay, isoDayInBerlin } from 'shared/src/format'
 import type { LoanListRow, LoanRow } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
-import { TypeIcon } from '~/components/item-types/type-icon'
+import { ItemTitleLink } from '~/components/items/item-title-link'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { loanStatusLabel, loanSummary } from '~/lib/loans/labels'
 import { rpc } from '~/lib/rpc'
-
-/** useItemWrite plus the inbox (loan answers notify people). */
-export function useLoanWrite() {
-	const write = useItemWrite()
-	const qc = useQueryClient()
-	return async <T,>(fn: () => Promise<T>, success: string) => {
-		const r = await write(fn, { success })
-		if (r !== undefined) void qc.invalidateQueries({ queryKey: ['notifications'] })
-		return r
-	}
-}
 
 /** A date field for due dates ('YYYY-MM-DD'; empty = none). */
 export function DueField(props: {
@@ -53,23 +41,22 @@ export function DueField(props: {
 }
 
 function DueDialog(props: { loan: LoanRow }) {
-	const write = useLoanWrite()
+	const { write, busy } = useItemWrite({ inbox: true })
 	const [open, setOpen] = createSignal(false)
 	const [due, setDue] = createSignal('')
-	const [busy, setBusy] = createSignal(false)
+	const discard = useUnsavedChanges(() => open() && due() !== (props.loan.dueOn ?? ''))
+	const requestClose = () => discard(() => setOpen(false))
 	async function save() {
-		setBusy(true)
 		const r = await write(
 			() => rpc.loans.setDue({ loanId: props.loan.id, dueOn: due() || null }),
-			m.loans_due_saved(),
+			{ success: m.loans_due_saved() },
 		)
-		setBusy(false)
 		if (r) setOpen(false)
 	}
 	return (
 		<>
 			<Button
-				variant="ghost"
+				variant="outline"
 				size="sm"
 				onClick={() => {
 					setDue(props.loan.dueOn ?? '')
@@ -80,10 +67,10 @@ function DueDialog(props: { loan: LoanRow }) {
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.loans_action_due()}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button disabled={busy()} onClick={save}>
 							{m.common_save()}
 						</Button>
@@ -96,8 +83,8 @@ function DueDialog(props: { loan: LoanRow }) {
 	)
 }
 
-export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
-	const write = useLoanWrite()
+function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
+	const { write } = useItemWrite({ inbox: true })
 	const a = () => props.loan.actions
 	const id = () => props.loan.id
 	return (
@@ -106,10 +93,9 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 				<Button
 					size="sm"
 					onClick={() =>
-						void write(
-							() => rpc.loans.approve({ loanId: id(), handOver: true }),
-							m.loans_lent_toast({ name: props.itemName }),
-						)
+						void write(() => rpc.loans.approve({ loanId: id(), handOver: true }), {
+							success: m.loans_lent_toast({ name: props.itemName }),
+						})
 					}
 				>
 					{m.loans_action_approve_hand_over()}
@@ -118,10 +104,9 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					size="sm"
 					variant="outline"
 					onClick={() =>
-						void write(
-							() => rpc.loans.approve({ loanId: id() }),
-							m.loans_approved_toast(),
-						)
+						void write(() => rpc.loans.approve({ loanId: id() }), {
+							success: m.loans_approved_toast(),
+						})
 					}
 				>
 					{m.loans_action_approve()}
@@ -131,10 +116,11 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 				<Button
 					size="sm"
 					onClick={() =>
-						void write(
-							() => rpc.loans.handOver({ loanId: id() }),
-							m.loans_lent_toast({ name: props.itemName }),
-						)
+						void write(() => rpc.loans.handOver({ loanId: id() }), {
+							success: props.loan.mine
+								? m.loans_borrowed_toast({ name: props.itemName })
+								: m.loans_lent_toast({ name: props.itemName }),
+						})
 					}
 				>
 					{props.loan.mine ? m.loans_action_picked_up() : m.loans_action_hand_over()}
@@ -144,10 +130,9 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 				<Button
 					size="sm"
 					onClick={() =>
-						void write(
-							() => rpc.loans.return({ loanId: id() }),
-							m.loans_returned_toast({ name: props.itemName }),
-						)
+						void write(() => rpc.loans.return({ loanId: id() }), {
+							success: m.loans_returned_toast({ name: props.itemName }),
+						})
 					}
 				>
 					{m.loans_action_return()}
@@ -158,7 +143,9 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					label={m.loans_action_decline()}
 					question={m.loans_decline_question({ name: props.loan.borrower.name })}
 					onConfirm={() =>
-						write(() => rpc.loans.decline({ loanId: id() }), m.loans_declined_toast())
+						write(() => rpc.loans.decline({ loanId: id() }), {
+							success: m.loans_declined_toast(),
+						})
 					}
 				/>
 			</Show>
@@ -167,7 +154,9 @@ export function LoanActionButtons(props: { loan: LoanRow; itemName: string }) {
 					label={m.loans_action_cancel()}
 					question={m.loans_cancel_question({ name: props.itemName })}
 					onConfirm={() =>
-						write(() => rpc.loans.cancel({ loanId: id() }), m.loans_cancelled_toast())
+						write(() => rpc.loans.cancel({ loanId: id() }), {
+							success: m.loans_cancelled_toast(),
+						})
 					}
 				/>
 			</Show>
@@ -202,7 +191,7 @@ export function LoanCard(props: {
 					variant={l().status === 'out' || l().overdue ? 'accent' : 'neutral'}
 					tone={l().overdue ? 'destructive' : undefined}
 				>
-					{l().overdue ? m.loans_overdue() : loanStatusLabel(l().status)}
+					{l().overdue ? m.loans_overdue() : loanStatusLabel(l())}
 				</Pill>
 			</div>
 			<Show when={l().note}>
@@ -229,16 +218,7 @@ export function LoanListCard(props: { loan: LoanListRow; framed?: boolean }) {
 			loan={props.loan}
 			itemName={it().name}
 			stock={props.loan.quantity !== 1}
-			title={
-				<p class="medium">
-					<TypeIcon name={it().typeIcon} class="icon-inline" />
-					<Show when={it().visible} fallback={<span>{it().name}</span>}>
-						<Link to="/items/$itemId" params={{ itemId: it().id }} class="hover-link">
-							{it().name}
-						</Link>
-					</Show>
-				</p>
-			}
+			title={<ItemTitleLink item={it()} />}
 		/>
 	)
 }

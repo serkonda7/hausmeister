@@ -6,6 +6,7 @@ import { type BunSQLiteDatabase, drizzle } from 'drizzle-orm/bun-sqlite'
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator'
 import type { SQLiteTransaction } from 'drizzle-orm/sqlite-core'
 import { getEnv } from '../env'
+import { fillMissingCodes } from '../items/codes'
 import * as schema from './schema'
 
 export type AppDb = BunSQLiteDatabase<typeof schema> & { $client: Database }
@@ -26,7 +27,7 @@ export type DbOrTx = AppDb | AppTx
  * Where the generated SQL migrations live: ./drizzle both in the Docker image
  * (WORKDIR /app) and in the repo (the server runs in backend/).
  */
-export function migrationsDir(): string {
+function migrationsDir(): string {
 	if (process.env.MIGRATIONS_DIR) return resolve(process.env.MIGRATIONS_DIR)
 	for (const dir of ['drizzle', '../backend/drizzle']) {
 		const candidate = resolve(process.cwd(), dir)
@@ -57,6 +58,7 @@ export function openDatabase(path: string, opts: { snapshotBeforeMigrate?: boole
 		sqlite.exec('PRAGMA foreign_keys = OFF')
 		migrate(db, { migrationsFolder: folder })
 		sqlite.exec('PRAGMA foreign_keys = ON')
+		fillMissingCodes(db)
 	} catch (error) {
 		closeDatabase(db)
 		throw error
@@ -65,7 +67,7 @@ export function openDatabase(path: string, opts: { snapshotBeforeMigrate?: boole
 }
 
 /** How many pre-migration snapshots `snapshotIfPending` keeps per database. */
-export const KEEP_SNAPSHOTS = 3
+const KEEP_SNAPSHOTS = 3
 
 /**
  * Take a DB snapshot before migrations run on an existing
@@ -98,7 +100,7 @@ function snapshotIfPending(sqlite: Database, path: string, folder: string) {
  * Deletes all but the newest `keep` pre-migration snapshots of `path`
  * (the ISO timestamp in the name sorts chronologically). Returns the removed paths.
  */
-export function pruneSnapshots(path: string, keep: number): string[] {
+function pruneSnapshots(path: string, keep: number): string[] {
 	const dir = dirname(path)
 	const prefix = `${basename(path)}.pre-migrate-`
 	const snaps = readdirSync(dir)

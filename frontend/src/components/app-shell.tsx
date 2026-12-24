@@ -35,7 +35,7 @@ import { Icon, iconOf } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { SearchBar } from '~/components/ui/search-bar'
 import { cn } from '~/lib/cn'
-import { roleLabel } from '~/lib/labels'
+import { useQuickSearch } from '~/lib/items/use-quick-search'
 import { canAdd, isActivePath, NAV_HOME, type NavEntry, navFor, TAB_BAR } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
 
@@ -140,17 +140,9 @@ function SidebarCorner() {
 
 /** Search field of the top bar (wide screens): opens the item list with `q`. */
 function QuickSearch() {
-	const navigate = useNavigate()
-	const [q, setQ] = createSignal('')
+	const { q, setQ, onSubmit } = useQuickSearch()
 	return (
-		<form
-			class="quick-search"
-			onSubmit={(e) => {
-				e.preventDefault()
-				const text = q().trim()
-				void navigate({ to: '/items', search: (text ? { q: text } : {}) as never })
-			}}
-		>
+		<form class="quick-search" onSubmit={onSubmit}>
 			<SearchBar
 				class="full-width"
 				value={q()}
@@ -196,14 +188,11 @@ function UserMenu(props: { user: SessionUser }) {
 			<DropdownMenuTrigger
 				variant="ghost"
 				class="user-menu-trigger"
-				title={props.user.displayName}
+				title={props.user.username}
 			>
 				<Icon name="user-circle" size={22} class="muted" />
-				<span class="user-menu-name">
-					<span>{props.user.displayName}</span>
-					<span class="fine-print">{roleLabel(props.user.role)}</span>
-				</span>
-				<span class="user-menu-sr">{props.user.displayName}</span>
+				<span class="user-menu-name">{props.user.username}</span>
+				<span class="user-menu-sr">{props.user.username}</span>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent class="user-menu">
 				<DropdownMenuLabel>@{props.user.username}</DropdownMenuLabel>

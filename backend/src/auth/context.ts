@@ -3,6 +3,7 @@
 import type { AuthCtx, Role } from '../authz/ctx'
 import { type AppDb, getDb } from '../db/client'
 import { getEnv } from '../env'
+import { HttpError } from '../http/errors'
 import { type Auth, createAuth } from './auth'
 import { type AuthHandler, createAuthHandler } from './handler'
 import { loadAuthCtx } from './users'
@@ -28,22 +29,11 @@ export function getAuthHandler(): AuthHandler {
 	return handlerInstance
 }
 
-/** Thrown by require* helpers and services; ../http/errors.ts turns it into the JSON error answer. */
-export class HttpError extends Error {
-	constructor(
-		public readonly status: 401 | 403 | 404 | 409 | 422 | 429,
-		message: string,
-	) {
-		super(message)
-		this.name = 'HttpError'
-	}
-}
-
 /**
  * Resolves the AuthCtx for a set of request headers: valid session and an
  * active (not disabled) user, with role loaded.
  */
-export async function authCtxFromHeaders(
+async function authCtxFromHeaders(
 	headers: Headers,
 	deps: { auth: Auth; db: AppDb } = { auth: getAuth(), db: getDb() },
 ): Promise<AuthCtx | null> {
@@ -68,8 +58,4 @@ export function authCtxFromRequest(request: Request): Promise<AuthCtx | null> {
 export function requireRole(ctx: AuthCtx, ...roles: Role[]): AuthCtx {
 	if (!roles.includes(ctx.role)) throw new HttpError(403, 'Forbidden')
 	return ctx
-}
-
-export function httpErrorResponse(err: HttpError): Response {
-	return Response.json({ error: err.message }, { status: err.status })
 }

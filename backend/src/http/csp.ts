@@ -10,7 +10,7 @@
 //   passkeys                        WebAuthn is not governed by CSP
 // Only production sends it: in development the page comes from Vite's dev server, which injects inline scripts and styles for HMR.
 
-export const CSP = [
+const CSP = [
 	"default-src 'self'",
 	"script-src 'self'",
 	"style-src 'self'",

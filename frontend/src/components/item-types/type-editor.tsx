@@ -1,3 +1,4 @@
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 // Schema editor for one item type: meta data, own fields (add, reorder, rename,
 // hide/unhide, per-kind options), inherited fields read-only, and a live preview
 // of the resulting form. Saving an edit that would change stored values opens
@@ -5,7 +6,7 @@
 
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { Link, useBlocker } from '@tanstack/solid-router'
+import { Link } from '@tanstack/solid-router'
 import { type } from 'arktype'
 import type { ItemTypeSummary, MigrationPreview } from 'backend/src/item-types/service'
 import { parseDecimalDe } from 'shared/src/format'
@@ -129,10 +130,7 @@ export function TypeEditor(props: {
 	const [saved, setSaved] = createSignal(snapshot())
 	const [pendingInput, setPendingInput] = createSignal(false)
 	const dirty = () => !props.readOnly && (pendingInput() || snapshot() !== saved())
-	useBlocker({
-		shouldBlockFn: () => dirty() && !window.confirm(m.item_leave_confirm()),
-		enableBeforeUnload: dirty,
-	})
+	useUnsavedChanges(dirty)
 	const parentQuery = useQuery(() => ({
 		...itemTypeQuery(draft.parentId ?? ''),
 		enabled: !!draft.parentId,
@@ -153,7 +151,9 @@ export function TypeEditor(props: {
 		return typeOptions(props.tree, (n) => !banned.has(n.id))
 	})
 
-	const typeNames = createMemo(() => new Map(flattenTree(props.tree).map((n) => [n.id, n.name])))
+	const typesById = createMemo(() => new Map(flattenTree(props.tree).map((n) => [n.id, n])))
+	const builtin = (key: string, typeId = props.typeId) =>
+		!!typeId && !!typesById().get(typeId)?.builtinFieldKeys.includes(key)
 
 	function addField() {
 		// Subtypes may define the same label. Keep identity independent of the label.
@@ -447,14 +447,21 @@ export function TypeEditor(props: {
 										{(f: EffectiveField) => (
 											<li class="field-summary field-summary-inherited">
 												<span>
-													<span class="medium">{f.label}</span>{' '}
+													<span class="medium">
+														{f.label}
+														<BuiltinFieldDot
+															show={builtin(f.key, f.sourceTypeId)}
+														/>
+													</span>{' '}
 													<span class="muted">
 														· {fieldKindLabel(f.kind)}
 													</span>
 												</span>
 												<Pill variant="neutral">
 													{m.types_inherited_from({
-														name: typeNames().get(f.sourceTypeId) ?? '',
+														name:
+															typesById().get(f.sourceTypeId)?.name ??
+															'',
 													})}
 												</Pill>
 											</li>
@@ -478,6 +485,7 @@ export function TypeEditor(props: {
 											}}
 										>
 											<FieldEditor
+												builtin={f.saved && builtin(f.def.key)}
 												field={f}
 												readOnly={props.readOnly}
 												position={i() + 1}
@@ -519,7 +527,12 @@ export function TypeEditor(props: {
 											{(f: DraftField) => (
 												<li class="field-summary field-summary-hidden">
 													<span>
-														<span class="medium">{f.def.label}</span>{' '}
+														<span class="medium">
+															{f.def.label}
+															<BuiltinFieldDot
+																show={builtin(f.def.key)}
+															/>
+														</span>{' '}
 														<span class="muted">
 															· {fieldKindLabel(f.def.kind)}
 														</span>
@@ -748,7 +761,18 @@ const kindHelp = {
 	item: m.types_kind_item_hint,
 } as const
 
+function BuiltinFieldDot(props: { show: boolean }) {
+	return (
+		<Show when={props.show}>
+			<span class="builtin-field-dot" title={m.types_builtin_field()}>
+				<span class="sr-only"> {m.types_builtin_field()}</span>
+			</span>
+		</Show>
+	)
+}
+
 function FieldEditor(props: {
+	builtin: boolean
 	field: DraftField
 	readOnly?: boolean
 	position: number
@@ -964,6 +988,7 @@ function FieldEditor(props: {
 										n: String(props.position),
 										label: def().label,
 									})}
+							<BuiltinFieldDot show={props.builtin} />
 						</span>
 						<Show when={!expanded()}>
 							<span class="hint">

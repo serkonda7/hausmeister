@@ -28,10 +28,12 @@ export const GONE_STATUSES = [
 	'disposed',
 ] as const satisfies readonly ItemStatus[]
 
-/** Setting (or leaving) one of these needs `manage`; every other status change needs `use`. */
-export const MANAGE_STATUSES: readonly ItemStatus[] = GONE_STATUSES
-
+/** Setting or leaving one of these needs `manage`; every other status change needs `use`. */
 export const isGoneStatus = (s: ItemStatus) => (GONE_STATUSES as readonly string[]).includes(s)
+
+/** Below the minimum, when one is set (same rule as the list's lowStock filter). */
+export const isLowStock = (s: { quantity: number; minQuantity: number | null }) =>
+	s.minQuantity !== null && s.quantity < s.minQuantity
 
 export const OWNER_KINDS = ['household', 'user'] as const
 export const VISIBILITIES = ['household', 'private'] as const
@@ -72,11 +74,11 @@ export const SEARCH_PAGE_MAX = 200
 /** FTS5 trigram needs 3 characters; shorter queries use a name prefix match. */
 export const SEARCH_MIN_FTS = 3
 
-/** Why a stock quantity changed. "edited" is a quantity change in the item form. */
 /** Item relations, "from <kind> to". */
 export const ITEM_RELATION_KINDS = ['fits', 'accessory_of', 'part_of', 'replaces'] as const
 export type ItemRelationKind = (typeof ITEM_RELATION_KINDS)[number]
 
+/** Why a stock quantity changed. "edited" is a quantity change in the item form. */
 export const STOCK_REASONS = ['used', 'restocked', 'counted', 'edited', 'other'] as const
 export type StockReason = (typeof STOCK_REASONS)[number]
 /** The reasons a person picks when adjusting stock (not "edited"). */

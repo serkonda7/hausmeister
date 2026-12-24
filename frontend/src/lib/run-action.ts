@@ -1,5 +1,5 @@
-import { errorCode, errorText, goToLogin, isSignedOutError } from 'shared/src/error-text'
-import { itemsErrorText, parseItemsError } from 'shared/src/items/errors'
+import { goToLogin, isSignedOutError } from 'shared/src/error-text'
+import { itemsErrorText } from 'shared/src/items/errors'
 import { attachmentErrorText } from '~/components/attachments/errors'
 import { showToast } from '~/components/ui/toast'
 
@@ -9,9 +9,12 @@ import { showToast } from '~/components/ui/toast'
  * attachment codes (ATTACHMENTS_*), then the app-wide codes (error-text.ts).
  */
 export function actionErrorText(err: unknown): string {
-	if (parseItemsError(err).code) return itemsErrorText(err)
-	if (errorCode(err)?.startsWith('ATTACHMENTS_')) return attachmentErrorText(err)
-	return errorText(err)
+	return attachmentErrorText(err) ?? itemsErrorText(err)
+}
+
+export type ActionOptions<T> = {
+	success?: string | ((r: T) => string)
+	onError?: (err: unknown) => boolean | undefined
 }
 
 /**
@@ -23,10 +26,7 @@ export function actionErrorText(err: unknown): string {
  */
 export async function runAction<T>(
 	fn: () => Promise<T>,
-	opts: {
-		success?: string | ((r: T) => string)
-		onError?: (err: unknown) => boolean | undefined
-	} = {},
+	opts: ActionOptions<T> = {},
 ): Promise<T | undefined> {
 	try {
 		const r = await fn()

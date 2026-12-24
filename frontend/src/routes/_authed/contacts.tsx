@@ -1,5 +1,7 @@
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 // External contacts (admins and members): people without an account who borrow things.
 // Name is enough; e-mail and phone help remind them (email reminders come with v1.2).
+
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, notFound } from '@tanstack/solid-router'
 import type { ContactInput } from 'shared/src/loans/inputs'
@@ -9,12 +11,15 @@ import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { DialogActions } from '~/components/ui/dialog-actions'
-import { inputClass } from '~/components/ui/input'
+import { FormRow } from '~/components/ui/form-row'
+import { Input } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
+import { PageHeader } from '~/components/ui/page-header'
+import { QueryStatus } from '~/components/ui/query-status'
 import { Textarea } from '~/components/ui/textarea'
 import { contactsQuery } from '~/lib/loans/queries'
 import { rpc } from '~/lib/rpc'
-import { runAction } from '~/lib/run-action'
+import { actionErrorText, runAction } from '~/lib/run-action'
 
 export const Route = createFileRoute('/_authed/contacts')({
 	beforeLoad: ({ context }) => {
@@ -41,45 +46,38 @@ function ContactFields(props: {
 	error?: string
 }) {
 	const field = (k: Exclude<keyof Values, 'notes'>, label: string, type = 'text') => (
-		<div class="stack">
-			<label for={`${props.prefix}-${k}`} class="label-text">
-				{label}
-			</label>
-			<input
-				id={`${props.prefix}-${k}`}
-				type={type}
-				class={inputClass}
-				autocomplete="off"
-				value={props.values[k]}
-				aria-invalid={k === 'name' && props.error ? true : undefined}
-				aria-describedby={k === 'name' && props.error ? `${props.prefix}-error` : undefined}
-				onInput={(e) => props.set(k, e.currentTarget.value)}
-			/>
-		</div>
+		<FormRow
+			id={`${props.prefix}-${k}`}
+			label={label}
+			required={k === 'name'}
+			error={k === 'name' ? props.error : undefined}
+		>
+			{(attrs) => (
+				<Input
+					{...attrs}
+					type={type}
+					autocomplete="off"
+					value={props.values[k]}
+					onInput={(e) => props.set(k, e.currentTarget.value)}
+				/>
+			)}
+		</FormRow>
 	)
 	return (
-		<div class="stack gap-4">
+		<div class="stack gap-3 inline-fields">
 			{field('name', m.contacts_field_name())}
-			<Show when={props.error}>
-				<p id={`${props.prefix}-error`} class="error-text">
-					{props.error}
-				</p>
-			</Show>
-			<div class="columns gap-3">
-				{field('email', m.contacts_field_email(), 'email')}
-				{field('phone', m.contacts_field_phone(), 'tel')}
-			</div>
-			<div class="stack">
-				<label for={`${props.prefix}-notes`} class="label-text">
-					{m.contacts_field_notes()}
-				</label>
-				<Textarea
-					id={`${props.prefix}-notes`}
-					rows={2}
-					value={props.values.notes}
-					onInput={(e) => props.set('notes', e.currentTarget.value)}
-				/>
-			</div>
+			{field('email', m.contacts_field_email(), 'email')}
+			{field('phone', m.contacts_field_phone(), 'tel')}
+			<FormRow id={`${props.prefix}-notes`} label={m.contacts_field_notes()}>
+				{(attrs) => (
+					<Textarea
+						{...attrs}
+						rows={2}
+						value={props.values.notes}
+						onInput={(e) => props.set('notes', e.currentTarget.value)}
+					/>
+				)}
+			</FormRow>
 		</div>
 	)
 }
@@ -89,6 +87,7 @@ function ContactsPage() {
 	const q = useQuery(() => contactsQuery())
 	const [values, setValues] = createSignal(empty())
 	const [error, setError] = createSignal<string>()
+	useUnsavedChanges(() => Object.values(values()).some(Boolean))
 	const refresh = () => qc.invalidateQueries({ queryKey: ['contacts'] })
 
 	async function add(e: SubmitEvent) {
@@ -109,10 +108,7 @@ function ContactsPage() {
 
 	return (
 		<div class="stack gap-4">
-			<header class="page-header stack gap-1">
-				<h1 class="page-title">{m.contacts_title()}</h1>
-				<p class="hint">{m.contacts_intro()}</p>
-			</header>
+			<PageHeader title={m.contacts_title()} description={m.contacts_intro()} />
 			<form class="page-section" noValidate onSubmit={add}>
 				<h2 class="section-title">{m.contacts_add()}</h2>
 				<ContactFields
@@ -125,10 +121,12 @@ function ContactsPage() {
 					<Button type="submit">{m.contacts_add()}</Button>
 				</div>
 			</form>
-			<Show
-				when={(q.data ?? []).length}
-				fallback={<p class="muted divided-top">{m.contacts_empty()}</p>}
-			>
+			<QueryStatus
+				pending={q.isPending}
+				error={q.isError ? actionErrorText(q.error) : undefined}
+				empty={!q.data?.length ? m.contacts_empty() : undefined}
+			/>
+			<Show when={q.data?.length}>
 				<ul class="page-section" aria-label={m.contacts_title()}>
 					<For each={q.data}>{(c) => <ContactItem contact={c} onChange={refresh} />}</For>
 				</ul>
@@ -142,6 +140,15 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 	const [values, setValues] = createSignal(empty())
 	const [error, setError] = createSignal<string>()
 	const c = () => props.contact
+	const discard = useUnsavedChanges(
+		() =>
+			open() &&
+			(values().name !== c().name ||
+				values().email !== (c().email ?? '') ||
+				values().phone !== (c().phone ?? '') ||
+				values().notes !== (c().notes ?? '')),
+	)
+	const requestClose = () => discard(() => setOpen(false))
 	async function save() {
 		if (!values().name.trim()) return setError(m.contacts_error_name())
 		const r = await runAction(() => rpc.contacts.update({ id: c().id, ...toInput(values()) }), {
@@ -203,10 +210,10 @@ function ContactItem(props: { contact: ContactRow; onChange: () => unknown }) {
 			</Show>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.contacts_edit_title({ name: c().name })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button onClick={save}>{m.common_save()}</Button>
 					</DialogActions>
 				}

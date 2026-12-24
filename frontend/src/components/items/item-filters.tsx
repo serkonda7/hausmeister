@@ -52,6 +52,35 @@ const UNPLACED = '__unplaced'
 const showEuros = (v: number | undefined) =>
 	v === undefined ? '' : formatNumber(v).replace(/\./g, '')
 
+/** A "von"/"bis" pair of inputs. */
+function BoundInputs(props: {
+	id: string
+	date?: boolean
+	min: string
+	max: string
+	onChange: (which: 'min' | 'max', raw: string) => void
+}) {
+	return (
+		<div class="grid-2">
+			<For each={['min', 'max'] as const}>
+				{(which) => (
+					<label class="stack gap-1 small">
+						{which === 'min' ? m.items_filter_min() : m.items_filter_max()}
+						<input
+							id={`${props.id}-${which}`}
+							class={inputClass}
+							type={props.date ? 'date' : 'text'}
+							inputmode={props.date ? undefined : 'decimal'}
+							value={props[which]}
+							onChange={(e) => props.onChange(which, e.currentTarget.value)}
+						/>
+					</label>
+				)}
+			</For>
+		</div>
+	)
+}
+
 /**
  * A euro range ("von"/"bis"); German decimals ("12,50"). Applies on change.
  * Both bounds are kept locally, so changing "bis" right after "von" (before the
@@ -74,36 +103,16 @@ function PriceFilter(props: {
 	return (
 		<fieldset class="stack gap-1">
 			<legend class="subheading">{m.items_filter_price()}</legend>
-			<div class="grid-2">
-				<label class="stack gap-1 small">
-					{m.items_filter_min()}
-					<input
-						id="filter-price-min"
-						class={inputClass}
-						type="text"
-						inputmode="decimal"
-						value={showEuros(min())}
-						onChange={(e) => {
-							setMin(parse(e.currentTarget.value))
-							props.onChange(min(), max())
-						}}
-					/>
-				</label>
-				<label class="stack gap-1 small">
-					{m.items_filter_max()}
-					<input
-						id="filter-price-max"
-						class={inputClass}
-						type="text"
-						inputmode="decimal"
-						value={showEuros(max())}
-						onChange={(e) => {
-							setMax(parse(e.currentTarget.value))
-							props.onChange(min(), max())
-						}}
-					/>
-				</label>
-			</div>
+			<BoundInputs
+				id="filter-price"
+				min={showEuros(min())}
+				max={showEuros(max())}
+				onChange={(which, raw) => {
+					if (which === 'min') setMin(parse(raw))
+					else setMax(parse(raw))
+					props.onChange(min(), max())
+				}}
+			/>
 		</fieldset>
 	)
 }
@@ -121,7 +130,7 @@ function withPaths<T extends { name: string }>(roots: readonly TreeNode<T>[]) {
 	return out
 }
 
-export function ItemFilterControls(props: Props) {
+function ItemFilterControls(props: Props) {
 	const s = () => props.search
 	const set = (patch: Partial<ItemsSearch>) => props.onChange(patchSearch(s(), patch))
 	const types = createMemo(() => withPaths(buildTree(props.facets?.types ?? [])))
@@ -382,37 +391,19 @@ function RangeFilter(props: {
 		props.range.min !== null && props.range.max !== null
 			? m.items_filter_range_hint({ min: show(props.range.min), max: show(props.range.max) })
 			: ''
-	const base = () => `filter-attr-${props.facet.key}`
 	return (
 		<fieldset class="stack gap-1">
 			<legend class="label-text">
 				{props.facet.label}
 				<Show when={props.facet.unit}> ({props.facet.unit})</Show>
 			</legend>
-			<div class="grid-2">
-				<label class="stack gap-1 small">
-					{m.items_filter_min()}
-					<input
-						id={`${base()}-min`}
-						class={inputClass}
-						type={isDate() ? 'date' : 'text'}
-						inputmode={isDate() ? undefined : 'decimal'}
-						value={show(cur().min)}
-						onChange={(e) => apply('min', e.currentTarget.value)}
-					/>
-				</label>
-				<label class="stack gap-1 small">
-					{m.items_filter_max()}
-					<input
-						id={`${base()}-max`}
-						class={inputClass}
-						type={isDate() ? 'date' : 'text'}
-						inputmode={isDate() ? undefined : 'decimal'}
-						value={show(cur().max)}
-						onChange={(e) => apply('max', e.currentTarget.value)}
-					/>
-				</label>
-			</div>
+			<BoundInputs
+				id={`filter-attr-${props.facet.key}`}
+				date={isDate()}
+				min={show(cur().min)}
+				max={show(cur().max)}
+				onChange={apply}
+			/>
 			<Show when={hint()}>
 				<p class="fine-print">{hint()}</p>
 			</Show>

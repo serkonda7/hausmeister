@@ -4,50 +4,41 @@
 import { closeDb } from './db/client'
 import { stopJobWorker } from './jobs/worker'
 
-export type ShutdownDeps = {
-	stopWorker: (o: { timeoutMs: number }) => Promise<boolean>
-	closeDb: () => unknown
-	log: (msg: string) => void
-	/** How long a running job may take to finish (default 3 s). */
-	jobTimeoutMs?: number
-}
+/** How long open requests may take to finish before they are cut off. */
+const DRAIN_MS = 5_000
+/** How long a running job may take to finish. */
+const JOB_TIMEOUT_MS = 3_000
+/** The process exits after this long, whatever still hangs. */
+const DEADLINE_MS = 9_000
 
 /** Stops the worker (bounded), then closes the database. Never throws. */
-export async function runShutdown(d: ShutdownDeps): Promise<{ ok: boolean }> {
+async function cleanUp(): Promise<boolean> {
 	let ok = true
 	try {
-		const finished = await d.stopWorker({ timeoutMs: d.jobTimeoutMs ?? 3_000 })
+		const finished = await stopJobWorker(JOB_TIMEOUT_MS)
 		if (!finished) {
 			ok = false
-			d.log('[shutdown] a job was still running; it will run again at the next start')
+			console.log('[shutdown] a job was still running; it will run again at the next start')
 		}
 	} catch (err) {
 		ok = false
-		d.log(`[shutdown] stopping the job worker failed: ${String(err)}`)
+		console.log(`[shutdown] stopping the job worker failed: ${String(err)}`)
 	}
 	try {
-		d.closeDb()
+		closeDb()
 	} catch (err) {
 		ok = false
-		d.log(`[shutdown] closing the database failed: ${String(err)}`)
+		console.log(`[shutdown] closing the database failed: ${String(err)}`)
 	}
-	return { ok }
+	return ok
 }
 
 type Server = { stop: (closeActiveConnections?: boolean) => Promise<void> }
 
-/** How long open requests may take to finish before they are cut off. */
-const DRAIN_MS = 5_000
-
 /**
  * Stops `server` on SIGTERM/SIGINT, then cleans up and exits (0, or 1 if something failed or the deadline hit).
  */
-export function installGracefulShutdown(
-	server: Server,
-	o: { deadlineMs?: number; exit?: (code: number) => void } = {},
-) {
-	const exit = o.exit ?? ((code: number) => process.exit(code))
-	const deadlineMs = o.deadlineMs ?? 9_000
+export function installGracefulShutdown(server: Server) {
 	let signalled = false
 
 	const onSignal = async (sig: NodeJS.Signals) => {
@@ -56,16 +47,16 @@ export function installGracefulShutdown(
 		console.log(`[shutdown] ${sig} received`)
 		setTimeout(() => {
 			console.error('[shutdown] deadline reached, exiting')
-			exit(1)
-		}, deadlineMs).unref()
+			process.exit(1)
+		}, DEADLINE_MS).unref()
 		const drained = await Promise.race([
 			server.stop().then(() => true),
 			Bun.sleep(DRAIN_MS).then(() => false),
 		])
 		if (!drained) await server.stop(true)
-		const { ok } = await runShutdown({ stopWorker: stopJobWorker, closeDb, log: console.log })
+		const ok = await cleanUp()
 		console.log(`[shutdown] done${ok ? '' : ' with errors'}`)
-		exit(ok ? 0 : 1)
+		process.exit(ok ? 0 : 1)
 	}
 	process.on('SIGTERM', onSignal)
 	process.on('SIGINT', onSignal)

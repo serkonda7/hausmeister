@@ -142,11 +142,6 @@
 .card-content {
 	padding: 0 var(--space-4) var(--space-4);
 }
-.card-footer {
-	display: flex;
-	align-items: center;
-	padding: 0 var(--space-4) var(--space-4);
-}
 
 /* Plain bordered box (no shadow): grouped content inside a page or card. */
 .panel {
@@ -156,10 +151,6 @@
 	border-radius: var(--radius-lg);
 	background: var(--card);
 	padding: var(--space-4);
-}
-.panel-tight {
-	border-radius: var(--radius-md);
-	padding: var(--space-3);
 }
 /* Grey box for notes and read-only text. */
 .note {
@@ -362,6 +353,10 @@
 	--pill-bg: color-mix(in srgb, var(--destructive) 14%, var(--background));
 	--pill-color: var(--destructive);
 }
+.pill-warning {
+	--pill-bg: color-mix(in srgb, var(--warning) 14%, var(--background));
+	--pill-color: var(--warning);
+}
 .pill-success {
 	--pill-bg: color-mix(in srgb, var(--success) 16%, var(--background));
 	--pill-color: var(--success);
@@ -482,15 +477,6 @@
 }
 .swatch-empty {
 	border-style: dashed;
-}
-
-/* Colour button of a palette (admin tags). The chosen one gets a ring. */
-.color-choice {
-	border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
-	border-radius: 9999px;
-	&[aria-pressed="true"] {
-		box-shadow: 0 0 0 2px var(--ring);
-	}
 }
 
 .soft-box-primary {

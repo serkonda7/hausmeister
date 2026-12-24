@@ -44,6 +44,7 @@
 	--accent-foreground: var(--foreground);
 	--destructive: #ff9985;
 	--destructive-foreground: #1b1c1f;
+	--warning: #ffcb66;
 	--success: #5be584;
 	--border: #3b3e44;
 	--input: #787d84;
@@ -85,6 +86,7 @@
 	--control-font-size: 1rem;
 	/* App shell (src/components/app-shell.tsx): top bar height and sidebar widths. */
 	--topbar-height: 3.5rem;
+	--tabbar-height: 3.5rem;
 	--sidebar-width: 14rem;
 	--sidebar-rail-width: 4rem;
 	/* solid-components theme (src/components/ui/*): its shared fallbacks plus
@@ -109,7 +111,13 @@
 	--segmented-control-border: var(--input);
 	--segmented-control-muted: #b7b9bd;
 	--segmented-control-selected-color: #fff;
-	--segmented-control-selected-bg: #058a05;
+	--segmented-control-selected-bg: var(--primary-solid);
+}
+
+@media (width < 48rem) {
+	:root {
+		--topbar-height: calc(var(--control-height) + 1px);
+	}
 }
 
 @media (min-width: 48rem) and (pointer: fine) {

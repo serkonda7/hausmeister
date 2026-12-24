@@ -3,7 +3,7 @@
 // Stock changes need no version.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { formatNumber, parseDecimalDe } from 'shared/src/format'
-import { STOCK_ADJUST_REASONS } from 'shared/src/items/constants'
+import { isLowStock, STOCK_ADJUST_REASONS } from 'shared/src/items/constants'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
@@ -11,6 +11,7 @@ import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { stockReasonLabel } from '~/lib/items/labels'
 import { rpc } from '~/lib/rpc'
 import { useItemWrite } from './use-item-write'
@@ -26,13 +27,10 @@ type StockItem = {
 const qty = (n: number, unit: string | null) => `${formatNumber(n, 3)}${unit ? ` ${unit}` : ''}`
 
 export function StockControl(props: { item: StockItem; canUse: boolean; compact?: boolean }) {
-	const write = useItemWrite()
-	const [busy, setBusy] = createSignal(false)
-	const low = () =>
-		props.item.minQuantity !== null && props.item.quantity < props.item.minQuantity
+	const { write, busy } = useItemWrite()
+	const low = () => isLowStock(props.item)
 
 	async function step(delta: number) {
-		setBusy(true)
 		const wasLow = low()
 		await write(
 			() =>
@@ -43,7 +41,6 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 				}),
 			{ success: (r) => (r.lowStock && !wasLow ? m.stock_became_low() : '') },
 		)
-		setBusy(false)
 	}
 
 	return (
@@ -61,7 +58,7 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 					</span>
 				</Show>
 				<Show when={low()}>
-					<Pill tone="destructive">{m.items_low_stock_badge()}</Pill>
+					<Pill tone="warning">{m.items_low_stock_badge()}</Pill>
 				</Show>
 			</div>
 			<Show when={props.canUse}>
@@ -92,13 +89,16 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 }
 
 function StockDialog(props: { item: StockItem }) {
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
 	const [open, setOpen] = createSignal(false)
 	const [reason, setReason] = createSignal<(typeof STOCK_ADJUST_REASONS)[number]>('used')
 	const [amount, setAmount] = createSignal('')
 	const [note, setNote] = createSignal('')
+	const discard = useUnsavedChanges(
+		() => open() && (reason() !== 'used' || !!amount() || !!note()),
+	)
+	const requestClose = () => discard(() => setOpen(false))
 	const [error, setError] = createSignal<string>()
-	const [busy, setBusy] = createSignal(false)
 
 	const amountLabel = () =>
 		reason() === 'counted'
@@ -116,7 +116,6 @@ function StockDialog(props: { item: StockItem }) {
 			return
 		}
 		setError(undefined)
-		setBusy(true)
 		const r = await write(
 			() =>
 				rpc.stock.adjust({
@@ -129,7 +128,6 @@ function StockDialog(props: { item: StockItem }) {
 				}),
 			{ success: m.stock_saved() },
 		)
-		setBusy(false)
 		if (r) setOpen(false)
 	}
 
@@ -149,10 +147,10 @@ function StockDialog(props: { item: StockItem }) {
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.stock_adjust_title({ name: props.item.name })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button type="submit" form="stock-form" disabled={busy()}>
 							{m.common_save()}
 						</Button>

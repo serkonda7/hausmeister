@@ -2,14 +2,13 @@
 // Below `edit`, `priceCents` is ABSENT
 // from the output (not null) and receipt attachments are dropped.
 import { eq } from 'drizzle-orm'
-import type { AppDb } from '../db/client'
+import type { DbOrTx } from '../db/client'
 import { type Attachment, attachments, type Item } from '../db/schema'
 import type { AuthCtx } from './ctx'
 import { canSeeMoney, type ItemAuthFields, type Level, type VisibleLevel } from './levels'
-import { type LeveledItem, loadItemForCtx, withLevels } from './load'
+import { loadItemForCtx, withLevels } from './load'
 
 type MoneyKey = 'priceCents'
-type Reserved = 'level' | 'attachments'
 
 /** Attachment metadata as sent to the client. */
 export type SerializedAttachment = Attachment
@@ -18,15 +17,13 @@ export type SerializedAttachment = Attachment
  * An item as sent to the client. Discriminated by `level`: only the `edit` and
  * `manage` variants carry `priceCents`. A raw row has no `level`,
  * so it does not type-check where a SerializedItem is expected.
- * `attachments` is present only when attachments were passed to serializeItem.
  */
-export type SerializedItem<T extends { id: string } = Item> = (
-	| (Omit<T, MoneyKey | Reserved> & {
+export type SerializedItem<T extends { id: string } = Item> =
+	| (Omit<T, MoneyKey | 'level'> & {
 			level: 'view' | 'use'
 			priceCents?: never
 	  })
-	| (Omit<T, Reserved> & { level: 'edit' | 'manage' })
-) & { attachments?: SerializedAttachment[] }
+	| (Omit<T, 'level'> & { level: 'edit' | 'manage' })
 
 /** True when an attachment of this kind may be shown or downloaded at this level. */
 export function canReadAttachment(level: Level, attachment: Pick<Attachment, 'kind'>): boolean {
@@ -45,44 +42,13 @@ export function filterAttachments<A extends Pick<Attachment, 'kind'>>(
 /**
  * Serializes one item for a caller with `level` (from loadItemForCtx /
  * itemLevels / withLevels; never make one up). Throws on `none`: an item the
- * caller cannot see must never reach serialization. Attachments that belong to
- * other items are dropped.
+ * caller cannot see must never reach serialization.
  */
-export function serializeItem<T extends { id: string }>(
-	item: T,
-	level: Level,
-	opts: { attachments?: readonly SerializedAttachment[] } = {},
-): SerializedItem<T> {
+export function serializeItem<T extends { id: string }>(item: T, level: Level): SerializedItem<T> {
 	if (level === 'none') throw new Error('serializeItem: item is not visible to the caller')
-	const {
-		priceCents,
-		level: _l,
-		attachments: _a,
-		...rest
-	} = item as T & {
-		priceCents?: unknown
-		level?: unknown
-		attachments?: unknown
-	}
-	const out: Record<string, unknown> = { ...rest, level }
-	if (canSeeMoney(level)) {
-		if ('priceCents' in item) out.priceCents = priceCents
-	}
-	if (opts.attachments) {
-		out.attachments = filterAttachments(
-			opts.attachments.filter((a) => a.itemId === item.id),
-			level,
-		)
-	}
+	const out: Record<string, unknown> = { ...item, level }
+	if (!canSeeMoney(level)) delete out.priceCents
 	return out as SerializedItem<T>
-}
-
-/** Serializes a LeveledItem (what loadItemForCtx / withLevels return). */
-export function serializeLeveled<T extends { id: string }>(
-	{ item, level }: LeveledItem<T>,
-	opts: { attachments?: readonly SerializedAttachment[] } = {},
-): SerializedItem<T> {
-	return serializeItem(item, level, opts)
 }
 
 /**
@@ -91,14 +57,14 @@ export function serializeLeveled<T extends { id: string }>(
  * `visibleItemsWhere(ctx)`; rows below view are dropped as a safety net.
  */
 export function serializeItemsForCtx<T extends ItemAuthFields>(
-	db: AppDb,
+	db: DbOrTx,
 	ctx: AuthCtx,
 	rows: readonly T[],
 ): SerializedItem<T>[] {
 	return withLevels(db, ctx, rows).map(({ item, level }) => serializeItem(item, level))
 }
 
-export type ReadableAttachment = {
+type ReadableAttachment = {
 	attachment: Attachment
 	item: Item
 	level: VisibleLevel
@@ -110,7 +76,7 @@ export type ReadableAttachment = {
  * receipt and the caller's level is below edit. Answer null with 404.
  */
 export function loadAttachmentForCtx(
-	db: AppDb,
+	db: DbOrTx,
 	ctx: AuthCtx,
 	attachmentId: string,
 ): ReadableAttachment | null {

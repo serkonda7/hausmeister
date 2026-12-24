@@ -12,7 +12,7 @@
 // Grants and loans are kept.
 // Every step is an item event; the owner change itself is item.owner_changed with reason "transfer".
 // The owners hear about offers started by someone else; the new owner and the starter about the outcome.
-import { and, asc, eq, inArray, type SQL } from 'drizzle-orm'
+import { and, asc, eq, type SQL } from 'drizzle-orm'
 import { m } from 'shared/src/paraglide/messages'
 import {
 	type StartTransferInput,
@@ -23,21 +23,24 @@ import {
 	type TransferRow,
 	transferRefInput,
 } from 'shared/src/transfers/types'
-import { atLeast, canChangeOwner, itemLevels, type Level, validateOwner } from '../authz'
+import { userName, userNames } from '../auth/names'
+import {
+	atLeast,
+	canChangeOwner,
+	itemLevels,
+	type Level,
+	requireItemForCtx,
+	validateOwner,
+} from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { type Item, items, itemTypes, type Transfer, transfers, users } from '../db/schema'
-import { recordItemEvent } from '../history/record'
-import { requireItem, writeVersioned } from '../items/access'
+import { type Item, items, type Transfer, transfers } from '../db/schema'
+import { recordEvent } from '../history/record'
+import { writeVersioned } from '../items/access'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
+import { linkedItems } from '../items/linked'
 import { notify } from '../notifications/service'
 import { ownerRefs } from '../search/query'
-
-const asDb = (tx: DbOrTx) => tx as unknown as AppDb
-
-const userName = (db: DbOrTx, id: string) =>
-	db.select({ n: users.displayName }).from(users).where(eq(users.id, id)).get()?.n ??
-	m.history_unknown_actor()
 
 const isRecipient = (ctx: AuthCtx, t: Transfer) => t.toOwnerId === ctx.userId
 
@@ -59,14 +62,24 @@ function loadTransfer(db: DbOrTx, ctx: AuthCtx, transferId: string): Loaded {
 	const t = db.select().from(transfers).where(eq(transfers.id, transferId)).get()
 	const item = t && db.select().from(items).where(eq(items.id, t.itemId)).get()
 	if (!t || !item) throw new ItemsError(404, 'TRANSFER_NOT_FOUND')
-	const level = itemLevels(asDb(db), ctx, [item]).get(item.id) ?? 'none'
+	const level = itemLevels(db, ctx, [item]).get(item.id) ?? 'none'
 	if (!isRecipient(ctx, t) && t.createdBy !== ctx.userId && !atLeast(level, 'manage'))
 		throw new ItemsError(404, 'TRANSFER_NOT_FOUND')
 	return { t, item, level }
 }
 
-function assertPending(t: Transfer) {
-	if (t.status !== 'pending') throw new ItemsError(409, 'TRANSFER_STATE', t.status)
+/** Loads the pending transfer the caller wants to resolve with `action`, or throws. */
+function loadPending(
+	db: DbOrTx,
+	ctx: AuthCtx,
+	raw: { transferId: string },
+	action: keyof TransferActions,
+): Loaded {
+	const { transferId } = parseInput(transferRefInput, raw)
+	const found = loadTransfer(db, ctx, transferId)
+	if (found.t.status !== 'pending') throw new ItemsError(409, 'TRANSFER_STATE', found.t.status)
+	if (!actionsFor(ctx, found.t, found.level)[action]) throw forbidden()
+	return found
 }
 
 function ownerName(db: DbOrTx, kind: Item['ownerKind'], id: string | null): string {
@@ -89,8 +102,8 @@ export function startTransfer(
 ): { transferId: string } {
 	const input = parseInput(startTransferInput, raw)
 	return db.transaction((tx) => {
-		const { item } = requireItem(tx, ctx, input.itemId, 'manage')
-		const checked = validateOwner(asDb(tx), input.to)
+		const { item } = requireItemForCtx(tx, ctx, input.itemId, 'manage')
+		const checked = validateOwner(tx, input.to)
 		if (!checked.ok) throw new ItemsError(422, 'OWNER_INVALID', checked.error)
 		const to = input.to
 		if (to.ownerKind === item.ownerKind && to.ownerId === item.ownerId)
@@ -115,7 +128,7 @@ export function startTransfer(
 			})
 			.returning()
 			.get()
-		recordItemEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.transfer_started',
 			itemId: item.id,
@@ -152,27 +165,27 @@ export function startTransfer(
 	})
 }
 
-/** Writes the new owner; TRANSFER_STALE (offer withdrawn) when the owner changed since the offer. */
-function complete(
-	tx: DbOrTx,
-	ctx: AuthCtx,
-	t: Transfer,
-	item: Item,
-	status: 'accepted' | 'forced',
-) {
-	if (item.ownerKind !== t.fromOwnerKind || item.ownerId !== t.fromOwnerId) {
-		tx.update(transfers)
-			.set({ status: 'cancelled', resolvedBy: ctx.userId, resolvedAt: new Date() })
-			.where(eq(transfers.id, t.id))
-			.run()
-		return false
-	}
-	writeVersioned(tx, item.id, item.version, { ownerKind: 'user', ownerId: t.toOwnerId })
+function resolve(tx: DbOrTx, ctx: AuthCtx, t: Transfer, status: Transfer['status']) {
 	tx.update(transfers)
 		.set({ status, resolvedBy: ctx.userId, resolvedAt: new Date() })
 		.where(eq(transfers.id, t.id))
 		.run()
-	recordItemEvent(tx, {
+}
+
+/** Writes the new owner; false (offer withdrawn; callers throw TRANSFER_STALE once that is committed) when the owner changed since the offer. */
+function complete(
+	tx: DbOrTx,
+	ctx: AuthCtx,
+	{ t, item }: Loaded,
+	status: 'accepted' | 'forced',
+): boolean {
+	if (item.ownerKind !== t.fromOwnerKind || item.ownerId !== t.fromOwnerId) {
+		resolve(tx, ctx, t, 'cancelled')
+		return false
+	}
+	writeVersioned(tx, item.id, item.version, { ownerKind: 'user', ownerId: t.toOwnerId })
+	resolve(tx, ctx, t, status)
+	recordEvent(tx, {
 		actorId: ctx.userId,
 		action: 'item.owner_changed',
 		itemId: item.id,
@@ -196,49 +209,36 @@ function complete(
 	return true
 }
 
-function stale(): never {
-	throw new ItemsError(409, 'TRANSFER_STALE')
-}
+const stale = () => new ItemsError(409, 'TRANSFER_STALE')
 
 /** The new owner accepts. */
 export function acceptTransfer(db: AppDb, ctx: AuthCtx, raw: { transferId: string }) {
-	const input = parseInput(transferRefInput, raw)
-	const ok = db.transaction((tx) => {
-		const { t, item, level } = loadTransfer(tx, ctx, input.transferId)
-		assertPending(t)
-		if (!actionsFor(ctx, t, level).accept) throw forbidden()
-		return complete(tx, ctx, t, item, 'accepted')
-	})
-	if (!ok) stale()
+	const ok = db.transaction((tx) =>
+		complete(tx, ctx, loadPending(tx, ctx, raw, 'accept'), 'accepted'),
+	)
+	if (!ok) throw stale()
 }
 
 /** Admin: completes a pending transfer without the new owner's answer. */
 export function forceTransfer(db: AppDb, ctx: AuthCtx, raw: { transferId: string }) {
-	const input = parseInput(transferRefInput, raw)
 	const ok = db.transaction((tx) => {
-		const { t, item, level } = loadTransfer(tx, ctx, input.transferId)
-		assertPending(t)
-		if (!actionsFor(ctx, t, level).force) throw forbidden()
-		const done = complete(tx, ctx, t, item, 'forced')
-		if (done)
-			notify(tx, {
-				userIds: [t.toOwnerId],
-				exclude: ctx.userId,
-				kind: 'transfer.accepted',
-				itemId: item.id,
-				payload: { transferId: t.id, actorName: userName(tx, ctx.userId) },
-			})
-		return done
+		const found = loadPending(tx, ctx, raw, 'force')
+		if (!complete(tx, ctx, found, 'forced')) return false
+		notify(tx, {
+			userIds: [found.t.toOwnerId],
+			exclude: ctx.userId,
+			kind: 'transfer.accepted',
+			itemId: found.item.id,
+			payload: { transferId: found.t.id, actorName: userName(tx, ctx.userId) },
+		})
+		return true
 	})
-	if (!ok) stale()
+	if (!ok) throw stale()
 }
 
 function close(tx: DbOrTx, ctx: AuthCtx, t: Transfer, status: 'declined' | 'cancelled'): void {
-	tx.update(transfers)
-		.set({ status, resolvedBy: ctx.userId, resolvedAt: new Date() })
-		.where(eq(transfers.id, t.id))
-		.run()
-	recordItemEvent(tx, {
+	resolve(tx, ctx, t, status)
+	recordEvent(tx, {
 		actorId: ctx.userId,
 		action: status === 'declined' ? 'item.transfer_declined' : 'item.transfer_cancelled',
 		itemId: t.itemId,
@@ -271,70 +271,35 @@ function close(tx: DbOrTx, ctx: AuthCtx, t: Transfer, status: 'declined' | 'canc
 
 /** The new owner says no. */
 export function declineTransfer(db: AppDb, ctx: AuthCtx, raw: { transferId: string }) {
-	const input = parseInput(transferRefInput, raw)
-	db.transaction((tx) => {
-		const { t, level } = loadTransfer(tx, ctx, input.transferId)
-		assertPending(t)
-		if (!actionsFor(ctx, t, level).decline) throw forbidden()
-		close(tx, ctx, t, 'declined')
-	})
+	db.transaction((tx) => close(tx, ctx, loadPending(tx, ctx, raw, 'decline').t, 'declined'))
 }
 
 /** The starter or a manager withdraws the offer. */
 export function cancelTransfer(db: AppDb, ctx: AuthCtx, raw: { transferId: string }) {
-	const input = parseInput(transferRefInput, raw)
-	db.transaction((tx) => {
-		const { t, level } = loadTransfer(tx, ctx, input.transferId)
-		assertPending(t)
-		if (!actionsFor(ctx, t, level).cancel) throw forbidden()
-		close(tx, ctx, t, 'cancelled')
-	})
+	db.transaction((tx) => close(tx, ctx, loadPending(tx, ctx, raw, 'cancel').t, 'cancelled'))
 }
 
 // --- Reads -------------------------------------------------------------------------
 
 function toRows(db: AppDb, ctx: AuthCtx, list: Transfer[]): TransferListRow[] {
 	if (list.length === 0) return []
-	const its = db
-		.select({
-			id: items.id,
-			name: items.name,
-			ownerKind: items.ownerKind,
-			ownerId: items.ownerId,
-			visibility: items.visibility,
-			typeIcon: itemTypes.icon,
-		})
-		.from(items)
-		.innerJoin(itemTypes, eq(itemTypes.id, items.typeId))
-		.where(
-			inArray(
-				items.id,
-				list.map((t) => t.itemId),
-			),
-		)
-		.all()
-	const byId = new Map(its.map((i) => [i.id, i]))
-	const levels = itemLevels(db, ctx, its)
+	const linked = linkedItems(
+		db,
+		ctx,
+		list.map((t) => t.itemId),
+	)
 	const owners = [
 		...list.map((t) => ({ ownerKind: t.fromOwnerKind, ownerId: t.fromOwnerId })),
 		...list.map((t) => ({ ownerKind: 'user' as const, ownerId: t.toOwnerId })),
 	]
 	const ref = ownerRefs(db, owners)
-	const starterIds = [...new Set(list.flatMap((t) => (t.createdBy ? [t.createdBy] : [])))]
-	const starters = new Map(
-		starterIds.length
-			? db
-					.select({ id: users.id, n: users.displayName })
-					.from(users)
-					.where(inArray(users.id, starterIds))
-					.all()
-					.map((u) => [u.id, u.n])
-			: [],
+	const starters = userNames(
+		db,
+		list.flatMap((t) => (t.createdBy ? [t.createdBy] : [])),
 	)
 	return list.flatMap((t) => {
-		const it = byId.get(t.itemId)
-		if (!it) return []
-		const level = levels.get(it.id) ?? 'none'
+		const found = linked.get(t.itemId)
+		if (!found) return []
 		const row: TransferRow = {
 			id: t.id,
 			itemId: t.itemId,
@@ -346,25 +311,15 @@ function toRows(db: AppDb, ctx: AuthCtx, list: Transfer[]): TransferListRow[] {
 				: null,
 			createdAt: t.createdAt,
 			toMe: isRecipient(ctx, t),
-			actions: actionsFor(ctx, t, level),
+			actions: actionsFor(ctx, t, found.level),
 		}
-		return [
-			{
-				...row,
-				item: {
-					id: it.id,
-					name: it.name,
-					typeIcon: it.typeIcon,
-					visible: level !== 'none',
-				},
-			},
-		]
+		return [{ ...row, item: found.item }]
 	})
 }
 
 /** The pending transfer of an item, for its managers and the new owner (else null). */
 export function getItemTransfer(db: AppDb, ctx: AuthCtx, itemId: string): TransferRow | null {
-	const { level } = requireItem(db, ctx, itemId, 'view')
+	const { level } = requireItemForCtx(db, ctx, itemId, 'view')
 	const t = db
 		.select()
 		.from(transfers)

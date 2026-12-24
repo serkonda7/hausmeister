@@ -16,6 +16,17 @@ export type JsonObject = { [key: string]: JsonValue }
 /** An item row as it leaves the server: attributes typed as JSON. */
 export type ItemRow = Omit<Item, 'nameSort' | 'attributes'> & { attributes: JsonObject }
 export type TagRef = { id: string; name: string; color: string | null }
+/** An item named on the loans and transfers pages (backend/src/items/linked.ts). */
+export type LinkedItem = {
+	id: string
+	name: string
+	/** Null when the item is not visible to the caller. */
+	shortCode: string | null
+	typeIcon: string | null
+	/** The caller can open the item page. */
+	visible: boolean
+}
+
 export type OwnerRef = { kind: OwnerKind; id: string | null; name: string }
 
 /**
@@ -50,7 +61,7 @@ export type ListRowSource = Pick<
 	| 'version'
 >
 
-export type ListRowExtras = {
+type ListRowExtras = {
 	typeName: string
 	typeIcon: string | null
 	owner: OwnerRef
@@ -91,7 +102,7 @@ export type GrantRow = {
 	isGuest: boolean
 }
 
-export type ItemPermissions = {
+type ItemPermissions = {
 	canUse: boolean
 	canEdit: boolean
 	canManage: boolean
@@ -169,7 +180,7 @@ export type LocationDetail = LocationSummary & {
 
 export type TagSummary = TagRef & { count: number }
 
-export type FacetCount<T> = T & { count: number }
+type FacetCount<T> = T & { count: number }
 export type AttributeFacet = {
 	key: string
 	label: string
@@ -206,7 +217,7 @@ export type SearchFacets = {
 	unplacedCount: number
 }
 
-export type HistoryActor = { id: string; name: string } | null
+type HistoryActor = { id: string; name: string } | null
 export type HistoryEntry = {
 	id: string
 	at: Date

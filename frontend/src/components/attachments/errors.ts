@@ -1,13 +1,9 @@
-// German text for attachment error codes (HTTP `{ error }` bodies and
-// rpc error messages). Falls back to the app-wide mapping.
+// German text for attachment error codes; actionErrorText (~/lib/run-action.ts) falls back to the other mappings.
 import type { AttachmentErrorCode } from 'shared/src/attachments/rules'
-import { errorCode, errorText } from 'shared/src/error-text'
+import { errorCode } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 
-const TEXT: Record<
-	AttachmentErrorCode | 'NOT_FOUND' | 'FORBIDDEN' | 'NETWORK' | 'SERVER',
-	() => string
-> = {
+const TEXT: Record<AttachmentErrorCode | 'NETWORK' | 'SERVER', () => string> = {
 	ATTACHMENTS_TOO_LARGE: m.attachments_error_too_large,
 	ATTACHMENTS_EMPTY: m.attachments_error_empty,
 	ATTACHMENTS_TYPE_REJECTED: m.attachments_error_type,
@@ -18,14 +14,13 @@ const TEXT: Record<
 	ATTACHMENTS_BAD_REQUEST: m.attachments_error_bad_request,
 	ATTACHMENTS_ORDER_INVALID: m.attachments_error_order,
 	ATTACHMENTS_NOT_PHOTO: m.attachments_error_not_photo,
-	NOT_FOUND: m.attachments_error_not_found,
-	FORBIDDEN: m.attachments_error_forbidden,
+	ATTACHMENTS_NOT_FOUND: m.attachments_error_not_found,
+	ATTACHMENTS_FORBIDDEN: m.attachments_error_forbidden,
 	NETWORK: m.attachments_error_network,
 	SERVER: m.attachments_error_server,
 }
 
-/** Text for a code ("ATTACHMENTS_…", "NOT_FOUND", …) or an Error whose message is one. */
-export function attachmentErrorText(err: unknown): string {
-	const code = typeof err === 'string' ? err : errorCode(err)
-	return (code && TEXT[code as keyof typeof TEXT]?.()) || errorText(err)
+/** German text when the error carries an attachment or upload code. */
+export function attachmentErrorText(err: unknown): string | undefined {
+	return TEXT[errorCode(err) as keyof typeof TEXT]?.()
 }

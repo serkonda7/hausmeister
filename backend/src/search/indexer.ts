@@ -18,10 +18,10 @@ import { itemsFts } from './fts'
 
 const CHUNK = 400
 
-export type SearchDocument = { name: string; description: string; tags: string; attrs: string }
+type SearchDocument = { name: string; description: string; tags: string; attrs: string }
 
 /** The four indexed columns of one item. */
-export function searchDocument(
+function searchDocument(
 	item: Pick<Item, 'name' | 'description' | 'attributes' | 'shortCode'>,
 	tagNames: readonly string[],
 	fields: readonly EffectiveField[],
@@ -177,7 +177,7 @@ export function reindexItemsReferencingUser(db: DbOrTx, userId: string): number 
 }
 
 /** Drops and rewrites the whole index. Returns the number of indexed items. */
-export function rebuildSearchIndex(db: DbOrTx): number {
+function rebuildSearchIndex(db: DbOrTx): number {
 	return db.transaction((tx) => {
 		tx.delete(itemsFts).run()
 		const ids = tx
@@ -194,7 +194,7 @@ export function rebuildSearchIndex(db: DbOrTx): number {
  * True when the index does not cover exactly the items (missing or extra
  * rows, duplicates) or some item lacks its name_sort.
  */
-export function searchIndexOutOfStep(db: DbOrTx): boolean {
+function searchIndexOutOfStep(db: DbOrTx): boolean {
 	// Equal cardinality plus full coverage rules out duplicates and extras.
 	// EXCEPT builds a single set of ids and removes each indexed id from it.
 	const [row] = db.all<{ stale: number }>(sql`

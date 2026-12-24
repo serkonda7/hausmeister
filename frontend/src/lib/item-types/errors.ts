@@ -1,12 +1,10 @@
-// Maps ItemTypeError codes ("CODE" or "CODE:detail", see server/item-types/service.ts)
+// Maps ItemTypeError codes ("CODE" or "CODE:detail", see backend/src/item-types/service.ts)
 // from a failed rpc call to German text.
+import { splitErrorCode } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 
 export function itemTypeErrorMessage(err: unknown): string {
-	const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
-	const i = raw.indexOf(':')
-	const code = i === -1 ? raw : raw.slice(0, i)
-	const detail = i === -1 ? '' : raw.slice(i + 1)
+	const { code, detail } = splitErrorCode(err)
 	switch (code) {
 		case 'NOT_FOUND':
 			return m.types_error_not_found()

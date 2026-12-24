@@ -10,17 +10,17 @@ import type { BookLookupResult } from 'shared/src/isbn-types'
 import { activeFields, type FieldDefinition, type IsbnLookup } from 'shared/src/item-types/fields'
 import { idSchema } from 'shared/src/items/inputs'
 import type { JsonObject } from 'shared/src/items/types'
-import { HttpError } from '../auth/context'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
 import { getEnv } from '../env'
+import { HttpError } from '../http/errors'
 import { createRateLimiter } from '../http/rate-limit'
 import { effectiveFieldsForType } from '../item-types/service'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
 import { lookupIsbn } from './lookup'
 import { bookAttributes } from './map'
 
-export const DEFAULT_SOURCES: readonly IsbnLookup[] = ['dnb', 'openlibrary']
+const DEFAULT_SOURCES: readonly IsbnLookup[] = ['dnb', 'openlibrary']
 
 export const lookupBookInput = type({
 	isbn: '10 <= string <= 20',
@@ -32,7 +32,7 @@ const limiter = createRateLimiter({ windowMs: 60_000, max: 60 })
 type IsbnField = Extract<FieldDefinition, { kind: 'isbn' }>
 
 /** The type's first active ISBN field (its lookup list says which sources to ask). */
-export function isbnFieldOf(fields: readonly FieldDefinition[]): IsbnField | undefined {
+function isbnFieldOf(fields: readonly FieldDefinition[]): IsbnField | undefined {
 	return activeFields(fields).find((f): f is IsbnField => f.kind === 'isbn')
 }
 

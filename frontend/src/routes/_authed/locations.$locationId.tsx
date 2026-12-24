@@ -1,12 +1,14 @@
 // One location: breadcrumbs, kind, short code, notes, sub-locations, the
 // items placed directly here (same list components and search function as
 // /items), and create / edit / move / delete for those who may.
+
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { LocationDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { formatShortCode } from 'shared/src/short-code'
 import { For, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
@@ -17,8 +19,9 @@ import {
 	MoveLocationDialog,
 } from '~/components/locations/location-forms'
 import { LocationTree } from '~/components/locations/location-tree'
+import { BreadcrumbItem, Breadcrumbs } from '~/components/ui/breadcrumbs'
 import { buttonVariants } from '~/components/ui/button'
-import { iconOf } from '~/components/ui/icons'
+import { Icon, iconOf } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
 import { itemListQuery, locationQuery } from '~/lib/items/queries'
@@ -73,39 +76,27 @@ function LocationView(props: { loc: LocationDetail }) {
 	const l = () => props.loc
 	return (
 		<div class="stack gap-4">
-			<nav aria-label={m.item_breadcrumbs()} class="small">
-				<ol class="cluster gap-1">
-					<li>
-						<Link to="/locations" class="link">
-							{m.nav_locations()}
-						</Link>
-					</li>
-					<For each={l().path}>
-						{(p) => (
-							<li class="row gap-1">
-								<span aria-hidden="true" class="muted">
-									›
-								</span>
-								<Link
-									to="/locations/$locationId"
-									params={{ locationId: p.id }}
-									class="break link"
-								>
-									{p.name}
-								</Link>
-							</li>
-						)}
-					</For>
-					<li class="row gap-1" aria-current="page">
-						<span aria-hidden="true" class="muted">
-							›
-						</span>
-						<span aria-current="page" class="break">
-							{l().name}
-						</span>
-					</li>
-				</ol>
-			</nav>
+			<Breadcrumbs class="small">
+				<BreadcrumbItem first>
+					<Link to="/locations" class="link">
+						{m.nav_locations()}
+					</Link>
+				</BreadcrumbItem>
+				<For each={l().path}>
+					{(p) => (
+						<BreadcrumbItem>
+							<Link
+								to="/locations/$locationId"
+								params={{ locationId: p.id }}
+								class="break link"
+							>
+								{p.name}
+							</Link>
+						</BreadcrumbItem>
+					)}
+				</For>
+				<BreadcrumbItem current>{l().name}</BreadcrumbItem>
+			</Breadcrumbs>
 
 			<header class="page-header stack">
 				<h1 class="break page-title">{l().name}</h1>
@@ -118,9 +109,9 @@ function LocationView(props: { loc: LocationDetail }) {
 						)}
 					</Show>
 					<Show when={l().shortCode}>
-						<span class="mono muted" data-testid="location-short-code">
+						<span class="mono muted short-code" data-testid="location-short-code">
 							<span class="sr-only">{m.item_short_code()}: </span>
-							{l().shortCode}
+							{formatShortCode(l().shortCode ?? '')}
 						</span>
 						<Link
 							to="/labels"
@@ -158,7 +149,7 @@ function LocationView(props: { loc: LocationDetail }) {
 						search={{ loc: l().id }}
 						class={buttonVariants({ variant: 'default' })}
 					>
-						+ {m.locations_add_item_here()}
+						<Icon name="plus" size={18} /> {m.locations_add_item_here()}
 					</Link>
 				</Show>
 				<Show when={l().canEdit}>

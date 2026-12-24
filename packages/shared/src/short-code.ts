@@ -1,8 +1,8 @@
-// Confusable characters 0, O, 1, I and L are deliberately excluded.
-export const SHORT_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+export const SHORT_CODE_ALPHABET = `${LETTERS}0123456789`
 
 /** Cryptographically secure random integer, rejecting values to avoid modulo bias. */
-function secureRandomInt(maxExclusive: number): number {
+export function secureRandomInt(maxExclusive: number): number {
 	if (!Number.isInteger(maxExclusive) || maxExclusive <= 0 || maxExclusive > 0x100000000) {
 		throw new RangeError('maxExclusive must be an integer between 1 and 2^32')
 	}
@@ -28,14 +28,16 @@ export function generateShortCode(
 }
 
 export function normalizeShortCode(input: string): string {
-	return input.trim().toUpperCase()
+	return input
+		.trim()
+		.toUpperCase()
+		.replace(/^([A-Z0-9]{3})\s+([A-Z0-9]{3})$/, '$1$2')
+}
+
+export function formatShortCode(code: string): string {
+	return code.replace(/^([A-Z0-9]{3})([A-Z0-9]{3})$/, '$1 $2')
 }
 
 export function isShortCode(input: string): boolean {
-	const code = normalizeShortCode(input)
-	if (code.length < 4 || code.length > 12) return false
-	for (const char of code) {
-		if (!SHORT_CODE_ALPHABET.includes(char)) return false
-	}
-	return true
+	return /^[A-Z0-9]{6}$/.test(normalizeShortCode(input))
 }

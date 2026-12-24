@@ -7,7 +7,7 @@ import type { SniffedMime } from '../mime-sniff'
 export const ATTACHMENT_KINDS = ['photo', 'receipt', 'manual', 'other'] as const
 export type AttachmentKind = (typeof ATTACHMENT_KINDS)[number]
 
-export const IMAGE_MIMES = [
+const IMAGE_MIMES = [
 	'image/jpeg',
 	'image/png',
 	'image/webp',
@@ -35,7 +35,7 @@ export const ACCEPT_ATTR: Record<AttachmentKind, string> = {
 }
 
 /**
- * Upload request bodies are capped at 25 MB (= 25,000,000 bytes; enforced in server/attachments/upload.ts).
+ * Upload request bodies are capped at 25 MB (= 25,000,000 bytes; enforced in backend/src/attachments/upload.ts).
  * One file per request, so the file limit leaves room for the multipart framing.
  */
 export const MAX_BODY_BYTES = 25_000_000
@@ -54,7 +54,7 @@ export const CLIENT_JPEG_QUALITY = 0.85
 
 export const isImageMime = (mime: string) => (IMAGE_MIMES as readonly string[]).includes(mime)
 
-/** URL of an attachment (or its WebP thumbnail). Served by src/routes/files.$attachmentId.ts. */
+/** URL of an attachment (or its WebP thumbnail). Served by backend/src/attachments/serve.ts. */
 export const fileUrl = (attachmentId: string, size?: 'thumb') =>
 	`/files/${encodeURIComponent(attachmentId)}${size ? `?size=${size}` : ''}`
 
@@ -65,7 +65,7 @@ export const uploadUrl = (itemId: string) =>
  * Error codes of the attachment API (HTTP JSON `{ error }` and procedure
  * error messages). The UI maps them to German in components/attachments/errors.ts.
  */
-export const ATTACHMENT_ERRORS = [
+const ATTACHMENT_ERRORS = [
 	'ATTACHMENTS_TOO_LARGE',
 	'ATTACHMENTS_EMPTY',
 	'ATTACHMENTS_TYPE_REJECTED',
@@ -76,6 +76,8 @@ export const ATTACHMENT_ERRORS = [
 	'ATTACHMENTS_BAD_REQUEST',
 	'ATTACHMENTS_ORDER_INVALID',
 	'ATTACHMENTS_NOT_PHOTO',
+	'ATTACHMENTS_NOT_FOUND',
+	'ATTACHMENTS_FORBIDDEN',
 ] as const
 export type AttachmentErrorCode = (typeof ATTACHMENT_ERRORS)[number]
 

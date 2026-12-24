@@ -26,8 +26,9 @@ import { can, visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { items, locations } from '../db/schema'
-import { recordCatalogEvent, recordItemEvent } from '../history/record'
-import { uniqueShortCode, writeVersioned } from '../items/access'
+import { recordEvent } from '../history/record'
+import { writeVersioned } from '../items/access'
+import { uniqueLocationCode } from '../items/codes'
 import { ItemsError, parseInput } from '../items/errors'
 import { canSeeLocation, locationChain, locationSubtreeIds, visibleLocationIds } from './visibility'
 
@@ -145,7 +146,7 @@ export function createLocation(
 		const parentId = input.parentId ?? null
 		assertParent(tx, parentId)
 		assertNameFree(tx, parentId, input.name)
-		const shortCode = uniqueShortCode(tx)
+		const shortCode = uniqueLocationCode(tx, parentId, input.name)
 		const row = tx
 			.insert(locations)
 			.values({
@@ -157,7 +158,7 @@ export function createLocation(
 			})
 			.returning({ id: locations.id })
 			.get()
-		recordCatalogEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'location.created',
 			diff: { locationId: row.id, name: input.name, parentId, kind },
@@ -189,7 +190,7 @@ export function updateLocation(db: AppDb, ctx: AuthCtx, raw: UpdateLocationInput
 			if (next[k] !== l[k]) changes[k] = { from: l[k], to: next[k] }
 		if (Object.keys(changes).length === 0) return
 		tx.update(locations).set(next).where(eq(locations.id, l.id)).run()
-		recordCatalogEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'location.updated',
 			diff: { locationId: l.id, ...changes },
@@ -213,7 +214,7 @@ export function moveLocation(
 			throw new ItemsError(409, 'LOCATION_CYCLE')
 		assertNameFree(tx, input.parentId, l.name, l.id)
 		tx.update(locations).set({ parentId: input.parentId }).where(eq(locations.id, l.id)).run()
-		recordCatalogEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'location.moved',
 			diff: { locationId: l.id, parentId: { from: l.parentId, to: input.parentId } },
@@ -251,7 +252,7 @@ export function deleteLocation(
 			.all()
 		for (const it of inside) {
 			writeVersioned(tx, it.id, it.version, { locationId: l.parentId })
-			recordItemEvent(tx, {
+			recordEvent(tx, {
 				actorId: ctx.userId,
 				action: 'item.moved',
 				itemId: it.id,
@@ -259,7 +260,7 @@ export function deleteLocation(
 			})
 		}
 		tx.delete(locations).where(eq(locations.id, l.id)).run()
-		recordCatalogEvent(tx, {
+		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'location.deleted',
 			diff: { locationId: l.id, name: l.name, parentId: l.parentId, shortCode: l.shortCode },

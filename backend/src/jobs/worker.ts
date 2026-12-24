@@ -10,7 +10,7 @@
 // that exceeds timeoutMs is treated as failed. On start the worker releases
 // leases left by a crashed process (single instance), so interrupted jobs run
 // again right away; the interrupted attempt still counts.
-import { type AppDb, getDb } from '../db/client'
+import type { AppDb } from '../db/client'
 import type { Job } from '../db/schema'
 import {
 	backoffMs,
@@ -24,7 +24,7 @@ import {
 	releaseStaleLeases,
 } from './queue'
 
-export type JobContext = { db: AppDb; job: Job; signal: AbortSignal }
+type JobContext = { db: AppDb; job: Job; signal: AbortSignal }
 export type JobHandler = (payload: unknown, ctx: JobContext) => unknown | Promise<unknown>
 
 export type JobHandlerOptions = {
@@ -45,10 +45,6 @@ type Entry = {
 }
 export type JobRegistry = Map<string, Entry>
 
-export function createJobRegistry(): JobRegistry {
-	return new Map()
-}
-
 export function addJobHandler(
 	registry: JobRegistry,
 	kind: string,
@@ -67,32 +63,12 @@ export function addJobHandler(
 	})
 }
 
-type Globals = { registry: JobRegistry; worker?: JobWorker }
-let state: Globals | undefined
-const globals = (): Globals => {
-	state ??= { registry: createJobRegistry() }
-	return state
-}
+const LOCK_MS = 60_000
+const POLL_MS = 2_000
 
-/** The process-wide registry the startup worker runs. */
-export const jobRegistry = (): JobRegistry => globals().registry
+const log = (msg: string, err?: unknown) => console.error(`[jobs] ${msg}`, err ?? '')
 
-export type JobWorker = ReturnType<typeof createJobWorker>
-
-export function createJobWorker(o: {
-	db: AppDb
-	registry: JobRegistry
-	lockMs?: number
-	pollMs?: number
-	now?: () => number
-	log?: (msg: string, err?: unknown) => void
-}) {
-	const { db, registry } = o
-	const lockMs = o.lockMs ?? 60_000
-	const pollMs = o.pollMs ?? 2_000
-	const now = o.now ?? Date.now
-	const log = o.log ?? ((msg, err) => console.error(`[jobs] ${msg}`, err ?? ''))
-
+function createJobWorker(db: AppDb, registry: JobRegistry) {
 	let running = false
 	let timer: ReturnType<typeof setTimeout> | undefined
 	let current: Promise<boolean> | undefined
@@ -101,18 +77,15 @@ export function createJobWorker(o: {
 
 	function scheduleRecurring(kind: string, entry: Entry) {
 		if (!entry.opts.recurring || hasPendingJob(db, kind)) return
-		enqueueJob(db, kind, {}, { runAt: entry.opts.recurring.next(new Date(now())) })
+		enqueueJob(db, kind, {}, { runAt: entry.opts.recurring.next(new Date(Date.now())) })
 	}
 
 	async function execute(job: Job, entry: Entry): Promise<void> {
 		const ac = new AbortController()
 		currentAbort = ac
-		const beat = setInterval(
-			() => {
-				if (!heartbeat(db, job, now() + lockMs)) ac.abort(new Error('lease lost'))
-			},
-			Math.max(10, Math.floor(lockMs / 3)),
-		)
+		const beat = setInterval(() => {
+			if (!heartbeat(db, job, Date.now() + LOCK_MS)) ac.abort(new Error('lease lost'))
+		}, LOCK_MS / 3)
 		let timeout: ReturnType<typeof setTimeout> | undefined
 		try {
 			await Promise.race([
@@ -135,26 +108,30 @@ export function createJobWorker(o: {
 
 	/** Leases and runs one due job. True when a job was claimed. */
 	async function runOnce(): Promise<boolean> {
-		const job = claimNextJob(db, { now: now(), lockMs, kinds: [...registry.keys()] })
+		const job = claimNextJob(db, {
+			now: Date.now(),
+			lockMs: LOCK_MS,
+			kinds: [...registry.keys()],
+		})
 		if (!job) return false
 		const entry = registry.get(job.kind)!
 		if (job.attempts > entry.opts.maxAttempts) {
 			// Only reachable when earlier attempts died with the process.
-			failJob(db, job, 'interrupted too often', now(), null)
+			failJob(db, job, 'interrupted too often', Date.now(), null)
 			scheduleRecurring(job.kind, entry)
 			return true
 		}
 		try {
 			await execute(job, entry)
-			completeJob(db, job, now())
+			completeJob(db, job, Date.now())
 		} catch (err) {
 			const msg = (err instanceof Error ? err.message : String(err)).slice(0, 2000)
 			const retryAt =
 				job.attempts >= entry.opts.maxAttempts
 					? null
-					: now() +
+					: Date.now() +
 						backoffMs(job.attempts, entry.opts.backoffBaseMs, entry.opts.backoffMaxMs)
-			failJob(db, job, msg, now(), retryAt)
+			failJob(db, job, msg, Date.now(), retryAt)
 			log(
 				`${job.kind} ${job.id} failed (attempt ${job.attempts})${retryAt ? '' : ', giving up'}`,
 				err,
@@ -171,26 +148,19 @@ export function createJobWorker(o: {
 		try {
 			current = runOnce()
 			didWork = await current
-			if (now() - lastPrune > 86_400_000) {
-				lastPrune = now()
-				pruneJobs(db, new Date(now() - 7 * 86_400_000))
+			if (Date.now() - lastPrune > 86_400_000) {
+				lastPrune = Date.now()
+				pruneJobs(db, new Date(Date.now() - 7 * 86_400_000))
 			}
 		} catch (err) {
 			log('worker loop error', err)
 		} finally {
 			current = undefined
 		}
-		if (running) timer = setTimeout(loop, didWork ? 0 : pollMs)
+		if (running) timer = setTimeout(loop, didWork ? 0 : POLL_MS)
 	}
 
 	return {
-		runOnce,
-		/** Runs due jobs until none is left (tests). */
-		async drain(max = 1000) {
-			let n = 0
-			while (n < max && (await runOnce())) n++
-			return n
-		},
 		start() {
 			if (running) return
 			running = true
@@ -207,52 +177,45 @@ export function createJobWorker(o: {
 			}
 		},
 		/**
-		 * Stops polling and waits for the running job. With `timeoutMs`, a job that
+		 * Stops polling and waits up to `timeoutMs` for the running job. A job that
 		 * is still running then gets its signal aborted and is left behind: its
 		 * lease is released at the next start, so it runs again (handlers are
 		 * idempotent). Resolves true when no job was left running.
 		 */
-		async stop(opts: { timeoutMs?: number } = {}): Promise<boolean> {
+		async stop(timeoutMs: number): Promise<boolean> {
 			running = false
 			if (timer) clearTimeout(timer)
 			timer = undefined
 			const pending = current?.catch(() => false)
 			if (!pending) return true
-			if (opts.timeoutMs === undefined) {
-				await pending
-				return true
-			}
 			let t: ReturnType<typeof setTimeout> | undefined
 			const finished = await Promise.race([
 				pending.then(() => true),
 				new Promise<false>((r) => {
-					t = setTimeout(() => r(false), opts.timeoutMs)
+					t = setTimeout(() => r(false), timeoutMs)
 				}),
 			])
 			clearTimeout(t)
 			if (!finished) currentAbort?.abort(new Error('shutdown'))
 			return finished
 		},
-		get running() {
-			return running
-		},
 	}
 }
 
-/** Starts the process worker with the global registry (startup plugin; default db: getDb()). */
-export function startJobWorker(db: AppDb = getDb()): JobWorker {
-	const g = globals()
-	g.worker ??= createJobWorker({ db, registry: g.registry })
-	g.worker.start()
-	return g.worker
+let worker: ReturnType<typeof createJobWorker> | undefined
+
+/** Starts the process worker (once, at startup). */
+export function startJobWorker(db: AppDb, registry: JobRegistry) {
+	worker ??= createJobWorker(db, registry)
+	worker.start()
 }
 
-/** Nudges the process worker after enqueueing (no-op when none runs, e.g. in tests). */
+/** Nudges the process worker after enqueueing (no-op when none runs, e.g. in scripts). */
 export function kickJobWorker() {
-	globals().worker?.kick()
+	worker?.kick()
 }
 
 /** Stops the process worker at shutdown (see ../shutdown.ts). True when no job was left running. */
-export async function stopJobWorker(opts: { timeoutMs?: number } = {}): Promise<boolean> {
-	return (await globals().worker?.stop(opts)) ?? true
+export async function stopJobWorker(timeoutMs: number): Promise<boolean> {
+	return (await worker?.stop(timeoutMs)) ?? true
 }

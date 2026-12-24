@@ -10,7 +10,7 @@ function isPlainObject(value: object): boolean {
 }
 
 /** Structural equality: arrays (order-sensitive), plain objects and Dates by time. */
-function deepEqual(left: unknown, right: unknown): boolean {
+export function deepEqual(left: unknown, right: unknown): boolean {
 	const a = isEmpty(left) ? null : left
 	const b = isEmpty(right) ? null : right
 	if (Object.is(a, b)) return true

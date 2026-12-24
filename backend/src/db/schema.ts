@@ -227,6 +227,27 @@ export const itemTypes = sqliteTable(
 	],
 )
 
+/**
+ * Built-in item types (item-types/templates.ts) and the type each became on this instance.
+ * `base` is the template as last applied, the common ancestor for merging template updates with admin edits.
+ * A row whose type was deleted keeps `type_id` NULL, so the template never comes back.
+ */
+export const builtinTypes = sqliteTable('builtin_types', {
+	key: text('key').primaryKey(),
+	typeId: text('type_id').references(() => itemTypes.id, { onDelete: 'set null' }),
+	base: text('base', { mode: 'json' }).$type<unknown>().notNull(),
+	updatedAt: updatedAt(),
+})
+
+// Template field changes that sync holds back, per template key (a new template can be held before it has a builtin_types row).
+// `proposed` is the template's field definition, null for a field the template dropped. Admins are notified when an entry appears or changes.
+export const builtinTypeConflicts = sqliteTable('builtin_type_conflicts', {
+	key: text('key').primaryKey(),
+	fields: text('fields', { mode: 'json' })
+		.$type<{ key: string; label: string; proposed: unknown }[]>()
+		.notNull(),
+})
+
 export const locations = sqliteTable(
 	'locations',
 	{

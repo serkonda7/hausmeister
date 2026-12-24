@@ -1,10 +1,10 @@
 // Turning stored attribute values into text: for display, and flattened for the
 // search index (items_fts.attrs). German labels come from the message catalog.
 
-import { formatDate, formatNumber } from '../format'
+import { formatIsoDay, formatNumber } from '../format'
 import { normalizeSearchText } from '../normalize'
 import { m } from '../paraglide/messages'
-import { activeFields, type FieldDefinition, type FieldKind } from './fields'
+import { activeFields, type FieldDefinition, type FieldKind, listOf } from './fields'
 
 export const fieldKindLabel = (kind: FieldKind): string =>
 	({
@@ -30,8 +30,6 @@ export type ValueResolvers = {
 	/** items.id -> item name */
 	itemName?: (id: string) => string | undefined
 }
-
-const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : [v])
 
 /** Display text for one value of `field`; "" for empty. */
 export function formatAttributeValue(
@@ -66,18 +64,18 @@ export function formatAttributeValue(
 					: formatUnknown(value)
 		case 'date':
 			return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-				? formatDate(`${value}T12:00:00Z`)
+				? formatIsoDay(value)
 				: formatUnknown(value)
 		case 'user':
-			return join(asList(value), (id) =>
+			return join(listOf(value), (id) =>
 				typeof id === 'string' ? (resolvers.userName?.(id) ?? m.field_unknown_user()) : '',
 			)
 		case 'item':
-			return join(asList(value), (id) =>
+			return join(listOf(value), (id) =>
 				typeof id === 'string' ? (resolvers.itemName?.(id) ?? m.field_unknown_item()) : '',
 			)
 		default:
-			return join(asList(value), (p) => formatUnknown(p))
+			return join(listOf(value), (p) => formatUnknown(p))
 	}
 }
 
@@ -144,7 +142,7 @@ export function flattenAttributesForSearch(
 		}
 		if (f?.kind === 'user' || f?.kind === 'item') {
 			const resolve = f.kind === 'user' ? resolvers.userName : resolvers.itemName
-			for (const id of asList(e.value))
+			for (const id of listOf(e.value))
 				if (typeof id === 'string') {
 					const n = resolve?.(id)
 					if (n) parts.push(n)

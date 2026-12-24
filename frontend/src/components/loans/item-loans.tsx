@@ -9,18 +9,20 @@ import type { BorrowerInput } from 'shared/src/loans/inputs'
 import type { ItemLoans } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
+import { NoteField } from '~/components/items/note-field'
 import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
+import { iconOf } from '~/components/ui/icons'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
-import { Textarea } from '~/components/ui/textarea'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { principalsQuery } from '~/lib/items/queries'
 import { contactsQuery, itemLoansQuery } from '~/lib/loans/queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
-import { DueField, LoanCard, useLoanWrite } from './loan-actions'
+import { DueField, LoanCard } from './loan-actions'
 
 export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser }) {
 	const q = useQuery(() => itemLoansQuery(props.detail.item.id))
@@ -35,16 +37,7 @@ export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser 
 							<h2 id="item-loans" class="push-left section-title">
 								{m.loans_section()}
 							</h2>
-							<Show when={l().canCheckout && l().available > 0}>
-								<CheckoutDialog
-									detail={props.detail}
-									loans={l()}
-									user={props.user}
-								/>
-							</Show>
-							<Show when={!l().canCheckout && l().canRequest}>
-								<RequestDialog detail={props.detail} loans={l()} />
-							</Show>
+							<LoanStartActions detail={props.detail} loans={l()} user={props.user} />
 						</div>
 						<Show when={stock()}>
 							<p class="hint" data-testid="loan-available">
@@ -78,69 +71,143 @@ export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser 
 	)
 }
 
-function QuantityField(props: {
-	id: string
-	value: string
-	onInput: (v: string) => void
-	max: number
-	unit: string | null
-	error?: string
+export function LoanStartActions(props: {
+	detail: ItemDetail
+	loans: ItemLoans
+	user: SessionUser
+	showUnavailable?: boolean
 }) {
 	return (
-		<div class="stack">
-			<label for={props.id} class="label-text">
-				{m.loans_quantity()}
-				<Show when={props.unit}> ({props.unit})</Show>
-			</label>
-			<input
-				id={props.id}
-				class={inputClass}
-				inputmode="decimal"
-				autocomplete="off"
-				value={props.value}
-				onInput={(e) => props.onInput(e.currentTarget.value)}
-				aria-invalid={props.error ? true : undefined}
-				aria-describedby={`${props.id}-hint`}
-			/>
-			<p id={`${props.id}-hint`} class={props.error ? 'error-text' : 'hint'}>
-				{props.error ?? m.loans_quantity_max({ n: formatNumber(props.max, 3) })}
-			</p>
-		</div>
+		<>
+			<Show when={props.loans.canCheckout && props.loans.available > 0}>
+				<CheckoutDialog detail={props.detail} loans={props.loans} user={props.user} />
+			</Show>
+			<Show when={!props.loans.canCheckout && props.loans.canRequest}>
+				<RequestDialog detail={props.detail} loans={props.loans} />
+			</Show>
+			<Show
+				when={
+					props.showUnavailable &&
+					(props.loans.canCheckout ? props.loans.available <= 0 : !props.loans.canRequest)
+				}
+			>
+				<p class="hint">{m.loans_unavailable()}</p>
+			</Show>
+		</>
 	)
 }
 
-/** Parses the quantity field; undefined for individual items. */
-function parseQuantity(stock: boolean, raw: string, max: number): number | undefined | null {
-	if (!stock) return undefined
-	const n = parseDecimalDe(raw)
-	return n === null || n <= 0 || n > max ? null : n
+/** What checking out and requesting have in common: amount (stock items), due date and note. */
+function useLoanTerms(stock: () => boolean, max: () => number) {
+	const [due, setDue] = createSignal('')
+	const [qty, setQty] = createSignal('1')
+	const [note, setNote] = createSignal('')
+	const [qtyError, setQtyError] = createSignal<string>()
+	return {
+		stock,
+		max,
+		due,
+		setDue,
+		qty,
+		setQty,
+		note,
+		setNote,
+		qtyError,
+		changed: () => qty() !== '1' || !!note() || !!due(),
+		reset() {
+			setDue('')
+			setQty('1')
+			setNote('')
+			setQtyError(undefined)
+		},
+		/** The input for the server, or undefined (with the error shown) for a bad amount. */
+		read() {
+			const n = stock() ? parseDecimalDe(qty()) : undefined
+			const bad = n === null || (n !== undefined && (n <= 0 || n > max()))
+			setQtyError(bad ? m.loans_error_quantity() : undefined)
+			if (bad) return undefined
+			return {
+				...(n !== undefined ? { quantity: n } : {}),
+				dueOn: due() || null,
+				note: note().trim() || null,
+			}
+		},
+	}
+}
+
+function LoanTermsFields(props: {
+	idPrefix: string
+	terms: ReturnType<typeof useLoanTerms>
+	unit: string | null
+	dueLabel?: string
+	noteLabel: string
+}) {
+	const t = props.terms
+	const qtyId = () => `${props.idPrefix}-qty`
+	return (
+		<>
+			<Show when={t.stock()}>
+				<div class="stack">
+					<label for={qtyId()} class="label-text">
+						{m.loans_quantity()}
+						<Show when={props.unit}> ({props.unit})</Show>
+					</label>
+					<input
+						id={qtyId()}
+						class={inputClass}
+						inputmode="decimal"
+						autocomplete="off"
+						value={t.qty()}
+						onInput={(e) => t.setQty(e.currentTarget.value)}
+						aria-invalid={t.qtyError() ? true : undefined}
+						aria-describedby={`${qtyId()}-hint`}
+					/>
+					<p id={`${qtyId()}-hint`} class={t.qtyError() ? 'error-text' : 'hint'}>
+						{t.qtyError() ?? m.loans_quantity_max({ n: formatNumber(t.max(), 3) })}
+					</p>
+				</div>
+			</Show>
+			<DueField
+				id={`${props.idPrefix}-due`}
+				value={t.due()}
+				onInput={t.setDue}
+				label={props.dueLabel}
+			/>
+			<NoteField
+				id={`${props.idPrefix}-note`}
+				label={props.noteLabel}
+				value={t.note()}
+				onInput={t.setNote}
+			/>
+		</>
+	)
 }
 
 function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: SessionUser }) {
-	const write = useLoanWrite()
+	const { write, busy } = useItemWrite({ inbox: true })
+	const [saving, setSaving] = createSignal(false)
+	const terms = useLoanTerms(
+		() => props.loans.tracking === 'stock',
+		() => props.loans.available,
+	)
 	const [open, setOpen] = createSignal(false)
 	const [who, setWho] = createSignal<'me' | 'user' | 'contact'>('me')
 	const [userId, setUserId] = createSignal('')
 	const [contactId, setContactId] = createSignal('')
 	const [newContact, setNewContact] = createSignal('')
-	const [due, setDue] = createSignal('')
-	const [qty, setQty] = createSignal('1')
-	const [note, setNote] = createSignal('')
+	const discard = useUnsavedChanges(() => open() && (who() !== 'me' || terms.changed()))
+	const requestClose = () => discard(() => setOpen(false))
 	const [error, setError] = createSignal<string>()
-	const [busy, setBusy] = createSignal(false)
 	const others = () => props.loans.canLendToOthers
 	const people = useQuery(() => ({ ...principalsQuery(), enabled: open() && others() }))
 	const contacts = useQuery(() => ({ ...contactsQuery(), enabled: open() && others() }))
-	const stock = () => props.loans.tracking === 'stock'
 
 	function reset() {
 		setWho('me')
 		setUserId('')
 		setContactId('')
 		setNewContact('')
-		setDue('')
-		setQty('1')
-		setNote('')
+		terms.reset()
 		setError(undefined)
 	}
 
@@ -158,28 +225,23 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault()
-		const quantity = parseQuantity(stock(), qty(), props.loans.available)
-		if (quantity === null) return setError(m.loans_error_quantity())
+		const input = terms.read()
 		setError(undefined)
-		setBusy(true)
+		if (!input) return
+		setSaving(true)
 		const b = await borrower()
-		if (b === null) {
-			setBusy(false)
-			return setError(m.loans_error_pick_borrower())
-		}
+		setSaving(false)
+		if (b === null) return setError(m.loans_error_pick_borrower())
 		const it = props.detail.item
 		const r = await write(
 			() =>
 				rpc.loans.checkout({
 					itemId: it.id,
 					...(b ? { borrower: b } : {}),
-					...(quantity !== undefined ? { quantity } : {}),
-					dueOn: due() || null,
-					note: note().trim() || null,
+					...input,
 				}),
-			m.loans_lent_toast({ name: it.name }),
+			{ success: m.loans_lent_toast({ name: it.name }) },
 		)
-		setBusy(false)
 		if (r) setOpen(false)
 	}
 
@@ -195,11 +257,11 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.loans_checkout_title({ name: props.detail.item.name })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
-						<Button type="submit" form="checkout-form" disabled={busy()}>
+					<DialogActions onCancel={requestClose}>
+						<Button type="submit" form="checkout-form" disabled={saving() || busy()}>
 							{m.loans_action_checkout_confirm()}
 						</Button>
 					</DialogActions>
@@ -252,7 +314,11 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 											value: c.id,
 											label: c.name,
 										})),
-										{ value: 'new', label: m.loans_new_contact() },
+										{
+											value: 'new',
+											label: m.loans_new_contact(),
+											icon: iconOf('plus'),
+										},
 									]}
 									placeholder={m.loans_pick_contact()}
 									onChange={setContactId}
@@ -285,28 +351,12 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 							</div>
 						</Show>
 					</Show>
-					<Show when={stock()}>
-						<QuantityField
-							id="checkout-qty"
-							value={qty()}
-							onInput={setQty}
-							max={props.loans.available}
-							unit={props.detail.item.unit}
-						/>
-					</Show>
-					<DueField id="checkout-due" value={due()} onInput={setDue} />
-					<div class="stack">
-						<label for="checkout-note" class="label-text">
-							{m.loans_note()}
-						</label>
-						<Textarea
-							id="checkout-note"
-							rows={2}
-							maxLength={500}
-							value={note()}
-							onInput={(e) => setNote(e.currentTarget.value)}
-						/>
-					</div>
+					<LoanTermsFields
+						idPrefix="checkout"
+						terms={terms}
+						unit={props.detail.item.unit}
+						noteLabel={m.loans_note()}
+					/>
 					<Show when={error()}>
 						<p role="alert" class="error-text">
 							{error()}
@@ -319,32 +369,27 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 }
 
 function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
+	const terms = useLoanTerms(
+		() => props.loans.tracking === 'stock',
+		() => props.detail.item.quantity,
+	)
 	const [open, setOpen] = createSignal(false)
-	const [due, setDue] = createSignal('')
-	const [qty, setQty] = createSignal('1')
-	const [note, setNote] = createSignal('')
-	const [error, setError] = createSignal<string>()
-	const [busy, setBusy] = createSignal(false)
-	const stock = () => props.loans.tracking === 'stock'
+	const discard = useUnsavedChanges(() => open() && terms.changed())
+	const requestClose = () => discard(() => setOpen(false))
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault()
-		const quantity = parseQuantity(stock(), qty(), props.detail.item.quantity)
-		if (quantity === null) return setError(m.loans_error_quantity())
-		setError(undefined)
-		setBusy(true)
+		const input = terms.read()
+		if (!input) return
 		const r = await write(
 			() =>
 				rpc.loans.request({
 					itemId: props.detail.item.id,
-					...(quantity !== undefined ? { quantity } : {}),
-					dueOn: due() || null,
-					note: note().trim() || null,
+					...input,
 				}),
 			{ success: m.loans_requested_toast() },
 		)
-		setBusy(false)
 		if (r) setOpen(false)
 	}
 
@@ -352,10 +397,7 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 		<>
 			<Button
 				onClick={() => {
-					setDue('')
-					setQty('1')
-					setNote('')
-					setError(undefined)
+					terms.reset()
 					setOpen(true)
 				}}
 			>
@@ -363,10 +405,10 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.loans_request_title({ name: props.detail.item.name })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button type="submit" form="request-form" disabled={busy()}>
 							{m.loans_action_request_confirm()}
 						</Button>
@@ -375,34 +417,13 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 			>
 				<p class="hint">{m.loans_request_intro({ owner: props.detail.owner.name })}</p>
 				<form id="request-form" class="stack gap-4" noValidate onSubmit={submit}>
-					<Show when={stock()}>
-						<QuantityField
-							id="request-qty"
-							value={qty()}
-							onInput={setQty}
-							max={props.detail.item.quantity}
-							unit={props.detail.item.unit}
-							error={error()}
-						/>
-					</Show>
-					<DueField
-						id="request-due"
-						value={due()}
-						onInput={setDue}
-						label={m.loans_due_until()}
+					<LoanTermsFields
+						idPrefix="request"
+						terms={terms}
+						unit={props.detail.item.unit}
+						dueLabel={m.loans_due_until()}
+						noteLabel={m.loans_request_note()}
 					/>
-					<div class="stack">
-						<label for="request-note" class="label-text">
-							{m.loans_request_note()}
-						</label>
-						<Textarea
-							id="request-note"
-							rows={2}
-							maxLength={500}
-							value={note()}
-							onInput={(e) => setNote(e.currentTarget.value)}
-						/>
-					</div>
 				</form>
 			</Modal>
 		</>

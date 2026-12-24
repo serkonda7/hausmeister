@@ -9,6 +9,7 @@ import { and, inArray, sql } from 'drizzle-orm'
 import type { Crumb } from 'shared/src/items/types'
 import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
+import { chunks } from '../db/chunks'
 import type { DbOrTx } from '../db/client'
 import { type Item, items } from '../db/schema'
 import { locationChain } from '../locations/visibility'
@@ -21,7 +22,7 @@ type ContainerRow = Pick<
 >
 
 /** The containers around an item, direct container first. */
-export function containerAncestors(db: DbOrTx, itemId: string): ContainerRow[] {
+function containerAncestors(db: DbOrTx, itemId: string): ContainerRow[] {
 	return db.all<ContainerRow>(sql`
     with recursive up(id, depth) as (
       select ${items.containerItemId}, 1 from ${items}
@@ -37,7 +38,7 @@ export function containerAncestors(db: DbOrTx, itemId: string): ContainerRow[] {
 }
 
 /** Every item inside this one, at any depth. */
-export function descendantIds(db: DbOrTx, itemId: string): string[] {
+function descendantIds(db: DbOrTx, itemId: string): string[] {
 	return db
 		.all<{ id: string }>(sql`
       with recursive down(id, depth) as (
@@ -59,11 +60,8 @@ export function wouldContainCycle(db: DbOrTx, itemId: string, containerId: strin
 /** Gives everything inside `itemId` the location `locationId`. */
 export function syncDescendantLocations(db: DbOrTx, itemId: string, locationId: string | null) {
 	const ids = descendantIds(db, itemId)
-	for (let i = 0; i < ids.length; i += 400)
-		db.update(items)
-			.set({ locationId })
-			.where(inArray(items.id, ids.slice(i, i + 400)))
-			.run()
+	for (const part of chunks(ids))
+		db.update(items).set({ locationId }).where(inArray(items.id, part)).run()
 }
 
 /**
@@ -94,20 +92,39 @@ export function itemPath(
 	return path
 }
 
-/** Of the given item ids, those the caller can see (SQL visibility predicate). */
-export function visibleItemIds(
-	db: DbOrTx,
-	ctx: AuthCtx,
-	ids: readonly (string | null | undefined)[],
-): Set<string> {
+type ItemIds = readonly (string | null | undefined)[]
+
+/** Names of the given items, only for those the caller can see (SQL visibility predicate). */
+export function visibleItemNames(db: DbOrTx, ctx: AuthCtx, ids: ItemIds): Map<string, string> {
 	const unique = [...new Set(ids.filter((x): x is string => !!x))]
-	const out = new Set<string>()
-	for (let i = 0; i < unique.length; i += 400)
+	const out = new Map<string, string>()
+	for (const part of chunks(unique))
+		for (const r of db
+			.select({ id: items.id, name: items.name })
+			.from(items)
+			.where(and(inArray(items.id, part), visibleItemsWhere(ctx)))
+			.all())
+			out.set(r.id, r.name)
+	return out
+}
+
+/** Of the given item ids, those the caller can see. */
+export const visibleItemIds = (db: DbOrTx, ctx: AuthCtx, ids: ItemIds): Set<string> =>
+	new Set(visibleItemNames(db, ctx, ids).keys())
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Among strings of unknown meaning: the ids of existing items the caller cannot see. */
+export function hiddenItemIds(db: DbOrTx, ctx: AuthCtx, values: Iterable<string>): Set<string> {
+	const ids = [...new Set(values)].filter((v) => UUID.test(v))
+	const visible = visibleItemIds(db, ctx, ids)
+	const hidden = new Set<string>()
+	for (const part of chunks(ids.filter((id) => !visible.has(id))))
 		for (const r of db
 			.select({ id: items.id })
 			.from(items)
-			.where(and(inArray(items.id, unique.slice(i, i + 400)), visibleItemsWhere(ctx)))
+			.where(inArray(items.id, part))
 			.all())
-			out.add(r.id)
-	return out
+			hidden.add(r.id)
+	return hidden
 }

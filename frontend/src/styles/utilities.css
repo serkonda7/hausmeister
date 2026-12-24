@@ -67,8 +67,18 @@
 	font-size: var(--text-xl);
 	line-height: var(--leading-xl);
 	font-weight: 600;
+
+	@media (width < 40rem) {
+		.page-header & {
+			font-size: var(--text-base);
+			line-height: var(--leading-base);
+		}
+	}
 }
 
+.short-code {
+	white-space: nowrap;
+}
 .mono {
 	font-family: var(--font-mono);
 }
@@ -160,18 +170,6 @@
 	border-width: 0;
 }
 
-/* Only for screen readers on desktop; phones see it. */
-.sr-only-desktop {
-	@media (min-width: 48rem) {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
-}
-
 @media print {
 	.no-print {
 		display: none;
@@ -182,11 +180,6 @@
 	color: var(--primary);
 	text-decoration: underline;
 	text-underline-offset: 4px;
-}
-
-.text-2xl {
-	font-size: var(--text-2xl);
-	line-height: var(--leading-2xl);
 }
 
 /* Big number on a dashboard tile. */

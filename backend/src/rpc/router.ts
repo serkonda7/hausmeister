@@ -5,15 +5,16 @@ import { Hono } from 'hono'
 import { decodeRpc, encodeRpc } from 'shared/src/rpc'
 import { adminRpc } from '../admin/rpc'
 import { attachmentsRpc } from '../attachments/rpc'
-import { authCtxFromRequest, HttpError, requireRole } from '../auth/context'
+import { authCtxFromRequest, requireRole } from '../auth/context'
 import { invitesRpc } from '../auth/invite-rpc'
 import { authRpc } from '../auth/rpc'
 import { contactsRpc } from '../contacts/rpc'
 import { historyRpc } from '../history/rpc'
 import type { AppEnv } from '../http/env'
-import { errorResponse } from '../http/errors'
+import { errorResponse, HttpError } from '../http/errors'
 import { isbnRpc } from '../isbn/rpc'
 import { itemTypesRpc } from '../item-types/rpc'
+import { invalidInput } from '../items/errors'
 import { itemsRpc } from '../items/rpc'
 import { loansRpc } from '../loans/rpc'
 import { locationsRpc } from '../locations/rpc'
@@ -60,15 +61,6 @@ function findProcedure(path: string): Procedure<unknown, unknown> | undefined {
 	return group && Object.hasOwn(group, name) ? group[name] : undefined
 }
 
-/** Only the first issue goes back, like the services' parseInput (INVALID_INPUT:<path>: <message>). */
-function invalidInput(
-	issues: readonly { path: readonly PropertyKey[]; message: string }[],
-): HttpError {
-	const issue = issues[0]
-	const where = issue?.path.length ? `${issue.path.map(String).join('.')}: ` : ''
-	return new HttpError(422, `INVALID_INPUT:${where}${issue?.message ?? 'invalid'}`)
-}
-
 export const rpcRoutes = new Hono<AppEnv>().on(['GET', 'POST'], '/:path', async (c) => {
 	const proc = findProcedure(c.req.param('path'))
 	if (!proc) return c.json({ error: 'NOT_FOUND' }, 404)
@@ -88,7 +80,7 @@ export const rpcRoutes = new Hono<AppEnv>().on(['GET', 'POST'], '/:path', async 
 		}
 		if (proc.input) {
 			const parsed: unknown = proc.input(data)
-			if (parsed instanceof type.errors) throw invalidInput(parsed.issues)
+			if (parsed instanceof type.errors) throw invalidInput(parsed)
 			data = parsed
 		}
 		const out = await proc.handler({ ctx, data, c } as never)

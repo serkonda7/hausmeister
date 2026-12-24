@@ -1,4 +1,5 @@
-// Starter templates, seeded once on a fresh instance (see seed.ts).
+// Built-in item types (see builtin.ts): created on a fresh instance, and changes here reach existing instances on their next start.
+// Keep each `key` stable, and a field's `key` too: they link a template to the type and fields it became.
 // Quantity, unit, min quantity, serial-free receipts etc. are real item columns
 // or attachments, so they are not repeated as attributes here.
 // What a spare part fits is an item relation, not a field.
@@ -39,15 +40,8 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
 			{ key: 'isbn', label: 'ISBN', kind: 'isbn', lookup: ['dnb', 'openlibrary'] },
 			{ key: 'publisher', suggestValues: true, label: 'Verlag', kind: 'text' },
 			{ key: 'year', label: 'Jahr', kind: 'integer', min: 1450, max: 2100 },
-			{
-				key: 'format',
-				label: 'Format',
-				kind: 'select',
-				options: ['Gebunden', 'Taschenbuch', 'E-Book', 'Hörbuch'],
-			},
 			{ key: 'language', suggestValues: true, label: 'Sprache', kind: 'text' },
 			{ key: 'dedication', label: 'Widmung', kind: 'longtext' },
-			{ key: 'read_by', label: 'Gelesen von', kind: 'user', multiple: true },
 		],
 	},
 	{

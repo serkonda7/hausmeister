@@ -12,7 +12,7 @@ import { items, itemTypes, locations } from '../db/schema'
 import { parseInput } from '../items/errors'
 import { canSeeLocation, locationChain, visibleLocationIds } from '../locations/visibility'
 
-export const MAX_LABELS = 400
+const MAX_LABELS = 400
 
 export const labelsInput = type({
 	itemIds: idSchema

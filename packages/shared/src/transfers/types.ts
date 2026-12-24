@@ -2,7 +2,7 @@
 import '../arktype.config'
 import { type } from 'arktype'
 import { idSchema } from '../items/inputs'
-import type { OwnerRef } from '../items/types'
+import type { LinkedItem, OwnerRef } from '../items/types'
 
 export const startTransferInput = type({
 	itemId: idSchema,
@@ -35,9 +35,7 @@ export type TransferRow = {
 	actions: TransferActions
 }
 
-export type TransferListRow = TransferRow & {
-	item: { id: string; name: string; typeIcon: string | null; visible: boolean }
-}
+export type TransferListRow = TransferRow & { item: LinkedItem }
 
 export type TransferOverview = {
 	/** Pending offers to the caller. */

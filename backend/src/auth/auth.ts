@@ -41,11 +41,9 @@ export const ENABLED_AUTH_PATHS: ReadonlySet<string> = new Set([
 /** Error code returned when a disabled user tries to sign in. */
 export const ACCOUNT_DISABLED = 'ACCOUNT_DISABLED'
 
-export type CreateAuthOptions = {
+type CreateAuthOptions = {
 	db: AppDb
 	env: Pick<Env, 'ORIGIN' | 'BETTER_AUTH_SECRET' | 'GOOGLE_CLIENT_ID' | 'GOOGLE_CLIENT_SECRET'>
-	/** Defaults to on. */
-	rateLimit?: boolean
 }
 
 // Explicit links use Better Auth's account writer. The provider subject is sufficient for login.
@@ -54,7 +52,7 @@ async function discardGoogleTokens<T extends { providerId?: string }>(account: T
 	return { data: { ...account, accessToken: null, refreshToken: null, idToken: null } }
 }
 
-export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
+export function createAuth({ db, env }: CreateAuthOptions) {
 	const origin = new URL(env.ORIGIN)
 	const https = origin.protocol === 'https:'
 	return betterAuth({
@@ -112,7 +110,7 @@ export function createAuth({ db, env, rateLimit = true }: CreateAuthOptions) {
 			updateAge: 60 * 60 * 24, // refresh daily
 		},
 		rateLimit: {
-			enabled: rateLimit,
+			enabled: true,
 			storage: 'memory',
 			window: 60,
 			max: 100,

@@ -15,10 +15,10 @@ import type {
 } from 'shared/src/notifications'
 import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
+import { decodeCursor, encodeCursor, isTimeCursor } from '../cursor'
 import type { AppDb, DbOrTx } from '../db/client'
 import { type Item, itemGrants, items, notifications, users } from '../db/schema'
-import { decodeCursor, encodeCursor } from '../encoding'
-import { ItemsError, parseInput } from '../items/errors'
+import { parseInput } from '../items/errors'
 
 type AudienceItem = Pick<Item, 'id' | 'ownerKind' | 'ownerId'>
 
@@ -42,6 +42,10 @@ function usersWithRole(db: DbOrTx, roles: readonly ('admin' | 'member')[]): stri
 		.map((u) => u.id)
 }
 
+export function adminAudience(db: DbOrTx): string[] {
+	return usersWithRole(db, ['admin'])
+}
+
 function ownerIds(item: AudienceItem): string[] {
 	return item.ownerKind === 'user' && item.ownerId ? [item.ownerId] : []
 }
@@ -52,7 +56,7 @@ export function ownerAudience(db: DbOrTx, item: AudienceItem): string[] {
 }
 
 export function managerAudience(db: DbOrTx, item: AudienceItem): string[] {
-	const out = item.ownerKind === 'household' ? usersWithRole(db, ['admin']) : ownerIds(item)
+	const out = item.ownerKind === 'household' ? adminAudience(db) : ownerIds(item)
 	const grants = db
 		.select({ id: itemGrants.principalId })
 		.from(itemGrants)
@@ -130,18 +134,6 @@ const listInput = type({
 	'limit?': '1 <= number.integer <= 100',
 })
 
-type Cursor = { at: number; id: string }
-const encode = (c: Cursor) => encodeCursor(c)
-function decode(raw: string): Cursor {
-	try {
-		const c = decodeCursor(raw) as Cursor
-		if (typeof c?.at === 'number' && typeof c?.id === 'string') return c
-	} catch {
-		// fall through
-	}
-	throw new ItemsError(422, 'CURSOR_INVALID')
-}
-
 export function unreadCount(db: AppDb, ctx: AuthCtx): number {
 	return (
 		db
@@ -162,7 +154,7 @@ export function listNotifications(
 	const limit = input.limit ?? 30
 	const conds: (SQL | undefined)[] = [eq(notifications.userId, ctx.userId)]
 	if (input.cursor) {
-		const c = decode(input.cursor)
+		const c = decodeCursor(input.cursor, isTimeCursor)
 		conds.push(
 			or(
 				lt(notifications.createdAt, new Date(c.at)),
@@ -195,7 +187,7 @@ export function listNotifications(
 		entries,
 		nextCursor:
 			rows.length > limit && last
-				? encode({ at: last.n.createdAt.getTime(), id: last.n.id })
+				? encodeCursor({ at: last.n.createdAt.getTime(), id: last.n.id })
 				: null,
 		unread: unreadCount(db, ctx),
 	}

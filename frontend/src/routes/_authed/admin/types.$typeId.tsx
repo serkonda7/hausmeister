@@ -71,8 +71,20 @@ function EditTypePage() {
 						<header class="page-header split">
 							<div class="cluster grow">
 								<h1 class="page-title break grow">
-									<TypeIcon name={t().icon} class="icon-inline" />
+									<span
+										classList={{ 'builtin-type': t().createdBy === null }}
+										title={
+											t().createdBy === null
+												? m.types_builtin_badge()
+												: undefined
+										}
+									>
+										<TypeIcon name={t().icon} class="icon-inline" />
+									</span>
 									{t().name}
+									<Show when={t().createdBy === null}>
+										<span class="sr-only"> {m.types_builtin_badge()}</span>
+									</Show>
 								</h1>
 								<Show when={t().archivedAt}>
 									<Pill variant="neutral">{m.types_archived_badge()}</Pill>

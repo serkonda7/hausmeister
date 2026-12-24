@@ -3,12 +3,13 @@
 // procedure or route calls it. Guards: the last active admin cannot be
 // demoted or disabled, and nobody can disable themselves.
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
-import { recordEvent } from '../audit'
-import { HttpError, requireRole } from '../auth/context'
+import { requireRole } from '../auth/context'
 import { endUserSessions, hashNewPassword, storePasswordHash } from '../auth/users'
 import type { AuthCtx, Role } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { users } from '../db/schema'
+import { recordEvent } from '../history/record'
+import { HttpError } from '../http/errors'
 
 export type AdminUserRow = {
 	id: string

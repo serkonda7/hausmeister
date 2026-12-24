@@ -1,5 +1,6 @@
 // Locations: the whole tree (House → Garage → Shelf 2) with visible item
 // counts. Guests see only the locations of items shared with them.
+
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
@@ -9,7 +10,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { CreateLocationForm } from '~/components/locations/location-forms'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
-import { Modal } from '~/components/ui/modal'
+import { PageHeader } from '~/components/ui/page-header'
 import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
 import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
@@ -49,25 +50,13 @@ function LocationsPage() {
 	const create = (parent: LocationNode | null) => setCreation({ parent })
 	return (
 		<div class="stack gap-4">
-			<header class="page-header split">
-				<div class="stack gap-1">
-					<h1 class="page-title">{m.nav_locations()}</h1>
-					<p class="hint">{m.locations_intro()}</p>
-				</div>
+			<PageHeader title={m.nav_locations()} description={m.locations_intro()}>
 				<Show when={canWrite()}>
 					<Button onClick={() => create(null)}>
 						<Icon name="plus" size={18} /> {m.locations_new_top()}
 					</Button>
 				</Show>
-			</header>
-			<Show when={facets.data?.unplacedCount}>
-				{(n) => (
-					<Link to="/items" search={{ unplaced: true }} class="unplaced-link focus-ring">
-						<span class="medium">{m.locations_unplaced()}</span>
-						<Pill variant="neutral">{formatNumber(n())}</Pill>
-					</Link>
-				)}
-			</Show>
+			</PageHeader>
 			<Show
 				when={(tree.data ?? []).length}
 				fallback={
@@ -121,27 +110,30 @@ function LocationsPage() {
 					</Show>
 				</div>
 			</Show>
+			<Show when={facets.data?.unplacedCount}>
+				{(n) => (
+					<Link to="/items" search={{ unplaced: true }} class="unplaced-link focus-ring">
+						<span class="medium">{m.locations_unplaced()}</span>
+						<Pill variant="neutral">{formatNumber(n())}</Pill>
+					</Link>
+				)}
+			</Show>
 			<Show when={creation()} keyed>
 				{({ parent }) => (
-					<Modal
-						open
-						onClose={closeCreation}
+					<CreateLocationForm
 						title={
 							parent
 								? m.locations_subplace_of({ name: parent.name })
 								: m.locations_new_top()
 						}
-					>
-						<CreateLocationForm
-							parentId={parent?.id ?? null}
-							idPrefix="loc-new"
-							onCancel={closeCreation}
-							onCreated={() => {
-								closeCreation()
-								setSearch('')
-							}}
-						/>
-					</Modal>
+						parentId={parent?.id ?? null}
+						idPrefix="loc-new"
+						onCancel={closeCreation}
+						onCreated={() => {
+							closeCreation()
+							setSearch('')
+						}}
+					/>
 				)}
 			</Show>
 		</div>
@@ -167,7 +159,7 @@ function LocationRows(props: { nodes: LocationNode[]; onCreate?: (node: Location
 									<span class="tree-symbol">
 										<Icon name={LOCATION_KIND_ICONS[n.kind]} size={18} />
 									</span>
-									<span class="medium break">{n.name}</span>
+									<span class="medium tree-name">{n.name}</span>
 								</Link>
 							</div>
 						</th>

@@ -5,19 +5,20 @@ import { and, eq } from 'drizzle-orm'
 import type { AuthCtx, Role } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { accounts, sessions, type User, users } from '../db/schema'
+import { HttpError } from '../http/errors'
 import { reindexItemsReferencingUser } from '../search/indexer'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_PATTERN } from './auth'
 
-export class UserInputError extends Error {
+class UserInputError extends HttpError {
 	constructor(
-		public readonly code:
+		code:
 			| 'USERNAME_INVALID'
 			| 'USERNAME_TAKEN'
 			| 'PASSWORD_TOO_SHORT'
 			| 'PASSWORD_TOO_LONG'
 			| 'DISPLAY_NAME_REQUIRED',
 	) {
-		super(code)
+		super(422, code)
 	}
 }
 
@@ -47,13 +48,13 @@ export function normalizeUsername(username: string): string {
 }
 
 /** Validates a display name; returns the trimmed value. */
-export function validateDisplayName(displayName: string): string {
+function validateDisplayName(displayName: string): string {
 	const v = displayName.trim()
 	if (!v || v.length > DISPLAY_NAME_MAX_LENGTH) throw new UserInputError('DISPLAY_NAME_REQUIRED')
 	return v
 }
 
-export function validatePassword(password: string) {
+function validatePassword(password: string) {
 	if (password.length < PASSWORD_MIN_LENGTH) throw new UserInputError('PASSWORD_TOO_SHORT')
 	if (password.length > PASSWORD_MAX_LENGTH) throw new UserInputError('PASSWORD_TOO_LONG')
 }

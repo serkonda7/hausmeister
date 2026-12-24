@@ -1,5 +1,6 @@
 // Notification kinds, their shapes and German text (shared by the inbox page and the server).
 // The payload of each kind:
+//   item_type.conflict  { typeId, typeName, fields }    to active admins
 //   stock.low           { quantity, minQuantity, unit }
 //   loan.requested      { actorName, quantity, dueOn }      to the item's managers
 //   loan.approved       { actorName, dueOn }                to the borrower
@@ -11,11 +12,12 @@
 //   transfer.cancelled  { actorName }                       to the new owner(s)
 //   date.reminder     { until, field, label }                    to the item's managers, REMINDER_NOTICE_DAYS ahead (packages/shared/src/reminders.ts)
 
-import { formatDate, formatNumber } from './format'
+import { formatIsoDay, formatNumber } from './format'
 import type { JsonObject } from './items/types'
 import { m } from './paraglide/messages'
 
-export const NOTIFICATION_KINDS = [
+const NOTIFICATION_KINDS = [
+	'item_type.conflict',
 	'stock.low',
 	'loan.requested',
 	'loan.approved',
@@ -47,7 +49,7 @@ export type NotificationPage = {
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 const day = (v: unknown) =>
-	typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDate(`${v}T12:00:00Z`) : ''
+	typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatIsoDay(v) : ''
 
 /** One German sentence for the inbox. `itemName` falls back to the payload's, then a placeholder. */
 export function notificationText(n: Pick<NotificationEntry, 'kind' | 'item' | 'payload'>): string {
@@ -55,6 +57,11 @@ export function notificationText(n: Pick<NotificationEntry, 'kind' | 'item' | 'p
 	const name = n.item?.name ?? (str(p.itemName) || m.notifications_item_hidden())
 	const actor = str(p.actorName) || m.history_unknown_actor()
 	switch (n.kind) {
+		case 'item_type.conflict':
+			return m.notifications_type_conflict({
+				typeName: str(p.typeName),
+				fields: str(p.fields),
+			})
 		case 'stock.low':
 			return m.notifications_stock_low({
 				name,

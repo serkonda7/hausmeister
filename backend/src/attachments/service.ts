@@ -1,7 +1,5 @@
 // Attachments of an item: upload, list, delete, reorder, change kind, cover.
-// Testable without a request: every function takes db and ctx (and the blob
-// store where files are touched). Procedures (./rpc.ts) and the
-// upload route (src/routes/api/v1/items/$itemId.attachments.ts) wrap these.
+// Procedures (./rpc.ts) and the upload route (./upload.ts) wrap these.
 //
 // Levels: listing needs `view` (receipts filtered below `edit`); every
 // change needs `edit` (edit changes photos and sees receipts). An item
@@ -15,14 +13,13 @@ import {
 	isImageMime,
 } from 'shared/src/attachments/rules'
 import type { SniffedMime } from 'shared/src/mime-sniff'
-import { recordEvent } from '../audit'
-import { HttpError } from '../auth/context'
 import type { AuthCtx } from '../authz/ctx'
 import { atLeast, type VisibleLevel } from '../authz/levels'
 import { loadItemForCtx, requireItemForCtx } from '../authz/load'
 import { canReadAttachment, filterAttachments, type SerializedAttachment } from '../authz/serialize'
 import type { AppDb, DbOrTx } from '../db/client'
 import { type Attachment, attachments } from '../db/schema'
+import { recordEvent } from '../history/record'
 import { enqueueJob } from '../jobs/queue'
 import { kickJobWorker } from '../jobs/worker'
 import { AttachmentError } from './errors'
@@ -43,8 +40,7 @@ function itemAttachmentRows(db: DbOrTx, itemId: string): Attachment[] {
 
 /** The item's attachments the caller may see, in display order (404 when the item is invisible). */
 export function listItemAttachments(db: AppDb, ctx: AuthCtx, itemId: string): ItemAttachments {
-	const found = loadItemForCtx(db, ctx, itemId)
-	if (!found) throw new HttpError(404, 'NOT_FOUND')
+	const found = requireItemForCtx(db, ctx, itemId)
 	return {
 		level: found.level,
 		attachments: filterAttachments(itemAttachmentRows(db, itemId), found.level),
@@ -57,11 +53,12 @@ export function listItemAttachments(db: AppDb, ctx: AuthCtx, itemId: string): It
  */
 function requireAttachmentForEdit(db: AppDb, ctx: AuthCtx, attachmentId: string) {
 	const attachment = db.select().from(attachments).where(eq(attachments.id, attachmentId)).get()
-	if (!attachment) throw new HttpError(404, 'NOT_FOUND')
-	const found = loadItemForCtx(db, ctx, attachment.itemId)
-	if (!found || !canReadAttachment(found.level, attachment)) throw new HttpError(404, 'NOT_FOUND')
-	if (!atLeast(found.level, 'edit')) throw new HttpError(403, 'FORBIDDEN')
-	return { attachment, level: found.level }
+	const found = attachment && loadItemForCtx(db, ctx, attachment.itemId)
+	if (!found || !canReadAttachment(found.level, attachment)) {
+		throw new AttachmentError(404, 'ATTACHMENTS_NOT_FOUND')
+	}
+	if (!atLeast(found.level, 'edit')) throw new AttachmentError(403, 'ATTACHMENTS_FORBIDDEN')
+	return attachment
 }
 
 export type UploadInput = {
@@ -85,7 +82,7 @@ export async function uploadAttachment(
 ): Promise<SerializedAttachment> {
 	requireItemForCtx(db, ctx, input.itemId, 'edit')
 	const prepared = await prepareUpload(input.kind, input.bytes)
-	const { sha256 } = await store.put(prepared.data)
+	const sha256 = await store.put(prepared.data)
 
 	// From here on synchronous: the level is checked again (it may have changed
 	// while sharp ran), and blob + row are made consistent in one tick (gc.ts).
@@ -129,7 +126,7 @@ export async function uploadAttachment(
 
 /** Deletes the row, writes `attachment.removed`, and queues the blob's reference check. */
 export function deleteAttachment(db: AppDb, ctx: AuthCtx, attachmentId: string): { ok: true } {
-	const { attachment } = requireAttachmentForEdit(db, ctx, attachmentId)
+	const attachment = requireAttachmentForEdit(db, ctx, attachmentId)
 	db.transaction((tx) => {
 		tx.delete(attachments).where(eq(attachments.id, attachment.id)).run()
 		recordEvent(tx, {
@@ -158,7 +155,7 @@ export function setAttachmentKind(
 	ctx: AuthCtx,
 	input: { attachmentId: string; kind: AttachmentKind },
 ): SerializedAttachment {
-	const { attachment } = requireAttachmentForEdit(db, ctx, input.attachmentId)
+	const attachment = requireAttachmentForEdit(db, ctx, input.attachmentId)
 	if (!ACCEPTED_MIMES[input.kind].includes(attachment.mime as SniffedMime)) {
 		throw new AttachmentError(422, 'ATTACHMENTS_KIND_MISMATCH')
 	}
@@ -222,7 +219,7 @@ export function reorderAttachments(
 
 /** Makes a photo the cover: first among the item's photos. */
 export function setCoverPhoto(db: AppDb, ctx: AuthCtx, attachmentId: string): ItemAttachments {
-	const { attachment } = requireAttachmentForEdit(db, ctx, attachmentId)
+	const attachment = requireAttachmentForEdit(db, ctx, attachmentId)
 	if (attachment.kind !== 'photo') throw new AttachmentError(422, 'ATTACHMENTS_NOT_PHOTO')
 	const photos = itemAttachmentRows(db, attachment.itemId)
 		.filter((a) => a.kind === 'photo')
@@ -231,23 +228,4 @@ export function setCoverPhoto(db: AppDb, ctx: AuthCtx, attachmentId: string): It
 		itemId: attachment.itemId,
 		order: [attachment.id, ...photos.filter((id) => id !== attachment.id)],
 	})
-}
-
-/** Cover photo of each item (first photo by sort), for lists. Photos are visible from `view`. */
-export function coverPhotos(db: DbOrTx, itemIds: readonly string[]): Map<string, string> {
-	const out = new Map<string, string>()
-	if (itemIds.length === 0) return out
-	const rows = db
-		.select({ itemId: attachments.itemId, id: attachments.id })
-		.from(attachments)
-		.where(
-			and(
-				eq(attachments.kind, 'photo'),
-				sql`${attachments.itemId} IN (SELECT value FROM json_each(${JSON.stringify(itemIds)}))`,
-			),
-		)
-		.orderBy(asc(attachments.itemId), asc(attachments.sort), asc(attachments.createdAt))
-		.all()
-	for (const r of rows) if (!out.has(r.itemId)) out.set(r.itemId, r.id)
-	return out
 }

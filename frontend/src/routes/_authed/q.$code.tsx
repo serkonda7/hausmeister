@@ -1,8 +1,10 @@
 // QR label target: /q/<short code> opens the item or location.
 // Signed out, the _authed layout sends the visitor to /login and back here.
 // Unknown and invisible codes look the same.
+
 import { createFileRoute, isRedirect, Link, redirect } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
+import { formatShortCode } from 'shared/src/short-code'
 import { isMissing } from '~/components/items/not-found'
 import { buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
@@ -38,7 +40,9 @@ function UnknownCode() {
 					<h1>{m.scan_code_unknown_title()}</h1>
 				</CardTitle>
 				<CardDescription>
-					{m.scan_code_unknown_body({ code: data()?.code.toUpperCase() ?? '' })}
+					{m.scan_code_unknown_body({
+						code: formatShortCode(data()?.code.toUpperCase() ?? ''),
+					})}
 				</CardDescription>
 			</CardHeader>
 			<CardContent class="cluster">

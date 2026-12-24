@@ -8,7 +8,7 @@ import {
 	type UpdateContactInput,
 	updateContactInput,
 } from 'shared/src/loans/inputs'
-import type { ContactRow } from 'shared/src/loans/types'
+import { type ContactRow, OPEN_LOAN_STATUSES } from 'shared/src/loans/types'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
 import { contacts, loans } from '../db/schema'
@@ -34,7 +34,7 @@ export function listContacts(db: AppDb, ctx: AuthCtx): ContactRow[] {
 			loans,
 			and(
 				eq(loans.borrowerContactId, contacts.id),
-				inArray(loans.status, ['requested', 'approved', 'out']),
+				inArray(loans.status, [...OPEN_LOAN_STATUSES]),
 			),
 		)
 		.groupBy(contacts.id)
@@ -62,7 +62,7 @@ export function createContact(db: AppDb, ctx: AuthCtx, raw: ContactInput): { id:
 export function updateContact(db: AppDb, ctx: AuthCtx, raw: UpdateContactInput) {
 	assertMayUse(ctx)
 	const input = parseInput(updateContactInput, raw)
-	const r = db
+	const updated = db
 		.update(contacts)
 		.set({
 			name: input.name,
@@ -71,8 +71,9 @@ export function updateContact(db: AppDb, ctx: AuthCtx, raw: UpdateContactInput) 
 			notes: input.notes ?? null,
 		})
 		.where(eq(contacts.id, input.id))
-		.run() as unknown as { changes: number }
-	if (r.changes !== 1) throw new ItemsError(404, 'CONTACT_NOT_FOUND')
+		.returning({ id: contacts.id })
+		.get()
+	if (!updated) throw new ItemsError(404, 'CONTACT_NOT_FOUND')
 }
 
 export function deleteContact(db: AppDb, ctx: AuthCtx, id: string) {
@@ -86,7 +87,7 @@ export function deleteContact(db: AppDb, ctx: AuthCtx, id: string) {
 			.where(
 				and(
 					eq(loans.borrowerContactId, id),
-					inArray(loans.status, ['requested', 'approved', 'out']),
+					inArray(loans.status, [...OPEN_LOAN_STATUSES]),
 				),
 			)
 			.get()

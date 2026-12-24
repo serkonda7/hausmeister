@@ -2,12 +2,14 @@
 // Each QR code is the full /q/<code> URL, so the phone's camera app opens it as well.
 // What to print lives in the URL (?item=…&location=…), so item and location pages link straight here.
 // Page size and layout: src/styles/app.css.
+
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, type SearchSchemaInput, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { labelUrl } from 'shared/src/qr'
 import type { LabelEntry } from 'shared/src/scan/types'
+import { formatShortCode } from 'shared/src/short-code'
 import { createMemo, For, onMount, Show } from 'solid-js'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
 import { locationOptions } from '~/components/items/location-picker'
@@ -15,6 +17,8 @@ import { QrCode } from '~/components/labels/qr-code'
 import { Button } from '~/components/ui/button'
 import { MultiCombobox } from '~/components/ui/combobox'
 import { inputClass } from '~/components/ui/input'
+import { PageHeader } from '~/components/ui/page-header'
+import { QueryStatus } from '~/components/ui/query-status'
 import { locationsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
@@ -65,7 +69,7 @@ function Label(props: { entry: LabelEntry; origin: string; thermal: boolean }) {
 		>
 			<QrCode
 				value={url()}
-				label={m.labels_qr_alt({ code: props.entry.shortCode })}
+				label={m.labels_qr_alt({ code: formatShortCode(props.entry.shortCode) })}
 				class="print-label-qr"
 			/>
 			<div class="print-label-text">
@@ -73,7 +77,7 @@ function Label(props: { entry: LabelEntry; origin: string; thermal: boolean }) {
 				<Show when={props.thermal && props.entry.context}>
 					<span class="print-label-context">{props.entry.context}</span>
 				</Show>
-				<span class="print-label-code">{props.entry.shortCode}</span>
+				<span class="print-label-code">{formatShortCode(props.entry.shortCode)}</span>
 			</div>
 		</div>
 	)
@@ -116,10 +120,7 @@ function LabelsPage() {
 	return (
 		<div class="stack gap-4">
 			<div class="stack gap-4 no-print">
-				<header class="page-header stack gap-1">
-					<h1 class="page-title">{m.labels_title()}</h1>
-					<p class="hint">{m.labels_intro()}</p>
-				</header>
+				<PageHeader title={m.labels_title()} description={m.labels_intro()} />
 				<div class="label-settings" ref={formatField}>
 					<span id="label-format" class="label-text">
 						{m.labels_format()}
@@ -206,14 +207,11 @@ function LabelsPage() {
 					</Button>
 					<p class="hint">{m.labels_print_hint()}</p>
 				</div>
-				<Show when={q.isError}>
-					<p role="alert" class="error-text">
-						{actionErrorText(q.error)}
-					</p>
-				</Show>
-				<Show when={q.isSuccess && !q.data.labels.length}>
-					<p class="muted">{m.labels_empty()}</p>
-				</Show>
+				<QueryStatus
+					pending={q.isPending}
+					error={q.isError ? actionErrorText(q.error) : undefined}
+					empty={!q.data?.labels.length ? m.labels_empty() : undefined}
+				/>
 			</div>
 
 			<Show when={q.data?.labels.length}>

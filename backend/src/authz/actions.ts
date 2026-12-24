@@ -1,18 +1,13 @@
 // App-level actions: what a role may do outside of one item.
-// "Edit or delete item types" depends on item data and lives in the item-types
-// module, not here.
+// The rules for item types depend on item data and live in the item-types module;
+// admin-only procedures say so with `roles`.
 import type { AuthCtx, Role } from './ctx'
 
-export const APP_ACTIONS = {
-	/** Invite users, change roles, disable users. */
-	'users.manage': ['admin'],
-	'itemTypes.create': ['admin', 'member'],
+const APP_ACTIONS = {
 	'locations.create': ['admin', 'member'],
 	'items.create': ['admin', 'member'],
 } as const satisfies Record<string, readonly Role[]>
 
-export type AppAction = keyof typeof APP_ACTIONS
-
-export function can(ctx: AuthCtx, action: AppAction): boolean {
+export function can(ctx: AuthCtx, action: keyof typeof APP_ACTIONS): boolean {
 	return (APP_ACTIONS[action] as readonly Role[]).includes(ctx.role)
 }

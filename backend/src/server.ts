@@ -6,8 +6,8 @@ import { createApp } from './app'
 import { ensureBootstrapInvite } from './auth/invites'
 import { getDb } from './db/client'
 import { getEnv } from './env'
-import { seedStarterTemplates } from './item-types/seed'
-import { registerAllJobHandlers } from './jobs/handlers'
+import { syncBuiltinTypes } from './item-types/builtin'
+import { createJobRegistry } from './jobs/handlers'
 import { startJobWorker } from './jobs/worker'
 import { itemsDb } from './search/ready'
 import { installGracefulShutdown } from './shutdown'
@@ -16,8 +16,14 @@ function start() {
 	const env = getEnv()
 	// The process-wide connection (snapshot + migrations on first open); shutdown closes it.
 	const db = getDb()
-	// Starter item types, once per instance; see item-types/seed.ts.
-	seedStarterTemplates(db)
+	// Built-in item types: create new ones, merge template updates; see item-types/builtin.ts.
+	const builtin = syncBuiltinTypes(db)
+	if (builtin.created.length) console.log(`[types] created: ${builtin.created.join(', ')}`)
+	if (builtin.updated.length) console.log(`[types] updated: ${builtin.updated.join(', ')}`)
+	for (const h of builtin.held)
+		console.warn(
+			`[types] ${h.key}: template changes to ${h.fields.join(', ')} not applied (they would remove stored values or collide with a field key); adjust the type or the affected items`,
+		)
 	// Search index check (search/ready.ts) before the first request.
 	itemsDb()
 	// Production uses the operator CLI. Keep one-time admin links out of server logs.
@@ -28,8 +34,7 @@ function start() {
 		)
 	}
 	// Job worker: thumbnails, blob cleanup, reminders.
-	registerAllJobHandlers()
-	startJobWorker(db)
+	startJobWorker(db, createJobRegistry())
 
 	// Production serves the built SPA too; in development Vite does and proxies the API here.
 	const app = createApp({ publicDir: env.isProduction ? env.PUBLIC_DIR : undefined })

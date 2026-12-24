@@ -9,7 +9,9 @@ import { GoogleButton } from '~/components/google-button'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
+import { PageHeader } from '~/components/ui/page-header'
 import { showToast } from '~/components/ui/toast'
+import { useFormChanges } from '~/components/unsaved-changes'
 import { authClient } from '~/lib/auth-client'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
@@ -37,9 +39,7 @@ function AccountPage() {
 	}
 	return (
 		<div class="stack gap-4">
-			<header class="page-header">
-				<h1 class="page-title">{m.account_title()}</h1>
-			</header>
+			<PageHeader title={m.account_title()} />
 			<ProfileSection />
 			<Show when={methods.data?.enabled || methods.data?.google}>
 				<section class="page-section">
@@ -96,6 +96,7 @@ function ProfileSection() {
 	const qc = useQueryClient()
 	const [pending, setPending] = createSignal(false)
 
+	const changes = useFormChanges()
 	async function onSubmit(e: SubmitEvent) {
 		e.preventDefault()
 		const displayName = String(
@@ -107,6 +108,7 @@ function ProfileSection() {
 		})
 		setPending(false)
 		if (ok) {
+			changes.reset()
 			await qc.invalidateQueries({ queryKey: sessionQuery().queryKey })
 			await router.invalidate()
 		}
@@ -119,9 +121,11 @@ function ProfileSection() {
 				<p class="hint">{m.account_username({ username: ctx().user.username })}</p>
 			</header>
 			<div>
-				<form class="stack gap-3" onSubmit={onSubmit}>
+				<form ref={changes.ref} class="stack gap-3 inline-fields" onSubmit={onSubmit}>
 					<div class="stack">
-						<Label for="displayName">{m.auth_display_name()}</Label>
+						<Label class="label-text" for="displayName">
+							{m.auth_display_name()}
+						</Label>
 						<Input
 							id="displayName"
 							name="displayName"
@@ -145,6 +149,7 @@ function PasswordSection() {
 	const [error, setError] = createSignal<string | null>(null)
 	const [pending, setPending] = createSignal(false)
 
+	const changes = useFormChanges()
 	async function onSubmit(e: SubmitEvent) {
 		e.preventDefault()
 		const formEl = e.currentTarget as HTMLFormElement
@@ -188,7 +193,7 @@ function PasswordSection() {
 				<h2 class="section-title">{m.account_password_title()}</h2>
 			</header>
 			<div>
-				<form class="stack gap-3" onSubmit={onSubmit}>
+				<form ref={changes.ref} class="stack gap-3 inline-fields" onSubmit={onSubmit}>
 					{/* Lets password managers attach the new password to the right account. */}
 					<input
 						type="text"
@@ -199,7 +204,9 @@ function PasswordSection() {
 						readOnly
 					/>
 					<div class="stack">
-						<Label for="currentPassword">{m.account_current_password()}</Label>
+						<Label class="label-text" for="currentPassword">
+							{m.account_current_password()}
+						</Label>
 						<Input
 							id="currentPassword"
 							name="currentPassword"
@@ -209,7 +216,9 @@ function PasswordSection() {
 						/>
 					</div>
 					<div class="stack">
-						<Label for="newPassword">{m.account_new_password()}</Label>
+						<Label class="label-text" for="newPassword">
+							{m.account_new_password()}
+						</Label>
 						<Input
 							id="newPassword"
 							name="newPassword"
@@ -219,7 +228,9 @@ function PasswordSection() {
 						/>
 					</div>
 					<div class="stack">
-						<Label for="newPassword2">{m.auth_password_repeat()}</Label>
+						<Label class="label-text" for="newPassword2">
+							{m.auth_password_repeat()}
+						</Label>
 						<Input
 							id="newPassword2"
 							name="newPassword2"
@@ -249,6 +260,8 @@ function PasskeysSection() {
 	const [renaming, setRenaming] = createSignal<string | null>(null)
 	const refresh = () => qc.invalidateQueries({ queryKey: myPasskeysQuery().queryKey })
 
+	const add = useFormChanges()
+	const rename = useFormChanges()
 	async function onAdd(e: SubmitEvent) {
 		e.preventDefault()
 		const formEl = e.currentTarget as HTMLFormElement
@@ -325,7 +338,9 @@ function PasskeysSection() {
 													<Button
 														variant="outline"
 														size="sm"
-														onClick={() => setRenaming(pk.id)}
+														onClick={() =>
+															rename.discard(() => setRenaming(pk.id))
+														}
 													>
 														{m.account_passkey_rename()}
 													</Button>
@@ -341,6 +356,7 @@ function PasskeysSection() {
 											}
 										>
 											<form
+												ref={rename.ref}
 												class="cluster"
 												onSubmit={(e) => onRename(e, pk.id)}
 											>
@@ -355,7 +371,9 @@ function PasskeysSection() {
 												<Button type="submit">{m.common_save()}</Button>
 												<Button
 													variant="outline"
-													onClick={() => setRenaming(null)}
+													onClick={() =>
+														rename.discard(() => setRenaming(null))
+													}
 												>
 													{m.common_cancel()}
 												</Button>
@@ -367,7 +385,7 @@ function PasskeysSection() {
 						</For>
 					</ul>
 				</Show>
-				<form class="stack" onSubmit={onAdd}>
+				<form ref={add.ref} class="stack" onSubmit={onAdd}>
 					<Label for="passkeyName">{m.account_passkey_name()}</Label>
 					<div class="cluster">
 						<Input

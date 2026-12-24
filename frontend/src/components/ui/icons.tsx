@@ -48,11 +48,13 @@ import {
 	IconMusic,
 	IconNut,
 	IconPackage,
+	IconPencil,
 	IconPhoto,
 	IconPill,
 	IconPlant,
 	IconPlug,
 	IconPlus,
+	IconPrinter,
 	IconQrcode,
 	IconReceipt,
 	IconScan,
@@ -66,7 +68,9 @@ import {
 	IconToolsKitchen2,
 	IconTrash,
 	IconUser,
+	IconUserCheck,
 	IconUserCircle,
+	IconUserOff,
 	IconX,
 } from '@tabler/icons-solidjs'
 import { type Component, splitProps } from 'solid-js'
@@ -114,6 +118,8 @@ const ICONS = {
 	'layout-grid': IconLayoutGrid,
 	'layout-rows': IconLayoutRows,
 	list: IconList,
+	printer: IconPrinter,
+	pencil: IconPencil,
 	logout: IconLogout,
 	mail: IconMail,
 	'map-pin': IconMapPin,
@@ -138,7 +144,9 @@ const ICONS = {
 	'tools-kitchen-2': IconToolsKitchen2,
 	trash: IconTrash,
 	user: IconUser,
+	'user-check': IconUserCheck,
 	'user-circle': IconUserCircle,
+	'user-off': IconUserOff,
 	x: IconX,
 } as const
 

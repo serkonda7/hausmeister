@@ -4,10 +4,11 @@ import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import { getDb } from '../db/client'
 import { getEnv } from '../env'
+import { HttpError } from '../http/errors'
 import { clientIp, createRateLimiter } from '../http/rate-limit'
 import { procedure } from '../rpc/procedure'
 import { PASSWORD_MIN_LENGTH } from './auth'
-import { getAuth, HttpError } from './context'
+import { getAuth } from './context'
 import { acceptInvite, inviteStatus } from './invites'
 
 const lookups = createRateLimiter({ windowMs: 15 * 60_000, max: 30 })

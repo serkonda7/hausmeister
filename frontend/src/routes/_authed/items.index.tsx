@@ -1,5 +1,6 @@
 // The items list: search, filters, sort, grid/list, keyset paging. All of it
 // lives in the URL (frontend/src/lib/items/list-search.ts) so views can be bookmarked.
+
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
@@ -10,7 +11,8 @@ import { ItemResults } from '~/components/items/item-card'
 import { ActiveFilterChips, ItemFilterSheet } from '~/components/items/item-filters'
 import { buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
-import { iconOf } from '~/components/ui/icons'
+import { Icon, iconOf } from '~/components/ui/icons'
+import { PageHeader } from '~/components/ui/page-header'
 import { SearchBar } from '~/components/ui/search-bar'
 import {
 	activeFilterCount,
@@ -116,19 +118,20 @@ function ItemsPage() {
 	return (
 		// `stack` caps its column at the viewport: the sort select's intrinsic
 		// width would otherwise widen the whole page on a phone.
-		<div class="stack gap-4">
-			<header class="page-header cluster">
-				<h1 class="push-left page-title">{m.nav_items()}</h1>
+		<div class="stack gap-4 items-index">
+			<PageHeader title={m.nav_items()}>
 				<Show when={!isGuest()}>
 					<Link
 						to="/items/new"
 						search={search().loc ? { loc: search().loc } : {}}
+						aria-label={m.nav_add_item()}
 						class={buttonVariants({ variant: 'default' })}
 					>
-						+ {m.items_add()}
+						<Icon name="plus" size={18} />{' '}
+						<span class="wide-only">{m.nav_add_item()}</span>
 					</Link>
 				</Show>
-			</header>
+			</PageHeader>
 
 			<form
 				class="row"
@@ -148,9 +151,6 @@ function ItemsPage() {
 						timer = setTimeout(() => applyText(true), 350)
 					}}
 				/>
-				<button type="submit" class={buttonVariants({ variant: 'secondary' })}>
-					{m.items_search_submit()}
-				</button>
 			</form>
 
 			<div class="row">
@@ -220,7 +220,7 @@ function ItemsPage() {
 											to="/items/new"
 											class={buttonVariants({ variant: 'default' })}
 										>
-											+ {m.items_add_first()}
+											<Icon name="plus" size={18} /> {m.nav_add_item()}
 										</Link>
 									</Show>
 								</>

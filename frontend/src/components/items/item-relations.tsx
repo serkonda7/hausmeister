@@ -1,5 +1,6 @@
 // Item relations on the item page: grouped by role ("Passende Teile" with their stock, "Passt zu", "Zubehör" …), with add and remove.
 // The server checks every rule again (backend/src/relations/service.ts).
+
 import { useQuery } from '@tanstack/solid-query'
 import { Link } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
@@ -12,6 +13,7 @@ import {
 	relationRoleLabel,
 	roleToken,
 } from 'shared/src/relations/types'
+import { formatShortCode } from 'shared/src/short-code'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { ItemPicker } from '~/components/item-types/pickers'
@@ -22,18 +24,23 @@ import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
+import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { statusLabel } from '~/lib/items/labels'
 import { itemRelationsQuery } from '~/lib/relations/queries'
 import { rpc } from '~/lib/rpc'
 
-/** The stored relation behind a row seen from `itemId`. */
-const toInput = (itemId: string, r: RelationRow): RelationInput =>
+/** The stored relation between `itemId` and `otherId`, seen from `itemId`. */
+const relationInput = (
+	itemId: string,
+	r: Pick<RelationRow, 'direction' | 'kind'>,
+	otherId: string,
+): RelationInput =>
 	r.direction === 'out'
-		? { fromItemId: itemId, toItemId: r.other.id, kind: r.kind }
-		: { fromItemId: r.other.id, toItemId: itemId, kind: r.kind }
+		? { fromItemId: itemId, toItemId: otherId, kind: r.kind }
+		: { fromItemId: otherId, toItemId: itemId, kind: r.kind }
 
 function RelatedRow(props: { itemId: string; row: RelationRow }) {
-	const write = useItemWrite()
+	const { write } = useItemWrite()
 	const o = () => props.row.other
 	return (
 		<li class="relation-row" data-testid="relation-row">
@@ -47,7 +54,15 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 					{o().name}
 				</span>
 				<span class="truncate fine-print">
-					{[o().typeName, o().shortCode].filter(Boolean).join(' · ')}
+					{o().typeName}
+					<Show when={o().shortCode}>
+						{(code) => (
+							<>
+								{' '}
+								· <span class="mono short-code">{formatShortCode(code())}</span>
+							</>
+						)}
+					</Show>
 				</span>
 			</Link>
 			<div class="cluster gap-1 no-shrink relation-tools">
@@ -60,7 +75,7 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 					</span>
 				</Show>
 				<Show when={o().lowStock}>
-					<Pill tone="destructive">{m.items_low_stock_badge()}</Pill>
+					<Pill tone="warning">{m.items_low_stock_badge()}</Pill>
 				</Show>
 				<Show when={o().status !== 'available'}>
 					<Pill variant="neutral">{statusLabel(o().status)}</Pill>
@@ -76,9 +91,15 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 						confirmLabel={m.relations_remove()}
 						variant="ghost"
 						onConfirm={() =>
-							write(() => rpc.relations.remove(toInput(props.itemId, props.row)), {
-								success: m.relations_removed_toast(),
-							})
+							write(
+								() =>
+									rpc.relations.remove(
+										relationInput(props.itemId, props.row, o().id),
+									),
+								{
+									success: m.relations_removed_toast(),
+								},
+							)
 						}
 					/>
 				</Show>
@@ -88,27 +109,24 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 }
 
 function AddRelation(props: { itemId: string; itemName: string }) {
-	const write = useItemWrite()
+	const { write, busy } = useItemWrite()
 	const [open, setOpen] = createSignal(false)
 	const [role, setRole] = createSignal(roleToken(RELATION_ROLES[0]!))
 	const [other, setOther] = createSignal<string>()
+	const discard = useUnsavedChanges(
+		() => open() && (!!other() || role() !== roleToken(RELATION_ROLES[0]!)),
+	)
+	const requestClose = () => discard(() => setOpen(false))
 	const [error, setError] = createSignal<string>()
-	const [busy, setBusy] = createSignal(false)
 	const search = (q: string) => rpc.search.pick({ q, excludeId: props.itemId })
 
 	async function submit() {
 		const target = other()
 		if (!target) return setError(m.relations_error_pick())
 		const r = RELATION_ROLES.find((x) => roleToken(x) === role()) ?? RELATION_ROLES[0]!
-		const data: RelationInput =
-			r.direction === 'out'
-				? { fromItemId: props.itemId, toItemId: target, kind: r.kind }
-				: { fromItemId: target, toItemId: props.itemId, kind: r.kind }
-		setBusy(true)
-		const done = await write(() => rpc.relations.add(data), {
+		const done = await write(() => rpc.relations.add(relationInput(props.itemId, r, target)), {
 			success: m.relations_added_toast(),
 		})
-		setBusy(false)
 		if (done) setOpen(false)
 	}
 
@@ -117,6 +135,7 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 			<Button
 				variant="outline"
 				onClick={() => {
+					setRole(roleToken(RELATION_ROLES[0]!))
 					setOther(undefined)
 					setError(undefined)
 					setOpen(true)
@@ -126,10 +145,10 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 			</Button>
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={requestClose}
 				title={m.relations_add_title({ name: props.itemName })}
 				footer={
-					<DialogActions onCancel={() => setOpen(false)}>
+					<DialogActions onCancel={requestClose}>
 						<Button onClick={() => void submit()} disabled={busy()}>
 							{m.relations_add_submit()}
 						</Button>

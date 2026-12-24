@@ -5,7 +5,6 @@ import { isBooklandEan, isbnVariants, toIsbn13 } from 'shared/src/isbn'
 import { normalizeIsbn } from 'shared/src/item-types/fields'
 import { shortCodeFromScan } from 'shared/src/qr'
 import type { CodeLookup } from 'shared/src/scan/types'
-import { isShortCode } from 'shared/src/short-code'
 import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
@@ -19,16 +18,8 @@ const MAX_MATCHES = 20
 export function lookupCode(db: AppDb, ctx: AuthCtx, raw: string): CodeLookup {
 	const code = raw.trim()
 	if (!code || code.length > 300) throw new ItemsError(422, 'INVALID_INPUT', 'code')
-	const short = shortCodeFromScan(code, isShortCode)
-	if (short) {
-		try {
-			return resolveShortCode(db, ctx, short)
-		} catch (err) {
-			if (!(err instanceof ItemsError && err.code === 'SHORT_CODE_NOT_FOUND')) throw err
-			// A bare code may also be an ISBN-10 that happens to look like one.
-			if (code.includes('/')) throw err
-		}
-	}
+	const short = shortCodeFromScan(code)
+	if (short) return resolveShortCode(db, ctx, short)
 	const isbn =
 		isBooklandEan(normalizeIsbn(code)) || normalizeIsbn(code).length === 10
 			? toIsbn13(code)

@@ -32,15 +32,14 @@ const record = type('Record<string, unknown>').narrow(
 	(o, ctx) => !Array.isArray(o) || ctx.mustBe('an object'),
 )
 
-export const ownerInput = type({
+const ownerInput = type({
 	ownerKind: type.enumerated(...OWNER_KINDS),
 	/** users.id; omit or null for the household. */
 	'ownerId?': idSchema.or('null'),
 })
-export type OwnerInputData = typeof ownerInput.infer
 
-export const tagNameSchema = type('string.trim').to(`1 <= string <= ${TAG_NAME_MAX}`)
-export const tagColorSchema = type(/^#[0-9a-fA-F]{6}$/)
+const tagNameSchema = type('string.trim').to(`1 <= string <= ${TAG_NAME_MAX}`)
+const tagColorSchema = type(/^#[0-9a-fA-F]{6}$/)
 	.pipe((s) => s.toLowerCase())
 	.or('null')
 
@@ -91,6 +90,9 @@ export type CreateItemInput = typeof createItemInput.inferIn
 
 /** A patch: only the fields present are changed. Needs `edit`. */
 export const updateItemInput = type({
+	'status?': type.enumerated(...ITEM_STATUSES),
+	'locationId?': idSchema.or('null'),
+	'containerItemId?': idSchema.or('null'),
 	id: idSchema,
 	version,
 	'name?': itemFields.name,
@@ -108,7 +110,6 @@ export const updateItemInput = type({
 export type UpdateItemInput = typeof updateItemInput.inferIn
 
 export const itemRefInput = type({ id: idSchema, version })
-export type ItemRefInput = typeof itemRefInput.infer
 
 /**
  * Needs `use`. `containerItemId` (non-null) puts the item into a container (its
@@ -192,9 +193,6 @@ export const adjustStockInput = type({
 )
 export type AdjustStockInput = typeof adjustStockInput.inferIn
 
-export const tagAttachInput = type({ itemId: idSchema, version, name: tagNameSchema })
-export const tagDetachInput = type({ itemId: idSchema, version, tagId: idSchema })
-
 // --- Locations ------------------------------------------------------------------
 const locationName = type('string.trim').to('1 <= string <= 80')
 export const createLocationInput = type({
@@ -214,8 +212,7 @@ export type UpdateLocationInput = typeof updateLocationInput.inferIn
 export const moveLocationInput = type({ id: idSchema, parentId: idSchema.or('null') })
 
 // --- Tags (admin) ----------------------------------------------------------------
-export const renameTagInput = type({ id: idSchema, name: tagNameSchema })
-export const recolorTagInput = type({ id: idSchema, color: tagColorSchema })
+export const updateTagInput = type({ id: idSchema, name: tagNameSchema, color: tagColorSchema })
 export const mergeTagsInput = type({ sourceId: idSchema, targetId: idSchema })
 
 // --- Search ----------------------------------------------------------------------
@@ -228,7 +225,7 @@ export const mergeTagsInput = type({ sourceId: idSchema, targetId: idSchema })
  *  integer, decimal, measure (its value), date: `min` / `max` (inclusive) and/or `values`
  *  size: its value IN `values` (e.g. ["128"])
  */
-export const attributeFilterInput = type({
+const attributeFilterInput = type({
 	key: /^[a-z][a-z0-9_]{0,47}$/,
 	'values?': '(string <= 200 | number | boolean)[] <= 50',
 	'min?': isoDate.or('number'),

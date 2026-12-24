@@ -71,6 +71,7 @@
 	font-size: 7pt;
 }
 .print-label-code {
+	white-space: nowrap;
 	font-family: var(--font-mono);
 	font-size: 7pt;
 	font-weight: 700;
