@@ -195,6 +195,7 @@ function LocationView(props: { loc: LocationDetail }) {
 				<ItemResults
 					input={contentsInput(l().id)}
 					view="list"
+					selectable
 					label={m.locations_items_in({ name: l().name })}
 					empty={<p class="hint">{m.locations_items_empty()}</p>}
 				/>

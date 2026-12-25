@@ -90,6 +90,9 @@ export const STOCK_ADJUST_REASONS = [
 ] as const satisfies readonly StockReason[]
 
 export const TAG_NAME_MAX = 40
+export const ITEM_TAGS_MAX = 30
+/** Items one bulk move or tag change takes. */
+export const BULK_ITEMS_MAX = 200
 export const ITEM_NAME_MAX = 200
 
 /** Image URL of a location photo (or its WebP thumbnail). */

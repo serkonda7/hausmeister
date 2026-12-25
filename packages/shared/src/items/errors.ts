@@ -31,6 +31,7 @@ const ITEMS_ERROR_CODES = [
 	'LOCATION_PHOTO_LIMIT',
 	'CONTAINER_NOT_FOUND',
 	'CONTAINER_CYCLE',
+	'ITEM_TAG_LIMIT',
 	'TAG_NOT_FOUND',
 	'TAG_NAME_TAKEN',
 	'TAG_FORBIDDEN',
@@ -156,6 +157,8 @@ export function itemsErrorText(err: unknown): string {
 			return m.items_error_container_not_found()
 		case 'CONTAINER_CYCLE':
 			return m.items_error_container_cycle()
+		case 'ITEM_TAG_LIMIT':
+			return m.items_error_tag_limit()
 		case 'TAG_NOT_FOUND':
 			return m.tags_error_not_found()
 		case 'TAG_NAME_TAKEN':

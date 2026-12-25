@@ -216,6 +216,7 @@ function ItemsPage() {
 				view={view()}
 				label={m.items_results()}
 				showCount
+				selectable
 				onTotal={setTotal}
 				// The entries follow the items, so a late answer moves no card. The
 				// count line says at once that there are some.

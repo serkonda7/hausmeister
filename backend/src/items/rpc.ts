@@ -3,6 +3,8 @@
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import {
+	bulkMoveInput,
+	bulkTagInput,
 	changeItemTypeInput,
 	changeOwnerInput,
 	createItemInput,
@@ -20,6 +22,8 @@ import { ok, procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
 import { listPrincipals } from './principals'
 import {
+	bulkMoveItems,
+	bulkTagItems,
 	changeItemOwner,
 	changeItemType,
 	createItem,
@@ -63,6 +67,16 @@ export const itemsRpc = {
 
 	/** Location / container at use. Returns { version }. */
 	move: procedure({ input: moveItemInput }, ({ ctx, data }) => moveItem(itemsDb(), ctx, data)),
+
+	/** Move for up to 200 items at use, all or nothing. Returns { count }. */
+	bulkMove: procedure({ input: bulkMoveInput }, ({ ctx, data }) =>
+		bulkMoveItems(itemsDb(), ctx, data),
+	),
+
+	/** Add and remove tags on up to 200 items at edit, all or nothing. Returns { count }. */
+	bulkTag: procedure({ input: bulkTagInput }, ({ ctx, data }) =>
+		bulkTagItems(itemsDb(), ctx, data),
+	),
 
 	/** Status at use (gone statuses: manage). Returns { version }. */
 	setStatus: procedure({ input: setItemStatusInput }, ({ ctx, data }) =>

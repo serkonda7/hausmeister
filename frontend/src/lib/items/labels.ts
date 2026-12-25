@@ -1,5 +1,6 @@
 // German labels for item enums and history actions.
 
+import { formatNumber } from 'shared/src/format'
 import type { ItemStatus, LocationKind, StockReason } from 'shared/src/items/constants'
 import { m } from 'shared/src/paraglide/messages'
 import type { IconName } from '~/components/ui/icons'
@@ -89,3 +90,6 @@ const ACTIONS: Record<string, () => string> = {
 
 export const historyActionLabel = (action: string): string =>
 	(ACTIONS[action] ?? m.history_action_other)()
+
+export const itemCountText = (n: number) =>
+	n === 1 ? m.items_count_one() : m.items_count({ count: formatNumber(n) })

@@ -5,10 +5,12 @@ import '../arktype.config'
 import { type } from 'arktype'
 import { isValidIsoDate } from '../iso-date'
 import {
+	BULK_ITEMS_MAX,
 	GRANT_LEVELS,
 	ITEM_NAME_MAX,
 	ITEM_SORTS,
 	ITEM_STATUSES,
+	ITEM_TAGS_MAX,
 	LOCATION_KINDS,
 	OWNER_KINDS,
 	SEARCH_PAGE_MAX,
@@ -61,7 +63,7 @@ const itemFields = {
 	 */
 	attributes: record,
 	/** Tag names; unknown names create the tag. Replaces the item's tag set. */
-	tags: tagNameSchema.array().atMostLength(30),
+	tags: tagNameSchema.array().atMostLength(ITEM_TAGS_MAX),
 }
 
 export const createItemInput = type({
@@ -128,6 +130,31 @@ export const moveItemInput = type({
 		ctx.reject({ message: 'locationId or containerItemId required' }),
 )
 export type MoveItemInput = typeof moveItemInput.infer
+
+const bulkItems = itemRefInput.array().atLeastLength(1).atMostLength(BULK_ITEMS_MAX)
+
+/** `move` for several items: one target for all, all or nothing. */
+export const bulkMoveInput = type({
+	items: bulkItems,
+	'locationId?': idSchema.or('null'),
+	'containerItemId?': idSchema.or('null'),
+}).narrow(
+	(v, ctx) =>
+		v.locationId !== undefined ||
+		v.containerItemId !== undefined ||
+		ctx.reject({ message: 'locationId or containerItemId required' }),
+)
+export type BulkMoveInput = typeof bulkMoveInput.infer
+
+/** Adds and removes tags on several items; their other tags stay. */
+export const bulkTagInput = type({
+	items: bulkItems,
+	add: itemFields.tags,
+	remove: itemFields.tags,
+}).narrow(
+	(v, ctx) => v.add.length + v.remove.length > 0 || ctx.reject({ message: 'no tags given' }),
+)
+export type BulkTagInput = typeof bulkTagInput.inferIn
 
 export const setItemStatusInput = type({
 	id: idSchema,

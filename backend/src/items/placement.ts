@@ -37,6 +37,10 @@ function containerAncestors(db: DbOrTx, itemId: string): ContainerRow[] {
       order by up.depth`)
 }
 
+/** The ids of the containers around an item, direct container first. */
+export const containerIds = (db: DbOrTx, itemId: string): string[] =>
+	containerAncestors(db, itemId).map((c) => c.id)
+
 /** Every item inside this one, at any depth. */
 function descendantIds(db: DbOrTx, itemId: string): string[] {
 	return db

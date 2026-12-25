@@ -1,11 +1,11 @@
-// Items: create, read, update, move, status, type change, owner, visibility,
+// Items: create, read, update, move, bulk move and tag, status, type change, owner, visibility,
 // grants, delete, bulk reassignment. Independent of the request (take `db`,
 // `ctx`); ./rpc.ts wraps these as procedures.
 //
 // Levels needed:
 //   view    getItem, history
-//   use     moveItem, setItemStatus (except gone statuses, see below)
-//   edit    updateItem (fields, price, attributes, tags), changeItemType, tags
+//   use     moveItem, bulkMoveItems, setItemStatus (except gone statuses, see below)
+//   edit    updateItem (fields, price, attributes, tags), bulkTagItems, changeItemType, tags
 //   manage  changeItemOwner, setItemVisibility, grants, deleteItem, and setting
 //           or leaving a gone status (archived, given_away, sold, disposed):
 //           those take the item out of everyone's lists, like a delete/transfer.
@@ -15,7 +15,12 @@
 import { and, asc, count, eq } from 'drizzle-orm'
 import { diffFields, type FieldDiff } from 'shared/src/diff'
 import { collectReferences, listOf, suggestsValues } from 'shared/src/item-types/fields'
+import { ITEM_TAGS_MAX } from 'shared/src/items/constants'
 import {
+	type BulkMoveInput,
+	bulkMoveInput,
+	type BulkTagInput,
+	bulkTagInput,
 	type ChangeItemTypeInput,
 	changeItemTypeInput,
 	type ChangeOwnerInput,
@@ -88,11 +93,12 @@ import { withdrawLoanNotices } from '../notifications/service'
 import { reindexItems, removeFromIndex } from '../search/indexer'
 import { ownerRefs, tagsOfItems } from '../search/query'
 import { recordStockChange } from '../stock/service'
-import { findOrCreateTags, itemTagNames, replaceItemTags } from '../tags/core'
+import { findOrCreateTags, itemTagNames, replaceItemTags, tagKey } from '../tags/core'
 import { assertVersion, writeVersioned } from './access'
 import { uniqueItemCode } from './codes'
 import { forbidden, ItemsError, parseInput } from './errors'
 import {
+	containerIds,
 	itemPath,
 	syncDescendantLocations,
 	visibleItemIds,
@@ -566,6 +572,101 @@ export function moveItem(db: AppDb, ctx: AuthCtx, raw: MoveItemInput) {
 export function setItemStatus(db: AppDb, ctx: AuthCtx, raw: SetItemStatusInput) {
 	const { id, version, status } = parseInput(setItemStatusInput, raw)
 	return quickChange(db, ctx, { id, version, status })
+}
+
+// --- Bulk move (use) and tags (edit) ----------------------------------------
+// All or nothing: one transaction, each item checked like the single operation.
+
+/** Errors about one item of a batch carry its id, which the caller sent anyway. */
+function blaming<T>(itemId: string, run: () => T): T {
+	try {
+		return run()
+	} catch (err) {
+		if (!(err instanceof ItemsError) || err.detail) throw err
+		if (err.code === 'LOCATION_NOT_FOUND' || err.code === 'CONTAINER_NOT_FOUND') throw err
+		throw new ItemsError(err.status as 403 | 404 | 409 | 422, err.code, itemId)
+	}
+}
+
+/** The items by id (repeats collapse), each at `min` and at the version sent. */
+function loadBatch(
+	tx: DbOrTx,
+	ctx: AuthCtx,
+	refs: readonly { id: string; version: number }[],
+	min: 'use' | 'edit',
+): Map<string, LeveledItem> {
+	const batch = new Map<string, LeveledItem>()
+	for (const { id, version } of refs)
+		blaming(id, () => {
+			const found = requireItemForCtx(tx, ctx, id, min)
+			assertVersion(found.item, version)
+			batch.set(id, found)
+		})
+	return batch
+}
+
+/**
+ * Moves the items to one target. A selected item inside another selected one
+ * stays in it and travels along. Returns how many ended up somewhere new.
+ */
+export function bulkMoveItems(db: AppDb, ctx: AuthCtx, raw: BulkMoveInput): { count: number } {
+	const { items: refs, locationId, containerItemId } = parseInput(bulkMoveInput, raw)
+	return db.transaction((tx) => {
+		const batch = loadBatch(tx, ctx, refs, 'use')
+		const around = new Map([...batch.keys()].map((id) => [id, containerIds(tx, id)]))
+		const moved = new Set<string>()
+		for (const [id, found] of batch) {
+			if (around.get(id)?.some((c) => batch.has(c))) continue
+			const version = blaming(id, () =>
+				writeItemChanges(tx, ctx, found, { locationId, containerItemId }),
+			)
+			if (version !== found.item.version) moved.add(id)
+		}
+		const count = [...around].filter(
+			([id, containers]) => moved.has(id) || containers.some((c) => moved.has(c)),
+		).length
+		return { count }
+	})
+}
+
+/**
+ * Adds and removes tags (matched regardless of case) and keeps the others.
+ * Returns how many items changed.
+ */
+export function bulkTagItems(db: AppDb, ctx: AuthCtx, raw: BulkTagInput): { count: number } {
+	const input = parseInput(bulkTagInput, raw)
+	return db.transaction((tx) => {
+		const batch = loadBatch(tx, ctx, input.items, 'edit')
+		const added = findOrCreateTags(tx, ctx, input.add)
+		const removed = new Set(input.remove.map(tagKey))
+		const current = tagsOfItems(tx, [...batch.keys()])
+		const changed: string[] = []
+		for (const [id, found] of batch) {
+			const before = current.get(id) ?? []
+			const after = before.filter((t) => !removed.has(tagKey(t.name)))
+			const keys = new Set(after.map((t) => tagKey(t.name)))
+			after.push(...added.filter((t) => !keys.has(tagKey(t.name))))
+			const ids = new Set(after.map((t) => t.id))
+			if (ids.size === before.length && before.every((t) => ids.has(t.id))) continue
+			if (after.length > ITEM_TAGS_MAX) throw new ItemsError(422, 'ITEM_TAG_LIMIT', id)
+			blaming(id, () => writeItemChanges(tx, ctx, found, {}, {}))
+			replaceItemTags(tx, id, [...ids])
+			recordEvent(tx, {
+				actorId: ctx.userId,
+				action: 'item.updated',
+				itemId: id,
+				diff: {
+					tags: {
+						from: before.map((t) => t.name).sort(),
+						to: after.map((t) => t.name).sort(),
+					},
+				},
+			})
+			changed.push(id)
+		}
+		reindexItems(tx, changed)
+		return { count: changed.length }
+	})
 }
 
 // --- Type change (edit) -----------------------------------------------------------------
