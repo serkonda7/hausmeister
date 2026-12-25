@@ -583,7 +583,7 @@ export function changeItemType(
 	return db.transaction((tx) => {
 		const { item } = requireItemForCtx(tx, ctx, input.id, 'edit')
 		assertVersion(item, input.version)
-		requireType(tx, input.typeId)
+		const type = requireType(tx, input.typeId)
 		if (input.typeId === item.typeId) return { status: 'saved', version: item.version }
 		const old = item.attributes ?? {}
 		const plan = planItemTypeChange(tx, { attributes: old, toTypeId: input.typeId })
@@ -599,16 +599,33 @@ export function changeItemType(
 		}
 		const merged = { ...plan.attributes, ...(input.attributes ?? {}) }
 		const attributes = validateAttributes(tx, ctx, input.typeId, merged, old, plan.attributes)
+		// Only stock types have a minimum. The quantity stays: loans and the ledger refer to it.
+		const minQuantity = type.tracking === 'stock' ? item.minQuantity : null
 		const version = writeVersioned(tx, item.id, item.version, {
 			typeId: input.typeId,
 			attributes,
+			minQuantity,
 		})
+		const { quantity } = item
+		recordStockChange(
+			tx,
+			ctx,
+			item,
+			{ quantity, minQuantity: item.minQuantity },
+			{ quantity, minQuantity },
+			'edited',
+		)
 		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.type_changed',
 			itemId: item.id,
 			diff: {
-				...itemDiff({ typeId: item.typeId }, { typeId: input.typeId }, old, attributes),
+				...itemDiff(
+					{ typeId: item.typeId, minQuantity: item.minQuantity },
+					{ typeId: input.typeId, minQuantity },
+					old,
+					attributes,
+				),
 				removed: plan.removed,
 			},
 		})

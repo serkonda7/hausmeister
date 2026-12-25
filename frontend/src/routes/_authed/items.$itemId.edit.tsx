@@ -141,12 +141,21 @@ function EditForm(props: { initial: ItemDetail }) {
 
 	useUnsavedChanges(dirty)
 
-	const isStock = () => props.initial.type.tracking === 'stock'
+	// An item that was stock before its type changed keeps its quantity; show the fields so it can be corrected.
+	const hasStock = untrack(() => {
+		const { item, type } = props.initial
+		return (
+			type.tracking === 'stock' ||
+			item.minQuantity != null ||
+			item.quantity !== 1 ||
+			!!item.unit
+		)
+	})
 	let parsed: ReturnType<typeof parseBaseValues> | null = null
 	async function onSubmit(e?: SubmitEvent) {
 		e?.preventDefault()
 		if (busy() || conflict() || base.place.containerItemId === '') return
-		parsed = parseBaseValues(base, { withPrice: true, stock: isStock() })
+		parsed = parseBaseValues(base, { withPrice: true, stock: hasStock })
 		setErrors(parsed.ok ? {} : parsed.errors)
 		await form.handleSubmit()
 		if (!parsed.ok) focusFirstError('edit', parsed.errors)
@@ -342,7 +351,7 @@ function EditForm(props: { initial: ItemDetail }) {
 					values={base}
 					set={setBase}
 					errors={errors()}
-					stock={isStock()}
+					stock={hasStock}
 				/>
 				<section class="page-section" aria-labelledby="edit-acquisition-h">
 					<h2 id="edit-acquisition-h" class="medium">
