@@ -39,8 +39,8 @@ export type DocumentPageRow = {
 
 export type EntryDocument = {
 	entry: CitedWork & { id: string; canEdit: boolean }
-	/** Null while the entry has no scanned copy. */
-	document: (DocumentSummary & { pages: DocumentPageRow[] }) | null
+	/** Null while the entry has no scanned copy. Its `canEdit` is stricter than the entry's. */
+	document: (DocumentSummary & { canEdit: boolean; pages: DocumentPageRow[] }) | null
 }
 
 const base = '/files/bibliography'

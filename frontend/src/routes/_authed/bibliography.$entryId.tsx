@@ -103,7 +103,7 @@ function DocumentView(props: { data: EntryDocument }) {
 									{m.bib_doc_pdf()}
 								</a>
 							</Show>
-							<Show when={entry().canEdit}>
+							<Show when={d().canEdit}>
 								<ConfirmButton
 									label={m.bib_doc_delete()}
 									question={m.bib_doc_delete_question({ title: entry().title })}
@@ -165,7 +165,7 @@ function DocumentView(props: { data: EntryDocument }) {
 											total: d().pageCount,
 										})}
 									</p>
-									<Show when={entry().canEdit}>
+									<Show when={d().canEdit}>
 										<Button
 											variant="outline"
 											size="sm"
@@ -181,7 +181,7 @@ function DocumentView(props: { data: EntryDocument }) {
 									</Show>
 								</div>
 							</Match>
-							<Match when={d().status === 'ready' && entry().canEdit}>
+							<Match when={d().status === 'ready' && d().canEdit}>
 								<div class="stack gap-2">
 									<p class="hint">{m.bib_doc_ready()}</p>
 									<div class="self-start">
@@ -204,7 +204,7 @@ function DocumentView(props: { data: EntryDocument }) {
 							</Match>
 						</Switch>
 						<For each={d().pages}>
-							{(page) => <DocumentPage page={page} canEdit={entry().canEdit} />}
+							{(page) => <DocumentPage page={page} canEdit={d().canEdit} />}
 						</For>
 					</>
 				)}

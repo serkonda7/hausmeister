@@ -3,7 +3,7 @@
 // out of it, and a picture of the whole scan, so a passage can still be compared
 // after the PDF is deleted (once someone has checked the text). The finished
 // document also lies on disk as plain files: ./folder.ts.
-// Rights follow the entry: authz/bibliography.ts.
+// Who may do what: authz/bibliography.ts.
 //
 // The OCR worker, a service of its own, opens the PDF (./ocr.ts).
 // One job reads one page and queues the next. A long book then never holds up
@@ -30,7 +30,7 @@ import sharp from 'sharp'
 import { AttachmentError } from '../attachments/errors'
 import { enqueueBlobGc } from '../attachments/gc'
 import type { BlobStore } from '../attachments/storage'
-import { canEditEntry, requireEntryForCtx } from '../authz/bibliography'
+import { canEditDocument, canEditEntry, requireEntryForCtx } from '../authz/bibliography'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import {
@@ -101,6 +101,11 @@ export function getDocument(db: AppDb, ctx: AuthCtx, raw: { id: string }): Entry
 	const input = parseInput(entryIdInput, raw)
 	const e = requireEntryForCtx(db, ctx, input.id)
 	const summary = documentSummaries(db, e.id).get(e.id)
+	const row = db
+		.select({ createdBy: bibliographyDocuments.createdBy })
+		.from(bibliographyDocuments)
+		.where(eq(bibliographyDocuments.entryId, e.id))
+		.get()
 	const figures = db
 		.select({
 			id: bibliographyFigures.id,
@@ -127,32 +132,34 @@ export function getDocument(db: AppDb, ctx: AuthCtx, raw: { id: string }): Entry
 			year: e.year,
 			canEdit: canEditEntry(db, ctx, e.id),
 		},
-		document: summary
-			? {
-					...summary,
-					pages: db
-						.select({
-							id: bibliographyPages.id,
-							number: bibliographyPages.number,
-							version: bibliographyPages.version,
-							width: bibliographyPages.width,
-							height: bibliographyPages.height,
-							markdown: bibliographyPages.markdown,
-						})
-						.from(bibliographyPages)
-						.where(eq(bibliographyPages.documentId, summary.id))
-						.orderBy(asc(bibliographyPages.number))
-						.all()
-						.map((p) => ({
-							...p,
-							figures: figuresOf.get(p.id) ?? [],
-						})),
-				}
-			: null,
+		document:
+			summary && row
+				? {
+						...summary,
+						canEdit: canEditDocument(ctx, e, row),
+						pages: db
+							.select({
+								id: bibliographyPages.id,
+								number: bibliographyPages.number,
+								version: bibliographyPages.version,
+								width: bibliographyPages.width,
+								height: bibliographyPages.height,
+								markdown: bibliographyPages.markdown,
+							})
+							.from(bibliographyPages)
+							.where(eq(bibliographyPages.documentId, summary.id))
+							.orderBy(asc(bibliographyPages.number))
+							.all()
+							.map((p) => ({
+								...p,
+								figures: figuresOf.get(p.id) ?? [],
+							})),
+					}
+				: null,
 	}
 }
 
-/** The document and its entry. 404 when unknown or the entry is invisible, 403 when it may not be edited. */
+/** The document and its entry. 404 when unknown or the entry is invisible, 403 when the document may not be changed. */
 export function requireDocumentForCtx(
 	db: DbOrTx,
 	ctx: AuthCtx,
@@ -165,7 +172,10 @@ export function requireDocumentForCtx(
 		.where(eq(bibliographyDocuments.id, documentId))
 		.get()
 	if (!document) throw documentNotFound()
-	return { document, entry: requireEntryForCtx(db, ctx, document.entryId, min) }
+	const entry = requireEntryForCtx(db, ctx, document.entryId)
+	if (min === 'edit' && !canEditDocument(ctx, entry, document))
+		throw new ItemsError(403, 'BIBLIOGRAPHY_FORBIDDEN')
+	return { document, entry }
 }
 
 // --- Writing ----------------------------------------------------------------

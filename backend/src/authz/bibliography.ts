@@ -4,12 +4,20 @@
 //   view   own entries, and those cited in a site the caller sees
 //   edit   needs the map right `write`: own entries, and those cited in a site the caller may edit
 //
-// The scanned copy of an entry (bibliography/documents.ts) follows it.
+// The scanned copy of an entry (bibliography/documents.ts) is seen and added by the
+// same rules. Changing or deleting it is for whoever uploaded it or created the
+// entry: anyone who sees an entry can cite it in a site of their own.
 // Admins see and edit all. An entry the caller cannot see answers 404, also when
 // it is cited somewhere hidden.
 import { and, eq, or, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx } from '../db/client'
-import { bibliography, type BibliographyEntry, sites, siteSources } from '../db/schema'
+import {
+	bibliography,
+	type BibliographyDocument,
+	type BibliographyEntry,
+	sites,
+	siteSources,
+} from '../db/schema'
 import { ItemsError } from '../items/errors'
 import type { AuthCtx } from './ctx'
 import { canCreateSite, editableSitesWhere, visibleSitesWhere } from './sites'
@@ -39,6 +47,15 @@ export const canEditEntry = (db: DbOrTx, ctx: AuthCtx, entryId: string): boolean
 		.from(bibliography)
 		.where(and(eq(bibliography.id, entryId), editableEntriesWhere(ctx)))
 		.get()
+
+/** For a scanned copy of an entry the caller has already been allowed to see. */
+export const canEditDocument = (
+	ctx: AuthCtx,
+	entry: Pick<BibliographyEntry, 'createdBy'>,
+	document: Pick<BibliographyDocument, 'createdBy'>,
+): boolean =>
+	ctx.admin ||
+	(canCreateEntry(ctx) && (entry.createdBy === ctx.userId || document.createdBy === ctx.userId))
 
 export const canCreateEntry = (ctx: AuthCtx): boolean => canCreateSite(ctx)
 
