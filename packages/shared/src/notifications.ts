@@ -5,6 +5,9 @@
 //   loan.requested      { actorName, quantity, dueOn }      to the item's managers
 //   loan.approved       { actorName, dueOn }                to the borrower
 //   loan.declined       { actorName }                       to the borrower
+//   loan.due_soon       { loanId, dueOn, itemName?, borrowerName? }   shortly before the due date: to the borrower, or for a contact to whoever lent it
+//   loan.overdue        { loanId, dueOn, itemName?, borrowerName? }   the day after: to the borrower, whoever lent it and the item's managers
+//     `borrowerName` is set on the lending side only, `itemName` only for the borrower and lender (a manager reads the live name).
 //   transfer.requested  { actorName, itemName }             to the new owner(s)
 //   transfer.started    { actorName, toName }               to the owner, when someone else started it
 //   transfer.accepted   { actorName }                       to whoever started it
@@ -23,6 +26,8 @@ const NOTIFICATION_KINDS = [
 	'loan.requested',
 	'loan.approved',
 	'loan.declined',
+	'loan.due_soon',
+	'loan.overdue',
 	'transfer.requested',
 	'transfer.started',
 	'transfer.accepted',
@@ -79,6 +84,22 @@ export function notificationText(n: Pick<NotificationEntry, 'kind' | 'item' | 'p
 				: m.notifications_loan_approved({ actor, name })
 		case 'loan.declined':
 			return m.notifications_loan_declined({ actor, name })
+		case 'loan.due_soon':
+			return p.borrowerName
+				? m.notifications_loan_due_soon_lender({
+						borrower: str(p.borrowerName),
+						name,
+						date: day(p.dueOn),
+					})
+				: m.notifications_loan_due_soon({ name, date: day(p.dueOn) })
+		case 'loan.overdue':
+			return p.borrowerName
+				? m.notifications_loan_overdue_lender({
+						borrower: str(p.borrowerName),
+						name,
+						date: day(p.dueOn),
+					})
+				: m.notifications_loan_overdue({ name, date: day(p.dueOn) })
 		case 'transfer.requested':
 			return m.notifications_transfer_requested({ actor, name })
 		case 'transfer.started':

@@ -84,6 +84,7 @@ import {
 	prepareItemAttributes,
 } from '../item-types/service'
 import { canSeeLocation, visibleLocationIds } from '../locations/visibility'
+import { withdrawLoanNotices } from '../notifications/service'
 import { reindexItems, removeFromIndex } from '../search/indexer'
 import { ownerRefs, tagsOfItems } from '../search/query'
 import { recordStockChange } from '../stock/service'
@@ -814,6 +815,8 @@ export function deleteItem(db: AppDb, ctx: AuthCtx, raw: { id: string; version: 
 			.all()
 			.map((r) => r.sha)
 		tx.delete(items).where(eq(items.id, item.id)).run()
+		// Its loans are gone with it.
+		withdrawLoanNotices(tx, item.id)
 		enqueueBlobGc(tx, shas)
 		removeFromIndex(tx, [item.id])
 		recordEvent(tx, {

@@ -54,7 +54,7 @@ import { recordEvent } from '../history/record'
 import { writeVersioned } from '../items/access'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
 import { linkedItems } from '../items/linked'
-import { managerAudience, notify } from '../notifications/service'
+import { managerAudience, notify, withdrawLoanNotices } from '../notifications/service'
 
 function tracking(db: DbOrTx, item: Pick<Item, 'typeId'>): 'individual' | 'stock' {
 	return (
@@ -431,6 +431,7 @@ export function returnLoan(db: AppDb, ctx: AuthCtx, raw: LoanRefInput) {
 			.set({ status: 'returned', returnedAt: new Date(), returnedBy: ctx.userId })
 			.where(eq(loans.id, loan.id))
 			.run()
+		withdrawLoanNotices(tx, item.id, loan.id)
 		recordHandover(tx, ctx, 'item.returned', loan, item)
 	})
 }
@@ -444,6 +445,8 @@ export function setLoanDue(db: AppDb, ctx: AuthCtx, raw: { loanId: string; dueOn
 		allow(actionsFor(ctx, loan, level).changeDue)
 		if (loan.dueOn === input.dueOn) return
 		tx.update(loans).set({ dueOn: input.dueOn }).where(eq(loans.id, loan.id)).run()
+		// Notices for the old date are settled; the daily job announces the new one.
+		withdrawLoanNotices(tx, item.id, loan.id)
 		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.loan_due_changed',

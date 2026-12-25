@@ -2,6 +2,7 @@
 // One notice per person, item, field and date, read or not: a later run (or a restart) never repeats it; moving the date sends a new one.
 // A service is announced ahead of time (maintenanceNoticeDays) and once more when it is due.
 // Gone items (archived, given away, sold, disposed) get none.
+// The same job sends the loan due and overdue notices (./loans.ts).
 import { and, eq, inArray, notInArray, type SQL, sql } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
 import { GONE_STATUSES } from 'shared/src/items/constants'
@@ -18,6 +19,7 @@ import {
 	notify,
 	withdrawNotices,
 } from '../notifications/service'
+import { sendLoanNotices } from './loans'
 
 const DATE_REMINDER_JOB = 'reminders.dates'
 
@@ -188,7 +190,8 @@ export function addDateReminderJobs(registry: JobRegistry) {
 		registry,
 		DATE_REMINDER_JOB,
 		(_payload, { db }) => {
-			const n = sendDateReminderNotices(db)
+			const today = isoDayInBerlin()
+			const n = sendDateReminderNotices(db, today) + sendLoanNotices(db, today)
 			if (n) console.log(`[reminder] ${n} reminder(s) sent`)
 		},
 		{ maxAttempts: 3, recurring: { next: (now) => nextDailyInBerlin(now, 8) } },

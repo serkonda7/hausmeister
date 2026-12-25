@@ -149,6 +149,32 @@ export function withdrawNotices(
 		.run()
 }
 
+export const LOAN_DUE_KINDS = [
+	'loan.due_soon',
+	'loan.overdue',
+] as const satisfies readonly NotificationKind[]
+
+/** Removes unread due and overdue notices of one loan, or of every loan of the item. */
+export function withdrawLoanNotices(
+	db: DbOrTx,
+	itemId: string,
+	loanId?: string,
+	kinds: readonly NotificationKind[] = LOAN_DUE_KINDS,
+) {
+	db.delete(notifications)
+		.where(
+			and(
+				eq(notifications.itemId, itemId),
+				inArray(notifications.kind, [...kinds]),
+				isNull(notifications.readAt),
+				loanId
+					? sql`json_extract(${notifications.payload}, '$.loanId') = ${loanId}`
+					: undefined,
+			),
+		)
+		.run()
+}
+
 const listInput = type({
 	'cursor?': 'string <= 200',
 	'limit?': '1 <= number.integer <= 100',
