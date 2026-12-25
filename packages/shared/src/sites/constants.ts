@@ -32,6 +32,8 @@ export type PhotoCompare = (typeof PHOTO_COMPARE)[number]
 export const SITE_NAME_MAX = 200
 export const SITE_SUMMARY_MAX = 300
 export const SITE_ARTICLE_MAX = 50_000
+/** Entries of one import. */
+export const SITE_IMPORT_MAX = 200
 
 /** What a pin shows. A site without a visit is one still to see. */
 export type SiteStatus = 'visited' | 'planned' | 'gone'

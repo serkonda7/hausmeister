@@ -1,0 +1,164 @@
+// Reads the text pasted into the import: an AI's answer with JSON in it.
+// Every entry is checked on its own with the schema the server uses.
+import { type } from 'arktype'
+import { normalizeSearchText } from 'shared/src/normalize'
+import { m } from 'shared/src/paraglide/messages'
+import { SITE_IMPORT_MAX } from 'shared/src/sites/constants'
+import { type ImportSiteEntry, importSiteEntry } from 'shared/src/sites/inputs'
+import { distanceMeters } from '~/lib/sites/list-search'
+import { distanceText } from './map-text'
+
+export type ImportRow = {
+	/** Position in the import, also the id of its pin. */
+	id: string
+	name: string
+	/** Missing when there are errors. */
+	entry?: ImportSiteEntry
+	errors: string[]
+}
+
+type Json = Record<string, unknown>
+const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v)
+
+const NOTHING = Symbol('no JSON')
+function tryJson(text: string | undefined): unknown {
+	try {
+		return text === undefined ? NOTHING : JSON.parse(text)
+	} catch {
+		return NOTHING
+	}
+}
+
+/** The JSON itself, in a code block, or between other text. */
+function findJson(text: string): unknown {
+	const plain = text.replace(/^\uFEFF/, '').trim()
+	const candidates = [
+		plain,
+		/```\w*\s*\n([\s\S]*?)\n\s*```/.exec(plain)?.[1],
+		plain.slice(Math.max(0, plain.indexOf('[')), plain.lastIndexOf(']') + 1),
+	]
+	for (const c of candidates) {
+		const value = tryJson(c)
+		if (value !== NOTHING) return value
+	}
+	return NOTHING
+}
+
+/** The list, a list inside an object ({ "sites": […] }), or a single entry. */
+function findList(json: unknown): unknown[] {
+	if (Array.isArray(json)) return json
+	if (!isObject(json)) return []
+	if ('name' in json) return [json]
+	return Object.values(json).find((v): v is unknown[] => Array.isArray(v)) ?? []
+}
+
+/** Forgives what AIs like to mix up: numbers as text, years as numbers, null for "unknown". */
+function tidy(raw: Json): Json {
+	const entry: Json = Object.fromEntries(
+		Object.entries(raw).filter(([, v]) => v !== null && v !== ''),
+	)
+	for (const key of ['lat', 'lng']) {
+		const v = entry[key]
+		if (typeof v === 'string' && Number.isFinite(Number(v))) entry[key] = Number(v)
+	}
+	for (const key of ['built', 'usedUntil']) {
+		if (typeof entry[key] === 'number') entry[key] = String(entry[key])
+	}
+	return entry
+}
+
+const FIELDS: Record<string, () => string> = {
+	name: m.siteform_name,
+	category: m.siteform_category,
+	lat: m.siteimport_lat,
+	lng: m.siteimport_lng,
+	condition: m.siteform_condition,
+	access: m.siteform_access,
+	accessNote: m.siteform_access_note,
+	heritage: m.siteform_heritage,
+	built: m.siteform_built,
+	usedUntil: m.siteform_used_until,
+	summary: m.siteform_summary,
+	article: m.siteform_article,
+	sources: m.site_sources,
+}
+const SHORT_VALUES = ['category', 'lat', 'lng', 'condition', 'access', 'heritage']
+
+function errorText(entry: Json, path: readonly unknown[]): string {
+	const key = String(path[0])
+	const field =
+		key === 'sources' && typeof path[1] === 'number'
+			? m.siteimport_source({ number: path[1] + 1 })
+			: (FIELDS[key]?.() ?? key)
+	const value = entry[key]
+	if (value === undefined) return m.siteimport_field_missing({ field })
+	if (SHORT_VALUES.includes(key))
+		return m.siteimport_field_value({ field, value: String(value).slice(0, 60) })
+	return m.siteimport_field_invalid({ field })
+}
+
+function readRow(raw: unknown, index: number): ImportRow {
+	const unnamed: string = m.siteimport_unnamed({ number: index + 1 })
+	const row = { id: String(index), name: unnamed }
+	if (!isObject(raw)) return { ...row, errors: [m.siteimport_not_object()] }
+	const entry = tidy(raw)
+	if (typeof entry.name === 'string' && entry.name.trim()) row.name = entry.name.trim()
+	const parsed = importSiteEntry(entry)
+	if (parsed instanceof type.errors) {
+		const errors = parsed.issues.map((issue) => errorText(entry, issue.path))
+		return { ...row, errors: [...new Set(errors)] }
+	}
+	return { ...row, entry: parsed, errors: [] }
+}
+
+export function parseImport(text: string): { rows: ImportRow[] } | { error: string } {
+	const json = findJson(text)
+	if (json === NOTHING) return { error: m.siteimport_error_json() }
+	const list = findList(json)
+	if (!list.length) return { error: m.siteimport_error_empty() }
+	if (list.length > SITE_IMPORT_MAX)
+		return {
+			error: m.siteimport_error_too_many({ count: list.length, max: SITE_IMPORT_MAX }),
+		}
+	return { rows: list.map(readRow) }
+}
+
+type Place = { name: string; lat: number; lng: number }
+
+const SAME_SPOT_METERS = 100
+const SIMILAR_NAME_METERS = 5000
+
+function isLikelySame(a: Place, b: Place, meters: number): boolean {
+	if (meters <= SAME_SPOT_METERS) return true
+	const x = normalizeSearchText(a.name)
+	const y = normalizeSearchText(b.name)
+	if (x === y) return true
+	return meters <= SIMILAR_NAME_METERS && (x.includes(y) || y.includes(x))
+}
+
+/** Row id -> why it may be a duplicate: of an existing entry, or of an earlier row. */
+export function findDuplicates(
+	rows: readonly ImportRow[],
+	existing: readonly Place[],
+): Map<string, string> {
+	const found = new Map<string, string>()
+	const earlier: Place[] = []
+	const closest = (place: Place, others: readonly Place[]) => {
+		let best: { name: string; meters: number } | undefined
+		for (const other of others) {
+			const meters = distanceMeters(place, other)
+			if ((!best || meters < best.meters) && isLikelySame(place, other, meters))
+				best = { name: other.name, meters }
+		}
+		return best && { name: best.name, distance: distanceText(best.meters) }
+	}
+	for (const { id, entry } of rows) {
+		if (!entry) continue
+		const known = closest(entry, existing)
+		const twin = known ? undefined : closest(entry, earlier)
+		if (known) found.set(id, m.siteimport_duplicate_existing(known))
+		else if (twin) found.set(id, m.siteimport_duplicate_row(twin))
+		earlier.push(entry)
+	}
+	return found
+}

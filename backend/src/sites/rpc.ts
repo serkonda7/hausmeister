@@ -10,6 +10,7 @@ import {
 	createSiteInput,
 	createTripInput,
 	createVisitInput,
+	importSitesInput,
 	restoreRevisionInput,
 	shareSiteInput,
 	siteIdInput,
@@ -30,6 +31,7 @@ import {
 	deleteSite,
 	deleteSource,
 	getSite,
+	importSites,
 	linkItem,
 	listRevisions,
 	listSites,
@@ -48,6 +50,9 @@ export const sitesRpc = {
 	get: procedure({ input: siteIdInput }, ({ ctx, data }) => getSite(getDb(), ctx, data)),
 	create: procedure({ input: createSiteInput }, ({ ctx, data }) =>
 		createSite(getDb(), ctx, data),
+	),
+	import: procedure({ input: importSitesInput }, ({ ctx, data }) =>
+		importSites(getDb(), ctx, data),
 	),
 	update: procedure({ input: updateSiteInput }, ({ ctx, data }) =>
 		updateSite(getDb(), ctx, data),

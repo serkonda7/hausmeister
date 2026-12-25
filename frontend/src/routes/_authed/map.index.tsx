@@ -145,6 +145,9 @@ function MapPage() {
 							<Link to="/map/new" class={buttonVariants()}>
 								<Icon name="plus" size={18} /> {m.nav_map_add()}
 							</Link>
+							<Link to="/map/import" class={buttonVariants({ variant: 'outline' })}>
+								<Icon name="upload" size={18} /> {m.siteimport_many()}
+							</Link>
 						</Show>
 					</>
 				}
@@ -163,9 +166,18 @@ function MapPage() {
 				<div class="mappage-title split">
 					<h1 class="page-title">{m.nav_map()}</h1>
 					<Show when={writer()}>
-						<Link to="/map/new" class={buttonVariants()} aria-label={m.nav_map_add()}>
-							<Icon name="plus" size={18} /> {m.mappage_new()}
-						</Link>
+						<div class="row">
+							<Link to="/map/import" class={buttonVariants({ variant: 'outline' })}>
+								<Icon name="upload" size={18} /> {m.siteimport_open()}
+							</Link>
+							<Link
+								to="/map/new"
+								class={buttonVariants()}
+								aria-label={m.nav_map_add()}
+							>
+								<Icon name="plus" size={18} /> {m.mappage_new()}
+							</Link>
+						</div>
 					</Show>
 				</div>
 				<div class="row">

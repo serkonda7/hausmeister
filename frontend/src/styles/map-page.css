@@ -307,3 +307,44 @@
 .siteform-more[open] > summary {
 	margin-bottom: var(--space-3);
 }
+
+/* The import (routes/_authed/map.import.tsx, components/sites/import-list.tsx). */
+.siteimport-text {
+	min-height: 10rem;
+	max-height: 50vh;
+}
+.siteimport-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--space-3);
+	padding: var(--space-2);
+	&[data-focused] {
+		background: var(--primary-tint);
+	}
+	& > .checkbox {
+		align-self: start;
+		min-height: 2.75rem;
+	}
+}
+/* Clear of the top bar when a row scrolls it into view. */
+.siteimport-map {
+	scroll-margin-top: calc(var(--topbar-height) + var(--space-2));
+}
+.siteimport-name {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 2.75rem;
+	text-align: left;
+	&:not(:disabled) {
+		cursor: pointer;
+	}
+	&:disabled {
+		color: var(--muted-foreground);
+	}
+}
+.siteimport-summary {
+	min-height: 2.75rem;
+	align-content: center;
+	cursor: pointer;
+}

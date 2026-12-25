@@ -10,6 +10,7 @@ import {
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
 	SITE_HERITAGE,
+	SITE_IMPORT_MAX,
 	SITE_NAME_MAX,
 	SITE_SUMMARY_MAX,
 } from './constants'
@@ -49,7 +50,7 @@ const siteFields = {
 	article: type(`string <= ${SITE_ARTICLE_MAX}`),
 }
 
-export const createSiteInput = type({
+const newSiteFields = {
 	name: siteFields.name,
 	category: siteFields.category,
 	lat: siteFields.lat,
@@ -62,6 +63,10 @@ export const createSiteInput = type({
 	'usedUntil?': siteFields.usedUntil,
 	'summary?': siteFields.summary,
 	'article?': siteFields.article,
+} as const
+
+export const createSiteInput = type({
+	...newSiteFields,
 	/** Default: household. */
 	'visibility?': visibility,
 })
@@ -105,6 +110,19 @@ export const addSourceInput = type({ siteId: idSchema, text: sourceText, 'url?':
 export type AddSourceInput = typeof addSourceInput.inferIn
 export const updateSourceInput = type({ id: idSchema, text: sourceText, 'url?': webUrl })
 export type UpdateSourceInput = typeof updateSourceInput.inferIn
+
+/** One entry of an import; `[^1]` in the article cites the first of `sources`. */
+export const importSiteEntry = type({
+	...newSiteFields,
+	'sources?': type({ text: sourceText, 'url?': webUrl }).array().atMostLength(100),
+})
+export type ImportSiteEntry = typeof importSiteEntry.infer
+export const importSitesInput = type({
+	sites: importSiteEntry.array().atLeastLength(1).atMostLength(SITE_IMPORT_MAX),
+	/** Of all entries. Default: household. */
+	'visibility?': visibility,
+})
+export type ImportSitesInput = typeof importSitesInput.inferIn
 
 const visitFields = {
 	visitedOn: isoDate,

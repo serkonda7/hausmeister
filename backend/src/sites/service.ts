@@ -11,6 +11,8 @@ import {
 	byIdInput,
 	type CreateSiteInput,
 	createSiteInput,
+	type ImportSitesInput,
+	importSitesInput,
 	restoreRevisionInput,
 	type ShareSiteInput,
 	shareSiteInput,
@@ -175,32 +177,57 @@ function addRevision(db: DbOrTx, ctx: AuthCtx, siteId: string, version: number, 
 	db.insert(siteRevisions).values({ siteId, version, article, createdBy: ctx.userId }).run()
 }
 
+function insertSite(tx: DbOrTx, ctx: AuthCtx, input: typeof createSiteInput.infer): string {
+	const { id, version } = tx
+		.insert(sites)
+		.values({
+			name: input.name,
+			category: input.category,
+			lat: input.lat,
+			lng: input.lng,
+			condition: input.condition ?? null,
+			access: input.access ?? null,
+			accessNote: input.accessNote ?? null,
+			heritage: input.heritage ?? null,
+			built: input.built ?? null,
+			usedUntil: input.usedUntil ?? null,
+			summary: input.summary ?? null,
+			article: input.article ?? '',
+			visibility: input.visibility ?? 'household',
+			createdBy: ctx.userId,
+		})
+		.returning({ id: sites.id, version: sites.version })
+		.get()
+	if (input.article) addRevision(tx, ctx, id, version, input.article)
+	return id
+}
+
 export function createSite(db: AppDb, ctx: AuthCtx, raw: CreateSiteInput): { id: string } {
 	const input = parseInput(createSiteInput, raw)
 	if (!canCreateSite(ctx)) throw new ItemsError(403, 'SITE_FORBIDDEN')
+	return db.transaction((tx) => ({ id: insertSite(tx, ctx, input) }))
+}
+
+/** Creates all entries with their sources, or none. */
+export function importSites(db: AppDb, ctx: AuthCtx, raw: ImportSitesInput): { count: number } {
+	const input = parseInput(importSitesInput, raw)
+	if (!canCreateSite(ctx)) throw new ItemsError(403, 'SITE_FORBIDDEN')
 	return db.transaction((tx) => {
-		const { id, version } = tx
-			.insert(sites)
-			.values({
-				name: input.name,
-				category: input.category,
-				lat: input.lat,
-				lng: input.lng,
-				condition: input.condition ?? null,
-				access: input.access ?? null,
-				accessNote: input.accessNote ?? null,
-				heritage: input.heritage ?? null,
-				built: input.built ?? null,
-				usedUntil: input.usedUntil ?? null,
-				summary: input.summary ?? null,
-				article: input.article ?? '',
-				visibility: input.visibility ?? 'household',
-				createdBy: ctx.userId,
-			})
-			.returning({ id: sites.id, version: sites.version })
-			.get()
-		if (input.article) addRevision(tx, ctx, id, version, input.article)
-		return { id }
+		for (const { sources, ...site } of input.sites) {
+			const siteId = insertSite(tx, ctx, { ...site, visibility: input.visibility })
+			if (!sources?.length) continue
+			tx.insert(siteSources)
+				.values(
+					sources.map((s, i) => ({
+						siteId,
+						number: i + 1,
+						text: s.text,
+						url: s.url ?? null,
+					})),
+				)
+				.run()
+		}
+		return { count: input.sites.length }
 	})
 }
 

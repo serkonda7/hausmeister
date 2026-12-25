@@ -163,7 +163,11 @@ function NewSitePage() {
 
 	return (
 		<div class="siteform stack gap-4">
-			<PageHeader title={m.nav_map_add()} />
+			<PageHeader title={m.nav_map_add()}>
+				<Link to="/map/import" class="link small">
+					{m.siteimport_many()}
+				</Link>
+			</PageHeader>
 
 			<Show when={created() && failure()}>
 				<div role="alert" class="danger-box">
