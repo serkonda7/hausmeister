@@ -17,7 +17,8 @@ import {
 	siteHeritageLabel,
 } from '~/lib/sites/labels'
 
-const EXAMPLE = [
+// The article follows the same outline as the editor's "insert outline" button.
+const example = (building: string, history: string) => [
 	{
 		name: 'Zeche Beispiel',
 		category: 'mining',
@@ -29,7 +30,16 @@ const EXAMPLE = [
 		built: 'um 1850',
 		usedUntil: '1986',
 		summary: 'Steinkohlenzeche mit erhaltenem Förderturm.',
-		article: '## Geschichte\n\nDie Zeche förderte bis 1986 Kohle.[^1]',
+		article: [
+			`## ${building}`,
+			'',
+			'- Förderturm als genietetes Stahlfachwerk[^1]',
+			'',
+			`## ${history}`,
+			'',
+			'- um 1850: Abteufen des ersten Schachts[^1]',
+			'- 1986: Ende der Kohleförderung[^1]',
+		].join('\n'),
 		sources: [{ text: 'Name der Quelle', url: 'https://example.org/zeche' }],
 	},
 ]
@@ -39,6 +49,8 @@ export function importPrompt(): string {
 		m.siteimport_prompt_one_of({ values: values.map((v) => `${v} (${label(v)})`).join(', ') })
 	const text = (max: number) => m.siteimport_prompt_text({ max })
 	const required = (s: string) => `${m.siteimport_prompt_required()}, ${s}`
+	const building = m.siteform_outline_building()
+	const history = m.siteform_outline_history()
 	const fields = {
 		name: required(text(SITE_NAME_MAX)),
 		category: required(oneOf(SITE_CATEGORIES, siteCategoryLabel)),
@@ -51,7 +63,7 @@ export function importPrompt(): string {
 		built: m.siteimport_prompt_dating(),
 		usedUntil: m.siteimport_prompt_dating(),
 		summary: text(SITE_SUMMARY_MAX),
-		article: m.siteimport_prompt_article(),
+		article: m.siteimport_prompt_article({ building, history }),
 		sources: m.siteimport_prompt_sources(),
 	}
 	return m.siteimport_prompt({
@@ -59,6 +71,6 @@ export function importPrompt(): string {
 		fields: Object.entries(fields)
 			.map(([key, description]) => `- ${key}: ${description}`)
 			.join('\n'),
-		example: JSON.stringify(EXAMPLE, null, 2),
+		example: JSON.stringify(example(building, history), null, 2),
 	})
 }
