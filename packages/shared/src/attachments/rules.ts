@@ -48,10 +48,6 @@ export const MAX_STORED_EDGE = 4096
 /** Thumbnails fit this box (WebP). */
 export const THUMB_EDGE = 512
 
-/** Client-side downscaling of camera photos before upload (see uploader). */
-export const CLIENT_MAX_EDGE = 2560
-export const CLIENT_JPEG_QUALITY = 0.85
-
 export const isImageMime = (mime: string) => (IMAGE_MIMES as readonly string[]).includes(mime)
 
 /** URL of an attachment (or its WebP thumbnail). Served by backend/src/attachments/serve.ts. */

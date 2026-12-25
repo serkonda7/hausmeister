@@ -18,13 +18,15 @@ import { type SniffedMime, sniffMime } from 'shared/src/mime-sniff'
 import sharp, { type Metadata, type SharpOptions } from 'sharp'
 import { AttachmentError } from './errors'
 
-type StoredMime = 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'
+type StoredMime = 'image/webp' | 'application/pdf'
 
 export type PreparedFile = { mime: StoredMime; data: Uint8Array }
 
-// libvips works in its own thread pool, but decoding a 50 MP photo needs a few
-// hundred MB; at most two images are processed at once.
-const MAX_PARALLEL = 2
+// Bound native image work on the single-core VPS. The same FIFO handles
+// uploads and thumbnails, including thumbnails requested directly by a reader.
+sharp.concurrency(1)
+sharp.cache({ memory: 16 })
+const MAX_PARALLEL = 1
 let running = 0
 const waiting: (() => void)[] = []
 async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
@@ -76,10 +78,29 @@ export async function prepareUpload(
 		throw new AttachmentError(415, 'ATTACHMENTS_TYPE_REJECTED')
 	}
 	if (sniffed === 'application/pdf') return { mime: 'application/pdf', data: bytes }
-	return withSlot(() => sanitizeImage(sniffed, bytes))
+	return withSlot(() => sanitizeImage(kind, sniffed, bytes))
 }
 
-async function sanitizeImage(sniffed: SniffedMime, bytes: Uint8Array): Promise<PreparedFile> {
+// Extended WebP can have metadata or alpha chunks before the image. Only
+// a top-level VP8 payload identifies a lossy still. Default to lossless for
+// VP8L and animation frames. Sharp still validates and sanitizes every input.
+function isLossyWebp(bytes: Uint8Array): boolean {
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+	for (let offset = 12; offset + 8 <= bytes.length;) {
+		const tag = view.getUint32(offset)
+		if (tag === 0x56503820) return true // VP8 followed by a space
+		if (tag === 0x5650384c || tag === 0x414e4d46) return false // VP8L or ANMF
+		const size = view.getUint32(offset + 4, true)
+		offset += 8 + size + (size % 2)
+	}
+	return false
+}
+
+async function sanitizeImage(
+	kind: AttachmentKind,
+	sniffed: SniffedMime,
+	bytes: Uint8Array,
+): Promise<PreparedFile> {
 	let meta: Metadata
 	try {
 		meta = await sharp(bytes, SHARP_INPUT).metadata()
@@ -107,32 +128,28 @@ async function sanitizeImage(sniffed: SniffedMime, bytes: Uint8Array): Promise<P
 	if (!w || !h) throw new AttachmentError(422, 'ATTACHMENTS_IMAGE_INVALID')
 	if (w * h > MAX_INPUT_PIXELS) throw new AttachmentError(422, 'ATTACHMENTS_IMAGE_TOO_LARGE')
 
-	// No withMetadata()/keepExif(): sharp writes no EXIF, XMP, IPTC or ICC. Pixels
-	// are converted to sRGB and rotated upright first, so nothing is lost visually.
-	const pipeline = sharp(bytes, SHARP_INPUT).rotate().resize({
-		width: MAX_STORED_EDGE,
-		height: MAX_STORED_EDGE,
-		fit: 'inside',
-		withoutEnlargement: true,
-	})
-	let mime: StoredMime
-	if (sniffed === 'image/png') {
-		pipeline.png()
-		mime = 'image/png'
-	} else if (sniffed === 'image/webp') {
-		pipeline.webp({ quality: 88 })
-		mime = 'image/webp'
-	} else if (sniffed === 'image/jpeg' || !meta.hasAlpha) {
-		// GIF/AVIF/HEIC become JPEG (or PNG with transparency): formats every browser shows.
-		pipeline.jpeg({ quality: 88, mozjpeg: true })
-		mime = 'image/jpeg'
-	} else {
-		pipeline.png()
-		mime = 'image/png'
-	}
+	// Keep the former browser camera-photo limit, now with just one encode.
+	const edge =
+		kind === 'photo' && sniffed === 'image/jpeg' && bytes.length >= 1_000_000
+			? 2560
+			: MAX_STORED_EDGE
+	const lossless =
+		sniffed === 'image/png' ||
+		sniffed === 'image/gif' ||
+		(sniffed === 'image/webp' ? !isLossyWebp(bytes) : meta.hasAlpha)
+	// Lossless refers to the upright, size-limited sRGB pixels. Never copy
+	// upload metadata or pass through untrusted WebP containers.
 	try {
-		const out = await pipeline.toBuffer()
-		return { mime, data: out }
+		const data = await sharp(bytes, SHARP_INPUT)
+			.rotate()
+			.resize({ width: edge, height: edge, fit: 'inside', withoutEnlargement: true })
+			.webp(
+				lossless
+					? { lossless: true, effort: 4 }
+					: { quality: 88, effort: 4, smartSubsample: true },
+			)
+			.toBuffer()
+		return { mime: 'image/webp', data }
 	} catch (err) {
 		throw decodeError(sniffed, err)
 	}

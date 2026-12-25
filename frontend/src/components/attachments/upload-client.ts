@@ -1,53 +1,10 @@
-// Browser side of the upload: optional downscaling of camera photos, then one
-// XMLHttpRequest per file (fetch has no upload progress).
-
+// Send the original once. The server handles rotation, resizing and encoding.
 import type { SerializedAttachment } from 'backend/src/authz/serialize'
-import {
-	type AttachmentKind,
-	CLIENT_JPEG_QUALITY,
-	CLIENT_MAX_EDGE,
-	MAX_FILE_BYTES,
-	uploadUrl,
-} from 'shared/src/attachments/rules'
+import { type AttachmentKind, MAX_FILE_BYTES, uploadUrl } from 'shared/src/attachments/rules'
 import { documentUploadUrl, MAX_PDF_BYTES, type OcrScript } from 'shared/src/bibliography/document'
 import { locationPhotoUploadUrl } from 'shared/src/items/constants'
 import { sitePhotoUploadUrl } from 'shared/src/sites/constants'
 import type { SitePhotoRow } from 'shared/src/sites/types'
-
-/**
- * Phone photos (often 3–8 MB, 12–50 MP) are scaled to CLIENT_MAX_EDGE and
- * re-encoded as JPEG before they leave the phone: a fraction of the bytes over
- * a slow VPN link, and the EXIF/GPS block never travels. Only JPEGs for the
- * `photo` kind (receipts stay sharp); anything the browser cannot decode, or a
- * result that is not smaller, is uploaded as is. The server sanitizes anyway.
- */
-async function downscaleForUpload(file: File, kind: AttachmentKind): Promise<File> {
-	if (kind !== 'photo' || file.type !== 'image/jpeg' || file.size < 1_000_000) return file
-	if (typeof createImageBitmap !== 'function') return file
-	try {
-		const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
-		const scale = Math.min(1, CLIENT_MAX_EDGE / Math.max(bmp.width, bmp.height))
-		const w = Math.round(bmp.width * scale)
-		const h = Math.round(bmp.height * scale)
-		const canvas = document.createElement('canvas')
-		canvas.width = w
-		canvas.height = h
-		try {
-			const g = canvas.getContext('2d', { alpha: false })
-			if (!g) return file
-			g.drawImage(bmp, 0, 0, w, h)
-		} finally {
-			bmp.close()
-		}
-		const blob = await new Promise<Blob | null>((resolve) =>
-			canvas.toBlob(resolve, 'image/jpeg', CLIENT_JPEG_QUALITY),
-		)
-		if (!blob || blob.size >= file.size) return file
-		return new File([blob], file.name, { type: 'image/jpeg', lastModified: file.lastModified })
-	} catch {
-		return file
-	}
-}
 
 export type UploadFailure = { ok: false; error: Error }
 export type UploadResult = { ok: true; attachment: SerializedAttachment } | UploadFailure
@@ -82,14 +39,13 @@ function postForm<T>(
 	})
 }
 
-/** Scales the file down where it helps and uploads it as an item attachment. */
+/** Uploads the file as an item attachment. */
 export async function uploadFile(
 	itemId: string,
 	kind: AttachmentKind,
-	original: File,
+	file: File,
 	onProgress?: (sentFraction: number) => void,
 ): Promise<UploadResult> {
-	const file = await downscaleForUpload(original, kind)
 	if (file.size > MAX_FILE_BYTES) {
 		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
 	}
@@ -105,14 +61,13 @@ export async function uploadFile(
 	return r.ok ? { ok: true, attachment: r.value } : r
 }
 
-/** Downscales and posts one photo, with optional further form fields. */
+/** Posts one photo, with optional further form fields. */
 async function postPhoto<T>(
 	url: string,
-	original: File,
+	file: File,
 	fields: Record<string, string>,
 	onProgress?: (sentFraction: number) => void,
 ): Promise<{ ok: true; photo: T } | UploadFailure> {
-	const file = await downscaleForUpload(original, 'photo')
 	if (file.size > MAX_FILE_BYTES) {
 		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
 	}
