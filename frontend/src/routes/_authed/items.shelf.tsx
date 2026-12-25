@@ -96,10 +96,12 @@ function ShelfPage() {
 		try {
 			if (!force) {
 				const found = await rpc.scan.lookup({ code: isbn })
-				if (found.kind === 'matches' && found.items.length) {
+				// A copy that was sold or given away does not count.
+				const owned = found.kind === 'matches' ? found.items.filter((i) => !i.gone) : []
+				if (owned.length) {
 					update(isbn, {
 						state: 'exists',
-						existing: found.items.map((i) => ({ id: i.id, name: i.name })),
+						existing: owned.map((i) => ({ id: i.id, name: i.name })),
 					})
 					return
 				}
