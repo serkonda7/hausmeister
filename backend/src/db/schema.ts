@@ -315,6 +315,28 @@ export const locations = sqliteTable(
 	(t) => [index('locations_parent_idx').on(t.parentId)],
 )
 
+/** Photos of a location. Same blob store as `attachments` (attachments/gc.ts). The first is the cover. */
+export const locationPhotos = sqliteTable(
+	'location_photos',
+	{
+		id: id(),
+		locationId: text('location_id')
+			.notNull()
+			.references(() => locations.id, { onDelete: 'cascade' }),
+		sha256: text('sha256').notNull(),
+		mime: text('mime').notNull(),
+		bytes: integer('bytes').notNull(),
+		originalName: text('original_name'),
+		sort: integer('sort').notNull().default(0),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+	},
+	(t) => [
+		index('location_photos_location_idx').on(t.locationId, t.sort),
+		index('location_photos_sha_idx').on(t.sha256),
+	],
+)
+
 export const items = sqliteTable(
 	'items',
 	{
@@ -636,6 +658,7 @@ export type Account = typeof accounts.$inferSelect
 export type Passkey = typeof passkeys.$inferSelect
 export type Invite = typeof invites.$inferSelect
 export type Location = typeof locations.$inferSelect
+export type LocationPhoto = typeof locationPhotos.$inferSelect
 export type Item = typeof items.$inferSelect
 export type NewItem = typeof items.$inferInsert
 export type ItemGrant = typeof itemGrants.$inferSelect

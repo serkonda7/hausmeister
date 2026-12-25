@@ -13,6 +13,7 @@ import {
 import type { SitePhotoRow } from 'shared/src/sites/types'
 import { enqueueBlobGc, THUMB_JOB } from '../attachments/gc'
 import { prepareUpload } from '../attachments/process'
+import { writeSortOrder } from '../attachments/sort-order'
 import type { BlobStore } from '../attachments/storage'
 import type { AuthCtx } from '../authz/ctx'
 import { loadSiteForCtx, requireSiteForCtx, siteAtLeast } from '../authz/sites'
@@ -144,7 +145,7 @@ export function setCoverPhoto(db: AppDb, ctx: AuthCtx, raw: { id: string }): voi
 	db.transaction((tx) => {
 		const photo = requirePhotoForEdit(tx, ctx, input.id)
 		const rest = sitePhotoList(tx, photo.siteId).filter((p) => p.id !== photo.id)
-		writeOrder(tx, [photo, ...rest])
+		writeSortOrder(tx, sitePhotos, [photo, ...rest])
 	})
 }
 
@@ -161,14 +162,6 @@ export function movePhoto(db: AppDb, ctx: AuthCtx, raw: MovePhotoInput): void {
 		const a = list.findIndex((p) => p.id === photo.id)
 		const b = list.findIndex((p) => p.id === other.id)
 		;[list[a], list[b]] = [list[b]!, list[a]!]
-		writeOrder(tx, list)
+		writeSortOrder(tx, sitePhotos, list)
 	})
-}
-
-/** Numbers `sort` consecutively in the order given. */
-function writeOrder(db: DbOrTx, photos: SitePhoto[]): void {
-	for (const [sort, p] of photos.entries()) {
-		if (p.sort === sort) continue
-		db.update(sitePhotos).set({ sort }).where(eq(sitePhotos.id, p.id)).run()
-	}
 }

@@ -9,6 +9,7 @@ import {
 	MAX_FILE_BYTES,
 	uploadUrl,
 } from 'shared/src/attachments/rules'
+import { locationPhotoUploadUrl } from 'shared/src/items/constants'
 import { sitePhotoUploadUrl } from 'shared/src/sites/constants'
 import type { SitePhotoRow } from 'shared/src/sites/types'
 
@@ -103,20 +104,40 @@ export async function uploadFile(
 	return r.ok ? { ok: true, attachment: r.value } : r
 }
 
-/** The same for a photo of a historic site. */
-export async function uploadSitePhoto(
-	siteId: string,
+/** Downscales and posts one photo, with optional further form fields. */
+async function postPhoto<T>(
+	url: string,
 	original: File,
-	group: string,
+	fields: Record<string, string>,
 	onProgress?: (sentFraction: number) => void,
-): Promise<{ ok: true; photo: SitePhotoRow } | UploadFailure> {
+): Promise<{ ok: true; photo: T } | UploadFailure> {
 	const file = await downscaleForUpload(original, 'photo')
 	if (file.size > MAX_FILE_BYTES) {
 		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
 	}
 	const form = new FormData()
 	form.set('file', file, file.name)
-	if (group) form.set('group', group)
-	const r = await postForm<SitePhotoRow>(sitePhotoUploadUrl(siteId), form, 'photo', onProgress)
+	for (const [name, value] of Object.entries(fields)) form.set(name, value)
+	const r = await postForm<T>(url, form, 'photo', onProgress)
 	return r.ok ? { ok: true, photo: r.value } : r
+}
+
+/** The same for a photo of a historic site. */
+export function uploadSitePhoto(
+	siteId: string,
+	original: File,
+	group: string,
+	onProgress?: (sentFraction: number) => void,
+) {
+	const fields: Record<string, string> = group ? { group } : {}
+	return postPhoto<SitePhotoRow>(sitePhotoUploadUrl(siteId), original, fields, onProgress)
+}
+
+/** And of a location. */
+export function uploadLocationPhoto(
+	locationId: string,
+	original: File,
+	onProgress?: (sentFraction: number) => void,
+) {
+	return postPhoto<{ id: string }>(locationPhotoUploadUrl(locationId), original, {}, onProgress)
 }

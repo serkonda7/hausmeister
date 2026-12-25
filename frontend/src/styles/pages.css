@@ -614,3 +614,17 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 	overflow: hidden;
 	border-radius: var(--radius-lg);
 }
+
+/* Cover of a location after its name (tree and list). */
+.location-thumb {
+	flex: none;
+	width: var(--control-height-sm);
+	height: var(--control-height-sm);
+	border-radius: var(--radius-sm);
+	background: var(--muted);
+	object-fit: cover;
+}
+/* On wide screens the tiles would dwarf the page. */
+.location-photos {
+	max-width: 40rem;
+}

@@ -19,6 +19,7 @@ import {
 	EditLocationDialog,
 	MoveLocationDialog,
 } from '~/components/locations/location-forms'
+import { LocationPhotos } from '~/components/locations/location-photos'
 import { LocationTree } from '~/components/locations/location-tree'
 import { BreadcrumbItem, Breadcrumbs } from '~/components/ui/breadcrumbs'
 import { buttonVariants } from '~/components/ui/button'
@@ -159,6 +160,11 @@ function LocationView(props: { loc: LocationDetail }) {
 				</Show>
 				<DeleteLocationButton location={l()} isAdmin={ctx().user.admin} />
 			</div>
+
+			{/* Keyed: viewer and upload queue belong to one location. */}
+			<Show when={l().id} keyed>
+				{(_id) => <LocationPhotos location={l()} />}
+			</Show>
 
 			<section class="page-section" aria-labelledby="loc-children">
 				<h2 id="loc-children" class="section-title">

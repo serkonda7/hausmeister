@@ -27,6 +27,8 @@ const ITEMS_ERROR_CODES = [
 	'LOCATION_CYCLE',
 	'LOCATION_NOT_EMPTY',
 	'LOCATION_NAME_TAKEN',
+	'LOCATION_PHOTO_NOT_FOUND',
+	'LOCATION_PHOTO_LIMIT',
 	'CONTAINER_NOT_FOUND',
 	'CONTAINER_CYCLE',
 	'TAG_NOT_FOUND',
@@ -144,6 +146,10 @@ export function itemsErrorText(err: unknown): string {
 			return m.locations_error_cycle()
 		case 'LOCATION_NOT_EMPTY':
 			return m.locations_error_not_empty()
+		case 'LOCATION_PHOTO_NOT_FOUND':
+			return m.locations_error_photo_not_found()
+		case 'LOCATION_PHOTO_LIMIT':
+			return m.locations_error_photo_limit({ max: detail || '30' })
 		case 'LOCATION_NAME_TAKEN':
 			return m.locations_error_name_taken()
 		case 'CONTAINER_NOT_FOUND':

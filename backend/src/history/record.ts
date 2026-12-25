@@ -46,6 +46,9 @@ type AppAction =
 	| 'location.updated'
 	| 'location.moved'
 	| 'location.deleted'
+	// diff: { locationId, photoId }.
+	| 'location.photo_added'
+	| 'location.photo_removed'
 	| 'tag.created'
 	| 'tag.renamed'
 	| 'tag.recolored'

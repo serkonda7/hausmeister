@@ -91,3 +91,11 @@ export const STOCK_ADJUST_REASONS = [
 
 export const TAG_NAME_MAX = 40
 export const ITEM_NAME_MAX = 200
+
+/** Image URL of a location photo (or its WebP thumbnail). */
+export const locationPhotoUrl = (photoId: string, size?: 'thumb') =>
+	`/files/locations/${encodeURIComponent(photoId)}${size ? `?size=${size}` : ''}`
+
+/** POST multipart: `file`. */
+export const locationPhotoUploadUrl = (locationId: string) =>
+	`/api/v1/locations/${encodeURIComponent(locationId)}/photos`

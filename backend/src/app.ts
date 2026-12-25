@@ -7,6 +7,8 @@
 //   /files/:attachmentId                authorized downloads (attachments/serve.ts)
 //   /api/v1/sites/:siteId/photos        multipart upload of a site photo (sites/upload.ts)
 //   /files/sites/:photoId               authorized site photos (sites/serve.ts)
+//   /api/v1/locations/:locationId/photos multipart upload of a location photo (locations/upload.ts)
+//   /files/locations/:photoId           authorized location photos (locations/serve.ts)
 //   /files/shares/:token/:fileId        photos of a public link (shares/serve.ts)
 //   /health                             public liveness (Docker healthcheck)
 //   everything else                     the built SPA (production; in development Vite serves it and proxies the rest here)
@@ -29,6 +31,8 @@ import { requestTiming } from './http/request-timing'
 import { requireAuth } from './http/require-auth'
 import { serveSpa } from './http/static'
 import { typeIconSvg } from './item-types/service'
+import { serveLocationPhoto } from './locations/serve'
+import { handleLocationPhotoUpload } from './locations/upload'
 import { rpcRoutes } from './rpc/router'
 import { serveSharedPhoto } from './shares/serve'
 import { serveSitePhoto } from './sites/serve'
@@ -125,6 +129,22 @@ export function createApp(opts: { publicDir?: string } = {}) {
 	// [?size=thumb]. Authorized through the site, 404 otherwise.
 	app.get('/files/sites/:photoId', requireAuth(), (c) =>
 		serveSitePhoto(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('photoId')),
+	)
+
+	// Multipart `file` (one photo). 201 { photo }.
+	app.post('/api/v1/locations/:locationId/photos', requireAuth(), (c) =>
+		handleLocationPhotoUpload(
+			getDb(),
+			c.var.ctx,
+			getBlobStore(),
+			c.req.raw,
+			c.req.param('locationId'),
+		),
+	)
+
+	// [?size=thumb]. Authorized through the location, 404 otherwise.
+	app.get('/files/locations/:photoId', requireAuth(), (c) =>
+		serveLocationPhoto(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('photoId')),
 	)
 
 	// [?size=thumb]. Public: authorized by the link, and its unlock cookie when it has a password.

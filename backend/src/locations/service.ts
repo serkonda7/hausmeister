@@ -6,11 +6,12 @@
 //    count items visible to the caller.
 //  - create, rename, move, change kind/notes: admins and members (locations are shared household structure, so any member may tidy them up).
 //    Guests never.
+//  - photos: seen with the location, changed by those who may edit it (./photos.ts).
 //  - delete: a member only an empty location (no sub-locations, no items at
 //    all, including ones they cannot see; the error says only "not empty").
 //    An admin any location: its sub-locations and items move up to the parent
 //    (or to "no location" at the top), each moved item gets an item.moved event.
-import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, count, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import { buildTree, subtreeTotals } from 'shared/src/item-types/tree'
 import { DEFAULT_LOCATION_KIND, type LocationKind } from 'shared/src/items/constants'
 import {
@@ -22,6 +23,7 @@ import {
 	updateLocationInput,
 } from 'shared/src/items/inputs'
 import type { LocationDetail, LocationNode, LocationSummary } from 'shared/src/items/types'
+import { enqueueBlobGc } from '../attachments/gc'
 import { can, visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
@@ -30,6 +32,8 @@ import { recordEvent } from '../history/record'
 import { writeVersioned } from '../items/access'
 import { uniqueLocationCode } from '../items/codes'
 import { ItemsError, parseInput } from '../items/errors'
+import { kickJobWorker } from '../jobs/worker'
+import { locationPhotoList } from './photos'
 import { canSeeLocation, locationChain, locationSubtreeIds, visibleLocationIds } from './visibility'
 
 const notFound = () => new ItemsError(404, 'LOCATION_NOT_FOUND')
@@ -41,7 +45,13 @@ function assertCanWrite(ctx: AuthCtx) {
 function summaries(db: DbOrTx, ctx: AuthCtx): LocationSummary[] {
 	const visible = visibleLocationIds(db, ctx)
 	const rows = db
-		.select()
+		.select({
+			...getTableColumns(locations),
+			// Qualified by hand: drizzle drops table names in single-table selects.
+			coverPhotoId: sql<string | null>`(select p.id from location_photos p
+				where p.location_id = locations.id
+				order by p.sort, p.created_at, p.id limit 1)`,
+		})
 		.from(locations)
 		.all()
 		.filter((l) => canSeeLocation(visible, l.id))
@@ -64,6 +74,7 @@ function summaries(db: DbOrTx, ctx: AuthCtx): LocationSummary[] {
 		notes: l.notes,
 		itemCount: counts.get(l.id) ?? 0,
 		totalCount: totals.get(l.id)!,
+		coverPhotoId: l.coverPhotoId,
 	}))
 }
 
@@ -86,6 +97,7 @@ export function getLocation(db: AppDb, ctx: AuthCtx, id: string): LocationDetail
 		loc.itemCount === 0 && !list.some((l) => l.parentId === id) && isTrulyEmpty(db, id)
 	return {
 		...loc,
+		photos: locationPhotoList(db, id).map((p) => ({ id: p.id, originalName: p.originalName })),
 		path,
 		children: list
 			.filter((l) => l.parentId === id)
@@ -229,7 +241,7 @@ export function deleteLocation(
 ): { movedItems: number; movedLocations: number } {
 	assertCanWrite(ctx)
 	const id = parseInput(idSchema, raw?.id)
-	return db.transaction((tx) => {
+	const result = db.transaction((tx) => {
 		const l = requireLocation(tx, id)
 		// Tells a member that hidden contents exist (accepted trade-off, see isTrulyEmpty).
 		if (!ctx.admin && !isTrulyEmpty(tx, l.id)) throw new ItemsError(409, 'LOCATION_NOT_EMPTY')
@@ -258,6 +270,11 @@ export function deleteLocation(
 				diff: { locationId: { from: l.id, to: l.parentId }, reason: 'location_deleted' },
 			})
 		}
+		// The photo rows cascade; their files go when nothing else uses them.
+		enqueueBlobGc(
+			tx,
+			locationPhotoList(tx, l.id).map((p) => p.sha256),
+		)
 		tx.delete(locations).where(eq(locations.id, l.id)).run()
 		recordEvent(tx, {
 			actorId: ctx.userId,
@@ -266,4 +283,6 @@ export function deleteLocation(
 		})
 		return { movedItems: inside.length, movedLocations: childIds.length }
 	})
+	kickJobWorker()
+	return result
 }

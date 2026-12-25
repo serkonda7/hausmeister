@@ -168,6 +168,7 @@ export type LocationSummary = {
 	itemCount: number
 	/** Visible items in this location and all sub-locations. */
 	totalCount: number
+	coverPhotoId: string | null
 }
 export type LocationNode = TreeNode<LocationSummary>
 
@@ -175,6 +176,8 @@ export type LocationDetail = LocationSummary & {
 	/** Ancestors, root first (the location itself not included). */
 	path: { id: string; name: string; shortCode: string | null }[]
 	children: LocationSummary[]
+	/** Cover first. */
+	photos: { id: string; originalName: string | null }[]
 	canEdit: boolean
 	canDelete: boolean
 }

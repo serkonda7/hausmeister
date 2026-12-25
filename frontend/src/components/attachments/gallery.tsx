@@ -3,11 +3,13 @@
 // the viewer. Reads attachmentsQuery(itemId); the server already filtered it.
 //
 //   <PhotoGallery itemId={id} level={level} />
+//
+// GalleryView is the grid and viewer alone, also used for location photos.
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import type { Level } from 'backend/src/authz/levels'
 import { fileUrl } from 'shared/src/attachments/rules'
 import { m } from 'shared/src/paraglide/messages'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
@@ -24,7 +26,73 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 	const qc = useQueryClient()
 	const q = useQuery(() => attachmentsQuery(props.itemId))
 	const photos = createMemo(() => (q.data?.attachments ?? []).filter((a) => a.kind === 'photo'))
-	const editable = () => canEditAttachments(q.data?.level ?? props.level)
+	const refresh = () => qc.invalidateQueries({ queryKey: attachmentsQueryKey(props.itemId) })
+
+	async function move(i: number, delta: -1 | 1) {
+		const ids = photos().map((p) => p.id)
+		const j = i + delta
+		;[ids[i], ids[j]] = [ids[j]!, ids[i]!]
+		const r = await runAction(() =>
+			rpc.attachments.reorder({ itemId: props.itemId, order: ids }),
+		)
+		if (r) qc.setQueryData(attachmentsQueryKey(props.itemId), r)
+		return !!r
+	}
+
+	async function cover(id: string) {
+		const r = await runAction(() => rpc.attachments.setCover({ attachmentId: id }), {
+			success: m.attachments_cover_set(),
+		})
+		if (r) qc.setQueryData(attachmentsQueryKey(props.itemId), r)
+		return !!r
+	}
+
+	async function remove(id: string) {
+		const r = await runAction(() => rpc.attachments.delete({ attachmentId: id }), {
+			success: m.attachments_deleted(),
+		})
+		if (r) await refresh()
+		return !!r
+	}
+
+	return (
+		<GalleryView
+			photos={photos()}
+			loaded={q.isSuccess}
+			url={fileUrl}
+			alt={(n, total) => m.attachments_photo_alt({ n, total })}
+			deleteQuestion={(p, title) =>
+				m.attachments_delete_question({ name: p.originalName ?? title })
+			}
+			editable={canEditAttachments(q.data?.level ?? props.level)}
+			coverOnly={props.coverOnly}
+			empty={<p class="hint">{m.attachments_photos_empty()}</p>}
+			onMove={move}
+			onCover={cover}
+			onDelete={remove}
+		/>
+	)
+}
+
+type GalleryPhoto = { id: string; originalName: string | null }
+
+/** Grid and viewer of a list of photos (cover first). The actions answer whether they worked. */
+export function GalleryView(props: {
+	photos: GalleryPhoto[]
+	/** False while loading: no empty state yet. */
+	loaded: boolean
+	url: (id: string, size?: 'thumb') => string
+	alt: (n: number, total: number) => string
+	deleteQuestion: (photo: GalleryPhoto, title: string) => string
+	editable: boolean
+	coverOnly?: boolean
+	empty?: JSX.Element
+	onMove: (index: number, delta: -1 | 1) => Promise<boolean>
+	onCover: (id: string) => Promise<boolean>
+	onDelete: (id: string) => Promise<boolean>
+}) {
+	const photos = () => props.photos
+	const editable = () => props.editable
 	const [open, setOpen] = createSignal<number | null>(null)
 	const [all, setAll] = createSignal(false)
 	// The viewer still pages through every photo; only the grid is shortened.
@@ -39,47 +107,24 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 		const i = open()
 		return i === null ? undefined : photos()[i]
 	}
-	const refresh = () => qc.invalidateQueries({ queryKey: attachmentsQueryKey(props.itemId) })
 
 	async function move(delta: -1 | 1) {
 		const i = open()
-		if (i === null) return
-		const ids = photos().map((p) => p.id)
-		const j = i + delta
-		if (j < 0 || j >= ids.length) return
-		;[ids[i], ids[j]] = [ids[j]!, ids[i]!]
-		const r = await runAction(() =>
-			rpc.attachments.reorder({ itemId: props.itemId, order: ids }),
-		)
-		if (r) {
-			qc.setQueryData(attachmentsQueryKey(props.itemId), r)
-			setOpen(j)
-		}
+		if (i === null || i + delta < 0 || i + delta >= photos().length) return
+		if (await props.onMove(i, delta)) setOpen(i + delta)
 	}
 
 	async function cover() {
 		const p = current()
-		if (!p) return
-		const r = await runAction(() => rpc.attachments.setCover({ attachmentId: p.id }), {
-			success: m.attachments_cover_set(),
-		})
-		if (r) {
-			qc.setQueryData(attachmentsQueryKey(props.itemId), r)
-			setOpen(0)
-		}
+		if (p && (await props.onCover(p.id))) setOpen(0)
 	}
 
 	async function remove() {
 		const p = current()
 		if (!p) return
-		const r = await runAction(() => rpc.attachments.delete({ attachmentId: p.id }), {
-			success: m.attachments_deleted(),
-		})
-		if (r) {
-			const left = photos().length - 1
-			setOpen(left > 0 ? Math.min(open() ?? 0, left - 1) : null)
-			await refresh()
-		}
+		const left = photos().length - 1
+		const i = open() ?? 0
+		if (await props.onDelete(p.id)) setOpen(left > 0 ? Math.min(i, left - 1) : null)
 	}
 
 	const title = () => m.attachments_photo_title({ n: (open() ?? 0) + 1, total: photos().length })
@@ -88,11 +133,7 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 		<div class="stack" data-testid="photo-gallery">
 			<Show
 				when={photos().length > 0}
-				fallback={
-					<Show when={q.isSuccess}>
-						<p class="hint">{m.attachments_photos_empty()}</p>
-					</Show>
-				}
+				fallback={<Show when={props.loaded}>{props.empty}</Show>}
 			>
 				<ul
 					classList={{ 'photo-grid': !props.coverOnly }}
@@ -108,11 +149,8 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 									onClick={() => setOpen(i())}
 								>
 									<img
-										src={fileUrl(p.id, 'thumb')}
-										alt={m.attachments_photo_alt({
-											n: i() + 1,
-											total: photos().length,
-										})}
+										src={props.url(p.id, 'thumb')}
+										alt={props.alt(i() + 1, photos().length)}
 										loading="lazy"
 										decoding="async"
 									/>
@@ -157,8 +195,11 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 				<Show when={current()}>
 					{(p) => (
 						<div class="stack gap-3">
-							<a href={fileUrl(p().id)} target="_blank" rel="noopener">
-								<img src={fileUrl(p().id)} alt={title()} />
+							<a href={props.url(p().id)} target="_blank" rel="noopener">
+								<img
+									src={props.url(p().id)}
+									alt={props.alt((open() ?? 0) + 1, photos().length)}
+								/>
 							</a>
 							<div class="split">
 								<Button
@@ -205,9 +246,7 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 									</Button>
 									<ConfirmButton
 										label={m.attachments_delete()}
-										question={m.attachments_delete_question({
-											name: p().originalName ?? title(),
-										})}
+										question={props.deleteQuestion(p(), title())}
 										destructive
 										variant="destructive"
 										onConfirm={remove}
