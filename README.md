@@ -11,14 +11,27 @@ Run all commands in `/opt/hausmeister/deploy`.
 
 It checks out the release tag, sets `APP_VERSION` in `.env`, pulls the image and restarts the stack.
 
+The server also installs the newest release by itself every night at 04:30, so pushing a release tag is enough. This needs the timers from `sudo host/install-timers.sh`.
+
+```sh
+journalctl -u hausmeister-update -n 50   # what the last runs did
+touch auto-update.hold                   # pause automatic updates
+rm auto-update.hold                      # resume
+```
+
+A failed update is not rolled back. See below.
+
 
 ## Roll back
 ```sh
+touch auto-update.hold   # otherwise the next night installs the newest release again
 docker compose stop app
 cp data/db/app.sqlite.pre-migrate-<time>.bak data/db/app.sqlite   # only if the release migrated
 rm -f data/db/app.sqlite-wal data/db/app.sqlite-shm
 ./host/update.sh <old tag>
 ```
+
+Remove `auto-update.hold` once a fixed release is out.
 
 
 ## First admin

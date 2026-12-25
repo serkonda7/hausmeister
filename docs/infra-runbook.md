@@ -80,7 +80,7 @@ To disconnect Google, sign in again and select **Verbindung trennen**. This opti
 - Check `docker compose ps`, then run `curl -fsS https://haus.example.org/health` with your hostname. Check the HTTPS certificate and the HTTP redirect. Verify `/api/v1/me` returns 401 when signed out. The app uses one process for its in-memory login limits.
 - Complete the restore drill below before storing family data. Monitor disk space, failed backup timers and HTTPS availability. Repeat the checks after upgrades.
 
-## 5. Backups
+## 5. Backups and automatic updates
 ```sh
 sudo host/install-timers.sh
 sudo systemctl start hausmeister-backup
@@ -88,6 +88,8 @@ sudo systemctl start hausmeister-backup
 ```
 
 The restore test checks that every file the restored database references came back intact. It needs as much free disk as `data/` uses. It restores into `/var/tmp`; set `RESTORE_DIR` to use another disk.
+
+`install-timers.sh` also turns on the nightly [automatic update](../README.md#update). Run it again after a release changes it.
 
 The nightly job also records when files and database were last backed up. Admins see both under **Verwaltung → Status**.
 

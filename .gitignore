@@ -23,3 +23,4 @@ deploy/data/
 
 # Claude worktrees
 .claude/worktrees/
+deploy/auto-update.hold
