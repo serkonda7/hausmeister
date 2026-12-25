@@ -228,6 +228,7 @@ function sharedSite(db: DbOrTx, s: Site): SharedSite {
 	return {
 		kind: 'site',
 		name: s.name,
+		aliases: s.aliases,
 		category: s.category,
 		lat: s.lat,
 		lng: s.lng,

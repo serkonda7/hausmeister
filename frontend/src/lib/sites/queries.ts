@@ -1,11 +1,33 @@
 // TanStack Query options for historic sites, and the invalidation after writes.
 
-import { type QueryClient, queryOptions } from '@tanstack/solid-query'
+import { type QueryClient, queryOptions, useQuery } from '@tanstack/solid-query'
 import { rpc } from '~/lib/rpc'
+import { steadyData } from '~/lib/steady-data'
 
 /** All visible sites (map pins and list). */
 export const sitesQuery = () =>
 	queryOptions({ queryKey: ['sites', 'list'], queryFn: () => rpc.sites.list() })
+
+/** The server's search, which looks in more than the list holds. */
+export const siteSearchQuery = (q: string) =>
+	queryOptions({
+		queryKey: ['sites', 'search', q],
+		queryFn: async () => ({ q, ids: new Set(await rpc.sites.search({ q })) }),
+	})
+
+/**
+ * The server's matches for `q` ('' asks nothing). Never suspends, and never
+ * answers with the matches of another `q`; a failed search just has none.
+ */
+export function createSiteSearch(q: () => string) {
+	const query = useQuery(() => ({ ...siteSearchQuery(q()), enabled: !!q() }))
+	const answer = steadyData(query)
+	const found = () => {
+		const a = answer()
+		return a?.q === q() ? a.ids : undefined
+	}
+	return { found, pending: () => !!q() && !found() && !query.isError }
+}
 
 export const siteQuery = (siteId: string) =>
 	queryOptions({

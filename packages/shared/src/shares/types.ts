@@ -33,6 +33,7 @@ export type SharedItem = {
 export type SharedSite = { kind: 'site' } & Pick<
 	SiteDetail,
 	| 'name'
+	| 'aliases'
 	| 'category'
 	| 'lat'
 	| 'lng'

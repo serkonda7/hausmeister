@@ -127,6 +127,13 @@
       "when": 1798208206714,
       "tag": "0017_photo_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798209678796,
+      "tag": "0018_site_aliases",
+      "breakpoints": true
     }
   ]
 }

@@ -37,7 +37,7 @@ import {
 	type MapSearch,
 	parseMapSearch,
 } from '~/lib/sites/list-search'
-import { sitesQuery } from '~/lib/sites/queries'
+import { createSiteSearch, sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/map/')({
 	validateSearch: (raw: Record<string, unknown>): MapSearch => parseMapSearch(raw),
@@ -73,13 +73,14 @@ function MapPage() {
 	const device = createDevicePosition()
 
 	const all = () => sites.data ?? []
+	const server = createSiteSearch(() => search().q?.trim() ?? '')
 	const distance = (site: SiteListRow) => {
 		const at = device.position()
 		return at ? distanceMeters(at, site) : undefined
 	}
 	const shown = createMemo(() => {
 		const at = search().sort === 'distance' ? device.position() : undefined
-		const list = filterSites(all(), search(), siteSearchText).sort(byName)
+		const list = filterSites(all(), search(), siteSearchText, server.found()).sort(byName)
 		// Stable: equal times stay in name order.
 		if (search().sort === 'updated') {
 			return list.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
@@ -149,31 +150,37 @@ function MapPage() {
 		void go({ q: undefined, cat: undefined, access: undefined, cond: undefined })
 	}
 
+	// "Nothing found" only once the server has answered, too.
 	const emptyState = () => (
 		<div class="mappage-empty stack">
-			<Show
-				when={all().length}
-				fallback={
-					<>
-						<p class="medium">
-							{writer() ? m.mappage_empty() : m.mappage_empty_guest()}
-						</p>
-						<Show when={writer()}>
-							<p class="hint">{m.mappage_empty_hint()}</p>
-							<Link to="/map/new" class={buttonVariants()}>
-								<Icon name="plus" size={18} /> {m.nav_map_add()}
-							</Link>
-							<Link to="/map/import" class={buttonVariants({ variant: 'outline' })}>
-								<Icon name="upload" size={18} /> {m.siteimport_many()}
-							</Link>
-						</Show>
-					</>
-				}
-			>
-				<p class="medium">{m.mappage_no_results()}</p>
-				<Button variant="outline" onClick={reset}>
-					{m.mappage_reset()}
-				</Button>
+			<Show when={!server.pending()} fallback={<p class="hint">{m.common_loading()}</p>}>
+				<Show
+					when={all().length}
+					fallback={
+						<>
+							<p class="medium">
+								{writer() ? m.mappage_empty() : m.mappage_empty_guest()}
+							</p>
+							<Show when={writer()}>
+								<p class="hint">{m.mappage_empty_hint()}</p>
+								<Link to="/map/new" class={buttonVariants()}>
+									<Icon name="plus" size={18} /> {m.nav_map_add()}
+								</Link>
+								<Link
+									to="/map/import"
+									class={buttonVariants({ variant: 'outline' })}
+								>
+									<Icon name="upload" size={18} /> {m.siteimport_many()}
+								</Link>
+							</Show>
+						</>
+					}
+				>
+					<p class="medium">{m.mappage_no_results()}</p>
+					<Button variant="outline" onClick={reset}>
+						{m.mappage_reset()}
+					</Button>
+				</Show>
 			</Show>
 		</div>
 	)

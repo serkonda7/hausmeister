@@ -3,6 +3,7 @@
 import { m } from 'shared/src/paraglide/messages'
 import {
 	SITE_ACCESS,
+	SITE_ALIASES_MAX,
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
 	SITE_HERITAGE,
@@ -105,7 +106,7 @@ export function SiteDetails(
 		</FormRow>
 	)
 	const text = (
-		key: 'accessNote' | 'built' | 'usedUntil',
+		key: 'aliases' | 'accessNote' | 'built' | 'usedUntil',
 		label: string,
 		maxLength: number,
 		hint?: string,
@@ -128,6 +129,7 @@ export function SiteDetails(
 		<details class="siteform-more" open={props.open}>
 			<summary class="focus-ring">{m.siteform_more()}</summary>
 			<div class="stack gap-3">
+				{text('aliases', m.siteform_aliases(), SITE_ALIASES_MAX, m.siteform_aliases_hint())}
 				<FormRow
 					id="site-summary"
 					label={m.siteform_summary()}

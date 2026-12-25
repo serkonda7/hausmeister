@@ -3,6 +3,7 @@
 import { m } from 'shared/src/paraglide/messages'
 import {
 	SITE_ACCESS,
+	SITE_ALIASES_MAX,
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
 	SITE_HERITAGE,
@@ -21,6 +22,7 @@ import {
 const example = (building: string, history: string) => [
 	{
 		name: 'Zeche Beispiel',
+		aliases: 'Schacht Anna, Werk Amsel',
 		category: 'mining',
 		lat: 51.48621,
 		lng: 7.04213,
@@ -53,6 +55,7 @@ export function importPrompt(): string {
 	const history = m.siteform_outline_history()
 	const fields = {
 		name: required(text(SITE_NAME_MAX)),
+		aliases: m.siteimport_prompt_aliases({ max: SITE_ALIASES_MAX }),
 		category: required(oneOf(SITE_CATEGORIES, siteCategoryLabel)),
 		lat: required(m.siteimport_prompt_lat()),
 		lng: required(m.siteimport_prompt_lng()),

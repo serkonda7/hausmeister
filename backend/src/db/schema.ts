@@ -710,6 +710,8 @@ export const sites = sqliteTable(
 	{
 		id: id(),
 		name: text('name').notNull(),
+		/** Other names, e.g. cover or former ones; free text separated by commas. */
+		aliases: text('aliases'),
 		category: text('category', { enum: SITE_CATEGORIES }).notNull(),
 		/** WGS 84 degrees. */
 		lat: real('lat').notNull(),

@@ -164,6 +164,10 @@ export function ItemResults(props: {
 	empty: JSX.Element
 	/** Show the result count above the list (announced politely). */
 	showCount?: boolean
+	/** Ends the count line. */
+	countExtra?: JSX.Element
+	/** Follows the list or the empty state. */
+	after?: JSX.Element
 	/** Stop after the first page (home page teasers). */
 	firstPageOnly?: boolean
 	/** Called with the total match count whenever it is known. */
@@ -201,6 +205,7 @@ export function ItemResults(props: {
 							<>
 								{itemCountText(p().total)}
 								<Show when={p().mode === 'prefix'}> · {m.items_prefix_hint()}</Show>
+								{props.countExtra}
 							</>
 						)}
 					</Show>
@@ -241,6 +246,7 @@ export function ItemResults(props: {
 					</Button>
 				</div>
 			</Show>
+			{props.after}
 		</div>
 	)
 }

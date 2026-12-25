@@ -69,6 +69,7 @@ function tidy(raw: Json): Json {
 
 const FIELDS: Record<string, () => string> = {
 	name: m.siteform_name,
+	aliases: m.siteform_aliases,
 	category: m.siteform_category,
 	lat: m.siteimport_lat,
 	lng: m.siteimport_lng,

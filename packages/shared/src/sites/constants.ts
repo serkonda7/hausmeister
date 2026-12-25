@@ -33,6 +33,7 @@ export const PHOTO_GROUP_MAX = 60
 
 export const SITE_NAME_MAX = 200
 export const SITE_SUMMARY_MAX = 300
+export const SITE_ALIASES_MAX = 300
 export const SITE_ARTICLE_MAX = 50_000
 /** Entries of one import. */
 export const SITE_IMPORT_MAX = 200

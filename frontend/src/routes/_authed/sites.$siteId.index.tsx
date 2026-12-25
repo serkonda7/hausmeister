@@ -103,7 +103,11 @@ function SiteView(props: { site: SiteDetail }) {
 
 	return (
 		<article class="stack gap-4">
-			<PageHeader title={s().name} description={subtitle()}>
+			<PageHeader
+				title={s().name}
+				description={subtitle()}
+				note={s().aliases ? m.site_also_known({ names: s().aliases! }) : undefined}
+			>
 				<Show when={canEdit()}>
 					<div class="row">
 						<Link

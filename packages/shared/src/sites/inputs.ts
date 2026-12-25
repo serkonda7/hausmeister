@@ -7,6 +7,7 @@ import {
 	PHOTO_COMPARE,
 	PHOTO_GROUP_MAX,
 	SITE_ACCESS,
+	SITE_ALIASES_MAX,
 	SITE_ARTICLE_MAX,
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
@@ -37,6 +38,7 @@ const webUrl = type('string.trim')
 
 const siteFields = {
 	name: type('string.trim').to(`1 <= string <= ${SITE_NAME_MAX}`),
+	aliases: type('string.trim').to(`string <= ${SITE_ALIASES_MAX}`).pipe(nullIfEmpty).or('null'),
 	category: type.enumerated(...SITE_CATEGORIES),
 	lat: type('-90 <= number <= 90'),
 	lng: type('-180 <= number <= 180'),
@@ -52,6 +54,7 @@ const siteFields = {
 
 const newSiteFields = {
 	name: siteFields.name,
+	'aliases?': siteFields.aliases,
 	category: siteFields.category,
 	lat: siteFields.lat,
 	lng: siteFields.lng,
@@ -77,6 +80,7 @@ export const updateSiteInput = type({
 	id: idSchema,
 	version,
 	'name?': siteFields.name,
+	'aliases?': siteFields.aliases,
 	'category?': siteFields.category,
 	'lat?': siteFields.lat,
 	'lng?': siteFields.lng,
@@ -93,6 +97,7 @@ export type UpdateSiteInput = typeof updateSiteInput.inferIn
 
 export const siteIdInput = type({ siteId: idSchema })
 export const siteRefInput = type({ id: idSchema, version })
+export const searchSitesInput = type({ q: type('string.trim').to('1 <= string <= 100') })
 
 /** Needs `manage`. `principalIds` replaces the whole list of readers. */
 export const shareSiteInput = type({

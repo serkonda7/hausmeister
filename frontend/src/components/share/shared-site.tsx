@@ -26,7 +26,11 @@ export function SharedSiteView(props: { token: string; site: SharedSite }) {
 			.join(' · ')
 	return (
 		<article class="stack gap-4">
-			<PageHeader title={s().name} description={subtitle()} />
+			<PageHeader
+				title={s().name}
+				description={subtitle()}
+				note={s().aliases ? m.site_also_known({ names: s().aliases! }) : undefined}
+			/>
 			<div class="site-layout">
 				<div class="site-main">
 					<div class="site-media">

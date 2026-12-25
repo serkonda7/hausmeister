@@ -12,6 +12,7 @@ import { formatCoordinates, parseCoordinates } from './position-parse'
 
 export type SiteValues = {
 	name: string
+	aliases: string
 	category: string
 	position: string
 	condition: string
@@ -28,6 +29,7 @@ export type SiteErrors = Partial<Record<'name' | 'category' | 'position', string
 
 export const emptySiteValues = (): SiteValues => ({
 	name: '',
+	aliases: '',
 	category: '',
 	position: '',
 	condition: '',
@@ -42,6 +44,7 @@ export const emptySiteValues = (): SiteValues => ({
 
 export const siteValues = (s: SiteDetail): SiteValues => ({
 	name: s.name,
+	aliases: s.aliases ?? '',
 	category: s.category,
 	position: formatCoordinates(s),
 	condition: s.condition ?? '',
@@ -76,6 +79,7 @@ export function siteInput(v: SiteValues, keys: readonly (keyof SiteValues)[]) {
 	const at = parseCoordinates(v.position)
 	const all = {
 		name: { name: v.name.trim() },
+		aliases: { aliases: v.aliases },
 		category: { category: v.category as SiteCategory },
 		position: { lat: at?.lat ?? 0, lng: at?.lng ?? 0 },
 		condition: { condition: oneOf(SITE_CONDITIONS, v.condition) ?? null },
@@ -89,6 +93,7 @@ export function siteInput(v: SiteValues, keys: readonly (keyof SiteValues)[]) {
 	}
 	return Object.assign({}, ...keys.map((k) => all[k])) as Partial<
 		(typeof all)['name'] &
+			(typeof all)['aliases'] &
 			(typeof all)['category'] &
 			(typeof all)['position'] &
 			(typeof all)['condition'] &

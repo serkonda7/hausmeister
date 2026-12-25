@@ -16,6 +16,7 @@ export function distanceText(meters: number) {
 export const siteSearchText = (site: SiteListRow) =>
 	[
 		site.name,
+		site.aliases,
 		site.summary,
 		siteCategoryLabel(site.category),
 		site.condition && siteConditionLabel(site.condition),

@@ -11,6 +11,7 @@ import {
 	importSitesInput,
 	movePhotoInput,
 	restoreRevisionInput,
+	searchSitesInput,
 	shareSiteInput,
 	siteIdInput,
 	siteItemInput,
@@ -33,6 +34,7 @@ import {
 	listRevisions,
 	listSites,
 	restoreRevision,
+	searchSites,
 	shareSite,
 	sitesForItem,
 	unlinkItem,
@@ -42,6 +44,9 @@ import {
 
 export const sitesRpc = {
 	list: procedure({}, ({ ctx }) => listSites(getDb(), ctx)),
+	search: procedure({ input: searchSitesInput }, ({ ctx, data }) =>
+		searchSites(getDb(), ctx, data),
+	),
 	get: procedure({ input: siteIdInput }, ({ ctx, data }) => getSite(getDb(), ctx, data)),
 	create: procedure({ input: createSiteInput }, ({ ctx, data }) =>
 		createSite(getDb(), ctx, data),

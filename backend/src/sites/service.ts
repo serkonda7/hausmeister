@@ -5,6 +5,7 @@
 // Site writes pass the `version` they read (VERSION_CONFLICT on mismatch).
 // Sources, photos and links don't touch it.
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { normalizeSearchText } from 'shared/src/normalize'
 import {
 	type AddSourceInput,
 	addSourceInput,
@@ -14,6 +15,7 @@ import {
 	type ImportSitesInput,
 	importSitesInput,
 	restoreRevisionInput,
+	searchSitesInput,
 	type ShareSiteInput,
 	shareSiteInput,
 	siteIdInput,
@@ -73,6 +75,7 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 		.map((s) => ({
 			id: s.id,
 			name: s.name,
+			aliases: s.aliases,
 			category: s.category,
 			lat: s.lat,
 			lng: s.lng,
@@ -82,6 +85,59 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 			coverPhotoId: covers.get(s.id) ?? null,
 			updatedAt: s.updatedAt,
 		}))
+}
+
+/**
+ * Ids of the visible sites whose texts contain every word of `q`, ignoring case
+ * and accents. SQL alone decides what is visible; the words are matched in JS,
+ * since a family's map has few enough entries to read them all.
+ */
+export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string[] {
+	const words = normalizeSearchText(parseInput(searchSitesInput, raw).q)
+		.split(' ')
+		.filter(Boolean)
+	// Only accents: an empty search would match everything.
+	if (!words.length) return []
+	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
+
+	const texts = new Map<string, (string | null)[]>()
+	for (const { id, ...own } of db
+		.select({
+			id: sites.id,
+			name: sites.name,
+			aliases: sites.aliases,
+			summary: sites.summary,
+			article: sites.article,
+			built: sites.built,
+			usedUntil: sites.usedUntil,
+			accessNote: sites.accessNote,
+		})
+		.from(sites)
+		.where(visibleSitesWhere(ctx))
+		.all()) {
+		texts.set(id, Object.values(own))
+	}
+	for (const p of db
+		.select({ siteId: sitePhotos.siteId, caption: sitePhotos.caption, group: sitePhotos.group })
+		.from(sitePhotos)
+		.where(inArray(sitePhotos.siteId, visibleIds))
+		.all()) {
+		texts.get(p.siteId)?.push(p.caption, p.group)
+	}
+	for (const s of db
+		.select({ siteId: siteSources.siteId, text: siteSources.text })
+		.from(siteSources)
+		.where(inArray(siteSources.siteId, visibleIds))
+		.all()) {
+		texts.get(s.siteId)?.push(s.text)
+	}
+
+	return [...texts]
+		.filter(([, parts]) => {
+			const text = normalizeSearchText(parts.filter(Boolean).join(' '))
+			return words.every((w) => text.includes(w))
+		})
+		.map(([id]) => id)
 }
 
 export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteDetail {
@@ -122,6 +178,7 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		version: s.version,
 		level,
 		name: s.name,
+		aliases: s.aliases,
 		category: s.category,
 		lat: s.lat,
 		lng: s.lng,
@@ -152,6 +209,7 @@ function insertSite(tx: DbOrTx, ctx: AuthCtx, input: typeof createSiteInput.infe
 		.insert(sites)
 		.values({
 			name: input.name,
+			aliases: input.aliases ?? null,
 			category: input.category,
 			lat: input.lat,
 			lng: input.lng,
@@ -235,6 +293,7 @@ export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { ver
 		const site = requireSiteVersion(tx, ctx, input, 'edit')
 		const set: Partial<Site> = {}
 		if (input.name !== undefined) set.name = input.name
+		if (input.aliases !== undefined) set.aliases = input.aliases
 		if (input.category !== undefined) set.category = input.category
 		if (input.lat !== undefined) set.lat = input.lat
 		if (input.lng !== undefined) set.lng = input.lng

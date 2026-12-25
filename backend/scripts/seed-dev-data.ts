@@ -1009,6 +1009,7 @@ async function seedSites(
 
 	const brickworks = createSite(db, member, {
 		name: 'Ziegelei Wiesental',
+		aliases: 'Ziegelhütte Roth, Werk Amsel',
 		category: 'industry',
 		lat: 48.4112,
 		lng: 9.4968,
@@ -1094,6 +1095,7 @@ async function seedSites(
 	// Three neighbours within walking distance of each other, close to the viaduct.
 	createSite(db, member, {
 		name: 'Erzstollen Seltbach',
+		aliases: 'Deckname „Dachs“',
 		category: 'mining',
 		lat: 48.4582,
 		lng: 9.4371,

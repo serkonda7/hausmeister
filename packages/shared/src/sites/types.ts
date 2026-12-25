@@ -13,6 +13,8 @@ export type SiteLevel = 'view' | 'edit' | 'manage'
 export type SiteListRow = {
 	id: string
 	name: string
+	/** Other names, separated by commas. */
+	aliases: string | null
 	category: SiteCategory
 	lat: number
 	lng: number
@@ -47,6 +49,7 @@ export type SiteDetail = {
 	version: number
 	level: SiteLevel
 	name: string
+	aliases: string | null
 	category: SiteCategory
 	lat: number
 	lng: number

@@ -10,6 +10,7 @@ import { can } from 'shared/src/roles/rights'
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
 import { ActiveFilterChips, ItemFilterSheet } from '~/components/items/item-filters'
+import { createSiteMatches, SiteMatchCount, SiteMatches } from '~/components/sites/search-matches'
 import { buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { Icon, iconOf } from '~/components/ui/icons'
@@ -26,12 +27,18 @@ import {
 	toSearchInput,
 } from '~/lib/items/list-search'
 import { itemFacetsQuery, itemListQuery } from '~/lib/items/queries'
+import { siteSearchQuery, sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/items/')({
 	validateSearch: (raw: Record<string, unknown>): ItemsSearch => parseItemsSearch(raw),
 	loaderDeps: ({ search }) => ({ search }),
 	loader: async ({ context, deps }) => {
 		const { view: _v, ...s } = deps.search
+		// Not awaited: started with the items, so both usually show at once.
+		if (s.q && context.user.canOpenMap) {
+			void context.queryClient.prefetchQuery(sitesQuery())
+			void context.queryClient.prefetchQuery(siteSearchQuery(s.q))
+		}
 		await Promise.all([
 			context.queryClient.ensureInfiniteQueryData(itemListQuery(toSearchInput(s))),
 			context.queryClient.ensureQueryData(itemFacetsQuery(toSearchFilters(s))),
@@ -117,6 +124,7 @@ function ItemsPage() {
 		void go(patchSearch(search(), { view: value }), true)
 	}
 	const filtered = () => !!search().q || activeFilterCount(search()) > 0
+	const places = createSiteMatches(() => (ctx().user.canOpenMap ? (search().q ?? '') : ''))
 
 	return (
 		// `stack` caps its column at the viewport: the sort select's intrinsic
@@ -209,6 +217,10 @@ function ItemsPage() {
 				label={m.items_results()}
 				showCount
 				onTotal={setTotal}
+				// The entries follow the items, so a late answer moves no card. The
+				// count line says at once that there are some.
+				countExtra={<SiteMatchCount sites={places()} q={search().q ?? ''} />}
+				after={<SiteMatches sites={places()} q={search().q ?? ''} />}
 				empty={
 					<div class="empty-state stack">
 						<Show
@@ -229,7 +241,11 @@ function ItemsPage() {
 								</>
 							}
 						>
-							<p class="medium">{m.items_no_results()}</p>
+							<p class="medium">
+								{places().length
+									? m.items_no_results_items()
+									: m.items_no_results()}
+							</p>
 							<Show when={activeFilterCount(search()) > 0}>
 								<button
 									type="button"

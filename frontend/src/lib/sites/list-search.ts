@@ -59,19 +59,21 @@ export function parseNewSiteSearch(raw: Record<string, unknown>): NewSiteSearch 
 
 /**
  * `searchText` is what `q` looks in; the caller builds it, so that the labels
- * stay out of the entry chunk.
+ * stay out of the entry chunk. `found` are the ids the server's search matched
+ * for `q`; they count as matches, too.
  */
 export function filterSites(
 	sites: readonly SiteListRow[],
 	s: MapSearch,
 	searchText: (site: SiteListRow) => string,
+	found?: ReadonlySet<string>,
 ): SiteListRow[] {
 	const words = s.q?.toLocaleLowerCase('de').split(/\s+/).filter(Boolean) ?? []
 	return sites.filter((site) => {
 		if (s.cat && !s.cat.includes(site.category)) return false
 		if (s.access && !(site.access && s.access.includes(site.access))) return false
 		if (s.cond && !(site.condition && s.cond.includes(site.condition))) return false
-		if (!words.length) return true
+		if (!words.length || found?.has(site.id)) return true
 		const text = searchText(site).toLocaleLowerCase('de')
 		return words.every((w) => text.includes(w))
 	})

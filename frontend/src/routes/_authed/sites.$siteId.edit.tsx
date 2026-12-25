@@ -91,6 +91,7 @@ const changedKeys = (from: SiteValues, to: SiteValues) =>
 
 const FIELDS: Record<keyof SiteValues, () => string> = {
 	name: m.siteform_name,
+	aliases: m.siteform_aliases,
 	category: m.siteform_category,
 	position: m.siteform_position,
 	condition: m.siteform_condition,
