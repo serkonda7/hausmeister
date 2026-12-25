@@ -5,6 +5,7 @@
 //   hausmeister healthcheck [--print]  exits 0 when /health answers ok; --print writes its body
 //   hausmeister create-admin-invite    see scripts/create-admin-invite.ts
 //   hausmeister count <boots|items>    row count, read-only (deploy/restore-test.sh)
+//   hausmeister verify-uploads         checks a restored backup, see scripts/verify-uploads.ts (deploy/restore-test.sh)
 //   hausmeister selftest               loads the sharp addon from disk and encodes an image (image build)
 //
 // Development keeps `bun src/server.ts` and the `bun run` scripts.
@@ -28,6 +29,11 @@ switch (command) {
 	case 'count': {
 		const { countRows } = await import('../scripts/create-admin-invite')
 		console.log(countRows(args[0] ?? ''))
+		break
+	}
+	case 'verify-uploads': {
+		const { verifyUploads } = await import('../scripts/verify-uploads')
+		await verifyUploads(args)
 		break
 	}
 	case 'selftest': {
