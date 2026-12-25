@@ -1,17 +1,21 @@
 // Historic sites: list, detail, article with revisions, sharing, sources and
-// linked inventory items. Photos: ./photos.ts, visits: ./visits.ts, trips: ./trips.ts.
+// linked inventory items. Photos: ./photos.ts.
 // Who may do what: authz/sites.ts.
 //
 // Site writes pass the `version` they read (VERSION_CONFLICT on mismatch).
-// Sources, photos, visits and links don't touch it.
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+// Sources, parts, photos and links don't touch it.
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { normalizeSearchText } from 'shared/src/normalize'
 import {
 	type AddSourceInput,
 	addSourceInput,
 	byIdInput,
 	type CreateSiteInput,
 	createSiteInput,
+	type ImportSitesInput,
+	importSitesInput,
 	restoreRevisionInput,
+	searchSitesInput,
 	type ShareSiteInput,
 	shareSiteInput,
 	siteIdInput,
@@ -30,7 +34,6 @@ import { visibleItemsWhere } from '../authz/predicates'
 import { validateGrantPrincipal } from '../authz/principals'
 import {
 	canCreateSite,
-	canSeeVisits,
 	loadSiteForCtx,
 	requireSiteForCtx,
 	siteAtLeast,
@@ -43,35 +46,22 @@ import {
 	type Site,
 	siteGrants,
 	siteItems,
+	siteParts,
 	sitePhotos,
 	siteRevisions,
 	sites,
 	siteSources,
-	siteVisits,
 	users,
 } from '../db/schema'
 import { conflict, ItemsError, parseInput } from '../items/errors'
 import { kickJobWorker } from '../jobs/worker'
+import { sitePartList } from './parts'
 import { photoOrder, photoRow, sitePhotoList } from './photos'
-import { siteVisitRows } from './visits'
 
 export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
 	const rows = db.select().from(sites).where(visibleSitesWhere(ctx)).all()
 
-	const visits = new Map(
-		db
-			.select({
-				siteId: siteVisits.siteId,
-				count: sql<number>`count(*)`,
-				last: sql<string>`max(${siteVisits.visitedOn})`,
-			})
-			.from(siteVisits)
-			.where(inArray(siteVisits.siteId, visibleIds))
-			.groupBy(siteVisits.siteId)
-			.all()
-			.map((v) => [v.siteId, v]),
-	)
 	const covers = new Map<string, string>()
 	for (const p of db
 		.select({ id: sitePhotos.id, siteId: sitePhotos.siteId })
@@ -82,26 +72,83 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 		if (!covers.has(p.siteId)) covers.set(p.siteId, p.id)
 	}
 
-	const diary = canSeeVisits(ctx)
 	return rows
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
-		.map((s) => {
-			const v = visits.get(s.id)
-			return {
-				id: s.id,
-				name: s.name,
-				category: s.category,
-				lat: s.lat,
-				lng: s.lng,
-				condition: s.condition,
-				access: s.access,
-				summary: s.summary,
-				coverPhotoId: covers.get(s.id) ?? null,
-				visited: !!v,
-				visitCount: diary ? (v?.count ?? 0) : 0,
-				lastVisitOn: diary ? (v?.last ?? null) : null,
-			}
+		.map((s) => ({
+			id: s.id,
+			name: s.name,
+			aliases: s.aliases,
+			category: s.category,
+			lat: s.lat,
+			lng: s.lng,
+			condition: s.condition,
+			access: s.access,
+			summary: s.summary,
+			coverPhotoId: covers.get(s.id) ?? null,
+			updatedAt: s.updatedAt,
+		}))
+}
+
+/** NFKC, so that "m2" finds "m²". */
+const searchable = (s: string) => normalizeSearchText(s.normalize('NFKC'))
+
+/**
+ * Ids of the visible sites whose texts contain every word of `q`, ignoring case
+ * and accents. SQL alone decides what is visible; the words are matched in JS,
+ * since a family's map has few enough entries to read them all.
+ */
+export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string[] {
+	const words = searchable(parseInput(searchSitesInput, raw).q).split(' ').filter(Boolean)
+	// Only accents: an empty search would match everything.
+	if (!words.length) return []
+	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
+
+	const texts = new Map<string, (string | null)[]>()
+	for (const { id, facts, ...own } of db
+		.select({
+			id: sites.id,
+			name: sites.name,
+			aliases: sites.aliases,
+			summary: sites.summary,
+			article: sites.article,
+			built: sites.built,
+			usedUntil: sites.usedUntil,
+			accessNote: sites.accessNote,
+			facts: sites.facts,
 		})
+		.from(sites)
+		.where(visibleSitesWhere(ctx))
+		.all()) {
+		texts.set(id, [...Object.values(own), ...facts.flatMap((f) => [f.label, f.value])])
+	}
+	for (const p of db
+		.select({ siteId: sitePhotos.siteId, caption: sitePhotos.caption, group: sitePhotos.group })
+		.from(sitePhotos)
+		.where(inArray(sitePhotos.siteId, visibleIds))
+		.all()) {
+		texts.get(p.siteId)?.push(p.caption, p.group)
+	}
+	for (const s of db
+		.select({ siteId: siteSources.siteId, text: siteSources.text })
+		.from(siteSources)
+		.where(inArray(siteSources.siteId, visibleIds))
+		.all()) {
+		texts.get(s.siteId)?.push(s.text)
+	}
+	for (const p of db
+		.select({ siteId: siteParts.siteId, name: siteParts.name, note: siteParts.note })
+		.from(siteParts)
+		.where(inArray(siteParts.siteId, visibleIds))
+		.all()) {
+		texts.get(p.siteId)?.push(p.name, p.note)
+	}
+
+	return [...texts]
+		.filter(([, parts]) => {
+			const text = searchable(parts.filter(Boolean).join(' '))
+			return words.every((w) => text.includes(w))
+		})
+		.map(([id]) => id)
 }
 
 export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteDetail {
@@ -127,12 +174,6 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		.where(and(eq(siteItems.siteId, s.id), visibleItemsWhere(ctx)))
 		.orderBy(asc(items.nameSort), asc(items.id))
 		.all()
-	const visited = !!db
-		.select({ id: siteVisits.id })
-		.from(siteVisits)
-		.where(eq(siteVisits.siteId, s.id))
-		.limit(1)
-		.get()
 	const sharedWith = siteAtLeast(level, 'manage')
 		? db
 				.select({ id: users.id, displayName: users.displayName })
@@ -148,6 +189,7 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		version: s.version,
 		level,
 		name: s.name,
+		aliases: s.aliases,
 		category: s.category,
 		lat: s.lat,
 		lng: s.lng,
@@ -157,15 +199,15 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		heritage: s.heritage,
 		built: s.built,
 		usedUntil: s.usedUntil,
+		facts: s.facts,
 		summary: s.summary,
 		article: s.article,
 		visibility: s.visibility,
-		visited,
 		createdAt: s.createdAt,
 		updatedAt: s.updatedAt,
-		photos: photos.map((p) => photoRow(ctx, p)),
+		photos: photos.map(photoRow),
+		parts: sitePartList(db, s.id),
 		sources: sources.map((q) => ({ id: q.id, number: q.number, text: q.text, url: q.url })),
-		visits: canSeeVisits(ctx) ? siteVisitRows(db, s.id, photos) : [],
 		items: linked,
 		sharedWith,
 	}
@@ -175,32 +217,65 @@ function addRevision(db: DbOrTx, ctx: AuthCtx, siteId: string, version: number, 
 	db.insert(siteRevisions).values({ siteId, version, article, createdBy: ctx.userId }).run()
 }
 
+function insertSite(tx: DbOrTx, ctx: AuthCtx, input: typeof createSiteInput.infer): string {
+	const { id, version } = tx
+		.insert(sites)
+		.values({
+			name: input.name,
+			aliases: input.aliases ?? null,
+			category: input.category,
+			lat: input.lat,
+			lng: input.lng,
+			condition: input.condition ?? null,
+			access: input.access ?? null,
+			accessNote: input.accessNote ?? null,
+			heritage: input.heritage ?? null,
+			built: input.built ?? null,
+			usedUntil: input.usedUntil ?? null,
+			facts: input.facts ?? [],
+			summary: input.summary ?? null,
+			article: input.article ?? '',
+			visibility: input.visibility ?? 'household',
+			createdBy: ctx.userId,
+		})
+		.returning({ id: sites.id, version: sites.version })
+		.get()
+	if (input.article) addRevision(tx, ctx, id, version, input.article)
+	return id
+}
+
 export function createSite(db: AppDb, ctx: AuthCtx, raw: CreateSiteInput): { id: string } {
 	const input = parseInput(createSiteInput, raw)
 	if (!canCreateSite(ctx)) throw new ItemsError(403, 'SITE_FORBIDDEN')
+	return db.transaction((tx) => ({ id: insertSite(tx, ctx, input) }))
+}
+
+/** Creates all entries with their sources and parts, or none. */
+export function importSites(db: AppDb, ctx: AuthCtx, raw: ImportSitesInput): { count: number } {
+	const input = parseInput(importSitesInput, raw)
+	if (!canCreateSite(ctx)) throw new ItemsError(403, 'SITE_FORBIDDEN')
 	return db.transaction((tx) => {
-		const { id, version } = tx
-			.insert(sites)
-			.values({
-				name: input.name,
-				category: input.category,
-				lat: input.lat,
-				lng: input.lng,
-				condition: input.condition ?? null,
-				access: input.access ?? null,
-				accessNote: input.accessNote ?? null,
-				heritage: input.heritage ?? null,
-				built: input.built ?? null,
-				usedUntil: input.usedUntil ?? null,
-				summary: input.summary ?? null,
-				article: input.article ?? '',
-				visibility: input.visibility ?? 'household',
-				createdBy: ctx.userId,
-			})
-			.returning({ id: sites.id, version: sites.version })
-			.get()
-		if (input.article) addRevision(tx, ctx, id, version, input.article)
-		return { id }
+		for (const { sources, parts, ...site } of input.sites) {
+			const siteId = insertSite(tx, ctx, { ...site, visibility: input.visibility })
+			// One by one: their ids keep the order given.
+			for (const { name, note, lat, lng } of parts ?? []) {
+				tx.insert(siteParts)
+					.values({ siteId, name, note: note ?? null, lat, lng, createdBy: ctx.userId })
+					.run()
+			}
+			if (!sources?.length) continue
+			tx.insert(siteSources)
+				.values(
+					sources.map((s, i) => ({
+						siteId,
+						number: i + 1,
+						text: s.text,
+						url: s.url ?? null,
+					})),
+				)
+				.run()
+		}
+		return { count: input.sites.length }
 	})
 }
 
@@ -238,6 +313,7 @@ export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { ver
 		const site = requireSiteVersion(tx, ctx, input, 'edit')
 		const set: Partial<Site> = {}
 		if (input.name !== undefined) set.name = input.name
+		if (input.aliases !== undefined) set.aliases = input.aliases
 		if (input.category !== undefined) set.category = input.category
 		if (input.lat !== undefined) set.lat = input.lat
 		if (input.lng !== undefined) set.lng = input.lng
@@ -247,6 +323,7 @@ export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { ver
 		if (input.heritage !== undefined) set.heritage = input.heritage
 		if (input.built !== undefined) set.built = input.built
 		if (input.usedUntil !== undefined) set.usedUntil = input.usedUntil
+		if (input.facts !== undefined) set.facts = input.facts
 		if (input.summary !== undefined) set.summary = input.summary
 		if (input.article !== undefined) set.article = input.article
 		return { version: writeSite(tx, ctx, site, set) }

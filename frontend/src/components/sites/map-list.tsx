@@ -1,6 +1,5 @@
 // The list beside (phones: instead of) the map. Selection goes both ways: a row
 // selects its pin, a selected pin scrolls its row into view.
-import { siteStatus } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { createEffect, For, on } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
@@ -43,7 +42,9 @@ export function MapList(props: {
 							aria-current={props.selected === site.id ? 'true' : undefined}
 							onClick={() => props.onSelect(site.id)}
 						>
-							<span class={`mappage-row-icon ${siteStatus(site)}`}>
+							<span
+								class={`mappage-row-icon ${site.condition === 'gone' ? 'gone' : ''}`}
+							>
 								<Icon name={SITE_CATEGORY_ICONS[site.category]} size={20} />
 							</span>
 							<span class="stack gap-0">

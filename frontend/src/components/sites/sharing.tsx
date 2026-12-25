@@ -1,6 +1,7 @@
 // "Teilen": who may see a site besides its creator and admins (manage only).
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
+import type { SessionUser } from 'backend/src/auth/rpc'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, Show } from 'solid-js'
@@ -13,7 +14,7 @@ import { useSiteWrite } from './use-site-write'
 
 export function ShareDialog(props: {
 	site: SiteDetail
-	meId: string
+	user: SessionUser
 	open: boolean
 	onClose: () => void
 }) {
@@ -40,12 +41,12 @@ export function ShareDialog(props: {
 				)
 			}}
 		>
-			<Fields site={props.site} meId={props.meId} />
+			<Fields site={props.site} user={props.user} />
 		</FormDialog>
 	)
 }
 
-function Fields(props: { site: SiteDetail; meId: string }) {
+function Fields(props: { site: SiteDetail; user: SessionUser }) {
 	const principals = useQuery(() => principalsQuery())
 	const shared = props.site.sharedWith ?? []
 	const [visibility, setVisibility] = createSignal(props.site.visibility)
@@ -58,13 +59,12 @@ function Fields(props: { site: SiteDetail; meId: string }) {
 				.filter((p) => !users.some((u) => u.id === p.id))
 				.map((p) => ({ value: p.id, label: p.displayName })),
 			...users
-				.filter((u) => u.id !== props.meId || shared.some((p) => p.id === u.id))
+				.filter((u) => u.id !== props.user.id || shared.some((p) => p.id === u.id))
 				.map((u) => ({
 					value: u.id,
-					label:
-						u.role === 'guest'
-							? m.item_share_guest({ name: u.displayName })
-							: u.displayName,
+					label: u.canOwn
+						? u.displayName
+						: m.item_share_person_role({ name: u.displayName, role: u.roleName }),
 				})),
 		]
 	}

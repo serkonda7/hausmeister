@@ -3,6 +3,7 @@
 import { m } from 'shared/src/paraglide/messages'
 import {
 	SITE_ACCESS,
+	SITE_ALIASES_MAX,
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
 	SITE_HERITAGE,
@@ -23,11 +24,12 @@ import {
 	siteHeritageLabel,
 } from '~/lib/sites/labels'
 import { SiteArticleField } from './site-form-article'
+import { SiteDataField } from './site-form-data'
 import type { SiteErrors, SiteValues } from './site-form-values'
 
 type Props = {
 	values: SiteValues
-	set: (key: keyof SiteValues, value: string) => void
+	set: <K extends keyof SiteValues>(key: K, value: SiteValues[K]) => void
 	errors: SiteErrors
 	disabled?: boolean
 }
@@ -105,7 +107,7 @@ export function SiteDetails(
 		</FormRow>
 	)
 	const text = (
-		key: 'accessNote' | 'built' | 'usedUntil',
+		key: 'aliases' | 'accessNote' | 'built' | 'usedUntil',
 		label: string,
 		maxLength: number,
 		hint?: string,
@@ -128,6 +130,7 @@ export function SiteDetails(
 		<details class="siteform-more" open={props.open}>
 			<summary class="focus-ring">{m.siteform_more()}</summary>
 			<div class="stack gap-3">
+				{text('aliases', m.siteform_aliases(), SITE_ALIASES_MAX, m.siteform_aliases_hint())}
 				<FormRow
 					id="site-summary"
 					label={m.siteform_summary()}
@@ -150,6 +153,12 @@ export function SiteDetails(
 				{choice('heritage', m.siteform_heritage(), SITE_HERITAGE, siteHeritageLabel)}
 				{text('built', m.siteform_built(), 60, m.siteform_built_hint())}
 				{text('usedUntil', m.siteform_used_until(), 60)}
+				<SiteDataField
+					rows={props.values.facts}
+					onChange={(rows) => props.set('facts', rows)}
+					errors={props.errors.facts}
+					disabled={props.disabled}
+				/>
 				<SiteArticleField
 					value={props.values.article}
 					onInput={(v) => props.set('article', v)}

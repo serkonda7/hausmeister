@@ -1,9 +1,8 @@
 // Auth helpers: the Better Auth instance, the /api/auth handler and the caller's AuthCtx for a request.
 // Routes get it through `requireAuth` (../http/require-auth.ts), procedures through ../rpc/router.ts.
-import type { AuthCtx, Role } from '../authz/ctx'
+import type { AuthCtx } from '../authz/ctx'
 import { type AppDb, getDb } from '../db/client'
 import { getEnv } from '../env'
-import { HttpError } from '../http/errors'
 import { type Auth, createAuth } from './auth'
 import { type AuthHandler, createAuthHandler } from './handler'
 import { loadAuthCtx } from './users'
@@ -52,10 +51,4 @@ export function authCtxFromRequest(request: Request): Promise<AuthCtx | null> {
 		perRequest.set(request, p)
 	}
 	return p
-}
-
-/** Throws HttpError(403) unless ctx has one of the roles. Returns ctx for chaining. */
-export function requireRole(ctx: AuthCtx, ...roles: Role[]): AuthCtx {
-	if (!roles.includes(ctx.role)) throw new HttpError(403, 'Forbidden')
-	return ctx
 }

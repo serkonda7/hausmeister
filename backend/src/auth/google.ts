@@ -52,7 +52,6 @@ export function googleProvider(db: AppDb, clientId: string, clientSecret: string
 					username,
 					displayUsername: username,
 					displayName: name.slice(0, DISPLAY_NAME_MAX_LENGTH) || username,
-					role: 'guest',
 					email: null,
 					locale: 'de-DE',
 					googleSubject: profile.sub,

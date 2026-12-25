@@ -8,10 +8,12 @@ import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, For, Show, untrack } from 'solid-js'
 import { createStore, unwrap } from 'solid-js/store'
 import { isMissing } from '~/components/items/not-found'
-import { ExploreNotFound } from '~/components/sites/not-found'
+import { SiteNotFound } from '~/components/sites/not-found'
 import { PositionField } from '~/components/sites/position-field'
 import { SiteDetails, SiteNameAndCategory } from '~/components/sites/site-form'
 import {
+	changedKeys,
+	filledFacts,
 	focusSiteError,
 	type SiteErrors,
 	siteErrors,
@@ -50,7 +52,7 @@ export const Route = createFileRoute('/_authed/sites/$siteId/edit')({
 			},
 		],
 	}),
-	notFoundComponent: () => <ExploreNotFound kind="site" />,
+	notFoundComponent: () => <SiteNotFound />,
 	component: EditSitePage,
 })
 
@@ -62,7 +64,7 @@ function EditSitePage() {
 			when={q.data}
 			fallback={
 				<Show when={q.isError}>
-					<ExploreNotFound kind="site" />
+					<SiteNotFound />
 				</Show>
 			}
 		>
@@ -86,11 +88,9 @@ function EditSitePage() {
 type Snapshot = { version: number; values: SiteValues }
 const snapshotOf = (s: SiteDetail): Snapshot => ({ version: s.version, values: siteValues(s) })
 
-const changedKeys = (from: SiteValues, to: SiteValues) =>
-	(Object.keys(from) as (keyof SiteValues)[]).filter((k) => from[k] !== to[k])
-
 const FIELDS: Record<keyof SiteValues, () => string> = {
 	name: m.siteform_name,
+	aliases: m.siteform_aliases,
 	category: m.siteform_category,
 	position: m.siteform_position,
 	condition: m.siteform_condition,
@@ -99,11 +99,16 @@ const FIELDS: Record<keyof SiteValues, () => string> = {
 	heritage: m.siteform_heritage,
 	built: m.siteform_built,
 	usedUntil: m.siteform_used_until,
+	facts: m.siteform_data,
 	summary: m.siteform_summary,
 	article: m.siteform_article,
 }
 
 function shownValue(key: keyof SiteValues, v: SiteValues) {
+	if (key === 'facts') {
+		const rows = filledFacts(v.facts).map((r) => `${r.label}: ${r.value}`)
+		return rows.join('; ') || '—'
+	}
 	const value = v[key]
 	if (!value) return '—'
 	if (key === 'article') return m.siteform_article_changed()
@@ -135,8 +140,8 @@ function EditForm(props: { initial: SiteDetail }) {
 	const dirty = () => !saved() && mine().length > 0
 	useUnsavedChanges(dirty)
 
-	const set = (key: keyof SiteValues, value: string) => {
-		setValues(key, value)
+	const set = <K extends keyof SiteValues>(key: K, value: SiteValues[K]) => {
+		setValues({ [key]: value })
 		if (key in errors()) setErrors({ ...errors(), [key]: undefined })
 	}
 	const back = () => navigate({ to: '/sites/$siteId', params: { siteId: id } })

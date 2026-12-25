@@ -8,6 +8,7 @@ import { formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { LocationDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { formatShortCode } from 'shared/src/short-code'
 import { For, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
@@ -18,6 +19,7 @@ import {
 	EditLocationDialog,
 	MoveLocationDialog,
 } from '~/components/locations/location-forms'
+import { LocationPhotos } from '~/components/locations/location-photos'
 import { LocationTree } from '~/components/locations/location-tree'
 import { BreadcrumbItem, Breadcrumbs } from '~/components/ui/breadcrumbs'
 import { buttonVariants } from '~/components/ui/button'
@@ -143,7 +145,7 @@ function LocationView(props: { loc: LocationDetail }) {
 			</header>
 
 			<div class="cluster">
-				<Show when={ctx().user.role !== 'guest'}>
+				<Show when={can(ctx().user, 'items.write')}>
 					<Link
 						to="/items/new"
 						search={{ loc: l().id }}
@@ -151,13 +153,25 @@ function LocationView(props: { loc: LocationDetail }) {
 					>
 						<Icon name="plus" size={18} /> {m.locations_add_item_here()}
 					</Link>
+					<Link
+						to="/items/place"
+						search={{ loc: l().id }}
+						class={buttonVariants({ variant: 'outline' })}
+					>
+						<Icon name="scan" size={18} /> {m.place_scan_here()}
+					</Link>
 				</Show>
 				<Show when={l().canEdit}>
 					<EditLocationDialog location={l()} />
 					<MoveLocationDialog location={l()} />
 				</Show>
-				<DeleteLocationButton location={l()} isAdmin={ctx().user.role === 'admin'} />
+				<DeleteLocationButton location={l()} isAdmin={ctx().user.admin} />
 			</div>
+
+			{/* Keyed: viewer and upload queue belong to one location. */}
+			<Show when={l().id} keyed>
+				{(_id) => <LocationPhotos location={l()} />}
+			</Show>
 
 			<section class="page-section" aria-labelledby="loc-children">
 				<h2 id="loc-children" class="section-title">
@@ -188,6 +202,7 @@ function LocationView(props: { loc: LocationDetail }) {
 				<ItemResults
 					input={contentsInput(l().id)}
 					view="list"
+					selectable
 					label={m.locations_items_in({ name: l().name })}
 					empty={<p class="hint">{m.locations_items_empty()}</p>}
 				/>

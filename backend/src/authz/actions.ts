@@ -1,13 +1,12 @@
-// App-level actions: what a role may do outside of one item.
-// The rules for item types depend on item data and live in the item-types module;
-// admin-only procedures say so with `roles`.
-import type { AuthCtx, Role } from './ctx'
+// What a role allows outside of one item or site. The rules are shared with the UI (shared/src/roles/rights.ts).
+// The rules for item types also depend on item data and live in the item-types module.
+import { type Action, can } from 'shared/src/roles/rights'
+import { HttpError } from '../http/errors'
+import type { AuthCtx } from './ctx'
 
-const APP_ACTIONS = {
-	'locations.create': ['admin', 'member'],
-	'items.create': ['admin', 'member'],
-} as const satisfies Record<string, readonly Role[]>
+export { type Action, can }
 
-export function can(ctx: AuthCtx, action: keyof typeof APP_ACTIONS): boolean {
-	return (APP_ACTIONS[action] as readonly Role[]).includes(ctx.role)
+/** Throws HttpError(403) unless ctx may do it. */
+export function requireCan(ctx: AuthCtx, action: Action): void {
+	if (!can(ctx, action)) throw new HttpError(403, 'Forbidden')
 }

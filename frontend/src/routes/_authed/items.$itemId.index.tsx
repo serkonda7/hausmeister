@@ -7,6 +7,7 @@ import { formatCents, formatIsoDay, formatNumber } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { formatShortCode } from 'shared/src/short-code'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { AttachmentFileList } from '~/components/attachments/file-list'
@@ -68,7 +69,7 @@ export const Route = createFileRoute('/_authed/items/$itemId/')({
 		void qc.prefetchQuery(itemTypesQuery())
 		void qc.prefetchQuery(itemTypesQuery(false))
 		void qc.prefetchQuery(itemSitesQuery(id))
-		if (context.user.role !== 'guest') void qc.prefetchQuery(principalsQuery())
+		if (can(context.user, 'people')) void qc.prefetchQuery(principalsQuery())
 		try {
 			const d = await qc.ensureQueryData(itemQuery(id))
 			if (d.permissions.canEdit) void qc.prefetchQuery(maintenanceQuery(id))
@@ -253,6 +254,8 @@ function ItemView(props: { detail: ItemDetail }) {
 
 							<Show when={perms().canUse}>
 								<MoveAction detail={d()} />
+							</Show>
+							<Show when={perms().canUse || can(ctx().user, 'items.write')}>
 								<ItemActionMenu detail={d()} user={ctx().user} />
 							</Show>
 						</div>
@@ -396,7 +399,14 @@ function ItemView(props: { detail: ItemDetail }) {
 						title={m.item_contents({ count: d().contentsCount })}
 						id="item-contents"
 						actions={
-							<Show when={ctx().user.role !== 'guest'}>
+							<Show when={can(ctx().user, 'items.write')}>
+								<Link
+									to="/items/place"
+									search={{ container: it().id }}
+									class={buttonVariants({ variant: 'outline', size: 'sm' })}
+								>
+									{m.place_scan_here()}
+								</Link>
 								<Link
 									to="/items/new"
 									search={{ container: it().id }}
@@ -415,10 +425,13 @@ function ItemView(props: { detail: ItemDetail }) {
 						/>
 					</Section>
 				</Show>
-				<Show when={d().contentsCount === 0 && ctx().user.role !== 'guest'}>
-					<p class="small">
+				<Show when={d().contentsCount === 0 && can(ctx().user, 'items.write')}>
+					<p class="cluster small">
 						<Link to="/items/new" search={{ container: it().id }} class="link">
 							{m.item_add_inside()}
+						</Link>
+						<Link to="/items/place" search={{ container: it().id }} class="link">
+							{m.place_scan_here()}
 						</Link>
 					</p>
 				</Show>

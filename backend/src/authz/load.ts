@@ -3,9 +3,9 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { chunks } from '../db/chunks'
 import type { DbOrTx } from '../db/client'
-import { type Item, itemGrants, items, users } from '../db/schema'
+import { type Item, itemGrants, items, roles, users } from '../db/schema'
 import { forbidden, notFound } from '../items/errors'
-import type { AuthCtx } from './ctx'
+import { type AuthCtx, callerOf } from './ctx'
 import {
 	atLeast,
 	type GrantRef,
@@ -50,14 +50,13 @@ export function itemLevels(
 ): Map<string, Level> {
 	const out = new Map<string, Level>()
 	if (rows.length === 0) return out
-	const grants =
-		ctx.role === 'admin'
-			? new Map<string, GrantRef[]>()
-			: loadGrants(
-					db,
-					ctx,
-					rows.map((r) => r.id),
-				)
+	const grants = ctx.admin
+		? new Map<string, GrantRef[]>()
+		: loadGrants(
+				db,
+				ctx,
+				rows.map((r) => r.id),
+			)
 	for (const r of rows) out.set(r.id, itemLevel(ctx, r, grants.get(r.id) ?? []))
 	return out
 }
@@ -122,11 +121,14 @@ export function eligibleEditors(db: DbOrTx, itemId: string) {
 	if (!item) return []
 	const grants = db.select().from(itemGrants).where(eq(itemGrants.itemId, itemId)).all()
 	return db
-		.select({ id: users.id, name: users.displayName, role: users.role })
+		.select({ id: users.id, name: users.displayName, role: roles })
 		.from(users)
+		.innerJoin(roles, eq(roles.id, users.role))
 		.where(isNull(users.disabledAt))
 		.orderBy(users.displayName)
 		.all()
-		.filter((u) => atLeast(itemLevel({ userId: u.id, role: u.role }, item, grants), 'edit'))
+		.filter((u) =>
+			atLeast(itemLevel({ userId: u.id, ...callerOf(u.role) }, item, grants), 'edit'),
+		)
 		.map(({ id, name }) => ({ id, name }))
 }

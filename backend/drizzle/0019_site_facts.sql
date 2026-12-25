@@ -1,0 +1,1 @@
+ALTER TABLE `sites` ADD `facts` text DEFAULT '[]' NOT NULL;

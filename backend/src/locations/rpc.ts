@@ -7,8 +7,10 @@ import {
 	moveLocationInput,
 	updateLocationInput,
 } from 'shared/src/items/inputs'
+import { byIdInput, movePhotoInput } from 'shared/src/sites/inputs'
 import { ok, procedure } from '../rpc/procedure'
 import { itemsDb } from '../search/ready'
+import { deleteLocationPhoto, moveLocationPhoto, setLocationCoverPhoto } from './photos'
 import {
 	createLocation,
 	deleteLocation,
@@ -45,4 +47,20 @@ export const locationsRpc = {
 	delete: procedure({ input: type({ id: idSchema }) }, ({ ctx, data }) =>
 		deleteLocation(itemsDb(), ctx, data),
 	),
+
+	// Photo upload is the multipart route POST /api/v1/locations/:locationId/photos (./upload.ts).
+	deletePhoto: procedure({ input: byIdInput }, ({ ctx, data }) => {
+		deleteLocationPhoto(itemsDb(), ctx, data)
+		return ok
+	}),
+
+	setCoverPhoto: procedure({ input: byIdInput }, ({ ctx, data }) => {
+		setLocationCoverPhoto(itemsDb(), ctx, data)
+		return ok
+	}),
+
+	movePhoto: procedure({ input: movePhotoInput }, ({ ctx, data }) => {
+		moveLocationPhoto(itemsDb(), ctx, data)
+		return ok
+	}),
 }

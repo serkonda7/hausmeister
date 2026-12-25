@@ -1,9 +1,10 @@
-// Answers of the site and trip procedures (backend/src/sites).
+// Answers of the site procedures (backend/src/sites).
 import type {
 	PhotoCompare,
 	SiteAccess,
 	SiteCategory,
 	SiteCondition,
+	SiteFact,
 	SiteHeritage,
 } from './constants'
 
@@ -13,6 +14,8 @@ export type SiteLevel = 'view' | 'edit' | 'manage'
 export type SiteListRow = {
 	id: string
 	name: string
+	/** Other names, separated by commas. */
+	aliases: string | null
 	category: SiteCategory
 	lat: number
 	lng: number
@@ -20,10 +23,7 @@ export type SiteListRow = {
 	access: SiteAccess | null
 	summary: string | null
 	coverPhotoId: string | null
-	visited: boolean
-	/** 0 and null for guests: visits are the family's diary. */
-	visitCount: number
-	lastVisitOn: string | null
+	updatedAt: Date
 }
 
 export type SitePhotoRow = {
@@ -32,21 +32,18 @@ export type SitePhotoRow = {
 	credit: string | null
 	dated: string | null
 	compare: PhotoCompare | null
-	/** Always null for guests. */
-	visitId: string | null
+	group: string | null
 }
 
 export type SiteSourceRow = { id: string; number: number; text: string; url: string | null }
 
-export type SiteVisitRow = {
+/** A part of a site with its own position. */
+export type SitePartRow = {
 	id: string
-	visitedOn: string
-	visitedAt: string | null
-	companions: string | null
-	notes: string | null
-	trip: { id: string; title: string } | null
-	/** This visit's photos, in display order. */
-	photoIds: string[]
+	name: string
+	note: string | null
+	lat: number
+	lng: number
 }
 
 /** A linked inventory item the caller can see; hidden ones are left out without a trace. */
@@ -62,6 +59,7 @@ export type SiteDetail = {
 	version: number
 	level: SiteLevel
 	name: string
+	aliases: string | null
 	category: SiteCategory
 	lat: number
 	lng: number
@@ -71,16 +69,17 @@ export type SiteDetail = {
 	heritage: SiteHeritage | null
 	built: string | null
 	usedUntil: string | null
+	/** Building data. */
+	facts: SiteFact[]
 	summary: string | null
 	article: string
 	visibility: 'household' | 'private'
-	visited: boolean
 	createdAt: Date
 	updatedAt: Date
 	photos: SitePhotoRow[]
+	/** In the order they were added; shown numbered from 1. */
+	parts: SitePartRow[]
 	sources: SiteSourceRow[]
-	/** Newest first; empty for guests. */
-	visits: SiteVisitRow[]
 	items: SiteItemRow[]
 	/** The people it is shared with; null below `manage`. */
 	sharedWith: { id: string; displayName: string }[] | null
@@ -92,40 +91,4 @@ export type SiteRevisionRow = {
 	article: string
 	createdAt: Date
 	author: string | null
-}
-
-export type TripListRow = {
-	id: string
-	title: string
-	startedOn: string
-	endedOn: string | null
-	distanceKm: number | null
-	companions: string | null
-	/** Only stops at sites the caller can see are counted. */
-	stopCount: number
-	coverPhotoId: string | null
-}
-
-export type TripStop = {
-	visitId: string
-	visitedOn: string
-	visitedAt: string | null
-	notes: string | null
-	photoIds: string[]
-	site: { id: string; name: string; category: SiteCategory; lat: number; lng: number }
-}
-
-export type TripDetail = {
-	id: string
-	version: number
-	title: string
-	startedOn: string
-	endedOn: string | null
-	distanceKm: number | null
-	companions: string | null
-	notes: string | null
-	/** Creator or admin. Every member may edit. */
-	canDelete: boolean
-	/** By date, then time, then creation. */
-	stops: TripStop[]
 }

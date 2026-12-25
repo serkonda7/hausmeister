@@ -119,12 +119,6 @@ button.map-marker {
 	font-weight: 700;
 }
 
-.map-marker.planned .map-dot {
-	border-color: var(--warning);
-	background: #1b1c1f;
-	color: var(--warning);
-}
-
 .map-marker.gone .map-dot {
 	border: 2px dashed var(--muted-foreground);
 	background: #1b1c1f;
@@ -137,13 +131,12 @@ button.map-marker {
 	color: var(--foreground);
 }
 
-.map-stop {
-	z-index: 2;
-}
-
-.map-stop .map-dot {
-	width: 1.75rem;
-	height: 1.75rem;
+/* A part of a place: smaller than the place's pin, so that both show. */
+.map-dot:has(.map-part) {
+	width: 1.625rem;
+	height: 1.625rem;
+	font-size: var(--text-sm);
+	font-weight: 600;
 }
 
 .map-picker {

@@ -66,6 +66,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { addDays, REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
 import { userNames } from '../auth/names'
 import {
+	can,
 	moneyVisibleWhere,
 	ownedItemsWhere,
 	serializeItemsForCtx,
@@ -87,7 +88,11 @@ import { loadTypes } from '../item-types/service'
 import { ItemsError, parseInput } from '../items/errors'
 import { visibleItemIds } from '../items/placement'
 import { locationSubtreeIds, visibleLocationIds } from '../locations/visibility'
-import { loadReminderFields, reminderBetweenWhere } from '../reminders/dates'
+import {
+	loadReminderFields,
+	maintenanceUpcomingWhere,
+	reminderBetweenWhere,
+} from '../reminders/dates'
 import { itemsFts } from './fts'
 
 // --- Search text -----------------------------------------------------------------
@@ -295,7 +300,7 @@ function buildConditions(
 		const maintenance = and(
 			moneyVisibleWhere(ctx),
 			notInArray(items.status, [...GONE_STATUSES]),
-			sql`exists (select 1 from ${maintenanceTasks} where ${maintenanceTasks.itemId} = ${items.id} and ${maintenanceTasks.stopped} = 0 and ${maintenanceTasks.dueOn} <= ${addDays(today, REMINDER_NOTICE_DAYS)})`,
+			sql`exists (select 1 from ${maintenanceTasks} where ${maintenanceTasks.itemId} = ${items.id} and ${maintenanceTasks.stopped} = 0 and ${maintenanceUpcomingWhere(today)})`,
 		)
 		conds.set('upcomingDates', or(upcoming ?? undefined, maintenance) ?? FALSE)
 	}
@@ -719,7 +724,7 @@ export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): Sear
 	}
 
 	const priceAvailable =
-		ctx.role !== 'guest' &&
+		can(ctx, 'items.read') &&
 		!!db
 			.select({ id: items.id })
 			.from(items)

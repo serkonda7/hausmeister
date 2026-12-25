@@ -51,6 +51,13 @@ export async function readUploadForm(request: Request): Promise<FormData> {
 	}
 }
 
+/** The `file` part of a one-photo upload form (site and location photos). */
+export async function formPhoto(form: FormData) {
+	const file = form.get('file')
+	if (!(file instanceof Blob)) throw new AttachmentError(400, 'ATTACHMENTS_BAD_REQUEST')
+	return { fileName: file instanceof File ? file.name : null, bytes: await file.bytes() }
+}
+
 export async function handleUploadRequest(
 	db: AppDb,
 	ctx: AuthCtx,

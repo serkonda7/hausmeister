@@ -1,6 +1,7 @@
 // Outline icons from Tabler Icons (https://tabler.io/icons). Add one by importing its component and mapping a name to it.
 // Keep to plain named imports: the `tablerIcons()` Vite plugin rewrites them to per-icon modules, so dev doesn't load the whole package.
 import {
+	IconActivity,
 	IconAddressBook,
 	IconArchive,
 	IconArchiveOff,
@@ -8,6 +9,7 @@ import {
 	IconArrowDown,
 	IconArrowsExchange,
 	IconArrowsHorizontal,
+	IconArrowsMaximize,
 	IconArrowUp,
 	IconAxe,
 	IconBallFootball,
@@ -100,6 +102,7 @@ import { type Component, splitProps } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
 
 const ICONS = {
+	activity: IconActivity,
 	'address-book': IconAddressBook,
 	archive: IconArchive,
 	'archive-off': IconArchiveOff,
@@ -107,6 +110,7 @@ const ICONS = {
 	'arrow-down': IconArrowDown,
 	'arrow-up': IconArrowUp,
 	'arrows-exchange': IconArrowsExchange,
+	'arrows-maximize': IconArrowsMaximize,
 	axe: IconAxe,
 	'ball-football': IconBallFootball,
 	battery: IconBattery,
@@ -136,6 +140,7 @@ const ICONS = {
 	'dots-vertical': IconDotsVertical,
 	'file-text': IconFileText,
 	receipt: IconReceipt,
+	route: IconRoute,
 	'grip-vertical': IconGripVertical,
 	hammer: IconHammer,
 	home: IconHome,
@@ -187,7 +192,6 @@ const ICONS = {
 	map: IconMap,
 	'arrows-horizontal': IconArrowsHorizontal,
 	pick: IconPick,
-	route: IconRoute,
 	share: IconShare,
 	shield: IconShield,
 	train: IconTrain,

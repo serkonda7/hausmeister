@@ -98,8 +98,9 @@ export type GrantRow = {
 	principalId: string
 	name: string
 	level: GrantLevel
-	/** For guests the role ceiling caps grants at `use`. */
-	isGuest: boolean
+	roleName: string | null
+	/** False: the user's role caps grants at `use`. */
+	canEdit: boolean
 }
 
 type ItemPermissions = {
@@ -133,6 +134,8 @@ export type ItemDetail = {
 	path: Crumb[]
 	/** Visible items directly inside this item. */
 	contentsCount: number
+	/** Something of it is out on loan: no delete, and only some statuses (statusFitsLoan). */
+	lent: boolean
 	/** Visible attachments (receipts only at edit+), ordered by sort. */
 	attachments: SerializedAttachment[]
 	/** Names for ids in `user`/`item` attributes; invisible items are left out. */
@@ -167,6 +170,7 @@ export type LocationSummary = {
 	itemCount: number
 	/** Visible items in this location and all sub-locations. */
 	totalCount: number
+	coverPhotoId: string | null
 }
 export type LocationNode = TreeNode<LocationSummary>
 
@@ -174,6 +178,8 @@ export type LocationDetail = LocationSummary & {
 	/** Ancestors, root first (the location itself not included). */
 	path: { id: string; name: string; shortCode: string | null }[]
 	children: LocationSummary[]
+	/** Cover first. */
+	photos: { id: string; originalName: string | null }[]
 	canEdit: boolean
 	canDelete: boolean
 }

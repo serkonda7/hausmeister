@@ -245,6 +245,66 @@ td.admin-items:has(a) {
 	position: relative;
 	min-width: var(--control-height);
 }
+/* Status page (src/routes/_authed/admin/status.tsx). */
+.status-panels {
+	display: grid;
+	gap: var(--space-4);
+	@media (min-width: 64rem) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.status-panel {
+	align-content: start;
+}
+.status-backups {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+	gap: var(--space-3) var(--space-4);
+	dd {
+		font-size: var(--text-base);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+}
+.status-facts {
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	> div {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		gap: var(--space-3);
+		padding-block: var(--space-2);
+	}
+	> div + div {
+		border-top: 1px solid var(--border);
+	}
+	> div:last-child {
+		padding-bottom: 0;
+	}
+}
+.admin-table .status-number {
+	width: 1%;
+	text-align: right;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+/* Phones and tablets: the endpoint on its own line, its numbers below. */
+@media (width < 64rem) {
+	.endpoint-table {
+		tr {
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+		}
+		:is(th, td):first-child {
+			grid-column: 1 / -1;
+		}
+		.status-number {
+			width: auto;
+			border-top: 0;
+			padding-inline: var(--space-3);
+		}
+	}
+}
 .admin-table tbody tr:has(.type-name) {
 	position: relative;
 	td:not(.type-name):has(a) {
@@ -455,6 +515,31 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 	}
 }
 
+/* Users and roles (src/components/admin/user-tabs.tsx). */
+.page-tabs {
+	display: flex;
+	gap: var(--space-4);
+	border-bottom: 1px solid var(--border);
+	> a {
+		margin-bottom: -1px;
+		border-bottom: 2px solid transparent;
+		padding-block: var(--space-2);
+		font-size: var(--text-sm);
+		font-weight: 500;
+		color: var(--muted-foreground);
+		&:is(:hover, [aria-current="page"]) {
+			color: var(--primary);
+			border-color: currentColor;
+		}
+	}
+}
+.role-rights {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1);
+	padding-block: var(--space-1);
+}
+
 /* Keep sorting and all account actions within reach without sideways scrolling. */
 @media (width < 40rem) {
 	.users-header .btn {
@@ -462,6 +547,10 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 	}
 	.user-toolbar {
 		padding-top: 0;
+	}
+	/* Three uneven columns, few rows: no header to sort by. */
+	.users-table.roles-table thead {
+		display: none;
 	}
 	.users-table {
 		.data-table,
@@ -500,6 +589,7 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 		td:first-child,
 		td[colspan],
 		td.data-table-actions,
+		td:has(.role-rights),
 		td:has(.user-activity) {
 			grid-column: 1 / -1;
 		}
@@ -511,4 +601,30 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 			flex-shrink: 0;
 		}
 	}
+}
+
+/* The public page of a link (src/routes/share.$token.tsx): no shell around it. */
+.shared-page {
+	max-width: 64rem;
+	margin-inline: auto;
+	padding: var(--space-4);
+}
+.shared-map {
+	height: 18rem;
+	overflow: hidden;
+	border-radius: var(--radius-lg);
+}
+
+/* Cover of a location after its name (tree and list). */
+.location-thumb {
+	flex: none;
+	width: var(--control-height-sm);
+	height: var(--control-height-sm);
+	border-radius: var(--radius-sm);
+	background: var(--muted);
+	object-fit: cover;
+}
+/* On wide screens the tiles would dwarf the page. */
+.location-photos {
+	max-width: 40rem;
 }

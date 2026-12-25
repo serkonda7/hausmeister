@@ -10,7 +10,7 @@ export function addDays(day: string, n: number): string {
 }
 
 /** Calendar days from `today` to `day` (negative when it is past). */
-function daysBetween(today: string, day: string): number {
+export function daysBetween(today: string, day: string): number {
 	return Math.round((utcDay(day) - utcDay(today)) / DAY_MS)
 }
 
@@ -28,6 +28,16 @@ export function reminderState(until: unknown, today: string): DateReminderState 
 	return left <= REMINDER_NOTICE_DAYS
 		? { state: 'ending', daysLeft: left }
 		: { state: 'active', daysLeft: left }
+}
+
+/**
+ * How many days ahead a service is announced: a quarter of its interval, at most REMINDER_NOTICE_DAYS.
+ * Otherwise a weekly service would be announced again the day after it was done.
+ * A one-off task (`every` 0) has no interval to repeat: REMINDER_NOTICE_DAYS.
+ */
+export function maintenanceNoticeDays(every: number, unit: 'days' | 'months'): number {
+	if (every === 0) return REMINDER_NOTICE_DAYS
+	return Math.min(REMINDER_NOTICE_DAYS, Math.floor((every * (unit === 'months' ? 30 : 1)) / 4))
 }
 
 /** Service intervals start on completion. Clamp month ends to the last valid day. */

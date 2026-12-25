@@ -100,7 +100,7 @@ export function createAuth({ db, env }: CreateAuthOptions) {
 		user: {
 			fields: { name: 'displayName', email: 'authEmail' },
 			additionalFields: {
-				role: { type: 'string', required: false, input: false, defaultValue: 'member' },
+				role: { type: 'string', required: false, input: false },
 				locale: { type: 'string', required: false, input: false, defaultValue: 'de-DE' },
 				disabledAt: { type: 'date', required: false, input: false },
 			},

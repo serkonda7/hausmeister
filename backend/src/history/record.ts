@@ -33,6 +33,9 @@ type ItemAction =
 	| 'item.attributes_migrated'
 	| 'item.relation_added'
 	| 'item.relation_removed'
+	// diff: { shareId, expiresAt, locked } (locked: has a password).
+	| 'item.share_created'
+	| 'item.share_revoked'
 	// diff: { attachmentId, kind, originalName }; kind_changed has kind: { from, to }.
 	| 'attachment.added'
 	| 'attachment.removed'
@@ -43,6 +46,9 @@ type AppAction =
 	| 'location.updated'
 	| 'location.moved'
 	| 'location.deleted'
+	// diff: { locationId, photoId }.
+	| 'location.photo_added'
+	| 'location.photo_removed'
 	| 'tag.created'
 	| 'tag.renamed'
 	| 'tag.recolored'
@@ -56,7 +62,12 @@ type AppAction =
 	| 'invite.created'
 	| 'invite.revoked'
 	| 'invite.accepted'
+	| 'site.share_created'
+	| 'site.share_revoked'
 	| 'user.role_changed'
+	| 'role.created'
+	| 'role.updated'
+	| 'role.deleted'
 	| 'user.disabled'
 	| 'user.enabled'
 	| 'user.password_reset'

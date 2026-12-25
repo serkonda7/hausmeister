@@ -4,13 +4,15 @@
 // user in one synchronous SQLite transaction: the conditional UPDATE makes
 // single use and expiry atomic, so two simultaneous accepts cannot both win.
 import { and, asc, eq, gt, isNull } from 'drizzle-orm'
-import type { AuthCtx, Role } from '../authz/ctx'
+import { ADMIN_ROLE_ID } from 'shared/src/roles/rights'
+import { requireRoleRow } from '../admin/roles'
+import { requireCan } from '../authz/actions'
+import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
-import { invites, users } from '../db/schema'
+import { invites, roles, users } from '../db/schema'
 import { randomToken } from '../encoding'
 import { recordEvent } from '../history/record'
 import { HttpError } from '../http/errors'
-import { requireRole } from './context'
 import { insertPreparedUser, type PreparedUser, prepareUser } from './users'
 
 const INVITE_DEFAULT_DAYS = 7
@@ -41,7 +43,12 @@ function inviteUrl(origin: string, token: string): string {
 /** Inserts an invite row and returns the one-time token. No role check (internal). */
 function insertInvite(
 	db: AppDb,
-	opts: { role: Role; expiresAt: Date; createdBy: string | null; now?: Date },
+	opts: {
+		role: string
+		expiresAt: Date
+		createdBy: string | null
+		now?: Date
+	},
 ): { id: string; token: string; expiresAt: Date } {
 	const token = generateInviteToken()
 	return db.transaction((tx) => {
@@ -59,7 +66,11 @@ function insertInvite(
 		recordEvent(tx, {
 			actorId: opts.createdBy,
 			action: 'invite.created',
-			diff: { inviteId: row.id, role: opts.role, expiresAt: opts.expiresAt.toISOString() },
+			diff: {
+				inviteId: row.id,
+				role: opts.role,
+				expiresAt: opts.expiresAt.toISOString(),
+			},
 		})
 		return { id: row.id, token, expiresAt: opts.expiresAt }
 	})
@@ -69,28 +80,29 @@ function insertInvite(
 export function createInvite(
 	db: AppDb,
 	ctx: AuthCtx,
-	input: { role: Role; expiresInDays?: number },
+	input: { role: string; expiresInDays?: number },
 	origin: string,
 	now = new Date(),
 ) {
-	requireRole(ctx, 'admin')
+	requireCan(ctx, 'admin')
 	const days = input.expiresInDays ?? INVITE_DEFAULT_DAYS
 	if (!Number.isInteger(days) || days < 1 || days > INVITE_MAX_DAYS) {
 		throw new HttpError(422, 'INVITE_EXPIRY_INVALID')
 	}
+	const role = requireRoleRow(db, input.role)
 	const expiresAt = new Date(now.getTime() + days * DAY_MS)
 	const { id, token } = insertInvite(db, {
-		role: input.role,
+		role: role.id,
 		expiresAt,
 		createdBy: ctx.userId,
 		now,
 	})
-	return { id, role: input.role, expiresAt, url: inviteUrl(origin, token) }
+	return { id, expiresAt, url: inviteUrl(origin, token) }
 }
 
 export type PendingInvite = {
 	id: string
-	role: Role
+	roleName: string
 	createdAt: Date
 	expiresAt: Date
 	createdByName: string | null
@@ -98,16 +110,17 @@ export type PendingInvite = {
 
 /** Admin: invites that are neither used nor expired (revoked ones are deleted). */
 export function listPendingInvites(db: AppDb, ctx: AuthCtx, now = new Date()): PendingInvite[] {
-	requireRole(ctx, 'admin')
+	requireCan(ctx, 'admin')
 	return db
 		.select({
 			id: invites.id,
-			role: invites.role,
+			roleName: roles.name,
 			createdAt: invites.createdAt,
 			expiresAt: invites.expiresAt,
 			createdByName: users.displayName,
 		})
 		.from(invites)
+		.innerJoin(roles, eq(roles.id, invites.role))
 		.leftJoin(users, eq(users.id, invites.createdBy))
 		.where(and(isNull(invites.acceptedAt), gt(invites.expiresAt, now)))
 		.orderBy(asc(invites.expiresAt))
@@ -116,7 +129,7 @@ export function listPendingInvites(db: AppDb, ctx: AuthCtx, now = new Date()): P
 
 /** Admin: revoke a pending invite (the row is deleted; the event log keeps the history). */
 export function revokeInvite(db: AppDb, ctx: AuthCtx, inviteId: string) {
-	requireRole(ctx, 'admin')
+	requireCan(ctx, 'admin')
 	db.transaction((tx) => {
 		const row = tx
 			.delete(invites)
@@ -132,12 +145,17 @@ export function revokeInvite(db: AppDb, ctx: AuthCtx, inviteId: string) {
 	})
 }
 
-/** Public: role of a usable invite, or null. Same answer for every kind of invalid token. */
-export function inviteStatus(db: AppDb, token: string, now = new Date()): { role: Role } | null {
+/** Public: role name of a usable invite, or null. Same answer for every kind of invalid token. */
+export function inviteStatus(
+	db: AppDb,
+	token: string,
+	now = new Date(),
+): { roleName: string } | null {
 	if (!token || token.length > 100) return null
 	const row = db
-		.select({ role: invites.role })
+		.select({ roleName: roles.name })
 		.from(invites)
+		.innerJoin(roles, eq(roles.id, invites.role))
 		.where(
 			and(
 				eq(invites.tokenHash, hashInviteToken(token)),
@@ -163,8 +181,7 @@ export type AcceptInviteInput = {
  */
 export async function acceptInvite(db: AppDb, input: AcceptInviteInput, now = () => new Date()) {
 	if (!inviteStatus(db, input.token, now())) throw new InviteInvalidError()
-	// Role is set from the claimed row below; "guest" is only a placeholder here.
-	const prepared = await prepareUser({ ...input, role: 'guest' })
+	const prepared = await prepareUser(input)
 	return claimInvite(db, input.token, prepared, now)
 }
 
@@ -190,9 +207,9 @@ export function claimInvite(
 			)
 			.returning({ id: invites.id, role: invites.role })
 			.get()
-		if (!claimed) throw new InviteInvalidError()
+		if (!claimed?.role) throw new InviteInvalidError()
 		// Any conflict on username or provider identity rolls back the claim as well.
-		const user = insertPreparedUser(tx, { ...prepared, role: claimed.role })
+		const user = insertPreparedUser(tx, prepared, claimed.role)
 		tx.update(invites).set({ acceptedBy: user.id }).where(eq(invites.id, claimed.id)).run()
 		recordEvent(tx, {
 			actorId: user.id,
@@ -222,7 +239,7 @@ export function ensureBootstrapInvite(db: AppDb, origin: string, now = new Date(
 		.where(and(isNull(invites.createdBy), isNull(invites.acceptedAt)))
 		.run()
 	const { token } = insertInvite(db, {
-		role: 'admin',
+		role: ADMIN_ROLE_ID,
 		expiresAt: new Date(now.getTime() + BOOTSTRAP_INVITE_HOURS * 60 * 60 * 1000),
 		createdBy: null,
 		now,

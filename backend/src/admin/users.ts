@@ -1,21 +1,26 @@
-// Admin → users: list, change role, disable/enable, reset password.
+// Admin → users: list, change role (./roles.ts), disable/enable, reset password.
 // Every operation checks the admin role itself, so it is safe no matter which
 // procedure or route calls it. Guards: the last active admin cannot be
 // demoted or disabled, and nobody can disable themselves.
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
-import { requireRole } from '../auth/context'
+import { ADMIN_ROLE_ID } from 'shared/src/roles/rights'
 import { endUserSessions, hashNewPassword, storePasswordHash } from '../auth/users'
-import type { AuthCtx, Role } from '../authz/ctx'
+import { can, requireCan } from '../authz/actions'
+import { type AuthCtx, callerOf } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { users } from '../db/schema'
+import { roles, users } from '../db/schema'
 import { recordEvent } from '../history/record'
 import { HttpError } from '../http/errors'
+import { requireRoleRow } from './roles'
 
 export type AdminUserRow = {
 	id: string
 	username: string
 	displayName: string
-	role: Role
+	role: string
+	roleName: string
+	/** The role allows owning items. */
+	canOwn: boolean
 	disabled: boolean
 	createdAt: Date
 	/** Latest session refresh (day precision, Better Auth refreshes daily); null if none. */
@@ -23,13 +28,13 @@ export type AdminUserRow = {
 }
 
 export function listUsers(db: AppDb, ctx: AuthCtx): AdminUserRow[] {
-	requireRole(ctx, 'admin')
+	requireCan(ctx, 'admin')
 	const rows = db
 		.select({
 			id: users.id,
 			username: users.username,
 			displayName: users.displayName,
-			role: users.role,
+			role: roles,
 			disabledAt: users.disabledAt,
 			createdAt: users.createdAt,
 			lastActive: sql<
@@ -37,13 +42,16 @@ export function listUsers(db: AppDb, ctx: AuthCtx): AdminUserRow[] {
 			>`(SELECT max(s.updated_at) FROM sessions s WHERE s.user_id = "users"."id")`,
 		})
 		.from(users)
+		.innerJoin(roles, eq(roles.id, users.role))
 		.orderBy(asc(users.displayName))
 		.all()
 	return rows.map((r) => ({
 		id: r.id,
 		username: r.username,
 		displayName: r.displayName,
-		role: r.role,
+		role: r.role.id,
+		roleName: r.role.name,
+		canOwn: can(callerOf(r.role), 'items.write'),
 		disabled: r.disabledAt !== null,
 		createdAt: r.createdAt,
 		lastActiveAt: r.lastActive === null ? null : new Date(r.lastActive),
@@ -70,25 +78,24 @@ function activeAdminCount(db: DbOrTx): number {
 		db
 			.select({ n: count() })
 			.from(users)
-			.where(and(eq(users.role, 'admin'), isNull(users.disabledAt)))
+			.where(and(eq(users.role, ADMIN_ROLE_ID), isNull(users.disabledAt)))
 			.get()?.n ?? 0
 	)
 }
 
 /** Would removing `target` from the active admins leave none? */
-function isLastActiveAdmin(db: DbOrTx, target: { role: Role; disabledAt: Date | null }) {
-	return target.role === 'admin' && target.disabledAt === null && activeAdminCount(db) <= 1
+function isLastActiveAdmin(db: DbOrTx, target: { role: string; disabledAt: Date | null }) {
+	return target.role === ADMIN_ROLE_ID && target.disabledAt === null && activeAdminCount(db) <= 1
 }
 
-export function changeRole(db: AppDb, ctx: AuthCtx, input: { userId: string; role: Role }) {
-	requireRole(ctx, 'admin')
+export function changeRole(db: AppDb, ctx: AuthCtx, input: { userId: string; role: string }) {
+	requireCan(ctx, 'admin')
 	db.transaction((tx) => {
 		const target = findUser(tx, input.userId)
 		if (target.role === input.role) return
-		if (input.role !== 'admin' && isLastActiveAdmin(tx, target)) {
-			throw new HttpError(409, 'LAST_ADMIN')
-		}
-		tx.update(users).set({ role: input.role }).where(eq(users.id, target.id)).run()
+		const role = requireRoleRow(tx, input.role)
+		if (isLastActiveAdmin(tx, target)) throw new HttpError(409, 'LAST_ADMIN')
+		tx.update(users).set({ role: role.id }).where(eq(users.id, target.id)).run()
 		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'user.role_changed',
@@ -96,7 +103,8 @@ export function changeRole(db: AppDb, ctx: AuthCtx, input: { userId: string; rol
 				userId: target.id,
 				username: target.username,
 				from: target.role,
-				to: input.role,
+				to: role.id,
+				toName: role.name,
 			},
 		})
 	})
@@ -107,7 +115,7 @@ export function setUserDisabled(
 	ctx: AuthCtx,
 	input: { userId: string; disabled: boolean },
 ) {
-	requireRole(ctx, 'admin')
+	requireCan(ctx, 'admin')
 	db.transaction((tx) => {
 		const target = findUser(tx, input.userId)
 		if (input.disabled === (target.disabledAt !== null)) return
@@ -133,7 +141,7 @@ export async function resetUserPassword(
 	ctx: AuthCtx,
 	input: { userId: string; password: string },
 ) {
-	requireRole(ctx, 'admin')
+	requireCan(ctx, 'admin')
 	findUser(db, input.userId)
 	const hash = await hashNewPassword(input.password)
 	db.transaction((tx) => {

@@ -1,53 +1,61 @@
-// Procedures for sites and trips. Logic and permission checks live in the
+// Procedures for sites. Logic and permission checks live in the
 // services; these add auth and input validation. The photo upload is the
 // multipart route POST /api/v1/sites/:siteId/photos (./upload.ts).
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import { idSchema } from 'shared/src/items/inputs'
 import {
+	addPartInput,
 	addSourceInput,
 	byIdInput,
 	createSiteInput,
-	createTripInput,
-	createVisitInput,
+	importSitesInput,
+	movePhotoInput,
 	restoreRevisionInput,
+	searchSitesInput,
 	shareSiteInput,
 	siteIdInput,
 	siteItemInput,
 	siteRefInput,
+	updatePartInput,
 	updatePhotoInput,
 	updateSiteInput,
 	updateSourceInput,
-	updateTripInput,
-	updateVisitInput,
 } from 'shared/src/sites/inputs'
 import { getDb } from '../db/client'
 import { ok, procedure } from '../rpc/procedure'
-import { deletePhoto, setCoverPhoto, updatePhoto } from './photos'
+import { addPart, deletePart, updatePart } from './parts'
+import { deletePhoto, movePhoto, setCoverPhoto, updatePhoto } from './photos'
 import {
 	addSource,
 	createSite,
 	deleteSite,
 	deleteSource,
 	getSite,
+	importSites,
 	linkItem,
 	listRevisions,
 	listSites,
 	restoreRevision,
+	searchSites,
 	shareSite,
 	sitesForItem,
 	unlinkItem,
 	updateSite,
 	updateSource,
 } from './service'
-import { createTrip, deleteTrip, getTrip, listTrips, updateTrip } from './trips'
-import { createVisit, deleteVisit, updateVisit } from './visits'
 
 export const sitesRpc = {
 	list: procedure({}, ({ ctx }) => listSites(getDb(), ctx)),
+	search: procedure({ input: searchSitesInput }, ({ ctx, data }) =>
+		searchSites(getDb(), ctx, data),
+	),
 	get: procedure({ input: siteIdInput }, ({ ctx, data }) => getSite(getDb(), ctx, data)),
 	create: procedure({ input: createSiteInput }, ({ ctx, data }) =>
 		createSite(getDb(), ctx, data),
+	),
+	import: procedure({ input: importSitesInput }, ({ ctx, data }) =>
+		importSites(getDb(), ctx, data),
 	),
 	update: procedure({ input: updateSiteInput }, ({ ctx, data }) =>
 		updateSite(getDb(), ctx, data),
@@ -77,15 +85,13 @@ export const sitesRpc = {
 		return ok
 	}),
 
-	createVisit: procedure({ input: createVisitInput }, ({ ctx, data }) =>
-		createVisit(getDb(), ctx, data),
-	),
-	updateVisit: procedure({ input: updateVisitInput }, ({ ctx, data }) => {
-		updateVisit(getDb(), ctx, data)
+	addPart: procedure({ input: addPartInput }, ({ ctx, data }) => addPart(getDb(), ctx, data)),
+	updatePart: procedure({ input: updatePartInput }, ({ ctx, data }) => {
+		updatePart(getDb(), ctx, data)
 		return ok
 	}),
-	deleteVisit: procedure({ input: byIdInput }, ({ ctx, data }) => {
-		deleteVisit(getDb(), ctx, data)
+	deletePart: procedure({ input: byIdInput }, ({ ctx, data }) => {
+		deletePart(getDb(), ctx, data)
 		return ok
 	}),
 
@@ -101,6 +107,11 @@ export const sitesRpc = {
 		return ok
 	}),
 
+	movePhoto: procedure({ input: movePhotoInput }, ({ ctx, data }) => {
+		movePhoto(getDb(), ctx, data)
+		return ok
+	}),
+
 	linkItem: procedure({ input: siteItemInput }, ({ ctx, data }) => {
 		linkItem(getDb(), ctx, data)
 		return ok
@@ -112,19 +123,4 @@ export const sitesRpc = {
 	forItem: procedure({ input: type({ itemId: idSchema }) }, ({ ctx, data }) =>
 		sitesForItem(getDb(), ctx, data.itemId),
 	),
-}
-
-export const tripsRpc = {
-	list: procedure({}, ({ ctx }) => listTrips(getDb(), ctx)),
-	get: procedure({ input: byIdInput }, ({ ctx, data }) => getTrip(getDb(), ctx, data)),
-	create: procedure({ input: createTripInput }, ({ ctx, data }) =>
-		createTrip(getDb(), ctx, data),
-	),
-	update: procedure({ input: updateTripInput }, ({ ctx, data }) =>
-		updateTrip(getDb(), ctx, data),
-	),
-	delete: procedure({ input: siteRefInput }, ({ ctx, data }) => {
-		deleteTrip(getDb(), ctx, data)
-		return ok
-	}),
 }

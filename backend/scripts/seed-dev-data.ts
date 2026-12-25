@@ -1,6 +1,6 @@
 // Fills the local dev database with an example household in German: users,
 // locations, tags, items, photos, stock movements, loans, transfers, relations,
-// notifications, a little history and a few historic sites with a trip. Uses the real item service so the
+// notifications, a little history and a few historic sites. Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
 //   bun run seed-dev-data               # from backend/
@@ -16,11 +16,12 @@ import { hashPassword } from 'better-auth/crypto'
 import { eq } from 'drizzle-orm'
 import type { LocationKind } from 'shared/src/items/constants'
 import type { CreateItemInput } from 'shared/src/items/inputs'
+import { ADMIN_RIGHTS } from 'shared/src/roles/rights'
 import sharp from 'sharp'
 import { uploadAttachment } from '../src/attachments/service'
 import { getBlobStore } from '../src/attachments/storage'
 import { createUserWithPassword, storePasswordHash } from '../src/auth/users'
-import type { AuthCtx, Role } from '../src/authz/ctx'
+import type { AuthCtx } from '../src/authz/ctx'
 import { type AppDb, closeDatabase, openDatabase } from '../src/db/client'
 import {
 	contacts,
@@ -41,10 +42,9 @@ import { syncBuiltinTypes } from '../src/item-types/builtin'
 import { getItemType, updateItemType } from '../src/item-types/service'
 import { createItem } from '../src/items/service'
 import { createLocation } from '../src/locations/service'
+import { addPart } from '../src/sites/parts'
 import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
 import { addSource, createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
-import { createTrip } from '../src/sites/trips'
-import { createVisit } from '../src/sites/visits'
 import { sampleItemTypes } from './sample-item-types'
 
 const DEV_ADMIN_PASSWORD = 'admin'
@@ -57,7 +57,7 @@ const uuid = () => Bun.randomUUIDv7()
 
 type SeedItem = { key: string; type: string; input: Omit<CreateItemInput, 'typeId'> }
 
-type UserRef = { id: string; username: string; displayName: string; role: Role }
+type UserRef = { id: string; username: string; displayName: string; role: string }
 
 async function seed(db: AppDb, force: boolean) {
 	const marker = db
@@ -85,9 +85,9 @@ async function seed(db: AppDb, force: boolean) {
 
 	const people: UserRef[] = [admin]
 	for (const p of [
-		{ username: 'max', displayName: 'Max Mustermann', role: 'member' as const },
-		{ username: 'anna', displayName: 'Anna Mustermann', role: 'member' as const },
-		{ username: 'gast', displayName: 'Gast', role: 'guest' as const },
+		{ username: 'max', displayName: 'Max Mustermann', role: 'member' },
+		{ username: 'anna', displayName: 'Anna Mustermann', role: 'member' },
+		{ username: 'gast', displayName: 'Gast', role: 'guest' },
 	]) {
 		const existing = db.select().from(users).where(eq(users.username, p.username)).get()
 		people.push(
@@ -100,7 +100,7 @@ async function seed(db: AppDb, force: boolean) {
 		)
 	}
 	const [adminUser, max, anna, gast] = people as [UserRef, UserRef, UserRef, UserRef]
-	const ctx: AuthCtx = { userId: adminUser.id, role: 'admin' }
+	const ctx: AuthCtx = { userId: adminUser.id, admin: true, rights: ADMIN_RIGHTS }
 
 	// --- Catalog: locations and tags -----------------------------------------
 	const ensureLocation = (name: string, kind: LocationKind, parentId: string | null) => {
@@ -967,7 +967,11 @@ async function seed(db: AppDb, force: boolean) {
 
 	await seedSites(db, {
 		admin: ctx,
-		member: { userId: max.id, role: 'member' },
+		member: {
+			userId: max.id,
+			admin: false,
+			rights: { ...ADMIN_RIGHTS, types: 'own', tags: false },
+		},
 		guestId: gast.id,
 		brickId: byKey.get('ziegel')!,
 	})
@@ -997,16 +1001,16 @@ async function seedSites(
 	const { admin, member } = who
 	const source = (siteId: string, text: string, url?: string) =>
 		addSource(db, member, { siteId, text, url: url ?? null })
-	const photo = async (siteId: string, label: string, visitId: string | null = null) =>
+	const photo = async (siteId: string, label: string) =>
 		uploadSitePhoto(db, member, getBlobStore(), {
 			siteId,
-			visitId,
 			fileName: `${label}.jpg`,
 			bytes: await placeholderPhoto(label, '#8d7b68', '#3b2f2f'),
 		})
 
 	const brickworks = createSite(db, member, {
 		name: 'Ziegelei Wiesental',
+		aliases: 'Ziegelhütte Roth, Werk Amsel',
 		category: 'industry',
 		lat: 48.4112,
 		lng: 9.4968,
@@ -1016,6 +1020,12 @@ async function seedSites(
 		built: '1897',
 		usedUntil: '1968',
 		summary: 'Ringofen mit Schornsteinstumpf am Waldrand.',
+		facts: [
+			{ label: 'Bauart', value: 'Ringofen mit 14 Kammern' },
+			{ label: 'Nutzfläche', value: '750 m²' },
+			{ label: 'Wandstärke', value: '1,6–3,2 m' },
+			{ label: 'Bauherr', value: 'Gebrüder Roth (erfunden)' },
+		],
 	}).id
 	// Add a source before citing it: a number the article already cites counts as taken.
 	source(brickworks, 'Ortschronik Wiesental, 1987, S. 112')
@@ -1033,6 +1043,14 @@ async function seedSites(
 			'## Geschichte\n\nDie Ziegelei brannte Dachziegel für die Dörfer der Umgebung.[^1] Nach 1968 stand der Ofen leer.[^2]\n\n## Heute\n\n- Ringofen halb eingestürzt\n- Schornstein auf etwa 8 m gekappt',
 	})
 
+	for (const part of [
+		{ name: 'Ringofen', note: 'Einstieg an der Nordseite', lat: 48.4116, lng: 9.4963 },
+		{ name: 'Schornsteinstumpf', lat: 48.41085, lng: 9.4974 },
+		{ name: 'Lehmgrube', note: 'Heute ein Tümpel', lat: 48.4124, lng: 9.4956 },
+	]) {
+		addPart(db, member, { siteId: brickworks, ...part })
+	}
+
 	const viaduct = createSite(db, member, {
 		name: 'Viadukt im Seltbachtal',
 		category: 'railway',
@@ -1044,12 +1062,17 @@ async function seedSites(
 		built: '1912',
 		usedUntil: '1976',
 		summary: 'Sieben Steinbögen der stillgelegten Nebenbahn.',
+		facts: [
+			{ label: 'Maße', value: '142 m lang, 23 m hoch' },
+			{ label: 'Bauart', value: 'Bogenbrücke aus Kalkstein' },
+		],
 	}).id
 	source(
 		viaduct,
 		'Denkmalliste des Landkreises (erfunden)',
 		'https://example.org/denkmal/viadukt',
 	)
+	addPart(db, member, { siteId: viaduct, name: 'Aufgang Ost', lat: 48.46452, lng: 9.42447 })
 	updateSite(db, member, {
 		id: viaduct,
 		version: 1,
@@ -1076,7 +1099,7 @@ async function seedSites(
 		condition: 'altered',
 		access: 'guided',
 		accessNote: 'Führung am Mühlentag.',
-		summary: 'Noch nicht besucht: Wasserrad soll erhalten sein.',
+		summary: 'Wasserrad soll erhalten sein.',
 	})
 
 	createSite(db, member, {
@@ -1089,32 +1112,44 @@ async function seedSites(
 		summary: '1990 abgerissen, nur der Bahnsteig ist zu erahnen.',
 	})
 
-	const trip = createTrip(db, member, {
-		title: 'Herbsttour ins Seltbachtal',
-		startedOn: isoInDays(-70),
-		distanceKm: 34,
-		companions: 'Anna, Max',
-		notes: 'Mit dem Rad entlang der alten Bahntrasse.',
-	}).id
-	const atViaduct = createVisit(db, member, {
-		siteId: viaduct,
-		tripId: trip,
-		visitedOn: isoInDays(-70),
-		visitedAt: '10:30',
-		companions: 'Anna, Max',
-		notes: 'Schönes Licht am Vormittag.',
-	}).id
-	const atBrickworks = createVisit(db, member, {
-		siteId: brickworks,
-		tripId: trip,
-		visitedOn: isoInDays(-70),
-		visitedAt: '14:00',
-		notes: 'Ziegel mit Stempel gefunden.',
-	}).id
-	createVisit(db, member, { siteId: castle, visitedOn: isoInDays(-200) })
+	// Three neighbours within walking distance of each other, close to the viaduct.
+	createSite(db, member, {
+		name: 'Erzstollen Seltbach',
+		aliases: 'Deckname „Dachs“',
+		category: 'mining',
+		lat: 48.4582,
+		lng: 9.4371,
+		condition: 'decayed',
+		access: 'closed',
+		accessNote: 'Mundloch vergittert, Fledermausquartier.',
+		built: 'um 1780',
+		usedUntil: '1923',
+		summary: 'Kurzer Stollen auf Bohnerz mit gemauertem Mundloch.',
+	})
+	createSite(db, member, {
+		name: 'Kapelle St. Wendelin',
+		category: 'religious',
+		lat: 48.4547,
+		lng: 9.4316,
+		condition: 'intact',
+		access: 'free',
+		heritage: 'building',
+		built: '1734',
+		summary: 'Feldkapelle unter zwei Linden, tagsüber geöffnet.',
+	})
+	createSite(db, admin, {
+		name: 'Grenzstein am Dreiländereck',
+		category: 'monument',
+		lat: 48.4613,
+		lng: 9.4298,
+		condition: 'altered',
+		access: 'free',
+		built: '1558',
+		summary: 'Wappenstein dreier Herrschaften, 1985 neu aufgestellt.',
+	})
 
-	await photo(viaduct, 'Viadukt', atViaduct)
-	const now = await photo(brickworks, 'Ringofen heute', atBrickworks)
+	await photo(viaduct, 'Viadukt')
+	const now = await photo(brickworks, 'Ringofen heute')
 	const then = await photo(brickworks, 'Ringofen früher')
 	updatePhoto(db, member, { id: now.id, compare: 'now', dated: 'Oktober 2026' })
 	updatePhoto(db, member, {
@@ -1123,6 +1158,14 @@ async function seedSites(
 		dated: 'um 1930',
 		credit: 'Gemeindearchiv (erfunden)',
 	})
+	for (const [label, group] of [
+		['Brennkammer', 'Ringofen'],
+		['Trockenschuppen', 'Nebengebäude'],
+		['Schürlöcher', 'Ringofen'],
+	] as const) {
+		const { id } = await photo(brickworks, label)
+		updatePhoto(db, member, { id, group, caption: label })
+	}
 	linkItem(db, member, { siteId: brickworks, itemId: who.brickId })
 
 	shareSite(db, admin, {

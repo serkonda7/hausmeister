@@ -4,6 +4,7 @@ import { createFileRoute, Link } from '@tanstack/solid-router'
 import type { ItemTypeSummary } from 'backend/src/item-types/service'
 import type { TreeNode } from 'shared/src/item-types/tree'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { trackingLabel } from '~/components/item-types/type-editor'
 import { TypeIcon } from '~/components/item-types/type-icon'
@@ -17,7 +18,7 @@ import { matchingTree } from '~/lib/matching-tree'
 import { persistedTableWidths } from '~/lib/table-widths'
 
 export const Route = createFileRoute('/_authed/admin/types/')({
-	beforeLoad: ({ context }) => guardSection(context.user.role, '/admin/types'),
+	beforeLoad: ({ context }) => guardSection(context.user, '/admin/types'),
 	loader: ({ context }) => context.queryClient.ensureQueryData(itemTypesQuery()),
 	head: () => ({ meta: [{ title: `${m.types_title()} · ${m.app_name()}` }] }),
 	component: TypesPage,
@@ -48,8 +49,8 @@ function TypesPage() {
 	const ctx = Route.useRouteContext()
 	const types = useQuery(() => itemTypesQuery())
 	const [search, setSearch] = createSignal('')
-	const results = createMemo(() => matchingTree(types.data ?? [], search().trim().toLowerCase()))
-	const canCreate = () => ctx().user.role !== 'guest'
+	const results = createMemo(() => matchingTree(types.data ?? [], search()))
+	const canCreate = () => can(ctx().user, 'types.create')
 
 	const [sort, setSort] = createSignal<DataTableSort | undefined>({
 		key: 'name',

@@ -29,19 +29,29 @@ export type SiteHeritage = (typeof SITE_HERITAGE)[number]
 export const PHOTO_COMPARE = ['then', 'now'] as const
 export type PhotoCompare = (typeof PHOTO_COMPARE)[number]
 
+export const PHOTO_GROUP_MAX = 60
+
 export const SITE_NAME_MAX = 200
 export const SITE_SUMMARY_MAX = 300
+export const SITE_ALIASES_MAX = 300
 export const SITE_ARTICLE_MAX = 50_000
-
-/** What a pin shows. A site without a visit is one still to see. */
-export type SiteStatus = 'visited' | 'planned' | 'gone'
-export const siteStatus = (s: { condition: SiteCondition | null; visited: boolean }): SiteStatus =>
-	s.condition === 'gone' ? 'gone' : s.visited ? 'visited' : 'planned'
+/** Building data of a site: rows, and the length of their two parts. */
+export const SITE_FACTS_MAX = 30
+export const SITE_FACT_LABEL_MAX = 60
+export const SITE_FACT_VALUE_MAX = 300
+/** One free row of building data, e.g. { label: 'Nutzfläche', value: '750 m²' }. */
+export type SiteFact = { label: string; value: string }
+/** Parts of a site with their own position, e.g. an entrance or a shaft. */
+export const SITE_PARTS_MAX = 50
+export const SITE_PART_NAME_MAX = 100
+export const SITE_PART_NOTE_MAX = 300
+/** Entries of one import. */
+export const SITE_IMPORT_MAX = 200
 
 /** Image URL of a site photo (or its WebP thumbnail). */
 export const sitePhotoUrl = (photoId: string, size?: 'thumb') =>
 	`/files/sites/${encodeURIComponent(photoId)}${size ? `?size=${size}` : ''}`
 
-/** POST multipart: `file`, optional `visitId`. */
+/** POST multipart: `file`. */
 export const sitePhotoUploadUrl = (siteId: string) =>
 	`/api/v1/sites/${encodeURIComponent(siteId)}/photos`

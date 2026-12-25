@@ -20,7 +20,7 @@ import {
 } from './service'
 
 export const itemTypesRpc = {
-	/** All types as a tree. Every signed-in user (guests included) may read types. */
+	/** All types as a tree. Every signed-in user may read types. */
 	list: procedure(
 		{ input: type({ 'includeArchived?': 'boolean' }).or('undefined') },
 		({ ctx, data }) =>
@@ -49,8 +49,6 @@ export const itemTypesRpc = {
 		return ok
 	}),
 
-	/** Active users (id, display name) for the `user` field picker; admins and members. */
-	pickerUsers: procedure({ roles: ['admin', 'member'] }, ({ ctx }) =>
-		listActiveUsers(itemsDb(), ctx),
-	),
+	/** Active users (id, display name) for the `user` field picker. */
+	pickerUsers: procedure({ needs: 'people' }, ({ ctx }) => listActiveUsers(itemsDb(), ctx)),
 }

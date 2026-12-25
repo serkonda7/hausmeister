@@ -2,7 +2,8 @@
 // These never go through Better Auth's HTTP endpoints (public sign-up is off).
 import { hashPassword } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
-import type { AuthCtx, Role } from '../authz/ctx'
+import type { Rights } from 'shared/src/roles/rights'
+import { type AuthCtx, callerOf } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { accounts, sessions, type User, users } from '../db/schema'
 import { HttpError } from '../http/errors'
@@ -26,7 +27,6 @@ export type CreateUserInput = {
 	username: string
 	password: string
 	displayName: string
-	role: Role
 	email?: string | null
 	locale?: string
 }
@@ -36,7 +36,6 @@ export type PreparedUser = {
 	username: string
 	displayUsername: string
 	displayName: string
-	role: Role
 	email: string | null
 	locale: string
 } & ({ passwordHash: string } | { googleSubject: string })
@@ -69,7 +68,6 @@ export async function prepareUser(input: CreateUserInput): Promise<PreparedUser>
 		username,
 		displayUsername: input.username.trim(),
 		displayName,
-		role: input.role,
 		email: input.email?.trim() || null,
 		locale: input.locale ?? 'de-DE',
 		passwordHash: await hashPassword(input.password),
@@ -81,7 +79,7 @@ export async function prepareUser(input: CreateUserInput): Promise<PreparedUser>
  * can run inside a caller's transaction (the invite flow claims the invite in
  * the same transaction). Throws UserInputError("USERNAME_TAKEN").
  */
-export function insertPreparedUser(tx: DbOrTx, p: PreparedUser): User {
+export function insertPreparedUser(tx: DbOrTx, p: PreparedUser, role: string): User {
 	const taken = tx
 		.select({ id: users.id })
 		.from(users)
@@ -99,7 +97,7 @@ export function insertPreparedUser(tx: DbOrTx, p: PreparedUser): User {
 			// Better Auth requires a unique email; this synthetic one is never shown or mailed.
 			authEmail: `${id}@users.invalid`,
 			email: p.email,
-			role: p.role,
+			role,
 			locale: p.locale,
 		})
 		.returning()
@@ -119,9 +117,12 @@ export function insertPreparedUser(tx: DbOrTx, p: PreparedUser): User {
  * `/sign-in/username` accepts. Usernames are stored lowercase.
  * Throws UserInputError for invalid input.
  */
-export async function createUserWithPassword(db: AppDb, input: CreateUserInput): Promise<User> {
+export async function createUserWithPassword(
+	db: AppDb,
+	input: CreateUserInput & { role: string },
+): Promise<User> {
 	const prepared = await prepareUser(input)
-	return db.transaction((tx) => insertPreparedUser(tx, prepared))
+	return db.transaction((tx) => insertPreparedUser(tx, prepared, input.role))
 }
 
 /** Validates and hashes a new password (async part of a password change). */
@@ -164,12 +165,27 @@ export function updateDisplayName(db: AppDb, userId: string, raw: string): strin
 	return displayName
 }
 
-/** Returns the role of an active user, or null. */
+type Flag = 'lending' | 'tags' | 'links'
+type StoredRole = Omit<Rights, Flag> & Record<Flag, number> & { id: string }
+
+/** What the role of an active user allows, or null. */
 export function loadAuthCtx(db: AppDb, userId: string): AuthCtx | null {
-	const user = db.$client
-		.query<{ role: Role }, [string]>(
-			'SELECT role FROM users WHERE id = ? AND disabled_at IS NULL',
+	const role = db.$client
+		.query<StoredRole, [string]>(
+			`SELECT r.id, r.items_access AS items, r.map_access AS map, r.types_access AS types,
+				r.may_lend AS lending, r.may_manage_tags AS tags, r.may_share_links AS links
+			FROM users u JOIN roles r ON r.id = u.role WHERE u.id = ? AND u.disabled_at IS NULL`,
 		)
 		.get(userId)
-	return user ? { userId, role: user.role } : null
+	return role
+		? {
+				userId,
+				...callerOf({
+					...role,
+					lending: role.lending === 1,
+					tags: role.tags === 1,
+					links: role.links === 1,
+				}),
+			}
+		: null
 }

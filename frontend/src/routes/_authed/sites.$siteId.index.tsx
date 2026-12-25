@@ -1,22 +1,25 @@
-// A site's page: pictures, article with sources, facts, visits, linked items.
+// A site's page: pictures, article with sources, facts, linked items.
 
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
+import type { SessionUser } from 'backend/src/auth/rpc'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, Show } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { isMissing } from '~/components/items/not-found'
+import { ShareLinksDialog } from '~/components/share/share-links'
 import { Article } from '~/components/sites/article'
 import { SiteFacts } from '~/components/sites/facts'
 import { HistoryDialog } from '~/components/sites/history'
 import { SiteLinkedItems } from '~/components/sites/linked-items'
-import { ExploreNotFound } from '~/components/sites/not-found'
+import { SiteNotFound } from '~/components/sites/not-found'
+import { SiteParts } from '~/components/sites/parts'
 import { SitePhotos } from '~/components/sites/photos'
 import { ShareDialog } from '~/components/sites/sharing'
 import { SiteSources } from '~/components/sites/sources'
 import { useSiteWrite } from '~/components/sites/use-site-write'
-import { SiteVisits } from '~/components/sites/visits'
 import { Button, buttonVariants } from '~/components/ui/button'
 import {
 	DropdownMenu,
@@ -34,15 +37,16 @@ import {
 	siteHeritageLabel,
 	siteVisibilityLabel,
 } from '~/lib/sites/labels'
-import { forgetSite, siteQuery, tripsQuery } from '~/lib/sites/queries'
+import { forgetSite, siteQuery } from '~/lib/sites/queries'
+import { steadyData } from '~/lib/steady-data'
 
 export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	loader: async ({ context, params }) => {
 		if (params.siteId.length > 64) throw notFound()
 		const qc = context.queryClient
-		if (context.user.role !== 'guest') {
+		if (can(context.user, 'map.write')) {
+			// Read by the share dialog.
 			void qc.prefetchQuery(principalsQuery())
-			void qc.prefetchQuery(tripsQuery())
 		}
 		try {
 			const site = await qc.ensureQueryData(siteQuery(params.siteId))
@@ -55,19 +59,20 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	head: ({ loaderData }) => ({
 		meta: [{ title: `${loaderData?.name ?? m.site_not_found_title()} · ${m.app_name()}` }],
 	}),
-	notFoundComponent: () => <ExploreNotFound kind="site" />,
+	notFoundComponent: () => <SiteNotFound />,
 	component: SitePage,
 })
 
 function SitePage() {
 	const params = Route.useParams()
 	const q = useQuery(() => siteQuery(params().siteId))
+	const site = steadyData(q)
 	return (
 		<Show
-			when={q.data}
+			when={site()}
 			fallback={
 				<Show when={q.isError}>
-					<ExploreNotFound kind="site" />
+					<SiteNotFound />
 				</Show>
 			}
 		>
@@ -84,7 +89,8 @@ function SiteView(props: { site: SiteDetail }) {
 	const ctx = Route.useRouteContext()
 	const s = () => props.site
 	const canEdit = () => s().level !== 'view'
-	const isGuest = () => ctx().user.role === 'guest'
+	/** Not just a single shared entry: visibility is for people with the map right. */
+	const onMap = () => can(ctx().user, 'map.read')
 	const [photo, setPhoto] = createSignal<string>()
 	const [history, setHistory] = createSignal(false)
 	const subtitle = () =>
@@ -98,7 +104,11 @@ function SiteView(props: { site: SiteDetail }) {
 
 	return (
 		<article class="stack gap-4">
-			<PageHeader title={s().name} description={subtitle()}>
+			<PageHeader
+				title={s().name}
+				description={subtitle()}
+				note={s().aliases ? m.site_also_known({ names: s().aliases! }) : undefined}
+			>
 				<Show when={canEdit()}>
 					<div class="row">
 						<Link
@@ -114,7 +124,7 @@ function SiteView(props: { site: SiteDetail }) {
 							{m.site_history()}
 						</Button>
 						<Show when={s().level === 'manage'}>
-							<SiteMenu site={s()} meId={ctx().user.id} />
+							<SiteMenu site={s()} user={ctx().user} />
 						</Show>
 					</div>
 				</Show>
@@ -135,6 +145,7 @@ function SiteView(props: { site: SiteDetail }) {
 						>
 							<Article markdown={s().article} sources={s().sources} />
 						</Show>
+						<SiteParts site={s()} />
 						<SiteSources site={s()} />
 					</div>
 				</div>
@@ -143,11 +154,8 @@ function SiteView(props: { site: SiteDetail }) {
 						<SiteFacts site={s()} />
 					</div>
 					<div class="site-more stack gap-4">
-						<Show when={!isGuest()}>
-							<SiteVisits site={s()} onOpenPhoto={setPhoto} />
-						</Show>
 						<SiteLinkedItems site={s()} />
-						<Show when={!isGuest()}>
+						<Show when={onMap()}>
 							<section class="page-section" aria-label={m.site_visibility()}>
 								<p class="small muted">
 									<Icon
@@ -178,10 +186,10 @@ function SiteView(props: { site: SiteDetail }) {
 	)
 }
 
-function SiteMenu(props: { site: SiteDetail; meId: string }) {
+function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 	const { write, qc } = useSiteWrite()
 	const navigate = useNavigate()
-	const [dialog, setDialog] = createSignal<'share' | 'delete'>()
+	const [dialog, setDialog] = createSignal<'share' | 'link' | 'delete'>()
 	const close = () => setDialog(undefined)
 
 	const remove = () => {
@@ -206,6 +214,12 @@ function SiteMenu(props: { site: SiteDetail; meId: string }) {
 						<Icon name="share" size={16} />
 						{m.site_share()}
 					</DropdownMenuItem>
+					<Show when={can(props.user, 'links')}>
+						<DropdownMenuItem onSelect={() => setDialog('link')}>
+							<Icon name="link" size={16} />
+							{m.share_link()}
+						</DropdownMenuItem>
+					</Show>
 					<DropdownMenuItem onSelect={() => setDialog('delete')}>
 						<Icon name="trash" size={16} />
 						{m.site_delete()}
@@ -214,8 +228,13 @@ function SiteMenu(props: { site: SiteDetail; meId: string }) {
 			</DropdownMenu>
 			<ShareDialog
 				site={props.site}
-				meId={props.meId}
+				user={props.user}
 				open={dialog() === 'share'}
+				onClose={close}
+			/>
+			<ShareLinksDialog
+				target={{ kind: 'site', id: props.site.id }}
+				open={dialog() === 'link'}
 				onClose={close}
 			/>
 			<ConfirmDialog

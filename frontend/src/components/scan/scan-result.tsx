@@ -165,6 +165,13 @@ function LocationResult(props: { id: string; canAdd: boolean }) {
 						</Link>
 						<Show when={props.canAdd}>
 							<Link
+								to="/items/place"
+								search={{ loc: l().id }}
+								class={buttonVariants({ variant: 'outline' })}
+							>
+								{m.place_scan_here()}
+							</Link>
+							<Link
 								to="/items/new"
 								search={{ loc: l().id }}
 								class={buttonVariants({ variant: 'outline' })}

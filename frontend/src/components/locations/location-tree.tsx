@@ -6,6 +6,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { For, Show } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import { LOCATION_KIND_ICONS, locationKindLabel } from '~/lib/items/labels'
+import { LocationThumb } from './location-thumb'
 
 export function LocationTree(props: {
 	nodes: (LocationNode | (LocationSummary & { children?: LocationNode[] }))[]
@@ -30,6 +31,9 @@ export function LocationTree(props: {
 								)}
 							</Show>
 							<span class="grow break medium">{n.name}</span>
+							<Show when={n.coverPhotoId}>
+								{(id) => <LocationThumb photoId={id()} />}
+							</Show>
 							<span class="no-shrink hint">
 								<span class="sr-only">{m.locations_items_total()}: </span>
 								{formatNumber(n.totalCount)}

@@ -2,14 +2,14 @@
 // Procedures in ./rpc.ts wrap these with auth and input validation.
 //
 // Permissions:
-//  - read: every signed-in user, guests included (they display shared items)
-//  - create: admin, member
-//  - update / archive / delete: admin always; a member only for a type they
+//  - read: every signed-in user (they display shared items)
+//  - create: the right `types` at `own` or `all`
+//  - update / archive / delete: `all` always; `own` only for a type they
 //    created and only while no "other user's items" use it. An item of the type
-//    or any subtype counts as another user's unless it was created by the member
-//    AND is owned by the member or the household. Items
+//    or any subtype counts as another user's unless it was created by the caller
+//    AND is owned by them or the household. Items
 //    whose creator was deleted (created_by NULL) count as other users' items.
-//  - guests change nothing.
+//  - `none` changes nothing.
 
 import { type ArkErrors, type } from 'arktype'
 import { and, asc, count, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
@@ -46,6 +46,7 @@ import {
 } from 'shared/src/item-types/type-input'
 import { m } from 'shared/src/paraglide/messages'
 import { userNames } from '../auth/names'
+import { can } from '../authz/actions'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { builtinTypes, items, itemTypes, typeIcons, users } from '../db/schema'
@@ -119,7 +120,7 @@ export function effectiveFieldsForType(db: DbOrTx, typeId: string): EffectiveFie
 
 // --- Permissions -------------------------------------------------------------------
 
-/** Items that block a member's schema change: not created by them, or owned by someone else. */
+/** Items that block a schema change with the right `own`: not created by them, or owned by someone else. */
 const blockingItemsFor = (userId: string) =>
 	or(
 		isNull(items.createdBy),
@@ -127,11 +128,11 @@ const blockingItemsFor = (userId: string) =>
 		and(eq(items.ownerKind, 'user'), ne(items.ownerId, userId)),
 	)
 
-type EditBlock = 'guest' | 'not_creator' | 'in_use_by_others'
+type EditBlock = 'no_right' | 'not_creator' | 'in_use_by_others'
 
 function editBlock(db: DbOrTx, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord): EditBlock | null {
-	if (ctx.role === 'admin') return null
-	if (ctx.role !== 'member') return 'guest'
+	if (ctx.rights.types === 'all') return null
+	if (ctx.rights.types === 'none') return 'no_right'
 	if (t.createdBy !== ctx.userId) return 'not_creator'
 	const ids = typeAndDescendantIds(types, t.id)
 	const blocked = db
@@ -145,7 +146,7 @@ function editBlock(db: DbOrTx, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord)
 
 function assertCanEdit(db: DbOrTx, ctx: AuthCtx, types: TypeRecord[], t: TypeRecord) {
 	const block = editBlock(db, ctx, types, t)
-	if (block === 'guest') throw new ItemTypeError(403, 'FORBIDDEN')
+	if (block === 'no_right') throw new ItemTypeError(403, 'FORBIDDEN')
 	if (block === 'not_creator') throw new ItemTypeError(403, 'NOT_CREATOR')
 	if (block === 'in_use_by_others') throw new ItemTypeError(403, 'IN_USE_BY_OTHERS')
 }
@@ -157,8 +158,8 @@ function loadEditable(db: DbOrTx, ctx: AuthCtx, id: string) {
 	return { types, t }
 }
 
-function assertNoGuest(ctx: AuthCtx) {
-	if (ctx.role !== 'admin' && ctx.role !== 'member') throw new ItemTypeError(403, 'FORBIDDEN')
+function assertMayCreate(ctx: AuthCtx) {
+	if (!can(ctx, 'types.create')) throw new ItemTypeError(403, 'FORBIDDEN')
 }
 
 // --- Reads -------------------------------------------------------------------------
@@ -244,13 +245,15 @@ export function listItemTypes(
 	opts: { includeArchived?: boolean } = {},
 ): TreeNode<ItemTypeSummary>[] {
 	const types = loadTypes(db)
-	const counts = ctx.role === 'admin' ? directItemCounts(db) : null
+	const counts = ctx.admin ? directItemCounts(db) : null
 	const blocking =
-		ctx.role === 'member' ? subtreeTotals(types, blockingCountsByType(db, ctx.userId)) : null
+		ctx.rights.types === 'own'
+			? subtreeTotals(types, blockingCountsByType(db, ctx.userId))
+			: null
 	const builtin = builtinFieldKeys(db)
 	let list = types.map((t) => {
 		const canEdit =
-			ctx.role === 'admin' ||
+			ctx.rights.types === 'all' ||
 			(blocking !== null && t.createdBy === ctx.userId && blocking.get(t.id) === 0)
 		return summary(t, types, builtin, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
 	})
@@ -273,10 +276,9 @@ export type ItemTypeDetail = ItemTypeSummary & {
 export function getItemType(db: AppDb, ctx: AuthCtx, id: string): ItemTypeDetail {
 	const types = loadTypes(db)
 	const t = findType(types, id)
-	const itemCount =
-		ctx.role === 'admin'
-			? (db.select({ n: count() }).from(items).where(eq(items.typeId, id)).get()?.n ?? 0)
-			: null
+	const itemCount = ctx.admin
+		? (db.select({ n: count() }).from(items).where(eq(items.typeId, id)).get()?.n ?? 0)
+		: null
 	const block = editBlock(db, ctx, types, t)
 	return {
 		...summary(t, types, builtinFieldKeys(db), itemCount, block === null),
@@ -294,12 +296,11 @@ export function getItemType(db: AppDb, ctx: AuthCtx, id: string): ItemTypeDetail
 }
 
 /**
- * Active users for the `user` field picker: id and display name only. Admins
- * and members only: guests never edit attributes, and the detail page names
- * referenced users itself (ItemDetail.references.users).
+ * Active users for the `user` field picker: id and display name only. The detail
+ * page names referenced users itself (ItemDetail.references.users).
  */
 export function listActiveUsers(db: AppDb, ctx: AuthCtx): { id: string; displayName: string }[] {
-	assertNoGuest(ctx)
+	if (!can(ctx, 'people')) throw new ItemTypeError(403, 'FORBIDDEN')
 	return db
 		.select({ id: users.id, displayName: users.displayName })
 		.from(users)
@@ -376,7 +377,7 @@ export async function createItemType(
 	ctx: AuthCtx,
 	raw: CreateItemTypeInput,
 ): Promise<{ id: string }> {
-	assertNoGuest(ctx)
+	assertMayCreate(ctx)
 	const input = parseOrThrow(createItemTypeInput, raw)
 	const icon = needsDownload(db, input.icon) ? await downloadIcon(input.icon) : null
 	return db.transaction((tx) => {

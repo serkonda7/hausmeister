@@ -1,7 +1,9 @@
 // Every day at 08:00 Europe/Berlin the job "reminders.dates" gives each manager of an item (managerAudience: owner, admins for household items, manage grantees) one inbox notice when a reminder date falls within REMINDER_NOTICE_DAYS days.
 // One notice per person, item, field and date, read or not: a later run (or a restart) never repeats it; moving the date sends a new one.
+// A service is announced ahead of time (maintenanceNoticeDays) and once more when it is due.
 // Gone items (archived, given away, sold, disposed) get none.
-import { and, eq, inArray, lte, notInArray, type SQL, sql } from 'drizzle-orm'
+// The same job sends the loan due and overdue notices (./loans.ts).
+import { and, eq, inArray, notInArray, type SQL, sql } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
 import { GONE_STATUSES } from 'shared/src/items/constants'
 import { addDays, REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
@@ -10,10 +12,16 @@ import type { AppDb, DbOrTx } from '../db/client'
 import { items, itemTypes, maintenanceTasks as tasks, notifications } from '../db/schema'
 import { nextDailyInBerlin } from '../jobs/schedule'
 import { addJobHandler, type JobRegistry } from '../jobs/worker'
-import { managerAudience, notify } from '../notifications/service'
+import {
+	DATE_REMINDER_KIND,
+	maintenanceField,
+	managerAudience,
+	notify,
+	withdrawNotices,
+} from '../notifications/service'
+import { sendLoanNotices } from './loans'
 
 const DATE_REMINDER_JOB = 'reminders.dates'
-const DATE_REMINDER_KIND = 'date.reminder'
 
 const KEY = /^[a-z][a-z0-9_]{0,47}$/
 
@@ -67,6 +75,10 @@ export function reminderBetweenWhere(fields: ReminderFields, from: string, to: s
 	return parts.length === 1 ? parts[0]! : (sql`(${sql.join(parts, sql` or `)})` as SQL)
 }
 
+/** Services close enough to be announced on `today`; the SQL form of maintenanceNoticeDays. */
+export const maintenanceUpcomingWhere = (today: string): SQL =>
+	sql`${tasks.dueOn} <= date(${today}, '+' || (case when ${tasks.every} = 0 then ${REMINDER_NOTICE_DAYS} else min(${REMINDER_NOTICE_DAYS}, ${tasks.every} * (case ${tasks.unit} when 'months' then 30 else 1 end) / 4) end) || ' days')`
+
 function sendOnce(
 	tx: DbOrTx,
 	itemId: string,
@@ -74,6 +86,7 @@ function sendOnce(
 	key: string,
 	label: string,
 	until: string,
+	due = false,
 ) {
 	const already = new Set(
 		tx
@@ -85,6 +98,7 @@ function sendOnce(
 					eq(notifications.kind, DATE_REMINDER_KIND),
 					sql`json_extract(${notifications.payload}, '$.until') = ${until}`,
 					sql`json_extract(${notifications.payload}, '$.field') = ${key}`,
+					sql`coalesce(json_extract(${notifications.payload}, '$.due'), 0) = ${due ? 1 : 0}`,
 				),
 			)
 			.all()
@@ -94,12 +108,12 @@ function sendOnce(
 		userIds: audience.filter((u) => !already.has(u)),
 		kind: DATE_REMINDER_KIND,
 		itemId,
-		payload: { until, field: key, label },
+		payload: { until, field: key, label, ...(due ? { due } : {}) },
 	})
 }
 
 // Include missed services until completed or postponed. Losing edit access also ends assignment notifications.
-function sendMaintenance(db: AppDb, end: string) {
+function sendMaintenance(db: AppDb, today: string) {
 	const rows = db
 		.select({
 			id: items.id,
@@ -115,7 +129,7 @@ function sendMaintenance(db: AppDb, end: string) {
 		.where(
 			and(
 				eq(tasks.stopped, false),
-				lte(tasks.dueOn, end),
+				maintenanceUpcomingWhere(today),
 				notInArray(items.status, [...GONE_STATUSES]),
 			),
 		)
@@ -130,9 +144,14 @@ function sendMaintenance(db: AppDb, end: string) {
 		}
 		const audience = new Set(managerAudience(db, it).filter((id) => ids.has(id)))
 		if (it.assigneeId && ids.has(it.assigneeId)) audience.add(it.assigneeId)
-		sent += db.transaction((tx) =>
-			sendOnce(tx, it.id, [...audience], `maintenance:${it.taskId}`, it.title, it.dueOn),
-		)
+		const field = maintenanceField(it.taskId)
+		const due = it.dueOn <= today
+		sent += db.transaction((tx) => {
+			const n = sendOnce(tx, it.id, [...audience], field, it.title, it.dueOn, due)
+			// The due notice replaces the unread advance one.
+			if (n && due) withdrawNotices(tx, it.id, DATE_REMINDER_KIND, { field, due: false })
+			return n
+		})
 	}
 	return sent
 }
@@ -142,7 +161,7 @@ function sendDateReminderNotices(db: AppDb, today: string = isoDayInBerlin()): n
 	const end = addDays(today, REMINDER_NOTICE_DAYS)
 	const fields = loadReminderFields(db)
 	const where = reminderBetweenWhere(fields, today, end)
-	let sent = sendMaintenance(db, end)
+	let sent = sendMaintenance(db, today)
 	if (!where) return sent
 	const rows = db
 		.select({
@@ -171,7 +190,8 @@ export function addDateReminderJobs(registry: JobRegistry) {
 		registry,
 		DATE_REMINDER_JOB,
 		(_payload, { db }) => {
-			const n = sendDateReminderNotices(db)
+			const today = isoDayInBerlin()
+			const n = sendDateReminderNotices(db, today) + sendLoanNotices(db, today)
 			if (n) console.log(`[reminder] ${n} reminder(s) sent`)
 		},
 		{ maxAttempts: 3, recurring: { next: (now) => nextDailyInBerlin(now, 8) } },

@@ -2,31 +2,48 @@
 // Filters, search and the selected entry live in the URL (lib/sites/list-search.ts).
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
-import { SITE_CATEGORIES, type SiteCategory, siteStatus } from 'shared/src/sites/constants'
+import { can } from 'shared/src/roles/rights'
+import {
+	SITE_ACCESS,
+	SITE_CATEGORIES,
+	SITE_CONDITIONS,
+	type SiteAccess,
+	type SiteCategory,
+	type SiteCondition,
+} from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { createEffect, createMemo, createSignal, on, onCleanup, Show, untrack } from 'solid-js'
 import { type MapPoint, SiteMap } from '~/components/map/site-map'
 import { MapCard } from '~/components/sites/map-card'
 import { MapList } from '~/components/sites/map-list'
 import { createDevicePosition } from '~/components/sites/map-position'
+import { siteSearchText } from '~/components/sites/map-text'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { MultiCombobox } from '~/components/ui/combobox'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { QueryStatus } from '~/components/ui/query-status'
 import { SearchBar } from '~/components/ui/search-bar'
-import { SITE_CATEGORY_ICONS, siteCategoryLabel } from '~/lib/sites/labels'
+import {
+	SITE_CATEGORY_ICONS,
+	siteAccessLabel,
+	siteCategoryLabel,
+	siteConditionLabel,
+} from '~/lib/sites/labels'
 import {
 	distanceMeters,
 	filterSites,
 	type MapSearch,
 	parseMapSearch,
 } from '~/lib/sites/list-search'
-import { sitesQuery } from '~/lib/sites/queries'
+import { createSiteSearch, sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/map/')({
 	validateSearch: (raw: Record<string, unknown>): MapSearch => parseMapSearch(raw),
+	beforeLoad: ({ context }) => {
+		if (!context.user.canOpenMap) throw notFound()
+	},
 	loader: async ({ context }) => {
 		await context.queryClient.ensureQueryData(sitesQuery())
 	},
@@ -51,18 +68,23 @@ function MapPage() {
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/map/' })
 	const sites = useQuery(() => sitesQuery())
-	const writer = () => ctx().user.role !== 'guest'
+	const writer = () => can(ctx().user, 'map.write')
 	const phone = createPhone()
 	const device = createDevicePosition()
 
 	const all = () => sites.data ?? []
+	const server = createSiteSearch(() => search().q?.trim() ?? '')
 	const distance = (site: SiteListRow) => {
 		const at = device.position()
 		return at ? distanceMeters(at, site) : undefined
 	}
 	const shown = createMemo(() => {
 		const at = search().sort === 'distance' ? device.position() : undefined
-		const list = filterSites(all(), search()).sort(byName)
+		const list = filterSites(all(), search(), siteSearchText, server.found()).sort(byName)
+		// Stable: equal times stay in name order.
+		if (search().sort === 'updated') {
+			return list.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+		}
 		return at ? list.sort((a, b) => distanceMeters(at, a) - distanceMeters(at, b)) : list
 	})
 	const selected = createMemo(() => shown().find((s) => s.id === search().site))
@@ -89,7 +111,7 @@ function MapPage() {
 			lat: s.lat,
 			lng: s.lng,
 			label: s.name,
-			status: siteStatus(s),
+			gone: s.condition === 'gone',
 			icon: SITE_CATEGORY_ICONS[s.category],
 		})),
 	)
@@ -121,34 +143,44 @@ function MapPage() {
 	})
 
 	const [filtersOpen, setFiltersOpen] = createSignal(false)
+	const filtered = () => !!(search().cat || search().access || search().cond)
 	const reset = () => {
 		clearTimeout(timer)
 		setText('')
-		void go({ q: undefined, status: undefined, cat: undefined })
+		void go({ q: undefined, cat: undefined, access: undefined, cond: undefined })
 	}
 
+	// "Nothing found" only once the server has answered, too.
 	const emptyState = () => (
 		<div class="mappage-empty stack">
-			<Show
-				when={all().length}
-				fallback={
-					<>
-						<p class="medium">
-							{writer() ? m.mappage_empty() : m.mappage_empty_guest()}
-						</p>
-						<Show when={writer()}>
-							<p class="hint">{m.mappage_empty_hint()}</p>
-							<Link to="/map/new" class={buttonVariants()}>
-								<Icon name="plus" size={18} /> {m.nav_map_add()}
-							</Link>
-						</Show>
-					</>
-				}
-			>
-				<p class="medium">{m.mappage_no_results()}</p>
-				<Button variant="outline" onClick={reset}>
-					{m.mappage_reset()}
-				</Button>
+			<Show when={!server.pending()} fallback={<p class="hint">{m.common_loading()}</p>}>
+				<Show
+					when={all().length}
+					fallback={
+						<>
+							<p class="medium">
+								{writer() ? m.mappage_empty() : m.mappage_empty_guest()}
+							</p>
+							<Show when={writer()}>
+								<p class="hint">{m.mappage_empty_hint()}</p>
+								<Link to="/map/new" class={buttonVariants()}>
+									<Icon name="plus" size={18} /> {m.nav_map_add()}
+								</Link>
+								<Link
+									to="/map/import"
+									class={buttonVariants({ variant: 'outline' })}
+								>
+									<Icon name="upload" size={18} /> {m.siteimport_many()}
+								</Link>
+							</Show>
+						</>
+					}
+				>
+					<p class="medium">{m.mappage_no_results()}</p>
+					<Button variant="outline" onClick={reset}>
+						{m.mappage_reset()}
+					</Button>
+				</Show>
 			</Show>
 		</div>
 	)
@@ -159,9 +191,18 @@ function MapPage() {
 				<div class="mappage-title split">
 					<h1 class="page-title">{m.nav_map()}</h1>
 					<Show when={writer()}>
-						<Link to="/map/new" class={buttonVariants()} aria-label={m.nav_map_add()}>
-							<Icon name="plus" size={18} /> {m.mappage_new()}
-						</Link>
+						<div class="row">
+							<Link to="/map/import" class={buttonVariants({ variant: 'outline' })}>
+								<Icon name="upload" size={18} /> {m.siteimport_open()}
+							</Link>
+							<Link
+								to="/map/new"
+								class={buttonVariants()}
+								aria-label={m.nav_map_add()}
+							>
+								<Icon name="plus" size={18} /> {m.mappage_new()}
+							</Link>
+						</div>
 					</Show>
 				</div>
 				<div class="row">
@@ -188,8 +229,8 @@ function MapPage() {
 						variant="outline"
 						class="mappage-filter-toggle"
 						aria-label={m.mappage_filter()}
-						aria-expanded={filtersOpen() || !!search().cat}
-						data-active={search().cat ? '' : undefined}
+						aria-expanded={filtersOpen() || filtered()}
+						data-active={filtered() ? '' : undefined}
 						onClick={() => setFiltersOpen((v) => !v)}
 					>
 						<Icon name="filter" size={18} />
@@ -217,22 +258,7 @@ function MapPage() {
 						}
 					/>
 				</div>
-				<SegmentedControl
-					layout="grid"
-					class="mappage-status"
-					ariaLabel={m.mappage_status()}
-					options={[
-						{ value: 'all', label: m.mappage_all() },
-						{ value: 'visited', label: m.map_status_visited() },
-						{ value: 'planned', label: m.map_status_planned() },
-					]}
-					value={search().status ?? 'all'}
-					onChange={(v) => void go({ status: v === 'all' ? undefined : v })}
-				/>
-				<div
-					class="mappage-more"
-					data-open={filtersOpen() || search().cat ? '' : undefined}
-				>
+				<div class="mappage-more" data-open={filtersOpen() || filtered() ? '' : undefined}>
 					<MultiCombobox
 						ariaLabel={m.mappage_categories()}
 						placeholder={m.mappage_categories()}
@@ -244,6 +270,27 @@ function MapPage() {
 						values={[...(search().cat ?? [])]}
 						onChange={(v) =>
 							void go({ cat: v.length ? (v as SiteCategory[]) : undefined })
+						}
+					/>
+					<MultiCombobox
+						ariaLabel={m.site_access()}
+						placeholder={m.site_access()}
+						options={SITE_ACCESS.map((a) => ({ value: a, label: siteAccessLabel(a) }))}
+						values={[...(search().access ?? [])]}
+						onChange={(v) =>
+							void go({ access: v.length ? (v as SiteAccess[]) : undefined })
+						}
+					/>
+					<MultiCombobox
+						ariaLabel={m.site_condition()}
+						placeholder={m.site_condition()}
+						options={SITE_CONDITIONS.map((c) => ({
+							value: c,
+							label: siteConditionLabel(c),
+						}))}
+						values={[...(search().cond ?? [])]}
+						onChange={(v) =>
+							void go({ cond: v.length ? (v as SiteCondition[]) : undefined })
 						}
 					/>
 				</div>
@@ -265,11 +312,12 @@ function MapPage() {
 						options={[
 							{ value: 'name', label: m.mappage_sort_name() },
 							{ value: 'distance', label: m.mappage_sort_distance() },
+							{ value: 'updated', label: m.mappage_sort_updated() },
 						]}
 						value={search().sort ?? 'name'}
 						onChange={(v) => {
 							if (v === 'distance') device.request()
-							void go({ sort: v === 'distance' ? v : undefined })
+							void go({ sort: v === 'name' ? undefined : (v as MapSearch['sort']) })
 						}}
 					/>
 				</div>
@@ -306,6 +354,9 @@ function MapPage() {
 						setSpot(undefined)
 						void go({ site: id })
 					}}
+					onMapClick={() => {
+						if (search().site) void go({ site: undefined })
+					}}
 					onContextMenu={writer() ? setSpot : undefined}
 					picker={spot()}
 					onPick={setSpot}
@@ -338,7 +389,6 @@ function MapPage() {
 							<MapCard
 								site={selected()!}
 								distance={distance(selected()!)}
-								writer={writer()}
 								onClose={() => void go({ site: undefined })}
 							/>
 						)}

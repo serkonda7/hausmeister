@@ -21,7 +21,7 @@ function berlinOffsetMs(at: number): number {
 }
 
 /** The instant at which the Berlin clock shows `hour:minute` on `day` ('YYYY-MM-DD'). */
-function berlinTime(day: string, hour: number, minute = 0): Date {
+export function berlinTime(day: string, hour: number, minute = 0): Date {
 	const wall = Date.parse(`${day}T00:00:00Z`) + (hour * 60 + minute) * 60_000
 	let t = wall - berlinOffsetMs(wall)
 	t = wall - berlinOffsetMs(t)

@@ -6,8 +6,10 @@ import { createFileRoute, Link } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
 import type { LocationNode } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { CreateLocationForm } from '~/components/locations/location-forms'
+import { LocationThumb } from '~/components/locations/location-thumb'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
@@ -34,9 +36,9 @@ function LocationsPage() {
 	const ctx = Route.useRouteContext()
 	const tree = useQuery(() => locationsQuery())
 	const facets = useQuery(() => itemFacetsQuery({}))
-	const canWrite = () => ctx().user.role !== 'guest'
+	const canWrite = () => can(ctx().user, 'items.write')
 	const [search, setSearch] = createSignal('')
-	const results = createMemo(() => matchingTree(tree.data ?? [], search().trim().toLowerCase()))
+	const results = createMemo(() => matchingTree(tree.data ?? [], search()))
 	const params = Route.useSearch()
 	const navigate = Route.useNavigate()
 	const [localCreation, setCreation] = createSignal<{ parent: LocationNode | null }>()
@@ -159,7 +161,10 @@ function LocationRows(props: { nodes: LocationNode[]; onCreate?: (node: Location
 									<span class="tree-symbol">
 										<Icon name={LOCATION_KIND_ICONS[n.kind]} size={18} />
 									</span>
-									<span class="medium tree-name">{n.name}</span>
+									<span class="grow medium tree-name">{n.name}</span>
+									<Show when={n.coverPhotoId}>
+										{(id) => <LocationThumb photoId={id()} />}
+									</Show>
 								</Link>
 							</div>
 						</th>

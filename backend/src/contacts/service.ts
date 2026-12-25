@@ -1,5 +1,5 @@
 // External contacts: people without an account who borrow things, e.g. the neighbour.
-// Admins and members list and edit them; guests never see them (only a loan's borrower name on items they can see).
+// Whoever has the right `lending` lists and edits them; others never see them (only a loan's borrower name on items they can see).
 // A contact with open loans cannot be deleted; closed loans keep their history (events carry the name) and lose the link.
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import {
@@ -9,13 +9,14 @@ import {
 	updateContactInput,
 } from 'shared/src/loans/inputs'
 import { type ContactRow, OPEN_LOAN_STATUSES } from 'shared/src/loans/types'
+import { can } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
 import { contacts, loans } from '../db/schema'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
 
 function assertMayUse(ctx: AuthCtx) {
-	if (ctx.role === 'guest') throw forbidden()
+	if (!can(ctx, 'lending')) throw forbidden()
 }
 
 export function listContacts(db: AppDb, ctx: AuthCtx): ContactRow[] {

@@ -31,6 +31,13 @@ export const GONE_STATUSES = [
 /** Setting or leaving one of these needs `manage`; every other status change needs `use`. */
 export const isGoneStatus = (s: ItemStatus) => (GONE_STATUSES as readonly string[]).includes(s)
 
+/** While an individual item is out it is on loan, and at most broken or lost at the borrower's. */
+const LENT_STATUSES: readonly ItemStatus[] = ['on_loan', 'needs_repair', 'lost']
+
+/** Statuses an item may get while (some of) it is lent; the others need the return first. */
+export const statusFitsLoan = (s: ItemStatus, tracking: 'individual' | 'stock') =>
+	tracking === 'individual' ? LENT_STATUSES.includes(s) : !isGoneStatus(s)
+
 /** Below the minimum, when one is set (same rule as the list's lowStock filter). */
 export const isLowStock = (s: { quantity: number; minQuantity: number | null }) =>
 	s.minQuantity !== null && s.quantity < s.minQuantity
@@ -90,4 +97,15 @@ export const STOCK_ADJUST_REASONS = [
 ] as const satisfies readonly StockReason[]
 
 export const TAG_NAME_MAX = 40
+export const ITEM_TAGS_MAX = 30
+/** Items one bulk move or tag change takes. */
+export const BULK_ITEMS_MAX = 200
 export const ITEM_NAME_MAX = 200
+
+/** Image URL of a location photo (or its WebP thumbnail). */
+export const locationPhotoUrl = (photoId: string, size?: 'thumb') =>
+	`/files/locations/${encodeURIComponent(photoId)}${size ? `?size=${size}` : ''}`
+
+/** POST multipart: `file`. */
+export const locationPhotoUploadUrl = (locationId: string) =>
+	`/api/v1/locations/${encodeURIComponent(locationId)}/photos`

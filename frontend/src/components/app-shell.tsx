@@ -38,6 +38,7 @@ import { cn } from '~/lib/cn'
 import { useQuickSearch } from '~/lib/items/use-quick-search'
 import { canAdd, isActivePath, NAV_HOME, type NavEntry, navFor, TAB_BAR } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
+import { steadyData } from '~/lib/steady-data'
 
 export async function logout() {
 	// Loaded on demand: the auth client (with WebAuthn) is large and only needed here.
@@ -85,13 +86,13 @@ function MainNav(props: {
 		icon: iconOf(entry.icon),
 		active: isActivePath(location().pathname, entry.to),
 		actions:
-			entry.add && canAdd(entry, props.user.role)
+			entry.add && canAdd(entry, props.user)
 				? [{ label: entry.add.label(), icon: iconOf('plus'), href: entry.add.to }]
 				: undefined,
 	})
 	const groups = createMemo((): NavSidebarGroup[] => [
 		{ id: 'home', items: [item(NAV_HOME)] },
-		...navFor(props.user.role).map((group) => ({
+		...navFor(props.user).map((group) => ({
 			id: group.id,
 			label: group.label(),
 			items: group.entries.map(item),
@@ -111,6 +112,9 @@ function MainNav(props: {
 				event.preventDefault()
 				void navigate({ href })
 			}}
+			footer={
+				<span title={m.nav_version({ version: __APP_VERSION__ })}>{__APP_VERSION__}</span>
+			}
 		/>
 	)
 }
@@ -158,7 +162,9 @@ function QuickSearch() {
 /** The inbox with its unread count (polled every two minutes and on focus). */
 function InboxLink() {
 	const q = useQuery(() => unreadNotificationsQuery())
-	const unread = () => q.data?.unread ?? 0
+	// A refetch must not suspend the shell: an open dialog on the page would stop being modal.
+	const counts = steadyData(q)
+	const unread = () => counts()?.unread ?? 0
 	return (
 		<Link
 			to="/notifications"

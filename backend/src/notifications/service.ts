@@ -1,7 +1,7 @@
 // In-app notices for stock, loans, transfers and date reminders are written in the caller’s transaction.
 //
 // Who hears about an item:
-//   ownerAudience    the people the item belongs to: its user owner, or for household items every active admin and member (low stock).
+//   ownerAudience    the people the item belongs to: its user owner, or for household items every active user who may edit those (low stock).
 //   managerAudience  the people who decide about it (loan requests): its user owner, or the admins for household items, plus everyone with a `manage` grant.
 // Item names are read live and only when the reader can still see the item; the payload carries the other display data (names at the time).
 import 'shared/src/arktype.config'
@@ -13,11 +13,12 @@ import type {
 	NotificationKind,
 	NotificationPage,
 } from 'shared/src/notifications'
+import { ADMIN_ROLE_ID } from 'shared/src/roles/rights'
 import { visibleItemsWhere } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import { decodeCursor, encodeCursor, isTimeCursor } from '../cursor'
 import type { AppDb, DbOrTx } from '../db/client'
-import { type Item, itemGrants, items, notifications, users } from '../db/schema'
+import { type Item, itemGrants, items, notifications, roles, users } from '../db/schema'
 import { parseInput } from '../items/errors'
 
 type AudienceItem = Pick<Item, 'id' | 'ownerKind' | 'ownerId'>
@@ -33,17 +34,19 @@ function activeUsers(db: DbOrTx, ids: readonly string[]): string[] {
 		.map((u) => u.id)
 }
 
-function usersWithRole(db: DbOrTx, roles: readonly ('admin' | 'member')[]): string[] {
+/** Active users with a role that `where` matches. */
+function usersWithRole(db: DbOrTx, where: SQL | undefined): string[] {
 	return db
 		.select({ id: users.id })
 		.from(users)
-		.where(and(inArray(users.role, [...roles]), isNull(users.disabledAt)))
+		.innerJoin(roles, eq(roles.id, users.role))
+		.where(and(where, isNull(users.disabledAt)))
 		.all()
 		.map((u) => u.id)
 }
 
 export function adminAudience(db: DbOrTx): string[] {
-	return usersWithRole(db, ['admin'])
+	return usersWithRole(db, eq(roles.id, ADMIN_ROLE_ID))
 }
 
 function ownerIds(item: AudienceItem): string[] {
@@ -51,7 +54,8 @@ function ownerIds(item: AudienceItem): string[] {
 }
 
 export function ownerAudience(db: DbOrTx, item: AudienceItem): string[] {
-	if (item.ownerKind === 'household') return usersWithRole(db, ['admin', 'member'])
+	if (item.ownerKind === 'household')
+		return usersWithRole(db, or(eq(roles.id, ADMIN_ROLE_ID), eq(roles.items, 'write')))
 	return activeUsers(db, ownerIds(item))
 }
 
@@ -116,14 +120,56 @@ export function notify(
 	return ids.length
 }
 
-/** Removes unread notices of a kind for an item (e.g. low stock after a restock). */
-export function withdrawNotices(db: DbOrTx, itemId: string, kind: NotificationKind) {
+export const DATE_REMINDER_KIND = 'date.reminder' satisfies NotificationKind
+/** The `field` of a service's date.reminder notices. */
+export const maintenanceField = (taskId: string) => `maintenance:${taskId}`
+
+/**
+ * Removes unread notices of a kind for an item (e.g. low stock after a restock).
+ * `only` narrows date reminders to one field, and to the advance (`due: false`) notices.
+ */
+export function withdrawNotices(
+	db: DbOrTx,
+	itemId: string,
+	kind: NotificationKind,
+	only?: { field: string; due?: false },
+) {
 	db.delete(notifications)
 		.where(
 			and(
 				eq(notifications.itemId, itemId),
 				eq(notifications.kind, kind),
 				isNull(notifications.readAt),
+				only && sql`json_extract(${notifications.payload}, '$.field') = ${only.field}`,
+				only?.due === false
+					? sql`json_extract(${notifications.payload}, '$.due') is null`
+					: undefined,
+			),
+		)
+		.run()
+}
+
+export const LOAN_DUE_KINDS = [
+	'loan.due_soon',
+	'loan.overdue',
+] as const satisfies readonly NotificationKind[]
+
+/** Removes unread due and overdue notices of one loan, or of every loan of the item. */
+export function withdrawLoanNotices(
+	db: DbOrTx,
+	itemId: string,
+	loanId?: string,
+	kinds: readonly NotificationKind[] = LOAN_DUE_KINDS,
+) {
+	db.delete(notifications)
+		.where(
+			and(
+				eq(notifications.itemId, itemId),
+				inArray(notifications.kind, [...kinds]),
+				isNull(notifications.readAt),
+				loanId
+					? sql`json_extract(${notifications.payload}, '$.loanId') = ${loanId}`
+					: undefined,
 			),
 		)
 		.run()

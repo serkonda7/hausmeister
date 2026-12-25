@@ -5,6 +5,7 @@ import { formatIsoDay } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { LoanOverview } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
 import { TransferCard } from '~/components/transfers/transfer'
@@ -25,8 +26,9 @@ export const Route = createFileRoute('/_authed/')({
 	// Loader warms the Query cache; the component reads via useQuery.
 	loader: ({ context }) => {
 		const qc = context.queryClient
-		const lists =
-			context.user?.role === 'guest' ? [RECENT, LOW] : [MINE, RECENT, LOW, UPCOMING_DATES]
+		const lists = [RECENT, LOW]
+		if (context.user && can(context.user, 'items.write')) lists.push(MINE)
+		if (context.user && can(context.user, 'items.read')) lists.push(UPCOMING_DATES)
 		return Promise.all([
 			qc.ensureQueryData(loanOverviewQuery()),
 			qc.ensureQueryData(transferOverviewQuery()),
@@ -119,7 +121,9 @@ function Home() {
 	const ctx = Route.useRouteContext()
 	const loans = useQuery(() => loanOverviewQuery())
 	const transfers = useQuery(() => transferOverviewQuery())
-	const isGuest = () => ctx().user.role === 'guest'
+	const canAdd = () => can(ctx().user, 'items.write')
+	/** Otherwise there is only what others share with the user. */
+	const seesHousehold = () => can(ctx().user, 'items.read')
 	const { q, setQ, onSubmit } = useQuickSearch()
 
 	return (
@@ -140,7 +144,7 @@ function Home() {
 				</form>
 
 				<div class="quick-actions">
-					<Show when={!isGuest()}>
+					<Show when={canAdd()}>
 						<Link to="/items/new" class={buttonVariants({ size: 'lg' })}>
 							<Icon name="plus" size={18} /> {m.nav_add_item()}
 						</Link>
@@ -171,18 +175,27 @@ function Home() {
 				empty={null}
 			/>
 
-			<Show when={!isGuest()}>
+			<Show when={seesHousehold()}>
 				<Teaser
 					id="home-upcoming-dates"
 					title={m.home_upcoming_dates()}
 					input={UPCOMING_DATES}
 					hideWhenEmpty
-					more={moreLink({ upcomingDates: true }, m.home_show_all())}
+					more={
+						<>
+							<Show when={canAdd()}>
+								<Link to="/maintenance" class="link small">
+									{m.maintenance_title()}
+								</Link>
+							</Show>
+							{moreLink({ upcomingDates: true }, m.home_show_all())}
+						</>
+					}
 					empty={null}
 				/>
 			</Show>
 
-			<Show when={!isGuest()}>
+			<Show when={canAdd()}>
 				<Teaser
 					id="home-mine"
 					title={m.home_my_items()}
@@ -194,11 +207,13 @@ function Home() {
 
 			<Teaser
 				id="home-recent"
-				title={isGuest() ? m.home_shared_with_me() : m.home_recent()}
+				title={seesHousehold() ? m.home_recent() : m.home_shared_with_me()}
 				input={RECENT}
 				more={moreLink({ sort: 'updated_desc' }, m.home_show_all())}
 				empty={
-					<p class="hint">{isGuest() ? m.home_shared_empty() : m.home_recent_empty()}</p>
+					<p class="hint">
+						{seesHousehold() ? m.home_recent_empty() : m.home_shared_empty()}
+					</p>
 				}
 			/>
 		</div>

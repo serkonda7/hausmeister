@@ -14,8 +14,9 @@ import {
 	text,
 	uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
+import type { SiteFact } from 'shared/src/sites/constants'
 
-export const ROLES = ['admin', 'member', 'guest'] as const
 export const OWNER_KINDS = ['household', 'user'] as const
 export const VISIBILITIES = ['household', 'private'] as const
 export const TRACKING_MODES = ['individual', 'stock'] as const
@@ -92,6 +93,32 @@ export const boots = sqliteTable('boots', {
 
 // --- Identity ---------------------------------------------------------------
 /**
+ * Roles: the rights of the users who have them (shared/src/roles/rights.ts says what each means).
+ * `admin` is fixed (its rights come from code); `member` and `guest` only start out existing.
+ */
+export const roles = sqliteTable(
+	'roles',
+	{
+		id: id(),
+		name: text('name').notNull().unique(),
+		description: text('description'),
+		items: text('items_access', { enum: [...ACCESS] }).notNull(),
+		map: text('map_access', { enum: [...ACCESS] }).notNull(),
+		types: text('types_access', { enum: [...TYPE_ACCESS] }).notNull(),
+		lending: integer('may_lend', { mode: 'boolean' }).notNull(),
+		tags: integer('may_manage_tags', { mode: 'boolean' }).notNull(),
+		links: integer('may_share_links', { mode: 'boolean' }).notNull(),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+	},
+	() => [
+		check('roles_items_access', inList('items_access', ACCESS)),
+		check('roles_map_access', inList('map_access', ACCESS)),
+		check('roles_types_access', inList('types_access', TYPE_ACCESS)),
+	],
+)
+
+/**
  * Users. Shared with Better Auth (model "user", plural "users"):
  *  - Better Auth's required `email` is mapped to `auth_email`, an internal,
  *    synthetic unique value (`<id>@users.invalid`). The real, optional address
@@ -110,13 +137,16 @@ export const users = sqliteTable(
 		email: text('email').unique(),
 		emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
 		image: text('image'),
-		role: text('role', { enum: ROLES }).notNull().default('member'),
+		/** The role's id. */
+		role: text('role')
+			.notNull()
+			.references(() => roles.id),
 		locale: text('locale').notNull().default('de-DE'),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 		disabledAt: integer('disabled_at', { mode: 'timestamp_ms' }),
 	},
-	() => [check('users_role', inList('role', ROLES))],
+	(t) => [index('users_role_idx').on(t.role)],
 )
 
 // Better Auth owns sessions, accounts (password hash), verifications and passkeys.
@@ -201,21 +231,18 @@ export const passkeys = sqliteTable(
 	],
 )
 
-export const invites = sqliteTable(
-	'invites',
-	{
-		id: id(),
-		role: text('role', { enum: ROLES }).notNull(),
-		/** SHA-256 of the invite token; the token itself is only in the link. */
-		tokenHash: text('token_hash').notNull().unique(),
-		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
-		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
-		createdAt: createdAt(),
-		acceptedAt: integer('accepted_at', { mode: 'timestamp_ms' }),
-		acceptedBy: text('accepted_by').references(() => users.id, { onDelete: 'set null' }),
-	},
-	() => [check('invites_role', inList('role', ROLES))],
-)
+export const invites = sqliteTable('invites', {
+	id: id(),
+	/** The role's id; null once the role of a used or expired invite is deleted. */
+	role: text('role').references(() => roles.id, { onDelete: 'set null' }),
+	/** SHA-256 of the invite token; the token itself is only in the link. */
+	tokenHash: text('token_hash').notNull().unique(),
+	expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+	createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+	createdAt: createdAt(),
+	acceptedAt: integer('accepted_at', { mode: 'timestamp_ms' }),
+	acceptedBy: text('accepted_by').references(() => users.id, { onDelete: 'set null' }),
+})
 
 // --- Catalog ----------------------------------------------------------------
 // Downloaded once on selection. Only validated path coordinates are retained.
@@ -286,6 +313,28 @@ export const locations = sqliteTable(
 		updatedAt: updatedAt(),
 	},
 	(t) => [index('locations_parent_idx').on(t.parentId)],
+)
+
+/** Photos of a location. Same blob store as `attachments` (attachments/gc.ts). The first is the cover. */
+export const locationPhotos = sqliteTable(
+	'location_photos',
+	{
+		id: id(),
+		locationId: text('location_id')
+			.notNull()
+			.references(() => locations.id, { onDelete: 'cascade' }),
+		sha256: text('sha256').notNull(),
+		mime: text('mime').notNull(),
+		bytes: integer('bytes').notNull(),
+		originalName: text('original_name'),
+		sort: integer('sort').notNull().default(0),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+	},
+	(t) => [
+		index('location_photos_location_idx').on(t.locationId, t.sort),
+		index('location_photos_sha_idx').on(t.sha256),
+	],
 )
 
 export const items = sqliteTable(
@@ -480,6 +529,8 @@ export const loans = sqliteTable(
 			onDelete: 'set null',
 		}),
 		status: text('status', { enum: LOAN_STATUSES }).notNull(),
+		/** The item's status before it went out; the return restores it. Null: `available`. */
+		itemStatus: text('item_status', { enum: ITEM_STATUSES }),
 		note: text('note'),
 		requestedBy: text('requested_by').references(() => users.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),
@@ -609,6 +660,7 @@ export type Account = typeof accounts.$inferSelect
 export type Passkey = typeof passkeys.$inferSelect
 export type Invite = typeof invites.$inferSelect
 export type Location = typeof locations.$inferSelect
+export type LocationPhoto = typeof locationPhotos.$inferSelect
 export type Item = typeof items.$inferSelect
 export type NewItem = typeof items.$inferInsert
 export type ItemGrant = typeof itemGrants.$inferSelect
@@ -633,6 +685,7 @@ export const maintenanceTasks = sqliteTable(
 			.references(() => items.id, { onDelete: 'cascade' }),
 		title: text('title').notNull(),
 		dueOn: text('due_on').notNull(),
+		/** 0: a one-off task without interval (`unit` then means nothing); it stops once completed. */
 		every: integer('every').notNull(),
 		unit: text('unit', { enum: ['days', 'months'] }).notNull(),
 		assigneeId: text('assignee_id').references(() => users.id, { onDelete: 'set null' }),
@@ -659,8 +712,12 @@ export const maintenanceHistory = sqliteTable(
 		costCents: integer('cost_cents'),
 		note: text('note'),
 		createdAt: createdAt(),
+		version: integer('version').notNull().default(1),
 	},
-	(t) => [index('maintenance_history_task_idx').on(t.taskId, t.completedOn)],
+	(t) => [
+		index('maintenance_history_task_idx').on(t.taskId, t.completedOn),
+		index('maintenance_history_done_idx').on(t.completedOn, t.createdAt, t.id),
+	],
 )
 
 export const maintenanceDocuments = sqliteTable(
@@ -677,13 +734,15 @@ export const maintenanceDocuments = sqliteTable(
 )
 
 // --- Historic sites -----------------------------------------------------------
-// Places outside the home (map, wiki article, visits, trips). Unrelated to
+// Places outside the home (map, wiki article). Unrelated to
 // `locations`, which is the storage tree. Access rules: authz/sites.ts.
 export const sites = sqliteTable(
 	'sites',
 	{
 		id: id(),
 		name: text('name').notNull(),
+		/** Other names, e.g. cover or former ones; free text separated by commas. */
+		aliases: text('aliases'),
 		category: text('category', { enum: SITE_CATEGORIES }).notNull(),
 		/** WGS 84 degrees. */
 		lat: real('lat').notNull(),
@@ -695,6 +754,8 @@ export const sites = sqliteTable(
 		/** Free text, since datings are often vague ("um 1450", "15. Jh."). */
 		built: text('built'),
 		usedUntil: text('used_until'),
+		/** Building data as free label/value rows, in the order shown. */
+		facts: text('facts', { mode: 'json' }).$type<SiteFact[]>().notNull().default([]),
 		summary: text('summary'),
 		/** Small Markdown subset; `[^3]` cites the source with number 3. */
 		article: text('article').notNull().default(''),
@@ -716,7 +777,7 @@ export const sites = sqliteTable(
 	],
 )
 
-/** A grant lets one person (usually a guest) read one site. */
+/** A grant lets one person read one site, even without the map right. */
 export const siteGrants = sqliteTable(
 	'site_grants',
 	{
@@ -766,47 +827,25 @@ export const siteSources = sqliteTable(
 	(t) => [uniqueIndex('site_sources_number_idx').on(t.siteId, t.number)],
 )
 
-/** A day out that strings visits together. */
-export const trips = sqliteTable(
-	'trips',
-	{
-		id: id(),
-		title: text('title').notNull(),
-		/** 'YYYY-MM-DD' */
-		startedOn: text('started_on').notNull(),
-		endedOn: text('ended_on'),
-		distanceKm: real('distance_km'),
-		companions: text('companions'),
-		notes: text('notes'),
-		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
-		createdAt: createdAt(),
-		updatedAt: updatedAt(),
-		version: integer('version').notNull().default(1),
-	},
-	(t) => [index('trips_started_idx').on(t.startedOn)],
-)
-
-export const siteVisits = sqliteTable(
-	'site_visits',
+/** Parts of a site with their own position, numbered in the order they were added. */
+export const siteParts = sqliteTable(
+	'site_parts',
 	{
 		id: id(),
 		siteId: text('site_id')
 			.notNull()
 			.references(() => sites.id, { onDelete: 'cascade' }),
-		tripId: text('trip_id').references(() => trips.id, { onDelete: 'set null' }),
-		/** 'YYYY-MM-DD' */
-		visitedOn: text('visited_on').notNull(),
-		/** 'HH:MM', orders the stops of a trip. */
-		visitedAt: text('visited_at'),
-		companions: text('companions'),
-		notes: text('notes'),
+		name: text('name').notNull(),
+		note: text('note'),
+		/** WGS 84 degrees. */
+		lat: real('lat').notNull(),
+		lng: real('lng').notNull(),
 		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),
-		updatedAt: updatedAt(),
 	},
 	(t) => [
-		index('site_visits_site_idx').on(t.siteId, t.visitedOn),
-		index('site_visits_trip_idx').on(t.tripId, t.visitedOn),
+		index('site_parts_site_idx').on(t.siteId),
+		check('site_parts_position', sql`lat between -90 and 90 and lng between -180 and 180`),
 	],
 )
 
@@ -818,7 +857,6 @@ export const sitePhotos = sqliteTable(
 		siteId: text('site_id')
 			.notNull()
 			.references(() => sites.id, { onDelete: 'cascade' }),
-		visitId: text('visit_id').references(() => siteVisits.id, { onDelete: 'set null' }),
 		sha256: text('sha256').notNull(),
 		mime: text('mime').notNull(),
 		bytes: integer('bytes').notNull(),
@@ -830,6 +868,8 @@ export const sitePhotos = sqliteTable(
 		dated: text('dated'),
 		/** The pair of the then/now comparison. */
 		compare: text('compare', { enum: PHOTO_COMPARE }),
+		/** Free text; the grid shows the photos of a group together. */
+		group: text('group_name'),
 		/** The first photo is the cover. */
 		sort: integer('sort').notNull().default(0),
 		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
@@ -837,7 +877,6 @@ export const sitePhotos = sqliteTable(
 	},
 	(t) => [
 		index('site_photos_site_idx').on(t.siteId, t.sort),
-		index('site_photos_visit_idx').on(t.visitId),
 		index('site_photos_sha_idx').on(t.sha256),
 		uniqueIndex('site_photos_compare_idx')
 			.on(t.siteId, t.compare)
@@ -865,7 +904,35 @@ export const siteItems = sqliteTable(
 	],
 )
 
+// --- Public links -------------------------------------------------------------
+/**
+ * A link that shows one item or site to anyone who has it, until it expires.
+ * It works only while its creator may still share the target (authz/shares.ts).
+ */
+export const shareLinks = sqliteTable(
+	'share_links',
+	{
+		id: id(),
+		/** SHA-256 of the token; the token itself is only in the link. */
+		tokenHash: text('token_hash').notNull().unique(),
+		itemId: text('item_id').references(() => items.id, { onDelete: 'cascade' }),
+		siteId: text('site_id').references(() => sites.id, { onDelete: 'cascade' }),
+		/** Items: also show condition and attributes. */
+		showDetails: integer('show_details', { mode: 'boolean' }).notNull().default(false),
+		passwordHash: text('password_hash'),
+		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+		createdBy: text('created_by')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		createdAt: createdAt(),
+	},
+	(t) => [
+		index('share_links_item_idx').on(t.itemId),
+		index('share_links_site_idx').on(t.siteId),
+		check('share_links_target', sql`(item_id is null) <> (site_id is null)`),
+	],
+)
+
+export type ShareLink = typeof shareLinks.$inferSelect
 export type Site = typeof sites.$inferSelect
 export type SitePhoto = typeof sitePhotos.$inferSelect
-export type SiteVisit = typeof siteVisits.$inferSelect
-export type Trip = typeof trips.$inferSelect

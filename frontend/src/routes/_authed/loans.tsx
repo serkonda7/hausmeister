@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import type { LoanListRow } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import type { TransferListRow } from 'shared/src/transfers/types'
 import { createSignal, For, type JSX, Show } from 'solid-js'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
@@ -130,7 +131,7 @@ function LoansPage() {
 	return (
 		<div class="stack gap-4">
 			<PageHeader title={m.loans_title()}>
-				<Show when={ctx().user.role !== 'guest'}>
+				<Show when={can(ctx().user, 'lending')}>
 					<Link to="/contacts" class="link small">
 						{m.contacts_title()}
 					</Link>

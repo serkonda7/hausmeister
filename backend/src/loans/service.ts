@@ -4,14 +4,14 @@
 //   view      request a loan; the item's managers approve or decline
 //   manage    approve, decline
 //   borrower  cancel an open request, mark an approved loan as picked up, return
-// Individual items can be out once at a time and show `on_loan` while out (back to `available` on return).
+// Individual items can be out once at a time and show `on_loan` while out and get their former status back on return.
 // Stock items lend quantities: the sum of out loans never exceeds the quantity; their status does not change.
 // Gone items (archived, given away, sold, disposed) cannot be lent.
 //
 // Visibility: out loans (the current holder) are part of the item for every viewer; requests and approved loans only for managers and the borrower.
 // A borrower always sees their own loans, with the item's name, even when the item itself is not visible to them (someone lent it to them on purpose).
 // Request-workflow events are hidden below manage in the history.
-import { and, asc, eq, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
 import { isGoneStatus } from 'shared/src/items/constants'
 import {
@@ -39,7 +39,14 @@ import {
 } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
 import { userName } from '../auth/names'
-import { atLeast, itemLevels, itemsAtLeastWhere, type Level, requireItemForCtx } from '../authz'
+import {
+	atLeast,
+	can,
+	itemLevels,
+	itemsAtLeastWhere,
+	type Level,
+	requireItemForCtx,
+} from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { contacts, type Item, items, itemTypes, type Loan, loans, users } from '../db/schema'
@@ -47,7 +54,8 @@ import { recordEvent } from '../history/record'
 import { writeVersioned } from '../items/access'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
 import { linkedItems } from '../items/linked'
-import { managerAudience, notify } from '../notifications/service'
+import { managerAudience, notify, withdrawLoanNotices } from '../notifications/service'
+import { isLent, outQuantity } from './out'
 
 function tracking(db: DbOrTx, item: Pick<Item, 'typeId'>): 'individual' | 'stock' {
 	return (
@@ -56,23 +64,6 @@ function tracking(db: DbOrTx, item: Pick<Item, 'typeId'>): 'individual' | 'stock
 			.from(itemTypes)
 			.where(eq(itemTypes.id, item.typeId))
 			.get()?.t ?? 'individual'
-	)
-}
-
-/** Sum of quantities out (excluding `exceptLoanId`). */
-function outQuantity(db: DbOrTx, itemId: string, exceptLoanId?: string): number {
-	return (
-		db
-			.select({ n: sql<number>`coalesce(sum(${loans.quantity}), 0)` })
-			.from(loans)
-			.where(
-				and(
-					eq(loans.itemId, itemId),
-					eq(loans.status, 'out'),
-					exceptLoanId ? ne(loans.id, exceptLoanId) : undefined,
-				),
-			)
-			.get()?.n ?? 0
 	)
 }
 
@@ -95,18 +86,33 @@ function assertAvailable(db: DbOrTx, item: Item, quantity: number | undefined): 
 	return q
 }
 
-/** Individual items show on_loan while out and available again on return. */
-function syncStatus(tx: DbOrTx, item: Item, out: boolean): { from: string; to: string } | null {
-	if (tracking(tx, item) !== 'individual') return null
-	if (out && item.status !== 'on_loan' && !isGoneStatus(item.status)) {
+/**
+ * Individual items show on_loan while out. The loan keeps the status from before, and the return restores it.
+ * What someone set meanwhile stays, except `lost`: it is back.
+ */
+function syncStatus(
+	tx: DbOrTx,
+	item: Item,
+	loan: Loan,
+	out: boolean,
+): { from: string; to: string } | null {
+	const individual = tracking(tx, item) === 'individual'
+	if (out) {
+		if (!individual || item.status === 'on_loan' || isGoneStatus(item.status)) return null
+		// A lost thing that can be lent has turned up.
+		const itemStatus = item.status === 'lost' ? 'available' : item.status
+		tx.update(loans).set({ itemStatus }).where(eq(loans.id, loan.id)).run()
 		writeVersioned(tx, item.id, item.version, { status: 'on_loan' })
 		return { from: item.status, to: 'on_loan' }
 	}
-	if (!out && item.status === 'on_loan' && outQuantity(tx, item.id) === 0) {
-		writeVersioned(tx, item.id, item.version, { status: 'available' })
-		return { from: 'on_loan', to: 'available' }
-	}
-	return null
+	// `itemStatus` is set: this loan made it on_loan, even if the type tracks stock by now.
+	const ours = individual
+		? item.status === 'on_loan' || item.status === 'lost'
+		: item.status === 'on_loan' && !!loan.itemStatus
+	if (!ours || isLent(tx, item.id)) return null
+	const to = loan.itemStatus ?? 'available'
+	writeVersioned(tx, item.id, item.version, { status: to })
+	return { from: item.status, to }
 }
 
 type Borrower = Pick<Loan, 'borrowerUserId' | 'borrowerContactId'>
@@ -114,8 +120,7 @@ type Borrower = Pick<Loan, 'borrowerUserId' | 'borrowerContactId'>
 function resolveBorrower(db: DbOrTx, ctx: AuthCtx, input: CheckoutInput['borrower']): Borrower {
 	if (!input || (input.kind === 'user' && input.id === ctx.userId))
 		return { borrowerUserId: ctx.userId, borrowerContactId: null }
-	// Guests lend only to themselves (they cannot even list people or contacts).
-	if (ctx.role === 'guest') throw forbidden()
+	if (!can(ctx, 'lending')) throw forbidden()
 	if (input.kind === 'user') {
 		const u = db
 			.select({ disabledAt: users.disabledAt })
@@ -152,7 +157,7 @@ function recordHandover(
 	item: Item,
 ) {
 	const lent = action === 'item.lent'
-	const status = syncStatus(tx, item, lent)
+	const status = syncStatus(tx, item, loan, lent)
 	recordEvent(tx, {
 		actorId: ctx.userId,
 		action,
@@ -425,6 +430,7 @@ export function returnLoan(db: AppDb, ctx: AuthCtx, raw: LoanRefInput) {
 			.set({ status: 'returned', returnedAt: new Date(), returnedBy: ctx.userId })
 			.where(eq(loans.id, loan.id))
 			.run()
+		withdrawLoanNotices(tx, item.id, loan.id)
 		recordHandover(tx, ctx, 'item.returned', loan, item)
 	})
 }
@@ -438,6 +444,8 @@ export function setLoanDue(db: AppDb, ctx: AuthCtx, raw: { loanId: string; dueOn
 		allow(actionsFor(ctx, loan, level).changeDue)
 		if (loan.dueOn === input.dueOn) return
 		tx.update(loans).set({ dueOn: input.dueOn }).where(eq(loans.id, loan.id)).run()
+		// Notices for the old date are settled; the daily job announces the new one.
+		withdrawLoanNotices(tx, item.id, loan.id)
 		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.loan_due_changed',
@@ -535,7 +543,7 @@ export function getItemLoans(db: AppDb, ctx: AuthCtx, itemId: string, now = new 
 		available: available(db, item, mode),
 		canCheckout: atLeast(level, 'use') && !gone,
 		canRequest: !gone && !mineOpen,
-		canLendToOthers: atLeast(level, 'use') && ctx.role !== 'guest' && !gone,
+		canLendToOthers: atLeast(level, 'use') && can(ctx, 'lending') && !gone,
 	}
 }
 

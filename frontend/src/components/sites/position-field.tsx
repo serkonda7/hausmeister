@@ -10,15 +10,15 @@ import { Input } from '~/components/ui/input'
 import { firstGpsPosition } from '~/lib/sites/exif-gps'
 import { formatCoordinates, parseCoordinates } from './position-parse'
 
-/** How the current value came about. */
-export type PositionSource = 'typed' | 'device' | 'photo' | 'map'
+/** What a position was taken from. */
+type PositionSource = 'device' | 'photo' | 'map'
 
 type Note = { text: string; error?: boolean }
 
 export function PositionField(props: {
 	id: string
 	value: string
-	onChange: (value: string, source: PositionSource) => void
+	onChange: (value: string) => void
 	error?: string
 	disabled?: boolean
 	/** Photos chosen for upload: their position pre-fills an empty field. */
@@ -35,7 +35,7 @@ export function PositionField(props: {
 	let picker!: HTMLInputElement
 
 	function apply(at: MapPoint, source: PositionSource, message?: string) {
-		props.onChange(formatCoordinates(at), source)
+		props.onChange(formatCoordinates(at))
 		setNote(message ? { text: message } : undefined)
 		if (source !== 'map') setFocus(at)
 	}
@@ -117,7 +117,7 @@ export function PositionField(props: {
 				value={props.value}
 				onInput={(e) => {
 					setNote(undefined)
-					props.onChange(e.currentTarget.value, 'typed')
+					props.onChange(e.currentTarget.value)
 				}}
 				onChange={() => {
 					const at = point()

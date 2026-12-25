@@ -1,11 +1,5 @@
 // Everything that needs MapLibre. Imported lazily by site-map.tsx, so none of it is in the initial bundle.
-import {
-	type GeoJSONSource,
-	LngLatBounds,
-	Map as MapLibre,
-	Marker,
-	setWorkerUrl,
-} from 'maplibre-gl'
+import { LngLatBounds, Map as MapLibre, Marker, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { m } from 'shared/src/paraglide/messages'
 import { render } from 'solid-js/web'
@@ -13,7 +7,7 @@ import { Icon } from '~/components/ui/icons'
 import './maplibre.css'
 import { cluster } from './cluster'
 import { BASE_SOURCE, mapStyle } from './style'
-import type { MapMarker, MapPoint, MapRouteStop, MapStatus } from './types'
+import type { MapMarker, MapPoint } from './types'
 
 // A real same-origin file (CSP `worker-src 'self'`), never a blob: worker.
 setWorkerUrl(workerUrl)
@@ -23,6 +17,11 @@ export type View = 'fit' | (MapPoint & { zoom: number }) | undefined
 export type EngineOptions = {
 	interactive: boolean
 	view: View
+	/**
+	 * A place and its numbered parts: never grouped (a count would read as a part's
+	 * number), fitted closer, and clear of the attribution line.
+	 */
+	parts?: boolean
 	onSelect: (id: string) => void
 	onMapClick: (point: MapPoint) => void
 	/** Right click or long press on the map itself. */
@@ -36,12 +35,6 @@ const SOUTH_GERMANY = { lat: 48.6, lng: 10.2, zoom: 6.5 }
 const CLUSTER_RADIUS = 36
 /** From this zoom on every marker stands alone. */
 const UNCLUSTERED_ZOOM = 16
-
-const STATUS: Record<MapStatus, () => string> = {
-	visited: m.map_status_visited,
-	planned: m.map_status_planned,
-	gone: m.map_status_gone,
-}
 
 /** A marker element: a 44px button (or plain image) around the visible dot. */
 function markerElement(interactive: boolean, className: string) {
@@ -79,8 +72,6 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	const entries = new Map<string, Entry>()
 	let selected: string | undefined
 	let groups: Marker[] = []
-	let stops: Marker[] = []
-	let route: MapRouteStop[] = []
 	let picker: Marker | undefined
 	let position: Marker | undefined
 	/** `view: 'fit'` waits for the first points, unless the map was moved before. */
@@ -122,8 +113,8 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		if (e.originalEvent.touches.length > 1) release()
 	})
 
-	function fit() {
-		const points: MapPoint[] = [...[...entries.values()].map((e) => e.data), ...route]
+	function fit(animate = false) {
+		const points: MapPoint[] = [...entries.values()].map((e) => e.data)
 		const at = picker?.getLngLat()
 		if (at) points.push(at)
 		if (!points.length) return
@@ -133,10 +124,11 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		const padding = Math.min(56, container.clientWidth / 6, container.clientHeight / 6)
 		// The zoom buttons sit on the right: keep pins out from under them.
 		const right = interactive && container.clientWidth > 320 ? padding + 40 : padding
+		const bottom = options.parts ? padding + 28 : padding
 		map.fitBounds(bounds, {
-			padding: { top: padding, bottom: padding, left: padding, right },
-			maxZoom: 14,
-			duration: 0,
+			padding: { top: padding, bottom, left: padding, right },
+			maxZoom: options.parts ? UNCLUSTERED_ZOOM : 14,
+			...(animate ? {} : { duration: 0 }),
 		})
 		layout()
 	}
@@ -148,7 +140,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		const zoom = map.getZoom()
 		const rest = [...entries.values()].map((e) => e.data).filter((d) => d.id !== selected)
 		const clustered =
-			interactive && zoom < UNCLUSTERED_ZOOM
+			interactive && !options.parts && zoom < UNCLUSTERED_ZOOM
 				? cluster(rest, zoom, CLUSTER_RADIUS)
 				: rest.map((d) => [d])
 		const alone = new Set(clustered.filter((g) => g.length === 1).map((g) => g[0]?.id))
@@ -158,7 +150,8 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		}
 		for (const group of clustered) {
 			if (group.length < 2) continue
-			const { el, dot } = markerElement(true, 'map-cluster')
+			const gone = group.every((d) => d.gone)
+			const { el, dot } = markerElement(true, gone ? 'map-cluster gone' : 'map-cluster')
 			dot.textContent = String(group.length)
 			el.setAttribute('aria-label', m.map_cluster({ count: group.length }))
 			const bounds = new LngLatBounds()
@@ -183,12 +176,12 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		for (const data of markers) {
 			seen.add(data.id)
 			let entry = entries.get(data.id)
-			if (entry && (entry.data.icon !== data.icon || entry.data.status !== data.status)) {
+			if (entry && (entry.data.icon !== data.icon || entry.data.gone !== data.gone)) {
 				remove(data.id, entry)
 				entry = undefined
 			}
 			if (!entry) {
-				const { el, dot } = markerElement(interactive, data.status)
+				const { el, dot } = markerElement(interactive, data.gone ? 'gone' : '')
 				const icon = data.icon
 				const off = render(
 					() => (typeof icon === 'string' ? <Icon name={icon} size={16} /> : icon),
@@ -203,7 +196,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			entry.marker.setLngLat([data.lng, data.lat])
 			entry.el.setAttribute(
 				'aria-label',
-				m.map_marker_label({ label: data.label, status: STATUS[data.status]() }),
+				data.gone ? m.map_marker_gone({ label: data.label }) : data.label,
 			)
 			entry.el.title = data.label
 			paint(entry)
@@ -228,58 +221,12 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	function select(id: string | undefined, move: boolean) {
 		selected = id
 		for (const entry of entries.values()) paint(entry)
-		for (const stop of stops) {
-			const el = stop.getElement()
-			el.classList.toggle('selected', el.dataset.id === id)
-		}
 		layout()
-		const target = id ? (entries.get(id)?.data ?? route.find((s) => s.id === id)) : undefined
+		const target = id ? entries.get(id)?.data : undefined
 		if (target && move) {
 			fitPending = false
 			ease(target, 12)
 		}
-	}
-
-	function drawRoute() {
-		const data = {
-			type: 'Feature' as const,
-			properties: {},
-			geometry: {
-				type: 'LineString' as const,
-				coordinates: route.map((s) => [s.lng, s.lat]),
-			},
-		}
-		const source = map.getSource<GeoJSONSource>('route')
-		if (source) return void source.setData(data)
-		map.addSource('route', { type: 'geojson', data })
-		map.addLayer({
-			id: 'route',
-			type: 'line',
-			source: 'route',
-			paint: { 'line-color': '#50db62', 'line-width': 3.5, 'line-dasharray': [2, 1.6] },
-		})
-	}
-	let loaded = false
-	map.on('style.load', () => {
-		loaded = true
-		if (route.length) drawRoute()
-	})
-
-	function setRoute(next: MapRouteStop[]) {
-		route = next
-		if (loaded) drawRoute()
-		for (const stop of stops) stop.remove()
-		stops = route.map((s, i) => {
-			const { el, dot } = markerElement(interactive, 'map-stop')
-			dot.textContent = String(i + 1)
-			el.dataset.id = s.id
-			el.classList.toggle('selected', s.id === selected)
-			el.setAttribute('aria-label', m.map_stop({ number: i + 1, label: s.label }))
-			el.title = s.label
-			el.addEventListener('click', () => options.onSelect(s.id))
-			return new Marker({ element: el }).setLngLat([s.lng, s.lat]).addTo(map)
-		})
-		if (fitPending) fit()
 	}
 
 	function setPicker(point: MapPoint | undefined) {
@@ -326,8 +273,9 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	return {
 		setMarkers,
 		select,
-		setRoute,
 		setPicker,
+		/** Shows all points. */
+		fitAll: () => fit(true),
 		zoomBy: (delta: number) => void map.easeTo({ zoom: map.getZoom() + delta }),
 		/** Brings a point into view, close enough to place a pin. */
 		focus(point: MapPoint) {

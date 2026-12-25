@@ -1,6 +1,6 @@
 // Actions on the item page, each shown only at the level that allows it
 // (ItemDetail.permissions): move and status (use), change type (edit), owner,
-// visibility and delete (manage). Every write sends the version it read; on
+// visibility and delete (manage), duplicate (may create items). Every write sends the version it read; on
 // VERSION_CONFLICT the item is reloaded and the user told.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { createForm } from '@tanstack/solid-form'
@@ -11,11 +11,13 @@ import type { ItemStatus } from 'shared/src/items/constants'
 import { parseItemsError } from 'shared/src/items/errors'
 import type { ItemDetail, TypeChangeResult } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { can } from 'shared/src/roles/rights'
+import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js'
 import { Portal } from 'solid-js/web'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
 import { typeOptions } from '~/components/item-types/type-options'
+import { ShareLinks } from '~/components/share/share-links'
 import { TransferForm } from '~/components/transfers/transfer'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
@@ -51,6 +53,7 @@ export function ItemActionMenu(props: DetailProps) {
 	const [action, select] = createSignal<Action>()
 	const close = () => select(undefined)
 	const perms = () => props.detail.permissions
+	const navigate = useNavigate()
 	const pending = useQuery(() => itemTransferQuery(props.detail.item.id))
 	const canOffer = () => perms().canTransfer && pending.isSuccess && !pending.data
 	const ownerLabel = () =>
@@ -67,7 +70,7 @@ export function ItemActionMenu(props: DetailProps) {
 					<Icon name="dots-vertical" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent>
-					<Show when={!perms().canEdit}>
+					<Show when={perms().canUse && !perms().canEdit}>
 						<DropdownMenuItem onSelect={() => select('status')}>
 							{m.item_action_status()}
 						</DropdownMenuItem>
@@ -75,6 +78,18 @@ export function ItemActionMenu(props: DetailProps) {
 					<Show when={perms().canEdit}>
 						<DropdownMenuItem onSelect={() => select('type')}>
 							{m.item_action_type()}
+						</DropdownMenuItem>
+					</Show>
+					<Show when={can(props.user, 'items.write')}>
+						<DropdownMenuItem
+							onSelect={() =>
+								void navigate({
+									to: '/items/new',
+									search: { from: props.detail.item.id },
+								})
+							}
+						>
+							{m.item_action_duplicate()}
 						</DropdownMenuItem>
 					</Show>
 					<Show when={perms().canChangeOwner || canOffer()}>
@@ -160,7 +175,7 @@ function OwnershipDialog(props: DetailProps & DialogProps & { canOffer: boolean 
 }
 
 function AccessDialog(props: DetailProps & DialogProps) {
-	const [mode, setMode] = createSignal<'visibility' | 'share'>('visibility')
+	const [mode, setMode] = createSignal<'visibility' | 'share' | 'link'>('visibility')
 	const { Scope, discard } = useChangeScope()
 	return (
 		<Scope>
@@ -172,25 +187,30 @@ function AccessDialog(props: DetailProps & DialogProps) {
 							value={mode()}
 							onChange={(next) => discard(() => setMode(next))}
 							options={[
-								{ value: 'visibility', label: m.item_action_visibility() },
-								{ value: 'share', label: m.item_share() },
+								{ value: 'visibility' as const, label: m.item_action_visibility() },
+								{ value: 'share' as const, label: m.item_share() },
+								...(can(props.user, 'links')
+									? [{ value: 'link' as const, label: m.share_link_tab() }]
+									: []),
 							]}
 						/>
 					</Show>
-					<Show
-						when={mode() === 'share' && props.detail.grants}
-						fallback={<VisibilityForm {...props} />}
-					>
-						{(g) => (
-							<ItemSharing
-								itemId={props.detail.item.id}
-								itemName={props.detail.item.name}
-								grants={g()}
-								owner={props.detail.owner}
-								meId={props.user.id}
-							/>
-						)}
-					</Show>
+					<Switch fallback={<VisibilityForm {...props} />}>
+						<Match when={mode() === 'share' && props.detail.grants}>
+							{(g) => (
+								<ItemSharing
+									itemId={props.detail.item.id}
+									itemName={props.detail.item.name}
+									grants={g()}
+									owner={props.detail.owner}
+									meId={props.user.id}
+								/>
+							)}
+						</Match>
+						<Match when={mode() === 'link'}>
+							<ShareLinks target={{ kind: 'item', id: props.detail.item.id }} />
+						</Match>
+					</Switch>
 				</div>
 			</Modal>
 		</Scope>
@@ -289,8 +309,7 @@ function StatusAction(props: DialogProps) {
 		>
 			<StatusField
 				id="quick-status"
-				initial={props.detail.item.status}
-				canManage={props.detail.permissions.canManage}
+				detail={props.detail}
 				value={status()}
 				onChange={setStatus}
 			/>
@@ -558,29 +577,38 @@ function DeleteAction(props: DialogProps) {
 	const refresh = useRefreshItems()
 	const navigate = useNavigate()
 	return (
-		<ConfirmDialog
-			label={m.item_action_delete()}
-			question={m.item_delete_question({ name: props.detail.item.name })}
-			destructive
-			open
-			onClose={props.onClose}
-			onConfirm={async () => {
-				const it = props.detail.item
-				const r = await runAction(
-					() => rpc.items.delete({ id: it.id, version: it.version }),
-					{
-						success: m.item_deleted({ name: it.name }),
-						onError: (err) => {
-							if (parseItemsError(err).code === 'VERSION_CONFLICT') void refresh()
-							return false
+		<Show
+			when={!props.detail.lent}
+			fallback={
+				<Modal open onClose={props.onClose} title={m.item_action_delete()}>
+					<p>{m.items_error_lent()}</p>
+				</Modal>
+			}
+		>
+			<ConfirmDialog
+				label={m.item_action_delete()}
+				question={m.item_delete_question({ name: props.detail.item.name })}
+				destructive
+				open
+				onClose={props.onClose}
+				onConfirm={async () => {
+					const it = props.detail.item
+					const r = await runAction(
+						() => rpc.items.delete({ id: it.id, version: it.version }),
+						{
+							success: m.item_deleted({ name: it.name }),
+							onError: (err) => {
+								if (parseItemsError(err).code === 'VERSION_CONFLICT') void refresh()
+								return false
+							},
 						},
-					},
-				)
-				if (!r) return
-				await navigate({ to: '/items', replace: true })
-				qc.removeQueries({ queryKey: ['items', 'detail', it.id] })
-				await refresh()
-			}}
-		/>
+					)
+					if (!r) return
+					await navigate({ to: '/items', replace: true })
+					qc.removeQueries({ queryKey: ['items', 'detail', it.id] })
+					await refresh()
+				}}
+			/>
+		</Show>
 	)
 }

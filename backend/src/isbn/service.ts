@@ -10,6 +10,7 @@ import type { BookLookupResult } from 'shared/src/isbn-types'
 import { activeFields, type FieldDefinition, type IsbnLookup } from 'shared/src/item-types/fields'
 import { idSchema } from 'shared/src/items/inputs'
 import type { JsonObject } from 'shared/src/items/types'
+import { can } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
 import { getEnv } from '../env'
@@ -41,7 +42,7 @@ export async function lookupBook(
 	ctx: AuthCtx,
 	raw: { isbn: string; typeId?: string },
 ): Promise<BookLookupResult> {
-	if (ctx.role === 'guest') throw forbidden()
+	if (!can(ctx, 'items.write')) throw forbidden()
 	const input = parseInput(lookupBookInput, raw)
 	const isbn = toIsbn13(input.isbn)
 	if (!isbn) throw new ItemsError(422, 'ISBN_INVALID')

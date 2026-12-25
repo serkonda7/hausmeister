@@ -1,11 +1,11 @@
-// Items: create, read, update, move, status, type change, owner, visibility,
+// Items: create, read, update, move, bulk move and tag, status, type change, owner, visibility,
 // grants, delete, bulk reassignment. Independent of the request (take `db`,
 // `ctx`); ./rpc.ts wraps these as procedures.
 //
 // Levels needed:
 //   view    getItem, history
-//   use     moveItem, setItemStatus (except gone statuses, see below)
-//   edit    updateItem (fields, price, attributes, tags), changeItemType, tags
+//   use     moveItem, bulkMoveItems, setItemStatus (except gone statuses, see below)
+//   edit    updateItem (fields, price, attributes, tags), bulkTagItems, changeItemType, tags
 //   manage  changeItemOwner, setItemVisibility, grants, deleteItem, and setting
 //           or leaving a gone status (archived, given_away, sold, disposed):
 //           those take the item out of everyone's lists, like a delete/transfer.
@@ -15,7 +15,12 @@
 import { and, asc, count, eq } from 'drizzle-orm'
 import { diffFields, type FieldDiff } from 'shared/src/diff'
 import { collectReferences, listOf, suggestsValues } from 'shared/src/item-types/fields'
+import { ITEM_TAGS_MAX, statusFitsLoan } from 'shared/src/items/constants'
 import {
+	type BulkMoveInput,
+	bulkMoveInput,
+	type BulkTagInput,
+	bulkTagInput,
 	type ChangeItemTypeInput,
 	changeItemTypeInput,
 	type ChangeOwnerInput,
@@ -65,7 +70,7 @@ import {
 	validateOwner,
 	visibleItemsWhere,
 } from '../authz'
-import type { AuthCtx } from '../authz/ctx'
+import { type AuthCtx, callerOf } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import {
 	attachments,
@@ -74,6 +79,7 @@ import {
 	items,
 	itemTypes,
 	locations,
+	roles,
 	users,
 } from '../db/schema'
 import { ATTRIBUTE_PREFIX, recordEvent } from '../history/record'
@@ -82,15 +88,18 @@ import {
 	planItemTypeChange,
 	prepareItemAttributes,
 } from '../item-types/service'
+import { isLent } from '../loans/out'
 import { canSeeLocation, visibleLocationIds } from '../locations/visibility'
+import { withdrawLoanNotices } from '../notifications/service'
 import { reindexItems, removeFromIndex } from '../search/indexer'
 import { ownerRefs, tagsOfItems } from '../search/query'
 import { recordStockChange } from '../stock/service'
-import { findOrCreateTags, itemTagNames, replaceItemTags } from '../tags/core'
+import { findOrCreateTags, itemTagNames, replaceItemTags, tagKey } from '../tags/core'
 import { assertVersion, writeVersioned } from './access'
 import { uniqueItemCode } from './codes'
 import { forbidden, ItemsError, parseInput } from './errors'
 import {
+	containerIds,
 	itemPath,
 	syncDescendantLocations,
 	visibleItemIds,
@@ -175,9 +184,9 @@ function validateAttributes(
 	return r.attributes
 }
 
-/** Members may give items to themselves or the household; admins to anyone valid. */
+/** Everyone may give items to themselves or the household; admins to anyone valid. */
 function assertOwnerAllowed(ctx: AuthCtx, owner: Owner) {
-	if (ctx.role === 'admin') return
+	if (ctx.admin) return
 	if (owner.ownerKind === 'household') return
 	if (owner.ownerKind === 'user' && owner.ownerId === ctx.userId) return
 	throw new ItemsError(403, 'OWNER_NOT_ALLOWED')
@@ -255,7 +264,7 @@ export function createItem(
 	ctx: AuthCtx,
 	raw: CreateItemInput,
 ): { id: string; shortCode: string; version: number } {
-	if (!can(ctx, 'items.create')) throw forbidden()
+	if (!can(ctx, 'items.write')) throw forbidden()
 	const input = parseInput(createItemInput, raw)
 	return db.transaction((tx) => {
 		requireType(tx, input.typeId)
@@ -401,6 +410,7 @@ export function getItem(db: AppDb, ctx: AuthCtx, id: string): ItemDetail {
 		tags: tagsOfItems(db, [item.id]).get(item.id) ?? [],
 		path,
 		contentsCount,
+		lent: isLent(db, item.id),
 		attachments: filterAttachments(atts, level),
 		references: {
 			users: Object.fromEntries(userNames(db, refUsers)),
@@ -528,7 +538,14 @@ function writeItemChanges(
 	const diff = diffFields(current, place)
 	const moved = Object.keys(diff).length > 0
 	const status = input.status ?? item.status
-	if (status !== item.status && !canChangeStatus(level, item.status, status)) throw forbidden()
+	if (status !== item.status) {
+		if (!canChangeStatus(level, item.status, status)) throw forbidden()
+		if (
+			isLent(tx, item.id) &&
+			!statusFitsLoan(status, requireType(tx, item.typeId, true).tracking)
+		)
+			throw new ItemsError(409, 'ITEM_LENT')
+	}
 	if (!edits && !moved && status === item.status) return item.version
 	const version = writeVersioned(tx, item.id, item.version, {
 		...edits,
@@ -566,6 +583,101 @@ export function setItemStatus(db: AppDb, ctx: AuthCtx, raw: SetItemStatusInput) 
 	return quickChange(db, ctx, { id, version, status })
 }
 
+// --- Bulk move (use) and tags (edit) ----------------------------------------
+// All or nothing: one transaction, each item checked like the single operation.
+
+/** Errors about one item of a batch carry its id, which the caller sent anyway. */
+function blaming<T>(itemId: string, run: () => T): T {
+	try {
+		return run()
+	} catch (err) {
+		if (!(err instanceof ItemsError) || err.detail) throw err
+		if (err.code === 'LOCATION_NOT_FOUND' || err.code === 'CONTAINER_NOT_FOUND') throw err
+		throw new ItemsError(err.status as 403 | 404 | 409 | 422, err.code, itemId)
+	}
+}
+
+/** The items by id (repeats collapse), each at `min` and at the version sent. */
+function loadBatch(
+	tx: DbOrTx,
+	ctx: AuthCtx,
+	refs: readonly { id: string; version: number }[],
+	min: 'use' | 'edit',
+): Map<string, LeveledItem> {
+	const batch = new Map<string, LeveledItem>()
+	for (const { id, version } of refs)
+		blaming(id, () => {
+			const found = requireItemForCtx(tx, ctx, id, min)
+			assertVersion(found.item, version)
+			batch.set(id, found)
+		})
+	return batch
+}
+
+/**
+ * Moves the items to one target. A selected item inside another selected one
+ * stays in it and travels along. Returns how many ended up somewhere new.
+ */
+export function bulkMoveItems(db: AppDb, ctx: AuthCtx, raw: BulkMoveInput): { count: number } {
+	const { items: refs, locationId, containerItemId } = parseInput(bulkMoveInput, raw)
+	return db.transaction((tx) => {
+		const batch = loadBatch(tx, ctx, refs, 'use')
+		const around = new Map([...batch.keys()].map((id) => [id, containerIds(tx, id)]))
+		const moved = new Set<string>()
+		for (const [id, found] of batch) {
+			if (around.get(id)?.some((c) => batch.has(c))) continue
+			const version = blaming(id, () =>
+				writeItemChanges(tx, ctx, found, { locationId, containerItemId }),
+			)
+			if (version !== found.item.version) moved.add(id)
+		}
+		const count = [...around].filter(
+			([id, containers]) => moved.has(id) || containers.some((c) => moved.has(c)),
+		).length
+		return { count }
+	})
+}
+
+/**
+ * Adds and removes tags (matched regardless of case) and keeps the others.
+ * Returns how many items changed.
+ */
+export function bulkTagItems(db: AppDb, ctx: AuthCtx, raw: BulkTagInput): { count: number } {
+	const input = parseInput(bulkTagInput, raw)
+	return db.transaction((tx) => {
+		const batch = loadBatch(tx, ctx, input.items, 'edit')
+		const added = findOrCreateTags(tx, ctx, input.add)
+		const removed = new Set(input.remove.map(tagKey))
+		const current = tagsOfItems(tx, [...batch.keys()])
+		const changed: string[] = []
+		for (const [id, found] of batch) {
+			const before = current.get(id) ?? []
+			const after = before.filter((t) => !removed.has(tagKey(t.name)))
+			const keys = new Set(after.map((t) => tagKey(t.name)))
+			after.push(...added.filter((t) => !keys.has(tagKey(t.name))))
+			const ids = new Set(after.map((t) => t.id))
+			if (ids.size === before.length && before.every((t) => ids.has(t.id))) continue
+			if (after.length > ITEM_TAGS_MAX) throw new ItemsError(422, 'ITEM_TAG_LIMIT', id)
+			blaming(id, () => writeItemChanges(tx, ctx, found, {}, {}))
+			replaceItemTags(tx, id, [...ids])
+			recordEvent(tx, {
+				actorId: ctx.userId,
+				action: 'item.updated',
+				itemId: id,
+				diff: {
+					tags: {
+						from: before.map((t) => t.name).sort(),
+						to: after.map((t) => t.name).sort(),
+					},
+				},
+			})
+			changed.push(id)
+		}
+		reindexItems(tx, changed)
+		return { count: changed.length }
+	})
+}
+
 // --- Type change (edit) -----------------------------------------------------------------
 
 /**
@@ -582,7 +694,7 @@ export function changeItemType(
 	return db.transaction((tx) => {
 		const { item } = requireItemForCtx(tx, ctx, input.id, 'edit')
 		assertVersion(item, input.version)
-		requireType(tx, input.typeId)
+		const type = requireType(tx, input.typeId)
 		if (input.typeId === item.typeId) return { status: 'saved', version: item.version }
 		const old = item.attributes ?? {}
 		const plan = planItemTypeChange(tx, { attributes: old, toTypeId: input.typeId })
@@ -598,16 +710,33 @@ export function changeItemType(
 		}
 		const merged = { ...plan.attributes, ...(input.attributes ?? {}) }
 		const attributes = validateAttributes(tx, ctx, input.typeId, merged, old, plan.attributes)
+		// Only stock types have a minimum. The quantity stays: loans and the ledger refer to it.
+		const minQuantity = type.tracking === 'stock' ? item.minQuantity : null
 		const version = writeVersioned(tx, item.id, item.version, {
 			typeId: input.typeId,
 			attributes,
+			minQuantity,
 		})
+		const { quantity } = item
+		recordStockChange(
+			tx,
+			ctx,
+			item,
+			{ quantity, minQuantity: item.minQuantity },
+			{ quantity, minQuantity },
+			'edited',
+		)
 		recordEvent(tx, {
 			actorId: ctx.userId,
 			action: 'item.type_changed',
 			itemId: item.id,
 			diff: {
-				...itemDiff({ typeId: item.typeId }, { typeId: input.typeId }, old, attributes),
+				...itemDiff(
+					{ typeId: item.typeId, minQuantity: item.minQuantity },
+					{ typeId: input.typeId, minQuantity },
+					old,
+					attributes,
+				),
 				removed: plan.removed,
 			},
 		})
@@ -691,21 +820,23 @@ function grantRows(db: DbOrTx, itemId: string): GrantRow[] {
 			principalId: itemGrants.principalId,
 			level: itemGrants.level,
 			name: users.displayName,
-			role: users.role,
+			role: roles,
 		})
 		.from(itemGrants)
 		.leftJoin(users, eq(users.id, itemGrants.principalId))
+		.leftJoin(roles, eq(roles.id, users.role))
 		.where(eq(itemGrants.itemId, itemId))
 		.all()
 		.map(({ role, name, ...grant }) => ({
 			...grant,
 			name: name ?? m.items_owner_unknown(),
-			isGuest: role === 'guest',
+			roleName: role?.name ?? null,
+			canEdit: !!role && can(callerOf(role), 'items.write'),
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
 }
 
-/** Adds or changes a grant. Guests can be granted at most `use` (their role ceiling). */
+/** Adds or changes a grant. At most `use` for users whose role can't edit items (`levelCeiling`). */
 export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): GrantRow[] {
 	const input = parseInput(setGrantInput, raw)
 	return db.transaction((tx) => {
@@ -714,11 +845,13 @@ export function setItemGrant(db: AppDb, ctx: AuthCtx, raw: SetGrantInput): Grant
 		if (!r.ok) throw new ItemsError(422, 'GRANT_INVALID', r.error)
 		if (!atLeast('use', input.level)) {
 			const u = tx
-				.select({ role: users.role })
+				.select({ role: roles })
 				.from(users)
+				.innerJoin(roles, eq(roles.id, users.role))
 				.where(eq(users.id, input.principalId))
 				.get()
-			if (u?.role === 'guest') throw new ItemsError(422, 'GRANT_ABOVE_CEILING')
+			if (u && !can(callerOf(u.role), 'items.write'))
+				throw new ItemsError(422, 'GRANT_ABOVE_CEILING')
 		}
 		const key = grantKey(input)
 		const prev = tx.select({ level: itemGrants.level }).from(itemGrants).where(key).get()
@@ -764,12 +897,14 @@ export function removeItemGrant(db: AppDb, ctx: AuthCtx, raw: RemoveGrantInput):
 /**
  * Deletes the item (grants, tags and attachment rows cascade; events stay).
  * Items inside it stay where the container was, outside any container.
+ * ITEM_LENT while it is out: its loan would vanish with it.
  */
 export function deleteItem(db: AppDb, ctx: AuthCtx, raw: { id: string; version: number }) {
 	const input = parseInput(itemRefInput, raw)
 	db.transaction((tx) => {
 		const { item } = requireItemForCtx(tx, ctx, input.id, 'manage')
 		assertVersion(item, input.version)
+		if (isLent(tx, item.id)) throw new ItemsError(409, 'ITEM_LENT')
 		const inside = tx
 			.select({ id: items.id, version: items.version })
 			.from(items)
@@ -792,6 +927,8 @@ export function deleteItem(db: AppDb, ctx: AuthCtx, raw: { id: string; version: 
 			.all()
 			.map((r) => r.sha)
 		tx.delete(items).where(eq(items.id, item.id)).run()
+		// Its finished loans are gone with it.
+		withdrawLoanNotices(tx, item.id)
 		enqueueBlobGc(tx, shas)
 		removeFromIndex(tx, [item.id])
 		recordEvent(tx, {
@@ -811,7 +948,7 @@ export function reassignUserItems(
 	ctx: AuthCtx,
 	raw: ReassignItemsInput,
 ): { count: number } {
-	if (ctx.role !== 'admin') throw forbidden()
+	if (!ctx.admin) throw forbidden()
 	const input = parseInput(reassignItemsInput, raw)
 	return db.transaction((tx) => {
 		const from = tx

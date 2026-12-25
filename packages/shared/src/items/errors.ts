@@ -27,8 +27,12 @@ const ITEMS_ERROR_CODES = [
 	'LOCATION_CYCLE',
 	'LOCATION_NOT_EMPTY',
 	'LOCATION_NAME_TAKEN',
+	'LOCATION_PHOTO_NOT_FOUND',
+	'LOCATION_PHOTO_LIMIT',
 	'CONTAINER_NOT_FOUND',
 	'CONTAINER_CYCLE',
+	'ITEM_TAG_LIMIT',
+	'ITEM_LENT',
 	'TAG_NOT_FOUND',
 	'TAG_NAME_TAKEN',
 	'TAG_FORBIDDEN',
@@ -63,10 +67,12 @@ const ITEMS_ERROR_CODES = [
 	'SITE_FORBIDDEN',
 	'SITE_PHOTO_NOT_FOUND',
 	'SITE_SOURCE_NOT_FOUND',
+	'SITE_PART_NOT_FOUND',
+	'SITE_PART_LIMIT',
 	'SITE_REVISION_NOT_FOUND',
-	'VISIT_NOT_FOUND',
-	'TRIP_NOT_FOUND',
-	'TRIP_FORBIDDEN',
+	'SHARE_NOT_FOUND',
+	'SHARE_EXPIRY_INVALID',
+	'SHARE_PASSWORD_WRONG',
 ] as const
 export type ItemsErrorCode = (typeof ITEMS_ERROR_CODES)[number]
 
@@ -101,8 +107,8 @@ function principalText(detail: string): string {
 			return m.items_error_principal_user_not_found()
 		case 'USER_DISABLED':
 			return m.items_error_principal_user_disabled()
-		case 'USER_IS_GUEST':
-			return m.items_error_principal_user_guest()
+		case 'USER_MAY_NOT_OWN':
+			return m.items_error_principal_may_not_own()
 		default:
 			return m.items_error_principal_invalid()
 	}
@@ -142,12 +148,20 @@ export function itemsErrorText(err: unknown): string {
 			return m.locations_error_cycle()
 		case 'LOCATION_NOT_EMPTY':
 			return m.locations_error_not_empty()
+		case 'LOCATION_PHOTO_NOT_FOUND':
+			return m.locations_error_photo_not_found()
+		case 'LOCATION_PHOTO_LIMIT':
+			return m.locations_error_photo_limit({ max: detail || '30' })
 		case 'LOCATION_NAME_TAKEN':
 			return m.locations_error_name_taken()
 		case 'CONTAINER_NOT_FOUND':
 			return m.items_error_container_not_found()
 		case 'CONTAINER_CYCLE':
 			return m.items_error_container_cycle()
+		case 'ITEM_TAG_LIMIT':
+			return m.items_error_tag_limit()
+		case 'ITEM_LENT':
+			return m.items_error_lent()
 		case 'TAG_NOT_FOUND':
 			return m.tags_error_not_found()
 		case 'TAG_NAME_TAKEN':
@@ -215,14 +229,18 @@ export function itemsErrorText(err: unknown): string {
 			return m.sites_error_photo_not_found()
 		case 'SITE_SOURCE_NOT_FOUND':
 			return m.sites_error_source_not_found()
+		case 'SITE_PART_NOT_FOUND':
+			return m.sites_error_part_not_found()
+		case 'SITE_PART_LIMIT':
+			return m.sites_error_part_limit({ max: detail || '50' })
 		case 'SITE_REVISION_NOT_FOUND':
 			return m.sites_error_revision_not_found()
-		case 'VISIT_NOT_FOUND':
-			return m.sites_error_visit_not_found()
-		case 'TRIP_NOT_FOUND':
-			return m.trips_error_not_found()
-		case 'TRIP_FORBIDDEN':
-			return m.trips_error_forbidden()
+		case 'SHARE_NOT_FOUND':
+			return m.share_invalid()
+		case 'SHARE_EXPIRY_INVALID':
+			return m.share_error_expiry()
+		case 'SHARE_PASSWORD_WRONG':
+			return m.share_error_password()
 		default:
 			return errorText(err)
 	}

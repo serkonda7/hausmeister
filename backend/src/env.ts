@@ -13,6 +13,8 @@ const schema = type({
 		.default('http://localhost:3000'),
 	DATABASE_PATH: "string > 0 = './data/db/app.sqlite'",
 	UPLOAD_DIR: "string > 0 = './data/uploads'",
+	/** Times of the latest backups, written by deploy/backup-uploads.sh. */
+	BACKUP_STATUS_DIR: "string > 0 = './data/backups'",
 	/** Compose passes unset optionals as ""; treat that as missing. */
 	'GOOGLE_CLIENT_ID?': type('string').pipe((v) => v.trim() || undefined),
 	'GOOGLE_CLIENT_SECRET?': type('string').pipe((v) => v.trim() || undefined),

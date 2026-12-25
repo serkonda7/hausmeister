@@ -37,7 +37,7 @@ export function TransferForm(props: {
 		const ownerId = d.owner.id
 		const out: { token: string; label: string }[] = []
 		for (const u of people.data?.users ?? [])
-			if (u.role !== 'guest' && u.id !== ownerId && (direct || u.id !== props.user.id))
+			if (u.canOwn && u.id !== ownerId && (direct || u.id !== props.user.id))
 				out.push({ token: u.id, label: u.displayName })
 		return out
 	})

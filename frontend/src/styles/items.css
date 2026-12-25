@@ -33,6 +33,49 @@
 	color: var(--muted-foreground);
 }
 
+/* Multi-select: the card or row is the label of its checkbox. */
+.item-selectable {
+	position: relative;
+	cursor: pointer;
+	user-select: none;
+	&:has(input:focus-visible) {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+}
+.item-row.item-selectable:has(input:checked) {
+	background: var(--primary-tint);
+}
+.item-card.item-selectable {
+	&:has(input:checked) {
+		border-color: var(--primary);
+		box-shadow: 0 0 0 2px var(--primary);
+	}
+	.item-select-box {
+		position: absolute;
+		top: var(--space-2);
+		left: var(--space-2);
+		border-radius: var(--radius-sm);
+		background: var(--background);
+	}
+}
+/* Keep focused entries clear of the action bar (src/components/items/bulk-selection.tsx). */
+@media screen {
+	html:has(.selection-bar) {
+		scroll-padding-bottom: 9rem;
+		@media (width < 48rem) {
+			scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 9rem);
+		}
+	}
+	/* Three actions share one row on a phone. */
+	@media (width < 40rem) {
+		.selection-actions > .btn {
+			flex: 1 1 auto;
+			padding-inline: var(--space-1);
+		}
+	}
+}
+
 /* Grid view: cards. */
 .item-grid {
 	display: grid;
@@ -275,6 +318,10 @@
 		padding-block: var(--space-2);
 	}
 	@media (width < 40rem) {
+		/* Save and cancel share a row; the long third button goes below. */
+		.save-next {
+			order: 1;
+		}
 		input[type="date"] {
 			padding-inline: var(--space-1);
 		}

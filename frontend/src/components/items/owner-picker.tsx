@@ -1,5 +1,6 @@
-// Owner choice for the item form and the "change owner" action. Members may
-// pick themselves or the household. Admins can pick any active non-guest user (the server checks again: OWNER_NOT_ALLOWED).
+// Owner choice for the item form and the "change owner" action. Users may
+// pick themselves or the household. Admins can pick anyone whose role allows
+// owning items (the server checks again: OWNER_NOT_ALLOWED).
 import { useQuery } from '@tanstack/solid-query'
 import type { SessionUser } from 'backend/src/auth/rpc'
 import type { OwnerKind } from 'shared/src/items/types'
@@ -30,18 +31,19 @@ export function OwnerSelect(props: {
 }) {
 	const q = useQuery(() => principalsQuery())
 	const options = createMemo(() => {
-		const isAdmin = props.user.role === 'admin'
+		const isAdmin = props.user.admin
 		const out: { token: string; label: string }[] = [
 			{ token: 'household', label: m.items_owner_household() },
 		]
 		const users = (q.data?.users ?? []).filter(
-			(u) => u.role !== 'guest' && (isAdmin || u.id === props.user.id),
+			(u) => u.canOwn && (isAdmin || u.id === props.user.id),
 		)
 		if (!users.some((u) => u.id === props.user.id))
 			users.unshift({
 				id: props.user.id,
 				displayName: props.user.displayName,
-				role: 'member',
+				roleName: '',
+				canOwn: true,
 			})
 		for (const u of users)
 			out.push({
