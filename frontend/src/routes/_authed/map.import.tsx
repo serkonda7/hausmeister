@@ -1,5 +1,4 @@
-// Many entries at once, usually collected by an AI: copy the prompt, paste the
-// answer, check it on the map and in the list, then save all ticked ones together.
+// Preview one or more entries on the map and save the selected ones together.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'

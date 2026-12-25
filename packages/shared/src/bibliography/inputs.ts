@@ -1,0 +1,40 @@
+// Input schemas of the bibliography procedures.
+import '../arktype.config'
+import { type } from 'arktype'
+import { idSchema } from '../items/inputs'
+
+const version = type('number.safe & number.integer >= 1')
+const nullIfEmpty = type('string').pipe((v) => (v === '' ? null : v))
+
+/** Only http(s): the UI renders it as a link. */
+export const webUrl = type('string.trim')
+	.to('string <= 1000')
+	.narrow(
+		(s, ctx) =>
+			s === '' ||
+			(/^https?:\/\//i.test(s) && URL.canParse(s)) ||
+			ctx.reject({ message: 'invalid url' }),
+	)
+	.pipe(nullIfEmpty)
+	.or('null')
+
+export const entryTitle = type('string.trim').to('1 <= string <= 500')
+
+const entryFields = {
+	title: entryTitle,
+	'author?': type('string.trim').to('string <= 300').pipe(nullIfEmpty).or('null'),
+	'publisher?': type('string.trim').to('string <= 300').pipe(nullIfEmpty).or('null'),
+	'year?': type('string.trim').to('string <= 60').pipe(nullIfEmpty).or('null'),
+	'url?': webUrl,
+	/** The copy in the inventory. Left out of an update: stays as it is. */
+	'itemId?': idSchema.or('null'),
+} as const
+
+export const createEntryInput = type(entryFields)
+export type CreateEntryInput = typeof createEntryInput.inferIn
+
+/** Replaces all fields but `itemId`. */
+export const updateEntryInput = type({ id: idSchema, version, ...entryFields })
+export type UpdateEntryInput = typeof updateEntryInput.inferIn
+
+export const entryIdInput = type({ id: idSchema })

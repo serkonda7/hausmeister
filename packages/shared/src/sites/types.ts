@@ -36,7 +36,16 @@ export type SitePhotoRow = {
 	group: string | null
 }
 
-export type SiteSourceRow = { id: string; number: number; text: string; url: string | null }
+/** A source written out, as anyone with a public link sees it. */
+export type PublicSourceRow = { id: string; number: number; text: string; url: string | null }
+
+export type SiteSourceRow = PublicSourceRow & {
+	/** Null for a source from before the bibliography. */
+	entryId: string | null
+	pages: string | null
+	/** The work's copy in the inventory; null also when the caller cannot see it. */
+	item: { id: string; name: string } | null
+}
 
 /** A part of a site with its own position. */
 export type SitePartRow = {

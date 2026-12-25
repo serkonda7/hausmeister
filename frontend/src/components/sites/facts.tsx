@@ -9,7 +9,7 @@ import { Icon } from '~/components/ui/icons'
 import { showToast } from '~/components/ui/toast'
 import { SITE_CATEGORY_ICONS, siteAccessLabel, siteConditionLabel } from '~/lib/sites/labels'
 import { partMarkers } from './parts'
-import { formatCoordinates, routeUrl } from './position-parse'
+import { formatCoordinates, geoportalUrl, routeUrl } from './position-parse'
 
 type Facts = Pick<
 	SiteDetail,
@@ -39,6 +39,28 @@ export function SiteFacts(props: { site: SiteDetail }) {
 				</Link>
 			</div>
 			<SiteFactList site={s()} />
+			<div class="stack gap-1">
+				<h2 class="section-title">{m.site_research()}</h2>
+				<a
+					class="link small touch-line"
+					href={`https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=${encodeURIComponent(s().name)}`}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					{m.site_research_photos()}{' '}
+					<Icon name="external-link" size={14} class="icon-inline" />
+				</a>
+				<a
+					class="link small touch-line"
+					href={geoportalUrl(s())}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					{m.site_research_geoportal()}{' '}
+					<Icon name="external-link" size={14} class="icon-inline" />
+				</a>
+				<p class="hint">{m.site_research_height()}</p>
+			</div>
 		</section>
 	)
 }

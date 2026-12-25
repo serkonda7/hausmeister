@@ -59,3 +59,9 @@ export const routeUrl = (to: Coordinates) =>
 	`https://www.openstreetmap.org/directions?to=${to.lat}%2C${to.lng}`
 
 export const formatCoordinates = (p: Coordinates) => `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`
+
+/** Geoportal.de uses longitude first in WGS 84. Layer 21 is the nationwide aerial imagery. */
+export function geoportalUrl(point: Coordinates) {
+	const center = `${point.lng},${point.lat}`
+	return `https://www.geoportal.de/?projection=EPSG:4326&center=${center}&marker=${center}&zoomlevel=12&layerIds=21`
+}

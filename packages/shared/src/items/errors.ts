@@ -70,6 +70,9 @@ const ITEMS_ERROR_CODES = [
 	'SITE_PART_NOT_FOUND',
 	'SITE_PART_LIMIT',
 	'SITE_REVISION_NOT_FOUND',
+	'BIBLIOGRAPHY_NOT_FOUND',
+	'BIBLIOGRAPHY_FORBIDDEN',
+	'BIBLIOGRAPHY_IN_USE',
 	'SHARE_NOT_FOUND',
 	'SHARE_EXPIRY_INVALID',
 	'SHARE_PASSWORD_WRONG',
@@ -235,6 +238,12 @@ export function itemsErrorText(err: unknown): string {
 			return m.sites_error_part_limit({ max: detail || '50' })
 		case 'SITE_REVISION_NOT_FOUND':
 			return m.sites_error_revision_not_found()
+		case 'BIBLIOGRAPHY_NOT_FOUND':
+			return m.bib_error_not_found()
+		case 'BIBLIOGRAPHY_FORBIDDEN':
+			return m.bib_error_forbidden()
+		case 'BIBLIOGRAPHY_IN_USE':
+			return m.bib_error_in_use()
 		case 'SHARE_NOT_FOUND':
 			return m.share_invalid()
 		case 'SHARE_EXPIRY_INVALID':

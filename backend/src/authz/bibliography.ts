@@ -1,0 +1,54 @@
+// Who may do what with the entries of the bibliography. They have no visibility
+// of their own, it follows from the sites that cite them:
+//
+//   view   own entries, and those cited in a site the caller sees
+//   edit   needs the map right `write`: own entries, and those cited in a site the caller may edit
+//
+// Admins see and edit all. An entry the caller cannot see answers 404, also when
+// it is cited somewhere hidden.
+import { and, eq, or, type SQL, sql } from 'drizzle-orm'
+import type { DbOrTx } from '../db/client'
+import { bibliography, type BibliographyEntry, sites, siteSources } from '../db/schema'
+import { ItemsError } from '../items/errors'
+import type { AuthCtx } from './ctx'
+import { canCreateSite, editableSitesWhere, visibleSitesWhere } from './sites'
+
+const citedIn = (sitesWhere: SQL) =>
+	sql`${bibliography.id} in (select ${siteSources.entryId} from ${siteSources} inner join ${sites} on ${sites.id} = ${siteSources.siteId} where ${siteSources.entryId} is not null and ${sitesWhere})`
+
+/** created_by is nullable; coalesce keeps the predicate two-valued. */
+const own = (ctx: AuthCtx) => sql`coalesce(${bibliography.createdBy} = ${ctx.userId}, 0)`
+
+/** AND it into every list of entries. */
+export function visibleEntriesWhere(ctx: AuthCtx): SQL {
+	if (ctx.admin) return sql`1 = 1`
+	return sql`(${or(own(ctx), citedIn(visibleSitesWhere(ctx)))})`
+}
+
+export function editableEntriesWhere(ctx: AuthCtx): SQL {
+	if (ctx.admin) return sql`1 = 1`
+	if (!canCreateEntry(ctx)) return sql`1 = 0`
+	return sql`(${or(own(ctx), citedIn(editableSitesWhere(ctx)))})`
+}
+
+export const canCreateEntry = (ctx: AuthCtx): boolean => canCreateSite(ctx)
+
+/** BIBLIOGRAPHY_NOT_FOUND (404) when invisible, BIBLIOGRAPHY_FORBIDDEN (403) when visible but not editable. */
+export function requireEntryForCtx(
+	db: DbOrTx,
+	ctx: AuthCtx,
+	entryId: string,
+	min: 'view' | 'edit' = 'view',
+): BibliographyEntry {
+	const load = (where: SQL) =>
+		db
+			.select()
+			.from(bibliography)
+			.where(and(eq(bibliography.id, entryId), where))
+			.get()
+	const entry = load(visibleEntriesWhere(ctx))
+	if (!entry) throw new ItemsError(404, 'BIBLIOGRAPHY_NOT_FOUND')
+	if (min === 'edit' && !load(editableEntriesWhere(ctx)))
+		throw new ItemsError(403, 'BIBLIOGRAPHY_FORBIDDEN')
+	return entry
+}

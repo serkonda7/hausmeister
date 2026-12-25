@@ -1,4 +1,4 @@
-// The instructions for an AI that collects entries. Allowed values come from the
+// The instructions for an AI researching one place. Allowed values come from the
 // shared constants, so the prompt always matches what the import accepts.
 import { m } from 'shared/src/paraglide/messages'
 import {
@@ -12,7 +12,6 @@ import {
 	SITE_FACT_VALUE_MAX,
 	SITE_FACTS_MAX,
 	SITE_HERITAGE,
-	SITE_IMPORT_MAX,
 	SITE_NAME_MAX,
 	SITE_PART_NAME_MAX,
 	SITE_PART_NOTE_MAX,
@@ -29,36 +28,40 @@ import {
 } from '~/lib/sites/labels'
 
 // The article starts like the editor's "insert outline" button.
-const example = (building: string) => [
-	{
-		name: 'Zeche Beispiel',
-		aliases: 'Schacht Anna, Werk Amsel',
-		category: 'mining',
-		lat: 51.48621,
-		lng: 7.04213,
-		condition: 'ruin',
-		access: 'free',
-		heritage: 'building',
-		built: 'um 1850',
-		usedUntil: '1986',
-		summary: 'Steinkohlenzeche mit erhaltenem Förderturm.',
-		facts: [
-			{ label: m.sitedata_dimensions(), value: 'Förderturm 42 m hoch' },
-			{ label: m.sitedata_usable_area(), value: '750 m²' },
-			{ label: m.sitedata_client(), value: 'Bergbau AG Beispiel' },
-		],
-		parts: [
-			{ name: 'Schacht Anna', note: 'Förderturm', lat: 51.48634, lng: 7.04198 },
-			{ name: 'Eingang Nord', lat: 51.48702, lng: 7.04231 },
-		],
-		article: `## ${building}\n\n- Förderturm als genietetes Stahlfachwerk[^1]`,
-		timeline: [
-			{ date: 'um 1850', text: 'Abteufen des ersten Schachts[^1]' },
-			{ date: '1986', text: 'Ende der Kohleförderung[^1]' },
-		],
-		sources: [{ text: 'Name der Quelle', url: 'https://example.org/zeche' }],
-	},
-]
+const example = (building: string) => ({
+	name: 'Zeche Beispiel',
+	aliases: 'Schacht Anna, Werk Amsel',
+	category: 'mining',
+	lat: 51.48621,
+	lng: 7.04213,
+	condition: 'ruin',
+	access: 'free',
+	heritage: 'building',
+	built: 'um 1850',
+	usedUntil: '1986',
+	summary: 'Steinkohlenzeche mit erhaltenem Förderturm.',
+	facts: [
+		{ label: m.sitedata_dimensions(), value: 'Förderturm 42 m hoch' },
+		{ label: m.sitedata_usable_area(), value: '750 m²' },
+		{ label: m.sitedata_client(), value: 'Bergbau AG Beispiel' },
+	],
+	parts: [
+		{ name: 'Schacht Anna', note: 'Förderturm', lat: 51.48634, lng: 7.04198 },
+		{ name: 'Eingang Nord', lat: 51.48702, lng: 7.04231 },
+	],
+	article: `## ${building}\n\n- Förderturm als genietetes Stahlfachwerk[^1]`,
+	timeline: [
+		{ date: 'um 1850', text: 'Abteufen des ersten Schachts[^1]' },
+		{ date: '1986', text: 'Ende der Kohleförderung[^1]' },
+	],
+	sources: [
+		{ text: 'Name der Quelle', url: 'https://example.org/zeche' },
+		{
+			text: 'Bild: Förderturm um 1960, Stadtarchiv Beispielstadt, Foto 42',
+			url: 'https://example.org/archiv/42',
+		},
+	],
+})
 
 export function importPrompt(): string {
 	const oneOf = <T extends string>(values: readonly T[], label: (v: T) => string) =>
@@ -100,7 +103,6 @@ export function importPrompt(): string {
 		}),
 	}
 	return m.siteimport_prompt({
-		max: SITE_IMPORT_MAX,
 		fields: Object.entries(fields)
 			.map(([key, description]) => `- ${key}: ${description}`)
 			.join('\n'),

@@ -1,17 +1,16 @@
 // The numbered sources of an article, edited in place. Editors see which [^n] cites each.
+import { Link } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
-import type { SiteDetail, SiteSourceRow } from 'shared/src/sites/types'
+import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { FormRow } from '~/components/ui/form-row'
 import { Icon } from '~/components/ui/icons'
-import { Input } from '~/components/ui/input'
 import { showToast } from '~/components/ui/toast'
-import { useChangeScope, useFormChanges } from '~/components/unsaved-changes'
+import { useChangeScope } from '~/components/unsaved-changes'
 import { rpc } from '~/lib/rpc'
 import { citeAnchor, jumpTo, sourceAnchor } from './article'
-import { field } from './form-dialog'
+import { SourceForm } from './source-form'
 import { useSiteWrite } from './use-site-write'
 
 export function SiteSources(props: { site: SiteDetail }) {
@@ -77,6 +76,17 @@ export function SiteSources(props: { site: SiteDetail }) {
 													>
 														{url()}
 													</a>
+												)}
+											</Show>
+											<Show when={s.item}>
+												{(item) => (
+													<Link
+														to="/items/$itemId"
+														params={{ itemId: item().id }}
+														class="link small touch-line"
+													>
+														{m.bib_item({ name: item().name })}
+													</Link>
 												)}
 											</Show>
 											<div class="cluster gap-1">
@@ -172,66 +182,5 @@ export function SiteSources(props: { site: SiteDetail }) {
 				</Show>
 			</section>
 		</Show>
-	)
-}
-
-function SourceForm(props: {
-	siteId: string
-	source?: SiteSourceRow
-	onClose: () => void
-	onCancel: () => void
-}) {
-	const { write, busy } = useSiteWrite()
-	const changes = useFormChanges()
-	const id = () => `source-${props.source?.id ?? 'new'}`
-
-	async function submit(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
-		e.preventDefault()
-		const data = new FormData(e.currentTarget)
-		const values = { text: field(data, 'text'), url: field(data, 'url') || null }
-		if (!values.text) return
-		const ok = await write<unknown>(() =>
-			props.source
-				? rpc.sites.updateSource({ id: props.source.id, ...values })
-				: rpc.sites.addSource({ siteId: props.siteId, ...values }),
-		)
-		if (ok) props.onClose()
-	}
-
-	return (
-		<form ref={changes.ref} class="stack gap-2 inline-fields full-width" onSubmit={submit}>
-			<FormRow id={`${id()}-text`} label={m.site_source_text()} required>
-				{(a) => (
-					<Input
-						{...a}
-						name="text"
-						maxLength={500}
-						autofocus
-						value={props.source?.text ?? ''}
-					/>
-				)}
-			</FormRow>
-			<FormRow id={`${id()}-url`} label={m.site_source_url()}>
-				{(a) => (
-					<Input
-						{...a}
-						type="url"
-						name="url"
-						pattern="https?://.*"
-						placeholder="https://"
-						maxLength={1000}
-						value={props.source?.url ?? ''}
-					/>
-				)}
-			</FormRow>
-			<div class="cluster">
-				<Button type="submit" disabled={busy()}>
-					{m.common_save()}
-				</Button>
-				<Button variant="outline" onClick={props.onCancel}>
-					{m.common_cancel()}
-				</Button>
-			</div>
-		</form>
 	)
 }

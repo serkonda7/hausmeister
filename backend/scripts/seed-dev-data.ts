@@ -1,6 +1,6 @@
 // Fills the local dev database with an example household in German: users,
 // locations, tags, items, photos, stock movements, loans, transfers, relations,
-// notifications, a little history and a few historic sites. Uses the real item service so the
+// notifications, a little history, a few historic sites and their bibliography. Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
 //   bun run seed-dev-data               # from backend/
@@ -22,6 +22,7 @@ import { uploadAttachment } from '../src/attachments/service'
 import { getBlobStore } from '../src/attachments/storage'
 import { createUserWithPassword, storePasswordHash } from '../src/auth/users'
 import type { AuthCtx } from '../src/authz/ctx'
+import { createEntry } from '../src/bibliography/service'
 import { type AppDb, closeDatabase, openDatabase } from '../src/db/client'
 import {
 	contacts,
@@ -31,6 +32,7 @@ import {
 	loans,
 	locations,
 	notifications,
+	siteSources,
 	stockMoves,
 	tags,
 	transfers,
@@ -44,7 +46,8 @@ import { createItem } from '../src/items/service'
 import { createLocation } from '../src/locations/service'
 import { addPart } from '../src/sites/parts'
 import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
-import { addSource, createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
+import { createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
+import { addSource } from '../src/sites/sources'
 import { sampleItemTypes } from './sample-item-types'
 
 const DEV_ADMIN_PASSWORD = 'admin'
@@ -263,6 +266,23 @@ async function seed(db: AppDb, force: boolean) {
 					authors: ['Familie Mustermann'],
 					publisher: 'Self publishing',
 					year: 2021,
+					language: 'Deutsch',
+				},
+			},
+		},
+		{
+			key: 'ortschronik',
+			type: 'Buch',
+			input: {
+				name: 'Ortschronik Wiesental',
+				description: 'Vom Flohmarkt, mit Kapitel über Ziegelei und Nebenbahn.',
+				locationId: maxRoom,
+				condition: 'Gut',
+				tags: ['Bücher'],
+				attributes: {
+					authors: ['Heimatverein Wiesental'],
+					publisher: 'Selbstverlag',
+					year: 1987,
 					language: 'Deutsch',
 				},
 			},
@@ -974,6 +994,7 @@ async function seed(db: AppDb, force: boolean) {
 		},
 		guestId: gast.id,
 		brickId: byKey.get('ziegel')!,
+		chronicleId: byKey.get('ortschronik')!,
 	})
 
 	db.insert(events)
@@ -996,11 +1017,15 @@ async function seed(db: AppDb, force: boolean) {
 /** Invented places around the Schwäbische Alb. */
 async function seedSites(
 	db: AppDb,
-	who: { admin: AuthCtx; member: AuthCtx; guestId: string; brickId: string },
+	who: {
+		admin: AuthCtx
+		member: AuthCtx
+		guestId: string
+		brickId: string
+		chronicleId: string
+	},
 ) {
 	const { admin, member } = who
-	const source = (siteId: string, text: string, url?: string) =>
-		addSource(db, member, { siteId, text, url: url ?? null })
 	const photo = async (siteId: string, label: string) =>
 		uploadSitePhoto(db, member, getBlobStore(), {
 			siteId,
@@ -1027,9 +1052,31 @@ async function seedSites(
 			{ label: 'Bauherr', value: 'Gebrüder Roth (erfunden)' },
 		],
 	}).id
+	// Cited by two sites, and the book is in the inventory.
+	const chronicle = createEntry(db, member, {
+		title: 'Ortschronik Wiesental',
+		author: 'Heimatverein Wiesental',
+		publisher: 'Selbstverlag',
+		year: '1987',
+		itemId: who.chronicleId,
+	}).id
+	// Not cited anywhere, so it can be deleted.
+	createEntry(db, member, {
+		title: 'Mühlen der Alb (erfunden)',
+		author: 'Lindner, Eva',
+		publisher: 'Albverlag',
+		year: '2003, 2. Aufl.',
+	})
 	// Add a source before citing it: a number the article already cites counts as taken.
-	source(brickworks, 'Ortschronik Wiesental, 1987, S. 112')
-	source(brickworks, 'Erzählung einer Anwohnerin, Oktober 2025')
+	addSource(db, member, {
+		siteId: brickworks,
+		entryId: chronicle,
+		pages: 'S. 112',
+	})
+	addSource(db, member, {
+		siteId: brickworks,
+		entry: { title: 'Erzählung einer Anwohnerin', year: 'Oktober 2025' },
+	})
 	updateSite(db, member, {
 		id: brickworks,
 		version: 1,
@@ -1071,16 +1118,24 @@ async function seedSites(
 			{ label: 'Bauart', value: 'Bogenbrücke aus Kalkstein' },
 		],
 	}).id
-	source(
-		viaduct,
-		'Denkmalliste des Landkreises (erfunden)',
-		'https://example.org/denkmal/viadukt',
-	)
+	addSource(db, member, {
+		siteId: viaduct,
+		entry: {
+			title: 'Denkmalliste des Landkreises (erfunden)',
+			url: 'https://example.org/denkmal/viadukt',
+		},
+	})
+	addSource(db, member, { siteId: viaduct, entryId: chronicle, pages: 'S. 140–143' })
+	// As written before the bibliography existed: own text, no entry.
+	db.insert(siteSources)
+		.values({ siteId: viaduct, number: 3, text: 'Infotafel am Radweg, gelesen im Mai 2025' })
+		.run()
 	addPart(db, member, { siteId: viaduct, name: 'Aufgang Ost', lat: 48.46452, lng: 9.42447 })
 	updateSite(db, member, {
 		id: viaduct,
 		version: 1,
-		article: 'Über den Viadukt führt heute ein Radweg.[^1]',
+		article:
+			'Der Viadukt steht unter Denkmalschutz.[^1] Er gehörte zur Nebenbahn, die 1976 stillgelegt wurde.[^2] Heute führt ein Radweg darüber.[^3]',
 	})
 
 	const castle = createSite(db, admin, {

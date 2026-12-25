@@ -9,6 +9,7 @@ import { authCtxFromRequest } from '../auth/context'
 import { invitesRpc } from '../auth/invite-rpc'
 import { authRpc } from '../auth/rpc'
 import { requireCan } from '../authz/actions'
+import { bibliographyRpc } from '../bibliography/rpc'
 import { contactsRpc } from '../contacts/rpc'
 import { historyRpc } from '../history/rpc'
 import type { AppEnv } from '../http/env'
@@ -35,6 +36,7 @@ const router = {
 	admin: adminRpc,
 	attachments: attachmentsRpc,
 	auth: authRpc,
+	bibliography: bibliographyRpc,
 	contacts: contactsRpc,
 	history: historyRpc,
 	invites: invitesRpc,

@@ -1,5 +1,5 @@
 // Answers of the public link procedures (backend/src/shares).
-import type { SiteDetail, SitePartRow, SitePhotoRow, SiteSourceRow } from '../sites/types'
+import type { PublicSourceRow, SiteDetail, SitePartRow, SitePhotoRow } from '../sites/types'
 
 export type ShareTarget = { kind: 'item' | 'site'; id: string }
 
@@ -47,7 +47,7 @@ export type SharedSite = { kind: 'site' } & Pick<
 	| 'timeline'
 	| 'summary'
 	| 'article'
-> & { photos: SitePhotoRow[]; parts: SitePartRow[]; sources: SiteSourceRow[] }
+> & { photos: SitePhotoRow[]; parts: SitePartRow[]; sources: PublicSourceRow[] }
 
 export type SharedContent = (SharedItem | SharedSite) & { expiresAt: Date }
 

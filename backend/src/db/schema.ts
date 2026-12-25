@@ -813,6 +813,36 @@ export const siteRevisions = sqliteTable(
 	(t) => [uniqueIndex('site_revisions_site_idx').on(t.siteId, t.version)],
 )
 
+/**
+ * Works and web pages the sites cite, shared by all of them. Who sees and edits
+ * an entry: authz/bibliography.ts.
+ */
+export const bibliography = sqliteTable(
+	'bibliography',
+	{
+		id: id(),
+		title: text('title').notNull(),
+		author: text('author'),
+		publisher: text('publisher'),
+		/** Free text ("um 1900", "1987, 2. Aufl."). */
+		year: text('year'),
+		url: text('url'),
+		/** The copy in the inventory. The entry keeps its own title, so it outlives the item. */
+		itemId: text('item_id').references(() => items.id, { onDelete: 'set null' }),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+		/** Optimistic locking, as on items. */
+		version: integer('version').notNull().default(1),
+	},
+	(t) => [
+		index('bibliography_item_idx').on(t.itemId),
+		index('bibliography_url_idx').on(t.url),
+		index('bibliography_created_by_idx').on(t.createdBy),
+	],
+)
+
+/** A site's numbered citations. Each cites an entry; those from before the bibliography have their own text and url. */
 export const siteSources = sqliteTable(
 	'site_sources',
 	{
@@ -822,11 +852,19 @@ export const siteSources = sqliteTable(
 			.references(() => sites.id, { onDelete: 'cascade' }),
 		/** Cited as `[^number]`; never reused within a site, so old citations stay right. */
 		number: integer('number').notNull(),
-		text: text('text').notNull(),
+		/** No cascade: a cited entry cannot be deleted. */
+		entryId: text('entry_id').references(() => bibliography.id),
+		/** Where in the work, e.g. "S. 12–14". */
+		pages: text('pages'),
+		text: text('text'),
 		url: text('url'),
 		createdAt: createdAt(),
 	},
-	(t) => [uniqueIndex('site_sources_number_idx').on(t.siteId, t.number)],
+	(t) => [
+		uniqueIndex('site_sources_number_idx').on(t.siteId, t.number),
+		index('site_sources_entry_idx').on(t.entryId),
+		check('site_sources_content', sql`(entry_id is null) <> (text is null)`),
+	],
 )
 
 /** Parts of a site with their own position, numbered in the order they were added. */
@@ -935,6 +973,7 @@ export const shareLinks = sqliteTable(
 	],
 )
 
+export type BibliographyEntry = typeof bibliography.$inferSelect
 export type ShareLink = typeof shareLinks.$inferSelect
 export type Site = typeof sites.$inferSelect
 export type SitePhoto = typeof sitePhotos.$inferSelect

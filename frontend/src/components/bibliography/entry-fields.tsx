@@ -1,0 +1,140 @@
+// The fields of a bibliography entry, inside a form: the entry's own dialog, or
+// a new entry while citing it. `readEntry` turns the submitted form into input.
+import { useQueryClient } from '@tanstack/solid-query'
+import type { CreateEntryInput } from 'shared/src/bibliography/inputs'
+import type { EntryRow } from 'shared/src/bibliography/types'
+import { m } from 'shared/src/paraglide/messages'
+import { createSignal, Show } from 'solid-js'
+import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
+import { field } from '~/components/sites/form-dialog'
+import { FormRow } from '~/components/ui/form-row'
+import { Input } from '~/components/ui/input'
+import { itemQuery } from '~/lib/items/queries'
+
+type Texts = Record<'title' | 'author' | 'publisher' | 'year' | 'url', string>
+
+/** The item is only sent when it changed: one the user cannot see stays linked. */
+export function readEntry(data: FormData, entry?: EntryRow): CreateEntryInput {
+	const itemId = field(data, 'itemId') || null
+	return {
+		title: field(data, 'title'),
+		author: field(data, 'author') || null,
+		publisher: field(data, 'publisher') || null,
+		year: field(data, 'year') || null,
+		url: field(data, 'url') || null,
+		...(itemId !== (entry?.item?.id ?? null) && { itemId }),
+	}
+}
+
+const asText = (v: unknown): string =>
+	Array.isArray(v)
+		? v.map(asText).filter(Boolean).join('; ')
+		: typeof v === 'string' || typeof v === 'number'
+			? String(v)
+			: ''
+
+export function EntryFields(props: {
+	/** Prefix of the element ids. */
+	id: string
+	entry?: EntryRow
+	/** What a new entry starts with. */
+	initial?: Partial<Pick<Texts, 'title' | 'url'>>
+}) {
+	const qc = useQueryClient()
+	const start = (key: keyof Texts) =>
+		props.entry?.[key] ?? (key === 'title' || key === 'url' ? props.initial?.[key] : '') ?? ''
+	const [texts, setTexts] = createSignal<Texts>({
+		title: start('title'),
+		author: start('author'),
+		publisher: start('publisher'),
+		year: start('year'),
+		url: start('url'),
+	})
+	const [itemId, setItemId] = createSignal(props.entry?.item?.id)
+
+	/** Fills what is still empty from the item, by the field keys of the built-in book type. */
+	async function pickItem(id: string | undefined) {
+		setItemId(id)
+		if (!id) return
+		const found = await qc.fetchQuery(itemQuery(id)).catch(() => undefined)
+		if (!found || itemId() !== id) return
+		const a = found.item.attributes
+		const subtitle = asText(a.subtitle)
+		setTexts((t) => ({
+			...t,
+			title: t.title || [found.item.name, subtitle].filter(Boolean).join('. '),
+			author: t.author || asText(a.authors),
+			publisher: t.publisher || asText(a.publisher),
+			year: t.year || asText(a.year),
+		}))
+	}
+
+	const text = (
+		key: keyof Texts,
+		label: string,
+		maxLength: number,
+		more: { hint?: string; placeholder?: string; type?: string; pattern?: string } = {},
+	) => (
+		<FormRow
+			id={`${props.id}-${key}`}
+			label={label}
+			hint={more.hint}
+			required={key === 'title'}
+		>
+			{(a) => (
+				<Input
+					{...a}
+					name={key}
+					type={more.type ?? 'text'}
+					pattern={more.pattern}
+					placeholder={more.placeholder}
+					maxLength={maxLength}
+					autocomplete="off"
+					value={texts()[key]}
+					onInput={(e) => {
+						const value = e.currentTarget.value
+						setTexts((t) => ({ ...t, [key]: value }))
+					}}
+				/>
+			)}
+		</FormRow>
+	)
+
+	return (
+		<>
+			{text('title', m.bib_field_title(), 500)}
+			{text('author', m.bib_field_author(), 300)}
+			{text('publisher', m.bib_field_publisher(), 300, {
+				hint: m.bib_field_publisher_hint(),
+			})}
+			{text('year', m.bib_field_year(), 60)}
+			{text('url', m.bib_field_url(), 1000, {
+				type: 'url',
+				pattern: 'https?://.*',
+				placeholder: 'https://',
+			})}
+			<FormRow
+				id={`${props.id}-item`}
+				label={m.bib_field_item()}
+				hint={m.bib_field_item_hint()}
+			>
+				{(a) => (
+					<ItemPicker
+						id={a.id}
+						describedBy={a['aria-describedby']}
+						label={m.bib_field_item()}
+						value={itemId()}
+						search={searchVisibleItems}
+						itemName={(id) =>
+							id === props.entry?.item?.id ? props.entry.item.name : undefined
+						}
+						onChange={(v) => void pickItem(typeof v === 'string' ? v : undefined)}
+					/>
+				)}
+			</FormRow>
+			<Show when={itemId()}>
+				{(id) => <input type="hidden" name="itemId" value={id()} />}
+			</Show>
+		</>
+	)
+}

@@ -58,6 +58,16 @@ export function visibleSitesWhere(ctx: AuthCtx, table: SitesTableLike = sites): 
 	)})`
 }
 
+/** True exactly for the sites where `siteLevel` is at least `edit`; a grant never gives that. */
+export function editableSitesWhere(ctx: AuthCtx, table: SitesTableLike = sites): SQL {
+	if (ctx.admin) return sql`1 = 1`
+	if (ctx.rights.map !== 'write') return sql`1 = 0`
+	return sql`(${or(
+		sql`coalesce(${table.createdBy} = ${ctx.userId}, 0)`,
+		eq(table.visibility, 'household'),
+	)})`
+}
+
 export type LeveledSite = { site: Site; level: SiteLevel }
 
 /** The site with the caller's level, or null when it does not exist or the level is below `min`. */

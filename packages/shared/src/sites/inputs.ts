@@ -1,6 +1,7 @@
 // Input schemas of the site procedures.
 import '../arktype.config'
 import { type } from 'arktype'
+import { createEntryInput, entryTitle, webUrl } from '../bibliography/inputs'
 import { isValidIsoDate } from '../iso-date'
 import { idSchema } from '../items/inputs'
 import {
@@ -32,18 +33,6 @@ export const isoDate = type('string').narrow(
 	(s, ctx) => isValidIsoDate(s) || ctx.reject({ message: 'invalid date' }),
 )
 const visibility = type("'household' | 'private'")
-
-/** Only http(s): the UI renders it as a link. */
-const webUrl = type('string.trim')
-	.to('string <= 1000')
-	.narrow(
-		(s, ctx) =>
-			s === '' ||
-			(/^https?:\/\//i.test(s) && URL.canParse(s)) ||
-			ctx.reject({ message: 'invalid url' }),
-	)
-	.pipe(nullIfEmpty)
-	.or('null')
 
 const fact = type({
 	'+': 'delete',
@@ -139,10 +128,16 @@ export type ShareSiteInput = typeof shareSiteInput.infer
 
 export const restoreRevisionInput = type({ id: idSchema, version, revisionId: idSchema })
 
-const sourceText = type('string.trim').to('1 <= string <= 500')
-export const addSourceInput = type({ siteId: idSchema, text: sourceText, 'url?': webUrl })
+/** What a source cites: an `entryId` of the bibliography or a new `entry`, exactly one of them. */
+const citation = {
+	'entryId?': idSchema,
+	'entry?': createEntryInput,
+	/** Where in the work, e.g. "S. 12–14". */
+	'pages?': type('string.trim').to('string <= 100').pipe(nullIfEmpty).or('null'),
+} as const
+export const addSourceInput = type({ siteId: idSchema, ...citation })
 export type AddSourceInput = typeof addSourceInput.inferIn
-export const updateSourceInput = type({ id: idSchema, text: sourceText, 'url?': webUrl })
+export const updateSourceInput = type({ id: idSchema, ...citation })
 export type UpdateSourceInput = typeof updateSourceInput.inferIn
 
 const partFields = {
@@ -159,7 +154,7 @@ export type UpdatePartInput = typeof updatePartInput.inferIn
 /** One entry of an import; `[^1]` in the article cites the first of `sources`. */
 export const importSiteEntry = type({
 	...newSiteFields,
-	'sources?': type({ text: sourceText, 'url?': webUrl }).array().atMostLength(100),
+	'sources?': type({ text: entryTitle, 'url?': webUrl }).array().atMostLength(100),
 	'parts?': type(partFields).array().atMostLength(SITE_PARTS_MAX),
 })
 export type ImportSiteEntry = typeof importSiteEntry.infer

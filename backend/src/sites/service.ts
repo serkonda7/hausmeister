@@ -1,5 +1,5 @@
-// Historic sites: list, detail, article with revisions, sharing, sources and
-// linked inventory items. Photos: ./photos.ts.
+// Historic sites: list, detail, article with revisions, sharing and linked
+// inventory items. Photos: ./photos.ts, sources: ./sources.ts.
 // Who may do what: authz/sites.ts.
 //
 // Site writes pass the `version` they read (VERSION_CONFLICT on mismatch).
@@ -7,9 +7,6 @@
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { normalizeSearchText } from 'shared/src/normalize'
 import {
-	type AddSourceInput,
-	addSourceInput,
-	byIdInput,
 	type CreateSiteInput,
 	createSiteInput,
 	type ImportSitesInput,
@@ -23,8 +20,6 @@ import {
 	siteRefInput,
 	type UpdateSiteInput,
 	updateSiteInput,
-	type UpdateSourceInput,
-	updateSourceInput,
 } from 'shared/src/sites/inputs'
 import type { SiteDetail, SiteListRow, SiteRevisionRow } from 'shared/src/sites/types'
 import { enqueueBlobGc } from '../attachments/gc'
@@ -32,15 +27,11 @@ import type { AuthCtx } from '../authz/ctx'
 import { requireItemForCtx } from '../authz/load'
 import { visibleItemsWhere } from '../authz/predicates'
 import { validateGrantPrincipal } from '../authz/principals'
-import {
-	canCreateSite,
-	loadSiteForCtx,
-	requireSiteForCtx,
-	siteAtLeast,
-	visibleSitesWhere,
-} from '../authz/sites'
+import { canCreateSite, requireSiteForCtx, siteAtLeast, visibleSitesWhere } from '../authz/sites'
+import { entryForUrl } from '../bibliography/service'
 import type { AppDb, DbOrTx } from '../db/client'
 import {
+	bibliography,
 	items,
 	itemTypes,
 	type Site,
@@ -57,6 +48,7 @@ import { conflict, ItemsError, parseInput } from '../items/errors'
 import { kickJobWorker } from '../jobs/worker'
 import { sitePartList } from './parts'
 import { photoOrder, photoRow, sitePhotoList } from './photos'
+import { siteSourceList } from './sources'
 
 export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
@@ -133,12 +125,20 @@ export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string
 		.all()) {
 		texts.get(p.siteId)?.push(p.caption, p.group)
 	}
-	for (const s of db
-		.select({ siteId: siteSources.siteId, text: siteSources.text })
+	for (const { siteId, ...source } of db
+		.select({
+			siteId: siteSources.siteId,
+			text: siteSources.text,
+			title: bibliography.title,
+			author: bibliography.author,
+			publisher: bibliography.publisher,
+			year: bibliography.year,
+		})
 		.from(siteSources)
+		.leftJoin(bibliography, eq(bibliography.id, siteSources.entryId))
 		.where(inArray(siteSources.siteId, visibleIds))
 		.all()) {
-		texts.get(s.siteId)?.push(s.text)
+		texts.get(siteId)?.push(...Object.values(source))
 	}
 	for (const p of db
 		.select({ siteId: siteParts.siteId, name: siteParts.name, note: siteParts.note })
@@ -160,12 +160,6 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 	const { siteId } = parseInput(siteIdInput, raw)
 	const { site: s, level } = requireSiteForCtx(db, ctx, siteId)
 	const photos = sitePhotoList(db, s.id)
-	const sources = db
-		.select()
-		.from(siteSources)
-		.where(eq(siteSources.siteId, s.id))
-		.orderBy(asc(siteSources.number))
-		.all()
 	const linked = db
 		.select({
 			id: items.id,
@@ -213,7 +207,7 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		updatedAt: s.updatedAt,
 		photos: photos.map(photoRow),
 		parts: sitePartList(db, s.id),
-		sources: sources.map((q) => ({ id: q.id, number: q.number, text: q.text, url: q.url })),
+		sources: siteSourceList(db, ctx, s.id),
 		items: linked,
 		sharedWith,
 	}
@@ -257,7 +251,10 @@ export function createSite(db: AppDb, ctx: AuthCtx, raw: CreateSiteInput): { id:
 	return db.transaction((tx) => ({ id: insertSite(tx, ctx, input) }))
 }
 
-/** Creates all entries with their sources and parts, or none. */
+/**
+ * Creates all entries with their sources and parts, or none. A source whose
+ * address is already in the bibliography cites that entry.
+ */
 export function importSites(db: AppDb, ctx: AuthCtx, raw: ImportSitesInput): { count: number } {
 	const input = parseInput(importSitesInput, raw)
 	if (!canCreateSite(ctx)) throw new ItemsError(403, 'SITE_FORBIDDEN')
@@ -276,8 +273,7 @@ export function importSites(db: AppDb, ctx: AuthCtx, raw: ImportSitesInput): { c
 					sources.map((s, i) => ({
 						siteId,
 						number: i + 1,
-						text: s.text,
-						url: s.url ?? null,
+						entryId: entryForUrl(tx, ctx, { text: s.text, url: s.url ?? null }),
 					})),
 				)
 				.run()
@@ -425,85 +421,6 @@ export function restoreRevision(
 			.get()
 		if (!revision) throw new ItemsError(404, 'SITE_REVISION_NOT_FOUND')
 		return { version: writeSite(tx, ctx, site, { article: revision.article }) }
-	})
-}
-
-// --- Sources -----------------------------------------------------------------
-
-/**
- * One more than any number in use: by a source, or cited in the usage history,
- * the article or an old version of it, so that a deleted source's citations never point elsewhere.
- */
-function nextSourceNumber(db: DbOrTx, site: Site): number {
-	const used = db
-		.select({ number: siteSources.number })
-		.from(siteSources)
-		.where(eq(siteSources.siteId, site.id))
-		.all()
-		.map((s) => s.number)
-	const revisions = db
-		.select({ article: siteRevisions.article })
-		.from(siteRevisions)
-		.where(eq(siteRevisions.siteId, site.id))
-		.all()
-	const texts = [
-		site.article,
-		...site.timeline.map((e) => e.text),
-		...revisions.map((r) => r.article),
-	]
-	let max = Math.max(0, ...used)
-	for (const text of texts) {
-		for (const m of text.matchAll(/\[\^(\d{1,6})\]/g)) max = Math.max(max, Number(m[1]))
-	}
-	return max + 1
-}
-
-export function addSource(
-	db: AppDb,
-	ctx: AuthCtx,
-	raw: AddSourceInput,
-): { id: string; number: number } {
-	const input = parseInput(addSourceInput, raw)
-	return db.transaction((tx) => {
-		const { site } = requireSiteForCtx(tx, ctx, input.siteId, 'edit')
-		return tx
-			.insert(siteSources)
-			.values({
-				siteId: site.id,
-				number: nextSourceNumber(tx, site),
-				text: input.text,
-				url: input.url ?? null,
-			})
-			.returning({ id: siteSources.id, number: siteSources.number })
-			.get()
-	})
-}
-
-/** 404 when unknown or its site is invisible, 403 below `edit`. */
-function requireSourceForEdit(db: DbOrTx, ctx: AuthCtx, sourceId: string) {
-	const source = db.select().from(siteSources).where(eq(siteSources.id, sourceId)).get()
-	const found = source && loadSiteForCtx(db, ctx, source.siteId)
-	if (!source || !found) throw new ItemsError(404, 'SITE_SOURCE_NOT_FOUND')
-	if (!siteAtLeast(found.level, 'edit')) throw new ItemsError(403, 'SITE_FORBIDDEN')
-	return source
-}
-
-export function updateSource(db: AppDb, ctx: AuthCtx, raw: UpdateSourceInput): void {
-	const input = parseInput(updateSourceInput, raw)
-	db.transaction((tx) => {
-		const source = requireSourceForEdit(tx, ctx, input.id)
-		tx.update(siteSources)
-			.set({ text: input.text, url: input.url === undefined ? source.url : input.url })
-			.where(eq(siteSources.id, source.id))
-			.run()
-	})
-}
-
-export function deleteSource(db: AppDb, ctx: AuthCtx, raw: { id: string }): void {
-	const input = parseInput(byIdInput, raw)
-	db.transaction((tx) => {
-		const source = requireSourceForEdit(tx, ctx, input.id)
-		tx.delete(siteSources).where(eq(siteSources.id, source.id)).run()
 	})
 }
 

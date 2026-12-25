@@ -27,10 +27,8 @@ import { ok, procedure } from '../rpc/procedure'
 import { addPart, deletePart, updatePart } from './parts'
 import { deletePhoto, movePhoto, setCoverPhoto, updatePhoto } from './photos'
 import {
-	addSource,
 	createSite,
 	deleteSite,
-	deleteSource,
 	getSite,
 	importSites,
 	linkItem,
@@ -42,8 +40,8 @@ import {
 	sitesForItem,
 	unlinkItem,
 	updateSite,
-	updateSource,
 } from './service'
+import { addSource, deleteSource, updateSource } from './sources'
 
 export const sitesRpc = {
 	list: procedure({}, ({ ctx }) => listSites(getDb(), ctx)),

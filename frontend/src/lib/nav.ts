@@ -72,6 +72,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
 				needsMap: true,
 				add: { to: '/map/new', label: m.nav_map_add, needs: 'map.write' },
 			},
+			{ to: '/bibliography', label: m.nav_bibliography, icon: 'book', needsMap: true },
 		],
 	},
 	{

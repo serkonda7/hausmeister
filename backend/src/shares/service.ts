@@ -35,7 +35,6 @@ import {
 	shareLinks,
 	type Site,
 	sitePhotos,
-	siteSources,
 	users,
 } from '../db/schema'
 import { randomToken } from '../encoding'
@@ -45,6 +44,7 @@ import { ItemsError, parseInput } from '../items/errors'
 import { berlinTime } from '../jobs/schedule'
 import { sitePartList } from '../sites/parts'
 import { photoRow, sitePhotoList } from '../sites/photos'
+import { publicSourceList } from '../sites/sources'
 
 const hashToken = (token: string) => Bun.CryptoHasher.hash('sha256', token, 'hex')
 const shareNotFound = () => new ItemsError(404, 'SHARE_NOT_FOUND')
@@ -245,17 +245,7 @@ function sharedSite(db: DbOrTx, s: Site): SharedSite {
 		article: s.article,
 		photos: sitePhotoList(db, s.id).map(photoRow),
 		parts: sitePartList(db, s.id),
-		sources: db
-			.select({
-				id: siteSources.id,
-				number: siteSources.number,
-				text: siteSources.text,
-				url: siteSources.url,
-			})
-			.from(siteSources)
-			.where(eq(siteSources.siteId, s.id))
-			.orderBy(asc(siteSources.number))
-			.all(),
+		sources: publicSourceList(db, s.id),
 	}
 }
 
