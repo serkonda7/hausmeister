@@ -37,6 +37,7 @@ import {
 	siteVisibilityLabel,
 } from '~/lib/sites/labels'
 import { forgetSite, siteQuery } from '~/lib/sites/queries'
+import { steadyData } from '~/lib/steady-data'
 
 export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	loader: async ({ context, params }) => {
@@ -64,9 +65,10 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 function SitePage() {
 	const params = Route.useParams()
 	const q = useQuery(() => siteQuery(params().siteId))
+	const site = steadyData(q)
 	return (
 		<Show
-			when={q.data}
+			when={site()}
 			fallback={
 				<Show when={q.isError}>
 					<SiteNotFound />
