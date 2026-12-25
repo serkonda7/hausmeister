@@ -5,7 +5,14 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
-import { SITE_CATEGORIES, type SiteCategory } from 'shared/src/sites/constants'
+import {
+	SITE_ACCESS,
+	SITE_CATEGORIES,
+	SITE_CONDITIONS,
+	type SiteAccess,
+	type SiteCategory,
+	type SiteCondition,
+} from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { createEffect, createMemo, createSignal, on, onCleanup, Show, untrack } from 'solid-js'
 import { type MapPoint, SiteMap } from '~/components/map/site-map'
@@ -18,7 +25,12 @@ import { MultiCombobox } from '~/components/ui/combobox'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { QueryStatus } from '~/components/ui/query-status'
 import { SearchBar } from '~/components/ui/search-bar'
-import { SITE_CATEGORY_ICONS, siteCategoryLabel } from '~/lib/sites/labels'
+import {
+	SITE_CATEGORY_ICONS,
+	siteAccessLabel,
+	siteCategoryLabel,
+	siteConditionLabel,
+} from '~/lib/sites/labels'
 import {
 	distanceMeters,
 	filterSites,
@@ -68,6 +80,10 @@ function MapPage() {
 	const shown = createMemo(() => {
 		const at = search().sort === 'distance' ? device.position() : undefined
 		const list = filterSites(all(), search(), siteSearchText).sort(byName)
+		// Stable: equal times stay in name order.
+		if (search().sort === 'updated') {
+			return list.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+		}
 		return at ? list.sort((a, b) => distanceMeters(at, a) - distanceMeters(at, b)) : list
 	})
 	const selected = createMemo(() => shown().find((s) => s.id === search().site))
@@ -126,10 +142,11 @@ function MapPage() {
 	})
 
 	const [filtersOpen, setFiltersOpen] = createSignal(false)
+	const filtered = () => !!(search().cat || search().access || search().cond)
 	const reset = () => {
 		clearTimeout(timer)
 		setText('')
-		void go({ q: undefined, cat: undefined })
+		void go({ q: undefined, cat: undefined, access: undefined, cond: undefined })
 	}
 
 	const emptyState = () => (
@@ -205,8 +222,8 @@ function MapPage() {
 						variant="outline"
 						class="mappage-filter-toggle"
 						aria-label={m.mappage_filter()}
-						aria-expanded={filtersOpen() || !!search().cat}
-						data-active={search().cat ? '' : undefined}
+						aria-expanded={filtersOpen() || filtered()}
+						data-active={filtered() ? '' : undefined}
 						onClick={() => setFiltersOpen((v) => !v)}
 					>
 						<Icon name="filter" size={18} />
@@ -234,10 +251,7 @@ function MapPage() {
 						}
 					/>
 				</div>
-				<div
-					class="mappage-more"
-					data-open={filtersOpen() || search().cat ? '' : undefined}
-				>
+				<div class="mappage-more" data-open={filtersOpen() || filtered() ? '' : undefined}>
 					<MultiCombobox
 						ariaLabel={m.mappage_categories()}
 						placeholder={m.mappage_categories()}
@@ -249,6 +263,27 @@ function MapPage() {
 						values={[...(search().cat ?? [])]}
 						onChange={(v) =>
 							void go({ cat: v.length ? (v as SiteCategory[]) : undefined })
+						}
+					/>
+					<MultiCombobox
+						ariaLabel={m.site_access()}
+						placeholder={m.site_access()}
+						options={SITE_ACCESS.map((a) => ({ value: a, label: siteAccessLabel(a) }))}
+						values={[...(search().access ?? [])]}
+						onChange={(v) =>
+							void go({ access: v.length ? (v as SiteAccess[]) : undefined })
+						}
+					/>
+					<MultiCombobox
+						ariaLabel={m.site_condition()}
+						placeholder={m.site_condition()}
+						options={SITE_CONDITIONS.map((c) => ({
+							value: c,
+							label: siteConditionLabel(c),
+						}))}
+						values={[...(search().cond ?? [])]}
+						onChange={(v) =>
+							void go({ cond: v.length ? (v as SiteCondition[]) : undefined })
 						}
 					/>
 				</div>
@@ -270,11 +305,12 @@ function MapPage() {
 						options={[
 							{ value: 'name', label: m.mappage_sort_name() },
 							{ value: 'distance', label: m.mappage_sort_distance() },
+							{ value: 'updated', label: m.mappage_sort_updated() },
 						]}
 						value={search().sort ?? 'name'}
 						onChange={(v) => {
 							if (v === 'distance') device.request()
-							void go({ sort: v === 'distance' ? v : undefined })
+							void go({ sort: v === 'name' ? undefined : (v as MapSearch['sort']) })
 						}}
 					/>
 				</div>

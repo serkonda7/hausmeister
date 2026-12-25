@@ -20,6 +20,7 @@ export type SiteListRow = {
 	access: SiteAccess | null
 	summary: string | null
 	coverPhotoId: string | null
+	updatedAt: Date
 }
 
 export type SitePhotoRow = {

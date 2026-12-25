@@ -1,27 +1,43 @@
 // The URL state of /map and /map/new, and the filtering of the (already
 // authorised) site list. No ArkType here: validateSearch is in the entry chunk.
 
-import { SITE_CATEGORIES, type SiteCategory } from 'shared/src/sites/constants'
+import {
+	SITE_ACCESS,
+	SITE_CATEGORIES,
+	SITE_CONDITIONS,
+	type SiteAccess,
+	type SiteCategory,
+	type SiteCondition,
+} from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { id, listOf, oneOf, str } from '~/lib/search-params'
 
 export type MapSearch = {
 	cat?: SiteCategory[]
+	access?: SiteAccess[]
+	cond?: SiteCondition[]
 	q?: string
-	/** Sorted by name unless `distance`. */
-	sort?: 'distance'
+	/** Sorted by name unless given. `updated`: newest first. */
+	sort?: 'distance' | 'updated'
 	/** Phones show the map or the list. */
 	view?: 'list'
 	/** The selected entry. */
 	site?: string
 }
 
+/** The known values of a list filter; none at all leaves the filter off. */
+function choices<T extends string>(values: readonly T[], raw: unknown): T[] | undefined {
+	const out = listOf(raw, values.length, (v) => oneOf(values, v))
+	return out.length ? out : undefined
+}
+
 export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
-	const cat = listOf(raw.cat, SITE_CATEGORIES.length, (v) => oneOf(SITE_CATEGORIES, v))
 	return {
-		cat: cat.length ? cat : undefined,
+		cat: choices(SITE_CATEGORIES, raw.cat),
+		access: choices(SITE_ACCESS, raw.access),
+		cond: choices(SITE_CONDITIONS, raw.cond),
 		q: str(raw.q, 100, 1),
-		sort: oneOf(['distance'] as const, raw.sort),
+		sort: oneOf(['distance', 'updated'] as const, raw.sort),
 		view: oneOf(['list'] as const, raw.view),
 		site: id(raw.site),
 	}
@@ -53,6 +69,8 @@ export function filterSites(
 	const words = s.q?.toLocaleLowerCase('de').split(/\s+/).filter(Boolean) ?? []
 	return sites.filter((site) => {
 		if (s.cat && !s.cat.includes(site.category)) return false
+		if (s.access && !(site.access && s.access.includes(site.access))) return false
+		if (s.cond && !(site.condition && s.cond.includes(site.condition))) return false
 		if (!words.length) return true
 		const text = searchText(site).toLocaleLowerCase('de')
 		return words.every((w) => text.includes(w))

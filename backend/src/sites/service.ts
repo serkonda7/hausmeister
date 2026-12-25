@@ -80,6 +80,7 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 			access: s.access,
 			summary: s.summary,
 			coverPhotoId: covers.get(s.id) ?? null,
+			updatedAt: s.updatedAt,
 		}))
 }
 
