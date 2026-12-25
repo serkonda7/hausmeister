@@ -155,6 +155,13 @@
       "when": 1798212790978,
       "tag": "0021_lovely_cable",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798213339277,
+      "tag": "0022_happy_wild_child",
+      "breakpoints": true
     }
   ]
 }

@@ -77,7 +77,7 @@ export function reminderBetweenWhere(fields: ReminderFields, from: string, to: s
 
 /** Services close enough to be announced on `today`; the SQL form of maintenanceNoticeDays. */
 export const maintenanceUpcomingWhere = (today: string): SQL =>
-	sql`${tasks.dueOn} <= date(${today}, '+' || min(${REMINDER_NOTICE_DAYS}, ${tasks.every} * (case ${tasks.unit} when 'months' then 30 else 1 end) / 4) || ' days')`
+	sql`${tasks.dueOn} <= date(${today}, '+' || (case when ${tasks.every} = 0 then ${REMINDER_NOTICE_DAYS} else min(${REMINDER_NOTICE_DAYS}, ${tasks.every} * (case ${tasks.unit} when 'months' then 30 else 1 end) / 4) end) || ' days')`
 
 function sendOnce(
 	tx: DbOrTx,

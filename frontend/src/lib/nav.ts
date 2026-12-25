@@ -49,6 +49,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
 		label: m.nav_group_inventory,
 		entries: [
 			...PRIMARY_INVENTORY,
+			{ to: '/maintenance', label: m.maintenance_title, icon: 'tool', needs: 'items.write' },
 			{ to: '/labels', label: m.nav_labels, icon: 'qrcode', needs: 'items.write' },
 		],
 	},

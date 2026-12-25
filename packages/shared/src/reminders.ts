@@ -33,8 +33,10 @@ export function reminderState(until: unknown, today: string): DateReminderState 
 /**
  * How many days ahead a service is announced: a quarter of its interval, at most REMINDER_NOTICE_DAYS.
  * Otherwise a weekly service would be announced again the day after it was done.
+ * A one-off task (`every` 0) has no interval to repeat: REMINDER_NOTICE_DAYS.
  */
 export function maintenanceNoticeDays(every: number, unit: 'days' | 'months'): number {
+	if (every === 0) return REMINDER_NOTICE_DAYS
 	return Math.min(REMINDER_NOTICE_DAYS, Math.floor((every * (unit === 'months' ? 30 : 1)) / 4))
 }
 

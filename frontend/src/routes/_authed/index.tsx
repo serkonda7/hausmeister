@@ -181,7 +181,16 @@ function Home() {
 					title={m.home_upcoming_dates()}
 					input={UPCOMING_DATES}
 					hideWhenEmpty
-					more={moreLink({ upcomingDates: true }, m.home_show_all())}
+					more={
+						<>
+							<Show when={canAdd()}>
+								<Link to="/maintenance" class="link small">
+									{m.maintenance_title()}
+								</Link>
+							</Show>
+							{moreLink({ upcomingDates: true }, m.home_show_all())}
+						</>
+					}
 					empty={null}
 				/>
 			</Show>

@@ -683,6 +683,7 @@ export const maintenanceTasks = sqliteTable(
 			.references(() => items.id, { onDelete: 'cascade' }),
 		title: text('title').notNull(),
 		dueOn: text('due_on').notNull(),
+		/** 0: a one-off task without interval (`unit` then means nothing); it stops once completed. */
 		every: integer('every').notNull(),
 		unit: text('unit', { enum: ['days', 'months'] }).notNull(),
 		assigneeId: text('assignee_id').references(() => users.id, { onDelete: 'set null' }),
@@ -709,8 +710,12 @@ export const maintenanceHistory = sqliteTable(
 		costCents: integer('cost_cents'),
 		note: text('note'),
 		createdAt: createdAt(),
+		version: integer('version').notNull().default(1),
 	},
-	(t) => [index('maintenance_history_task_idx').on(t.taskId, t.completedOn)],
+	(t) => [
+		index('maintenance_history_task_idx').on(t.taskId, t.completedOn),
+		index('maintenance_history_done_idx').on(t.completedOn, t.createdAt, t.id),
+	],
 )
 
 export const maintenanceDocuments = sqliteTable(

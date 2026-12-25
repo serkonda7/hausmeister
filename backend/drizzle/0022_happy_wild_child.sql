@@ -1,0 +1,2 @@
+ALTER TABLE `maintenance_history` ADD `version` integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+CREATE INDEX `maintenance_history_done_idx` ON `maintenance_history` (`completed_on`,`created_at`,`id`);
