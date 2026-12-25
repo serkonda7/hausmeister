@@ -1,6 +1,6 @@
 // Fills the local dev database with an example household in German: users,
 // locations, tags, items, photos, stock movements, loans, transfers, relations,
-// notifications, a little history and a few historic sites with visits. Uses the real item service so the
+// notifications, a little history and a few historic sites. Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
 //   bun run seed-dev-data               # from backend/
@@ -44,7 +44,6 @@ import { createItem } from '../src/items/service'
 import { createLocation } from '../src/locations/service'
 import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
 import { addSource, createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
-import { createVisit } from '../src/sites/visits'
 import { sampleItemTypes } from './sample-item-types'
 
 const DEV_ADMIN_PASSWORD = 'admin'
@@ -1001,10 +1000,9 @@ async function seedSites(
 	const { admin, member } = who
 	const source = (siteId: string, text: string, url?: string) =>
 		addSource(db, member, { siteId, text, url: url ?? null })
-	const photo = async (siteId: string, label: string, visitId: string | null = null) =>
+	const photo = async (siteId: string, label: string) =>
 		uploadSitePhoto(db, member, getBlobStore(), {
 			siteId,
-			visitId,
 			fileName: `${label}.jpg`,
 			bytes: await placeholderPhoto(label, '#8d7b68', '#3b2f2f'),
 		})
@@ -1080,7 +1078,7 @@ async function seedSites(
 		condition: 'altered',
 		access: 'guided',
 		accessNote: 'Führung am Mühlentag.',
-		summary: 'Noch nicht besucht: Wasserrad soll erhalten sein.',
+		summary: 'Wasserrad soll erhalten sein.',
 	})
 
 	createSite(db, member, {
@@ -1128,23 +1126,8 @@ async function seedSites(
 		summary: 'Wappenstein dreier Herrschaften, 1985 neu aufgestellt.',
 	})
 
-	const atViaduct = createVisit(db, member, {
-		siteId: viaduct,
-		visitedOn: isoInDays(-70),
-		visitedAt: '10:30',
-		companions: 'Anna, Max',
-		notes: 'Schönes Licht am Vormittag.',
-	}).id
-	const atBrickworks = createVisit(db, member, {
-		siteId: brickworks,
-		visitedOn: isoInDays(-70),
-		visitedAt: '14:00',
-		notes: 'Ziegel mit Stempel gefunden.',
-	}).id
-	createVisit(db, member, { siteId: castle, visitedOn: isoInDays(-200) })
-
-	await photo(viaduct, 'Viadukt', atViaduct)
-	const now = await photo(brickworks, 'Ringofen heute', atBrickworks)
+	await photo(viaduct, 'Viadukt')
+	const now = await photo(brickworks, 'Ringofen heute')
 	const then = await photo(brickworks, 'Ringofen früher')
 	updatePhoto(db, member, { id: now.id, compare: 'now', dated: 'Oktober 2026' })
 	updatePhoto(db, member, {

@@ -119,12 +119,6 @@ button.map-marker {
 	font-weight: 700;
 }
 
-.map-marker.planned .map-dot {
-	border-color: var(--warning);
-	background: #1b1c1f;
-	color: var(--warning);
-}
-
 .map-marker.gone .map-dot {
 	border: 2px dashed var(--muted-foreground);
 	background: #1b1c1f;

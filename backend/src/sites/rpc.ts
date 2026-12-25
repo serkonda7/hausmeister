@@ -8,7 +8,6 @@ import {
 	addSourceInput,
 	byIdInput,
 	createSiteInput,
-	createVisitInput,
 	importSitesInput,
 	restoreRevisionInput,
 	shareSiteInput,
@@ -18,7 +17,6 @@ import {
 	updatePhotoInput,
 	updateSiteInput,
 	updateSourceInput,
-	updateVisitInput,
 } from 'shared/src/sites/inputs'
 import { getDb } from '../db/client'
 import { ok, procedure } from '../rpc/procedure'
@@ -40,7 +38,6 @@ import {
 	updateSite,
 	updateSource,
 } from './service'
-import { createVisit, deleteVisit, updateVisit } from './visits'
 
 export const sitesRpc = {
 	list: procedure({}, ({ ctx }) => listSites(getDb(), ctx)),
@@ -76,18 +73,6 @@ export const sitesRpc = {
 	}),
 	deleteSource: procedure({ input: byIdInput }, ({ ctx, data }) => {
 		deleteSource(getDb(), ctx, data)
-		return ok
-	}),
-
-	createVisit: procedure({ input: createVisitInput }, ({ ctx, data }) =>
-		createVisit(getDb(), ctx, data),
-	),
-	updateVisit: procedure({ input: updateVisitInput }, ({ ctx, data }) => {
-		updateVisit(getDb(), ctx, data)
-		return ok
-	}),
-	deleteVisit: procedure({ input: byIdInput }, ({ ctx, data }) => {
-		deleteVisit(getDb(), ctx, data)
 		return ok
 	}),
 

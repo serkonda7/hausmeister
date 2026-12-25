@@ -35,15 +35,10 @@ export const SITE_ARTICLE_MAX = 50_000
 /** Entries of one import. */
 export const SITE_IMPORT_MAX = 200
 
-/** What a pin shows. A site without a visit is one still to see. */
-export type SiteStatus = 'visited' | 'planned' | 'gone'
-export const siteStatus = (s: { condition: SiteCondition | null; visited: boolean }): SiteStatus =>
-	s.condition === 'gone' ? 'gone' : s.visited ? 'visited' : 'planned'
-
 /** Image URL of a site photo (or its WebP thumbnail). */
 export const sitePhotoUrl = (photoId: string, size?: 'thumb') =>
 	`/files/sites/${encodeURIComponent(photoId)}${size ? `?size=${size}` : ''}`
 
-/** POST multipart: `file`, optional `visitId`. */
+/** POST multipart: `file`. */
 export const sitePhotoUploadUrl = (siteId: string) =>
 	`/api/v1/sites/${encodeURIComponent(siteId)}/photos`

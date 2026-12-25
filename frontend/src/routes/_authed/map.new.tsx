@@ -1,18 +1,17 @@
-// A new entry. Name, category and position are enough; photos and "visited
-// today" make it a record from on site. The entry is created first, then the
-// visit and the photos: a failure there keeps the entry and offers a retry.
+// A new entry. Name, category and position are enough; photos can
+// be added at once. The entry is created first, then the photos: a failure there
+// keeps the entry and offers a retry.
 
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
-import { isoDayInBerlin } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createSignal, onCleanup, Show, untrack } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { uploadSitePhoto } from '~/components/attachments/upload-client'
-import { PositionField, type PositionSource } from '~/components/sites/position-field'
+import { PositionField } from '~/components/sites/position-field'
 import { formatCoordinates } from '~/components/sites/position-parse'
 import { SiteDetails, SiteNameAndCategory } from '~/components/sites/site-form'
 import { type PickedPhoto, SiteFormPhotos } from '~/components/sites/site-form-photos'
@@ -25,7 +24,6 @@ import {
 	type SiteValues,
 } from '~/components/sites/site-form-values'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { Checkbox } from '~/components/ui/checkbox'
 import { PageHeader } from '~/components/ui/page-header'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc, type RpcInput } from '~/lib/rpc'
@@ -57,10 +55,6 @@ function NewSitePage() {
 	})
 	const [errors, setErrors] = createSignal<SiteErrors>({})
 	const [visibility, setVisibility] = createSignal<'household' | 'private'>('household')
-	const [source, setSource] = createSignal<PositionSource>()
-	const [visitedChoice, setVisitedChoice] = createSignal<boolean>()
-	/** Unless chosen: on when the position is where the device is now. */
-	const visitedToday = () => visitedChoice() ?? source() === 'device'
 	const [photos, setPhotos] = createSignal<PickedPhoto[]>([])
 	const [touched, setTouched] = createSignal(false)
 	const [busy, setBusy] = createSignal(false)
@@ -68,8 +62,6 @@ function NewSitePage() {
 	const [failure, setFailure] = createSignal<string>()
 	/** Set once the entry exists: a retry never creates it again. */
 	const [created, setCreated] = createSignal<{ id: string }>()
-	let wantsVisit = false
-	let visitId: string | undefined
 	let photoTotal = 0
 
 	onCleanup(() => {
@@ -112,13 +104,12 @@ function NewSitePage() {
 		)
 		setBusy(false)
 		if (!r) return
-		wantsVisit = visitedToday()
 		photoTotal = photos().length
 		setCreated({ id: r.id })
 		await finish()
 	}
 
-	/** The visit and the photos still missing, then the entry's page. */
+	/** The photos still missing, then the entry's page. */
 	async function finish() {
 		const c = created()
 		if (!c) return
@@ -131,25 +122,13 @@ function NewSitePage() {
 			setBusy(false)
 			void invalidateSites(qc)
 		}
-		if (wantsVisit && !visitId) {
-			try {
-				visitId = (
-					await rpc.sites.createVisit({ siteId: c.id, visitedOn: isoDayInBerlin() })
-				).id
-			} catch (error) {
-				return fail(error)
-			}
-		}
 		while (photos().length) {
 			const n = photoTotal - photos().length + 1
 			const progress = (percent: number) =>
 				setStatus(m.siteform_uploading({ n, total: photoTotal, percent }))
 			progress(0)
-			const r = await uploadSitePhoto(
-				c.id,
-				photos()[0]!.file,
-				(sent) => progress(Math.round(sent * 100)),
-				visitId,
+			const r = await uploadSitePhoto(c.id, photos()[0]!.file, (sent) =>
+				progress(Math.round(sent * 100)),
 			)
 			if (!r.ok) return fail(r.error)
 			removePhoto(0)
@@ -172,11 +151,9 @@ function NewSitePage() {
 			<Show when={created() && failure()}>
 				<div role="alert" class="danger-box">
 					<p class="label-text">
-						{photos().length === 0
-							? m.siteform_saved_visit_failed()
-							: photos().length === 1
-								? m.siteform_saved_photo_failed()
-								: m.siteform_saved_photos_failed({ count: photos().length })}
+						{photos().length === 1
+							? m.siteform_saved_photo_failed()
+							: m.siteform_saved_photos_failed({ count: photos().length })}
 					</p>
 					<p class="error-text">{failure()}</p>
 					<div class="cluster">
@@ -215,24 +192,8 @@ function NewSitePage() {
 					disabled={locked()}
 					photos={photos().map((p) => p.file)}
 					onPickedPhotos={addPhotos}
-					onChange={(value, from) => {
-						setSource(from)
-						set('position', value)
-					}}
+					onChange={(value) => set('position', value)}
 				/>
-				<div class="stack">
-					<span class="label-text label">{m.siteform_visit()}</span>
-					<Checkbox
-						class="control-row"
-						label={m.siteform_visited_today()}
-						checked={visitedToday()}
-						disabled={locked()}
-						onChange={(v) => {
-							setTouched(true)
-							setVisitedChoice(v)
-						}}
-					/>
-				</div>
 				<SiteDetails values={values} set={set} errors={errors()} disabled={locked()}>
 					<div class="stack">
 						<span id="site-visibility" class="label-text label">

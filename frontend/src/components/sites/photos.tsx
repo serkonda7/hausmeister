@@ -9,7 +9,6 @@ import { uploadSitePhoto } from '~/components/attachments/upload-client'
 import { UploadQueue } from '~/components/attachments/upload-queue'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Combobox } from '~/components/ui/combobox'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
@@ -20,7 +19,6 @@ import { invalidateSites } from '~/lib/sites/queries'
 import { CompareSlider } from './compare-slider'
 import { field } from './form-dialog'
 import { useSiteWrite } from './use-site-write'
-import { visitWhen } from './visits'
 
 const compareLabel = (role: (typeof PHOTO_COMPARE)[number]) =>
 	role === 'then' ? m.site_compare_then() : m.site_compare_now()
@@ -31,7 +29,7 @@ const photoAlt = (site: SiteDetail, p: SitePhotoRow) =>
 
 export function SitePhotos(props: {
 	site: SiteDetail
-	/** The photo in the viewer (owned by the page: visits open it too). */
+	/** The photo in the viewer (owned by the page). */
 	openId: string | undefined
 	onOpen: (id: string | undefined) => void
 }) {
@@ -254,7 +252,6 @@ function PhotoForm(props: {
 					credit: field(data, 'credit') || null,
 					dated: field(data, 'dated') || null,
 					compare: role === 'then' || role === 'now' ? role : null,
-					...(data.has('visitId') ? { visitId: field(data, 'visitId') || null } : {}),
 				}),
 			{ success: m.site_photo_saved() },
 		)
@@ -315,22 +312,6 @@ function PhotoForm(props: {
 				/>
 				<p class="hint">{m.site_photo_compare_hint()}</p>
 			</div>
-			<Show when={props.site.visits.length}>
-				<FormRow id="photo-visit" label={m.site_photo_visit()}>
-					{(a) => (
-						<Combobox
-							id={a.id}
-							name="visitId"
-							defaultValue={props.photo.visitId ?? ''}
-							emptyLabel={m.site_photo_visit_none()}
-							options={props.site.visits.map((v) => ({
-								value: v.id,
-								label: visitWhen(v),
-							}))}
-						/>
-					)}
-				</FormRow>
-			</Show>
 			<div class="cluster">
 				<Button type="submit" disabled={busy()}>
 					{m.common_save()}

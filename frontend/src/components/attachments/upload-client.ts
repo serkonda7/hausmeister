@@ -103,19 +103,17 @@ export async function uploadFile(
 	return r.ok ? { ok: true, attachment: r.value } : r
 }
 
-/** The same for a photo of a historic site, optionally of one of its visits. */
+/** The same for a photo of a historic site. */
 export async function uploadSitePhoto(
 	siteId: string,
 	original: File,
 	onProgress?: (sentFraction: number) => void,
-	visitId?: string,
 ): Promise<{ ok: true; photo: SitePhotoRow } | UploadFailure> {
 	const file = await downscaleForUpload(original, 'photo')
 	if (file.size > MAX_FILE_BYTES) {
 		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
 	}
 	const form = new FormData()
-	if (visitId) form.set('visitId', visitId)
 	form.set('file', file, file.name)
 	const r = await postForm<SitePhotoRow>(sitePhotoUploadUrl(siteId), form, 'photo', onProgress)
 	return r.ok ? { ok: true, photo: r.value } : r

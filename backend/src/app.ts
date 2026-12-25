@@ -111,7 +111,7 @@ export function createApp(opts: { publicDir?: string } = {}) {
 		serveAttachment(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('attachmentId')),
 	)
 
-	// Multipart `file` + optional `visitId` (one photo). 201 { photo }.
+	// Multipart `file` (one photo). 201 { photo }.
 	app.post('/api/v1/sites/:siteId/photos', requireAuth(), (c) =>
 		handlePhotoUploadRequest(
 			getDb(),

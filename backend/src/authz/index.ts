@@ -21,7 +21,6 @@ export { loadSharedTarget, requireShareTarget, type SharedTarget } from './share
 export {
 	canCreateSite,
 	canOpenMap,
-	canSeeVisits,
 	type LeveledSite,
 	loadSiteForCtx,
 	requireSiteForCtx,

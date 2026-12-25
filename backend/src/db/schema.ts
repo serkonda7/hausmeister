@@ -703,7 +703,7 @@ export const maintenanceDocuments = sqliteTable(
 )
 
 // --- Historic sites -----------------------------------------------------------
-// Places outside the home (map, wiki article, visits). Unrelated to
+// Places outside the home (map, wiki article). Unrelated to
 // `locations`, which is the storage tree. Access rules: authz/sites.ts.
 export const sites = sqliteTable(
 	'sites',
@@ -792,26 +792,6 @@ export const siteSources = sqliteTable(
 	(t) => [uniqueIndex('site_sources_number_idx').on(t.siteId, t.number)],
 )
 
-export const siteVisits = sqliteTable(
-	'site_visits',
-	{
-		id: id(),
-		siteId: text('site_id')
-			.notNull()
-			.references(() => sites.id, { onDelete: 'cascade' }),
-		/** 'YYYY-MM-DD' */
-		visitedOn: text('visited_on').notNull(),
-		/** 'HH:MM' */
-		visitedAt: text('visited_at'),
-		companions: text('companions'),
-		notes: text('notes'),
-		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
-		createdAt: createdAt(),
-		updatedAt: updatedAt(),
-	},
-	(t) => [index('site_visits_site_idx').on(t.siteId, t.visitedOn)],
-)
-
 /** Photos share the content-addressed blob store with `attachments` (attachments/gc.ts counts both). */
 export const sitePhotos = sqliteTable(
 	'site_photos',
@@ -820,7 +800,6 @@ export const sitePhotos = sqliteTable(
 		siteId: text('site_id')
 			.notNull()
 			.references(() => sites.id, { onDelete: 'cascade' }),
-		visitId: text('visit_id').references(() => siteVisits.id, { onDelete: 'set null' }),
 		sha256: text('sha256').notNull(),
 		mime: text('mime').notNull(),
 		bytes: integer('bytes').notNull(),
@@ -839,7 +818,6 @@ export const sitePhotos = sqliteTable(
 	},
 	(t) => [
 		index('site_photos_site_idx').on(t.siteId, t.sort),
-		index('site_photos_visit_idx').on(t.visitId),
 		index('site_photos_sha_idx').on(t.sha256),
 		uniqueIndex('site_photos_compare_idx')
 			.on(t.siteId, t.compare)
@@ -899,4 +877,3 @@ export const shareLinks = sqliteTable(
 export type ShareLink = typeof shareLinks.$inferSelect
 export type Site = typeof sites.$inferSelect
 export type SitePhoto = typeof sitePhotos.$inferSelect
-export type SiteVisit = typeof siteVisits.$inferSelect

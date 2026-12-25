@@ -5,13 +5,14 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
-import { SITE_CATEGORIES, type SiteCategory, siteStatus } from 'shared/src/sites/constants'
+import { SITE_CATEGORIES, type SiteCategory } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { createEffect, createMemo, createSignal, on, onCleanup, Show, untrack } from 'solid-js'
 import { type MapPoint, SiteMap } from '~/components/map/site-map'
 import { MapCard } from '~/components/sites/map-card'
 import { MapList } from '~/components/sites/map-list'
 import { createDevicePosition } from '~/components/sites/map-position'
+import { siteSearchText } from '~/components/sites/map-text'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { MultiCombobox } from '~/components/ui/combobox'
 import { Icon, iconOf } from '~/components/ui/icons'
@@ -66,7 +67,7 @@ function MapPage() {
 	}
 	const shown = createMemo(() => {
 		const at = search().sort === 'distance' ? device.position() : undefined
-		const list = filterSites(all(), search()).sort(byName)
+		const list = filterSites(all(), search(), siteSearchText).sort(byName)
 		return at ? list.sort((a, b) => distanceMeters(at, a) - distanceMeters(at, b)) : list
 	})
 	const selected = createMemo(() => shown().find((s) => s.id === search().site))
@@ -93,7 +94,7 @@ function MapPage() {
 			lat: s.lat,
 			lng: s.lng,
 			label: s.name,
-			status: siteStatus(s),
+			gone: s.condition === 'gone',
 			icon: SITE_CATEGORY_ICONS[s.category],
 		})),
 	)
@@ -128,7 +129,7 @@ function MapPage() {
 	const reset = () => {
 		clearTimeout(timer)
 		setText('')
-		void go({ q: undefined, status: undefined, cat: undefined })
+		void go({ q: undefined, cat: undefined })
 	}
 
 	const emptyState = () => (
@@ -233,18 +234,6 @@ function MapPage() {
 						}
 					/>
 				</div>
-				<SegmentedControl
-					layout="grid"
-					class="mappage-status"
-					ariaLabel={m.mappage_status()}
-					options={[
-						{ value: 'all', label: m.mappage_all() },
-						{ value: 'visited', label: m.map_status_visited() },
-						{ value: 'planned', label: m.map_status_planned() },
-					]}
-					value={search().status ?? 'all'}
-					onChange={(v) => void go({ status: v === 'all' ? undefined : v })}
-				/>
 				<div
 					class="mappage-more"
 					data-open={filtersOpen() || search().cat ? '' : undefined}
@@ -322,6 +311,9 @@ function MapPage() {
 						setSpot(undefined)
 						void go({ site: id })
 					}}
+					onMapClick={() => {
+						if (search().site) void go({ site: undefined })
+					}}
 					onContextMenu={writer() ? setSpot : undefined}
 					picker={spot()}
 					onPick={setSpot}
@@ -354,7 +346,6 @@ function MapPage() {
 							<MapCard
 								site={selected()!}
 								distance={distance(selected()!)}
-								writer={writer()}
 								onClose={() => void go({ site: undefined })}
 							/>
 						)}

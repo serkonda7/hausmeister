@@ -7,7 +7,7 @@ import { Icon } from '~/components/ui/icons'
 import './maplibre.css'
 import { cluster } from './cluster'
 import { BASE_SOURCE, mapStyle } from './style'
-import type { MapMarker, MapPoint, MapStatus } from './types'
+import type { MapMarker, MapPoint } from './types'
 
 // A real same-origin file (CSP `worker-src 'self'`), never a blob: worker.
 setWorkerUrl(workerUrl)
@@ -30,12 +30,6 @@ const SOUTH_GERMANY = { lat: 48.6, lng: 10.2, zoom: 6.5 }
 const CLUSTER_RADIUS = 36
 /** From this zoom on every marker stands alone. */
 const UNCLUSTERED_ZOOM = 16
-
-const STATUS: Record<MapStatus, () => string> = {
-	visited: m.map_status_visited,
-	planned: m.map_status_planned,
-	gone: m.map_status_gone,
-}
 
 /** A marker element: a 44px button (or plain image) around the visible dot. */
 function markerElement(interactive: boolean, className: string) {
@@ -114,7 +108,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		if (e.originalEvent.touches.length > 1) release()
 	})
 
-	function fit() {
+	function fit(animate = false) {
 		const points: MapPoint[] = [...entries.values()].map((e) => e.data)
 		const at = picker?.getLngLat()
 		if (at) points.push(at)
@@ -128,7 +122,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		map.fitBounds(bounds, {
 			padding: { top: padding, bottom: padding, left: padding, right },
 			maxZoom: 14,
-			duration: 0,
+			...(animate ? {} : { duration: 0 }),
 		})
 		layout()
 	}
@@ -150,7 +144,8 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		}
 		for (const group of clustered) {
 			if (group.length < 2) continue
-			const { el, dot } = markerElement(true, 'map-cluster')
+			const gone = group.every((d) => d.gone)
+			const { el, dot } = markerElement(true, gone ? 'map-cluster gone' : 'map-cluster')
 			dot.textContent = String(group.length)
 			el.setAttribute('aria-label', m.map_cluster({ count: group.length }))
 			const bounds = new LngLatBounds()
@@ -175,12 +170,12 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		for (const data of markers) {
 			seen.add(data.id)
 			let entry = entries.get(data.id)
-			if (entry && (entry.data.icon !== data.icon || entry.data.status !== data.status)) {
+			if (entry && (entry.data.icon !== data.icon || entry.data.gone !== data.gone)) {
 				remove(data.id, entry)
 				entry = undefined
 			}
 			if (!entry) {
-				const { el, dot } = markerElement(interactive, data.status)
+				const { el, dot } = markerElement(interactive, data.gone ? 'gone' : '')
 				const icon = data.icon
 				const off = render(
 					() => (typeof icon === 'string' ? <Icon name={icon} size={16} /> : icon),
@@ -195,9 +190,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			entry.marker.setLngLat([data.lng, data.lat])
 			entry.el.setAttribute(
 				'aria-label',
-				data.hideStatus
-					? data.label
-					: m.map_marker_label({ label: data.label, status: STATUS[data.status]() }),
+				data.gone ? m.map_marker_gone({ label: data.label }) : data.label,
 			)
 			entry.el.title = data.label
 			paint(entry)
@@ -275,6 +268,8 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		setMarkers,
 		select,
 		setPicker,
+		/** Shows all points. */
+		fitAll: () => fit(true),
 		zoomBy: (delta: number) => void map.easeTo({ zoom: map.getZoom() + delta }),
 		/** Brings a point into view, close enough to place a pin. */
 		focus(point: MapPoint) {

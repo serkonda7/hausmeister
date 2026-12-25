@@ -17,7 +17,7 @@ export type TypeAccess = (typeof TYPE_ACCESS)[number]
 export type Rights = {
 	/** Items with their places. Only `write` may own items; the others get at most `use` from a share. */
 	items: Access
-	/** Sites and visits. */
+	/** Sites. */
 	map: Access
 	types: TypeAccess
 	/** Lend to other people; the contacts. */

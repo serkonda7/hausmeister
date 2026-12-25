@@ -54,4 +54,8 @@ export function parseCoordinates(text: string): Coordinates | undefined {
 	return { lat: first.value, lng: second.value }
 }
 
+/** Directions to a point, in a new tab. */
+export const routeUrl = (to: Coordinates) =>
+	`https://www.openstreetmap.org/directions?to=${to.lat}%2C${to.lng}`
+
 export const formatCoordinates = (p: Coordinates) => `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`

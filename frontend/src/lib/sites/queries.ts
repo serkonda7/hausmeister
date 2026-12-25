@@ -27,7 +27,7 @@ export const itemSitesQuery = (itemId: string) =>
 		queryFn: () => rpc.sites.forItem({ itemId }),
 	})
 
-/** After writing a site, its photos, sources, visits or links. */
+/** After writing a site, its photos, sources or links. */
 export const invalidateSites = (qc: QueryClient) => qc.invalidateQueries({ queryKey: ['sites'] })
 
 /** Drop a deleted site's cached answers, so nothing refetches them into a 404. */

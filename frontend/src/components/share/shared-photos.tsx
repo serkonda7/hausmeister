@@ -10,7 +10,7 @@ import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 
 /** Item photos only have an id. */
-export type SharedPhoto = { id: string } & Partial<Omit<SitePhotoRow, 'id' | 'visitId'>>
+export type SharedPhoto = { id: string } & Partial<Omit<SitePhotoRow, 'id'>>
 
 export function SharedPhotos(props: { token: string; name: string; photos: SharedPhoto[] }) {
 	const [open, setOpen] = createSignal<number>()

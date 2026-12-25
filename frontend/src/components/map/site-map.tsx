@@ -3,12 +3,12 @@ import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import type { Engine, View } from './engine'
-import type { MapMarker, MapPoint, MapStatus } from './types'
+import type { MapMarker, MapPoint } from './types'
 
-export type { MapMarker, MapPoint, MapStatus, View }
+export type { MapMarker, MapPoint, View }
 
 export type SiteMapProps = {
-	/** Status pins with the category icon; close ones are grouped with a count. */
+	/** Pins with the category icon; close ones are grouped with a count. */
 	markers?: MapMarker[]
 	/** Highlighted marker; the map eases to it when this changes. */
 	selectedId?: string
@@ -133,6 +133,16 @@ export function SiteMap(props: SiteMapProps) {
 							>
 								<Icon name="minus" />
 							</button>
+							<Show when={(props.markers?.length ?? 0) > 1}>
+								<button
+									type="button"
+									aria-label={m.map_fit()}
+									title={m.map_fit()}
+									onClick={() => map().fitAll()}
+								>
+									<Icon name="arrows-maximize" />
+								</button>
+							</Show>
 							<button type="button" aria-label={m.map_locate()} onClick={locate}>
 								<Icon name="current-location" />
 							</button>
@@ -159,7 +169,7 @@ export function SiteMap(props: SiteMapProps) {
 
 /** A small still map with one pin, for a site's page. */
 export function SiteMapPreview(
-	props: MapPoint & { label: string; status: MapStatus; icon: MapMarker['icon']; class?: string },
+	props: MapPoint & { label: string; gone: boolean; icon: MapMarker['icon']; class?: string },
 ) {
 	return (
 		<SiteMap
@@ -172,7 +182,7 @@ export function SiteMapPreview(
 					lat: props.lat,
 					lng: props.lng,
 					label: props.label,
-					status: props.status,
+					gone: props.gone,
 					icon: props.icon,
 				},
 			]}

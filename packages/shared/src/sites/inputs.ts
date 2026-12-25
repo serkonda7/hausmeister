@@ -20,7 +20,6 @@ const nullIfEmpty = type('string').pipe((v) => (v === '' ? null : v))
 export const isoDate = type('string').narrow(
 	(s, ctx) => isValidIsoDate(s) || ctx.reject({ message: 'invalid date' }),
 )
-const time = type(/^([01]\d|2[0-3]):[0-5]\d$/)
 const visibility = type("'household' | 'private'")
 
 /** Only http(s): the UI renders it as a link. */
@@ -124,18 +123,6 @@ export const importSitesInput = type({
 })
 export type ImportSitesInput = typeof importSitesInput.inferIn
 
-const visitFields = {
-	visitedOn: isoDate,
-	'visitedAt?': time.or('null'),
-	'companions?': type('string.trim').to('string <= 200').pipe(nullIfEmpty).or('null'),
-	'notes?': type('string.trim').to('string <= 5000').pipe(nullIfEmpty).or('null'),
-} as const
-export const createVisitInput = type({ siteId: idSchema, ...visitFields })
-export type CreateVisitInput = typeof createVisitInput.inferIn
-/** Replaces the visit's fields; optional ones left out become null. */
-export const updateVisitInput = type({ id: idSchema, ...visitFields })
-export type UpdateVisitInput = typeof updateVisitInput.inferIn
-
 export const updatePhotoInput = type({
 	id: idSchema,
 	'caption?': type('string.trim').to('string <= 300').pipe(nullIfEmpty).or('null'),
@@ -143,7 +130,6 @@ export const updatePhotoInput = type({
 	'dated?': type('string.trim').to('string <= 60').pipe(nullIfEmpty).or('null'),
 	/** Takes the role from the photo that has it now. */
 	'compare?': type.enumerated(...PHOTO_COMPARE).or('null'),
-	'visitId?': idSchema.or('null'),
 })
 export type UpdatePhotoInput = typeof updatePhotoInput.inferIn
 

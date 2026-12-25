@@ -1,4 +1,4 @@
-// A site's page: pictures, article with sources, facts, visits, linked items.
+// A site's page: pictures, article with sources, facts, linked items.
 
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
@@ -19,7 +19,6 @@ import { SitePhotos } from '~/components/sites/photos'
 import { ShareDialog } from '~/components/sites/sharing'
 import { SiteSources } from '~/components/sites/sources'
 import { useSiteWrite } from '~/components/sites/use-site-write'
-import { SiteVisits } from '~/components/sites/visits'
 import { Button, buttonVariants } from '~/components/ui/button'
 import {
 	DropdownMenu,
@@ -87,7 +86,7 @@ function SiteView(props: { site: SiteDetail }) {
 	const ctx = Route.useRouteContext()
 	const s = () => props.site
 	const canEdit = () => s().level !== 'view'
-	/** Not just a single shared entry: visits and visibility are for people with the map right. */
+	/** Not just a single shared entry: visibility is for people with the map right. */
 	const onMap = () => can(ctx().user, 'map.read')
 	const [photo, setPhoto] = createSignal<string>()
 	const [history, setHistory] = createSignal(false)
@@ -147,9 +146,6 @@ function SiteView(props: { site: SiteDetail }) {
 						<SiteFacts site={s()} />
 					</div>
 					<div class="site-more stack gap-4">
-						<Show when={onMap()}>
-							<SiteVisits site={s()} onOpenPhoto={setPhoto} />
-						</Show>
 						<SiteLinkedItems site={s()} />
 						<Show when={onMap()}>
 							<section class="page-section" aria-label={m.site_visibility()}>

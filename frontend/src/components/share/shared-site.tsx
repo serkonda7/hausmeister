@@ -77,7 +77,6 @@ export function SharedSiteView(props: { token: string; site: SharedSite }) {
 				<div class="site-side">
 					<section class="site-facts stack gap-3" aria-label={m.site_facts()}>
 						<div class="shared-map">
-							{/* Whether the family was there is not said: the pin has no status. */}
 							<SiteMap
 								view={{ lat: s().lat, lng: s().lng, zoom: 13 }}
 								markers={[
@@ -86,8 +85,7 @@ export function SharedSiteView(props: { token: string; site: SharedSite }) {
 										lat: s().lat,
 										lng: s().lng,
 										label: s().name,
-										status: s().condition === 'gone' ? 'gone' : 'visited',
-										hideStatus: true,
+										gone: s().condition === 'gone',
 										icon: SITE_CATEGORY_ICONS[s().category],
 									},
 								]}

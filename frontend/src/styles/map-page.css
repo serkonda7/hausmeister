@@ -56,9 +56,6 @@
 		color: var(--primary);
 	}
 }
-.mappage-status .segmented-control-segment {
-	padding-inline: var(--space-2);
-}
 @media (min-width: 48rem) {
 	.mappage .mappage-filter-toggle,
 	.mappage .mappage-view {
@@ -116,9 +113,6 @@
 	flex-shrink: 0;
 	padding-top: 0.125rem;
 	color: var(--primary);
-	&.planned {
-		color: var(--warning);
-	}
 	&.gone {
 		color: var(--muted-foreground);
 	}

@@ -1,7 +1,7 @@
 /* Historic sites (components/sites). */
 
-/* Phones: pictures, facts, text, then visits and items. From 64rem the facts
-   and everything about visits move into a column on the right. */
+/* Phones: pictures, facts, text, then items. From 64rem the facts
+   and items move into a column on the right. */
 .site-layout {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
@@ -256,6 +256,10 @@
 	font-size: var(--text-sm);
 	line-height: var(--leading-sm);
 }
+/* The tall hit area reaches into the rows around it, so the row stays one line. */
+.facts-copy {
+	margin-block: -0.75rem;
+}
 
 .linked-row {
 	display: flex;
@@ -265,26 +269,6 @@
 	border-radius: var(--radius-sm);
 	&:hover {
 		background: var(--accent);
-	}
-}
-
-.thumb-row {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--space-2);
-}
-.thumb {
-	display: block;
-	width: 3.5rem;
-	height: 3.5rem;
-	overflow: hidden;
-	border-radius: var(--radius-sm);
-	background: var(--muted);
-	cursor: pointer;
-	> img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
 	}
 }
 

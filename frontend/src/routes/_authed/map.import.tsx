@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
-import { siteStatus } from 'shared/src/sites/constants'
 import type { ImportSiteEntry } from 'shared/src/sites/inputs'
 import { createMemo, createSignal, Show } from 'solid-js'
 import { SiteMap } from '~/components/map/site-map'
@@ -65,7 +64,7 @@ function ImportPage() {
 			lat: entry.lat,
 			lng: entry.lng,
 			label: name,
-			status: siteStatus({ condition: entry.condition ?? null, visited: false }),
+			gone: entry.condition === 'gone',
 			icon: SITE_CATEGORY_ICONS[entry.category],
 		})),
 	)

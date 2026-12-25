@@ -29,7 +29,7 @@ export type SharedItem = {
 	photoIds: string[]
 }
 
-/** What anyone with the link sees of a site. Never visits, linked items or people. */
+/** What anyone with the link sees of a site. Never linked items or people. */
 export type SharedSite = { kind: 'site' } & Pick<
 	SiteDetail,
 	| 'name'
@@ -44,7 +44,7 @@ export type SharedSite = { kind: 'site' } & Pick<
 	| 'usedUntil'
 	| 'summary'
 	| 'article'
-> & { photos: Omit<SitePhotoRow, 'visitId'>[]; sources: SiteSourceRow[] }
+> & { photos: SitePhotoRow[]; sources: SiteSourceRow[] }
 
 export type SharedContent = (SharedItem | SharedSite) & { expiresAt: Date }
 

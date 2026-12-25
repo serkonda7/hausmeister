@@ -6,7 +6,6 @@ import type {
 	SiteCategory,
 	SiteCondition,
 	SiteHeritage,
-	SiteStatus,
 } from 'shared/src/sites/constants'
 import type { IconName } from '~/components/ui/icons'
 
@@ -57,10 +56,6 @@ export const siteAccessLabel = (a: SiteAccess): string =>
 
 export const siteHeritageLabel = (h: SiteHeritage): string =>
 	({ building: m.site_heritage_building, ground: m.site_heritage_ground })[h]()
-
-/** What a pin shows: visited, still to see (Merkliste) or gone. */
-export const siteStatusLabel = (s: SiteStatus): string =>
-	({ visited: m.map_status_visited, planned: m.map_status_planned, gone: m.map_status_gone })[s]()
 
 export const siteVisibilityLabel = (v: 'household' | 'private'): string =>
 	v === 'household' ? m.site_visibility_household() : m.site_visibility_private()

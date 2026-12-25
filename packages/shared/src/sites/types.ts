@@ -20,10 +20,6 @@ export type SiteListRow = {
 	access: SiteAccess | null
 	summary: string | null
 	coverPhotoId: string | null
-	visited: boolean
-	/** 0 and null without the map right: visits are the family's diary. */
-	visitCount: number
-	lastVisitOn: string | null
 }
 
 export type SitePhotoRow = {
@@ -32,21 +28,9 @@ export type SitePhotoRow = {
 	credit: string | null
 	dated: string | null
 	compare: PhotoCompare | null
-	/** Always null without the map right. */
-	visitId: string | null
 }
 
 export type SiteSourceRow = { id: string; number: number; text: string; url: string | null }
-
-export type SiteVisitRow = {
-	id: string
-	visitedOn: string
-	visitedAt: string | null
-	companions: string | null
-	notes: string | null
-	/** This visit's photos, in display order. */
-	photoIds: string[]
-}
 
 /** A linked inventory item the caller can see; hidden ones are left out without a trace. */
 export type SiteItemRow = {
@@ -73,13 +57,10 @@ export type SiteDetail = {
 	summary: string | null
 	article: string
 	visibility: 'household' | 'private'
-	visited: boolean
 	createdAt: Date
 	updatedAt: Date
 	photos: SitePhotoRow[]
 	sources: SiteSourceRow[]
-	/** Newest first; empty without the map right. */
-	visits: SiteVisitRow[]
 	items: SiteItemRow[]
 	/** The people it is shared with; null below `manage`. */
 	sharedWith: { id: string; displayName: string }[] | null

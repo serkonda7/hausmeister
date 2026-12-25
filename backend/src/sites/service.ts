@@ -1,10 +1,10 @@
 // Historic sites: list, detail, article with revisions, sharing, sources and
-// linked inventory items. Photos: ./photos.ts, visits: ./visits.ts.
+// linked inventory items. Photos: ./photos.ts.
 // Who may do what: authz/sites.ts.
 //
 // Site writes pass the `version` they read (VERSION_CONFLICT on mismatch).
-// Sources, photos, visits and links don't touch it.
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+// Sources, photos and links don't touch it.
+import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import {
 	type AddSourceInput,
 	addSourceInput,
@@ -32,7 +32,6 @@ import { visibleItemsWhere } from '../authz/predicates'
 import { validateGrantPrincipal } from '../authz/principals'
 import {
 	canCreateSite,
-	canSeeVisits,
 	loadSiteForCtx,
 	requireSiteForCtx,
 	siteAtLeast,
@@ -49,31 +48,16 @@ import {
 	siteRevisions,
 	sites,
 	siteSources,
-	siteVisits,
 	users,
 } from '../db/schema'
 import { conflict, ItemsError, parseInput } from '../items/errors'
 import { kickJobWorker } from '../jobs/worker'
 import { photoOrder, photoRow, sitePhotoList } from './photos'
-import { siteVisitRows } from './visits'
 
 export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
 	const rows = db.select().from(sites).where(visibleSitesWhere(ctx)).all()
 
-	const visits = new Map(
-		db
-			.select({
-				siteId: siteVisits.siteId,
-				count: sql<number>`count(*)`,
-				last: sql<string>`max(${siteVisits.visitedOn})`,
-			})
-			.from(siteVisits)
-			.where(inArray(siteVisits.siteId, visibleIds))
-			.groupBy(siteVisits.siteId)
-			.all()
-			.map((v) => [v.siteId, v]),
-	)
 	const covers = new Map<string, string>()
 	for (const p of db
 		.select({ id: sitePhotos.id, siteId: sitePhotos.siteId })
@@ -84,26 +68,19 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 		if (!covers.has(p.siteId)) covers.set(p.siteId, p.id)
 	}
 
-	const diary = canSeeVisits(ctx)
 	return rows
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
-		.map((s) => {
-			const v = visits.get(s.id)
-			return {
-				id: s.id,
-				name: s.name,
-				category: s.category,
-				lat: s.lat,
-				lng: s.lng,
-				condition: s.condition,
-				access: s.access,
-				summary: s.summary,
-				coverPhotoId: covers.get(s.id) ?? null,
-				visited: !!v,
-				visitCount: diary ? (v?.count ?? 0) : 0,
-				lastVisitOn: diary ? (v?.last ?? null) : null,
-			}
-		})
+		.map((s) => ({
+			id: s.id,
+			name: s.name,
+			category: s.category,
+			lat: s.lat,
+			lng: s.lng,
+			condition: s.condition,
+			access: s.access,
+			summary: s.summary,
+			coverPhotoId: covers.get(s.id) ?? null,
+		}))
 }
 
 export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteDetail {
@@ -129,12 +106,6 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		.where(and(eq(siteItems.siteId, s.id), visibleItemsWhere(ctx)))
 		.orderBy(asc(items.nameSort), asc(items.id))
 		.all()
-	const visited = !!db
-		.select({ id: siteVisits.id })
-		.from(siteVisits)
-		.where(eq(siteVisits.siteId, s.id))
-		.limit(1)
-		.get()
 	const sharedWith = siteAtLeast(level, 'manage')
 		? db
 				.select({ id: users.id, displayName: users.displayName })
@@ -162,12 +133,10 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		summary: s.summary,
 		article: s.article,
 		visibility: s.visibility,
-		visited,
 		createdAt: s.createdAt,
 		updatedAt: s.updatedAt,
-		photos: photos.map((p) => photoRow(ctx, p)),
+		photos: photos.map(photoRow),
 		sources: sources.map((q) => ({ id: q.id, number: q.number, text: q.text, url: q.url })),
-		visits: canSeeVisits(ctx) ? siteVisitRows(db, s.id, photos) : [],
 		items: linked,
 		sharedWith,
 	}

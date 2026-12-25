@@ -3,8 +3,8 @@
 //
 //   admin   manage every site
 //   write   own sites: manage; `household` sites: edit; other `private` ones: nothing, or view with a grant
-//   read    view own, `household` and granted sites; visits read-only
-//   none    granted sites only, view only, without visits
+//   read    view own, `household` and granted sites
+//   none    granted sites only, view only
 //
 // "Cannot see" and "does not exist" are the same answer (404); a visible site below the needed level is 403.
 // `siteLevel` and `visibleSitesWhere` are twins: keep them in sync by hand.
@@ -106,6 +106,3 @@ export const canOpenMap = (db: DbOrTx, ctx: AuthCtx): boolean =>
 		.get()
 
 export const canCreateSite = (ctx: AuthCtx): boolean => ctx.rights.map === 'write'
-
-/** Visits are the family's diary: dates, counts, notes and which photo belongs to which visit. */
-export const canSeeVisits = (ctx: AuthCtx): boolean => ctx.rights.map !== 'none'

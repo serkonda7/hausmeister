@@ -1,14 +1,11 @@
 // The URL state of /map and /map/new, and the filtering of the (already
 // authorised) site list. No ArkType here: validateSearch is in the entry chunk.
 
-import { SITE_CATEGORIES, type SiteCategory, siteStatus } from 'shared/src/sites/constants'
+import { SITE_CATEGORIES, type SiteCategory } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { id, listOf, oneOf, str } from '~/lib/search-params'
 
-export const MAP_STATUS = ['visited', 'planned'] as const
-
 export type MapSearch = {
-	status?: (typeof MAP_STATUS)[number]
 	cat?: SiteCategory[]
 	q?: string
 	/** Sorted by name unless `distance`. */
@@ -22,7 +19,6 @@ export type MapSearch = {
 export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
 	const cat = listOf(raw.cat, SITE_CATEGORIES.length, (v) => oneOf(SITE_CATEGORIES, v))
 	return {
-		status: oneOf(MAP_STATUS, raw.status),
 		cat: cat.length ? cat : undefined,
 		q: str(raw.q, 100, 1),
 		sort: oneOf(['distance'] as const, raw.sort),
@@ -45,14 +41,20 @@ export function parseNewSiteSearch(raw: Record<string, unknown>): NewSiteSearch 
 	return lat === undefined || lng === undefined ? {} : { lat, lng }
 }
 
-/** `gone` entries show under "all" only. */
-export function filterSites(sites: readonly SiteListRow[], s: MapSearch): SiteListRow[] {
+/**
+ * `searchText` is what `q` looks in; the caller builds it, so that the labels
+ * stay out of the entry chunk.
+ */
+export function filterSites(
+	sites: readonly SiteListRow[],
+	s: MapSearch,
+	searchText: (site: SiteListRow) => string,
+): SiteListRow[] {
 	const words = s.q?.toLocaleLowerCase('de').split(/\s+/).filter(Boolean) ?? []
 	return sites.filter((site) => {
-		if (s.status && siteStatus(site) !== s.status) return false
 		if (s.cat && !s.cat.includes(site.category)) return false
 		if (!words.length) return true
-		const text = `${site.name} ${site.summary ?? ''}`.toLocaleLowerCase('de')
+		const text = searchText(site).toLocaleLowerCase('de')
 		return words.every((w) => text.includes(w))
 	})
 }
