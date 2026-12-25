@@ -12,6 +12,7 @@ import {
 	users,
 } from '../db/schema'
 import { conflict, ItemsError, notFound } from '../items/errors'
+import { DATE_REMINDER_KIND, maintenanceField, withdrawNotices } from '../notifications/service'
 import type { Change } from './inputs'
 
 export function listMaintenance(db: AppDb, ctx: AuthCtx, itemId: string) {
@@ -99,6 +100,11 @@ export function changeMaintenance(db: AppDb, ctx: AuthCtx, data: Change) {
 				.returning({ id: tasks.id })
 				.get()
 			if (!result) throw conflict()
+			// Notices for the old date are settled; the daily job announces the new one.
+			if (patch.stopped || (patch.dueOn && patch.dueOn !== task.dueOn))
+				withdrawNotices(tx, itemId, DATE_REMINDER_KIND, {
+					field: maintenanceField(task.id),
+				})
 		}
 		switch (data.action) {
 			case 'edit':

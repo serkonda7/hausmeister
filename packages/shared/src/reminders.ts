@@ -30,6 +30,14 @@ export function reminderState(until: unknown, today: string): DateReminderState 
 		: { state: 'active', daysLeft: left }
 }
 
+/**
+ * How many days ahead a service is announced: a quarter of its interval, at most REMINDER_NOTICE_DAYS.
+ * Otherwise a weekly service would be announced again the day after it was done.
+ */
+export function maintenanceNoticeDays(every: number, unit: 'days' | 'months'): number {
+	return Math.min(REMINDER_NOTICE_DAYS, Math.floor((every * (unit === 'months' ? 30 : 1)) / 4))
+}
+
 /** Service intervals start on completion. Clamp month ends to the last valid day. */
 export function nextMaintenanceDay(day: string, every: number, unit: 'days' | 'months') {
 	if (unit === 'days') return addDays(day, every)

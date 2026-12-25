@@ -10,7 +10,7 @@
 //   transfer.accepted   { actorName }                       to whoever started it
 //   transfer.declined   { actorName }                       to whoever started it
 //   transfer.cancelled  { actorName }                       to the new owner(s)
-//   date.reminder     { until, field, label }                    to the item's managers, REMINDER_NOTICE_DAYS ahead (packages/shared/src/reminders.ts)
+//   date.reminder     { until, field, label, due? }              to the item's managers, ahead of the date (packages/shared/src/reminders.ts); `due`: a service that is due now
 
 import { formatIsoDay, formatNumber } from './format'
 import type { JsonObject } from './items/types'
@@ -90,7 +90,11 @@ export function notificationText(n: Pick<NotificationEntry, 'kind' | 'item' | 'p
 		case 'transfer.cancelled':
 			return m.notifications_transfer_cancelled({ actor, name })
 		case 'date.reminder':
-			return m.notifications_date_reminder({ name, label: str(p.label), date: day(p.until) })
+			return (p.due ? m.notifications_maintenance_due : m.notifications_date_reminder)({
+				name,
+				label: str(p.label),
+				date: day(p.until),
+			})
 		default:
 			return name
 	}

@@ -5,7 +5,12 @@ import { fileUrl } from 'shared/src/attachments/rules'
 import { formatCents, formatIsoDay, isoDayInBerlin, parseEuroToCents } from 'shared/src/format'
 import { isValidIsoDate } from 'shared/src/iso-date'
 import { m } from 'shared/src/paraglide/messages'
-import { addDays, nextMaintenanceDay, REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
+import {
+	addDays,
+	maintenanceNoticeDays,
+	nextMaintenanceDay,
+	REMINDER_NOTICE_DAYS,
+} from 'shared/src/reminders'
 import { createSignal, For, Show } from 'solid-js'
 import { unwrap } from 'solid-js/store'
 import { attachmentsQuery } from '~/components/attachments/queries'
@@ -68,7 +73,10 @@ export function Maintenance(props: Props) {
 										<Pill
 											variant={
 												t.dueOn <=
-												addDays(isoDayInBerlin(), REMINDER_NOTICE_DAYS)
+												addDays(
+													isoDayInBerlin(),
+													maintenanceNoticeDays(t.every, t.unit),
+												)
 													? 'accent'
 													: 'neutral'
 											}

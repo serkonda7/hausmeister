@@ -88,7 +88,11 @@ import { loadTypes } from '../item-types/service'
 import { ItemsError, parseInput } from '../items/errors'
 import { visibleItemIds } from '../items/placement'
 import { locationSubtreeIds, visibleLocationIds } from '../locations/visibility'
-import { loadReminderFields, reminderBetweenWhere } from '../reminders/dates'
+import {
+	loadReminderFields,
+	maintenanceUpcomingWhere,
+	reminderBetweenWhere,
+} from '../reminders/dates'
 import { itemsFts } from './fts'
 
 // --- Search text -----------------------------------------------------------------
@@ -296,7 +300,7 @@ function buildConditions(
 		const maintenance = and(
 			moneyVisibleWhere(ctx),
 			notInArray(items.status, [...GONE_STATUSES]),
-			sql`exists (select 1 from ${maintenanceTasks} where ${maintenanceTasks.itemId} = ${items.id} and ${maintenanceTasks.stopped} = 0 and ${maintenanceTasks.dueOn} <= ${addDays(today, REMINDER_NOTICE_DAYS)})`,
+			sql`exists (select 1 from ${maintenanceTasks} where ${maintenanceTasks.itemId} = ${items.id} and ${maintenanceTasks.stopped} = 0 and ${maintenanceUpcomingWhere(today)})`,
 		)
 		conds.set('upcomingDates', or(upcoming ?? undefined, maintenance) ?? FALSE)
 	}

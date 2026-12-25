@@ -120,14 +120,30 @@ export function notify(
 	return ids.length
 }
 
-/** Removes unread notices of a kind for an item (e.g. low stock after a restock). */
-export function withdrawNotices(db: DbOrTx, itemId: string, kind: NotificationKind) {
+export const DATE_REMINDER_KIND = 'date.reminder' satisfies NotificationKind
+/** The `field` of a service's date.reminder notices. */
+export const maintenanceField = (taskId: string) => `maintenance:${taskId}`
+
+/**
+ * Removes unread notices of a kind for an item (e.g. low stock after a restock).
+ * `only` narrows date reminders to one field, and to the advance (`due: false`) notices.
+ */
+export function withdrawNotices(
+	db: DbOrTx,
+	itemId: string,
+	kind: NotificationKind,
+	only?: { field: string; due?: false },
+) {
 	db.delete(notifications)
 		.where(
 			and(
 				eq(notifications.itemId, itemId),
 				eq(notifications.kind, kind),
 				isNull(notifications.readAt),
+				only && sql`json_extract(${notifications.payload}, '$.field') = ${only.field}`,
+				only?.due === false
+					? sql`json_extract(${notifications.payload}, '$.due') is null`
+					: undefined,
 			),
 		)
 		.run()
