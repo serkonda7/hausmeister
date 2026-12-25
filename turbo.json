@@ -20,6 +20,9 @@
       "dependsOn": ["^gen"],
       "outputs": ["dist/**"]
     },
+    "ocr#build": {
+      "outputs": ["dist/**"]
+    },
     "frontend#build": {
       "dependsOn": ["^gen"],
       "outputs": ["dist/**"]

@@ -89,6 +89,17 @@ export function SiteSources(props: { site: SiteDetail }) {
 													</Link>
 												)}
 											</Show>
+											<Show when={s.hasDocument && s.entryId}>
+												{(entryId) => (
+													<Link
+														to="/bibliography/$entryId"
+														params={{ entryId: entryId() }}
+														class="link small touch-line"
+													>
+														{m.bib_doc_read()}
+													</Link>
+												)}
+											</Show>
 											<div class="cluster gap-1">
 												<Show when={cited(s.number)}>
 													<Button

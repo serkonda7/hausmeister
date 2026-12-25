@@ -96,6 +96,51 @@ function createBlobStore(rootDir: string) {
 		},
 
 		/**
+		 * Reads a large upload straight to disk; null when it is longer than `limit`.
+		 * `keepSync` turns it into a blob, in the same tick as its row (see
+		 * ensureBlobSync). Always call `discardSync` at the end.
+		 */
+		async receive(body: ReadableStream<Uint8Array> | null, limit: number) {
+			await mkdir(tmpDir, { recursive: true })
+			const path = tmpPath()
+			const discardSync = () => rmSync(path, { force: true })
+			const hash = new Bun.CryptoHasher('sha256')
+			let bytes = 0
+			const fh = await open(path, 'wx', 0o640)
+			try {
+				for await (const chunk of body ?? []) {
+					bytes += chunk.byteLength
+					if (bytes > limit) break
+					hash.update(chunk)
+					await fh.writeFile(chunk)
+				}
+				await fh.sync()
+			} catch (err) {
+				discardSync()
+				throw err
+			} finally {
+				await fh.close()
+			}
+			if (bytes > limit) {
+				discardSync()
+				return null
+			}
+			const sha256 = hash.digest('hex')
+			return {
+				path,
+				sha256,
+				bytes,
+				keepSync() {
+					const target = blobPath(sha256)
+					if (existsSync(target)) return
+					mkdirSync(dirname(target), { recursive: true })
+					renameSync(path, target)
+				},
+				discardSync,
+			}
+		},
+
+		/**
 		 * Makes sure the blob exists, synchronously. Called in the same tick as the
 		 * attachments insert, so a concurrent gc (which checks references and
 		 * unlinks synchronously too) can never delete a blob a new row points at.

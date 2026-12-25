@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-command upgrade of a running deployment (README.md "Update"): check out the
-# release tag, pin APP_VERSION in .env, pull the prebuilt image, recreate the stack,
-# then check HTTPS. Nothing is built here: CI publishes the image on tag push.
+# release tag, pin APP_VERSION in .env, pull the prebuilt images, recreate the stack,
+# then check HTTPS. Nothing is built here: CI publishes the images on tag push.
 #   ./host/update.sh          newest release (X.Y.Z tag)
 #   ./host/update.sh 1.2.0   that release (also how to roll back)
 # Expects /opt/hausmeister to be a git checkout; .env and data/ are
@@ -50,7 +50,7 @@ else
   printf 'APP_VERSION=%s\n' "$tag" >> .env
 fi
 echo "== pull $tag"
-docker compose pull app
+docker compose pull app ocr
 echo "== up"
 docker compose up -d --remove-orphans
 echo "== check"

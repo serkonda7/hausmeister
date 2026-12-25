@@ -3,6 +3,17 @@
 import { queryOptions } from '@tanstack/solid-query'
 import { rpc } from '~/lib/rpc'
 
+/** An entry with its scanned copy. Asks again while pages are being read, less often the longer it gets. */
+export const documentQuery = (entryId: string) =>
+	queryOptions({
+		queryKey: ['sites', 'document', entryId],
+		queryFn: () => rpc.bibliography.document({ id: entryId }),
+		refetchInterval: ({ state }) => {
+			const document = state.data?.document
+			return document?.status === 'running' && Math.max(4000, document.pagesDone * 100)
+		},
+	})
+
 /** All entries the user can see, by author and title. */
 export const bibliographyQuery = () =>
 	queryOptions({

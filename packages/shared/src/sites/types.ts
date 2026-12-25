@@ -43,6 +43,8 @@ export type SiteSourceRow = PublicSourceRow & {
 	/** Null for a source from before the bibliography. */
 	entryId: string | null
 	pages: string | null
+	/** The entry has a scanned copy to read. */
+	hasDocument: boolean
 	/** The work's copy in the inventory; null also when the caller cannot see it. */
 	item: { id: string; name: string } | null
 }

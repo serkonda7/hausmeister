@@ -5,6 +5,7 @@ COPY package.json bun.lock ./
 COPY frontend/package.json frontend/
 COPY backend/package.json backend/
 COPY packages/shared/package.json packages/shared/
+COPY ocr/package.json ocr/
 RUN bun install --frozen-lockfile
 
 FROM dependencies AS shared

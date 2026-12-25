@@ -2,6 +2,7 @@
 import '../arktype.config'
 import { type } from 'arktype'
 import { idSchema } from '../items/inputs'
+import { MAX_PAGE_MARKDOWN } from './document'
 
 const version = type('number.safe & number.integer >= 1')
 const nullIfEmpty = type('string').pipe((v) => (v === '' ? null : v))
@@ -38,3 +39,11 @@ export const updateEntryInput = type({ id: idSchema, version, ...entryFields })
 export type UpdateEntryInput = typeof updateEntryInput.inferIn
 
 export const entryIdInput = type({ id: idSchema })
+export const documentIdInput = type({ id: idSchema })
+
+export const updatePageInput = type({
+	id: idSchema,
+	version,
+	markdown: type('string').atMostLength(MAX_PAGE_MARKDOWN),
+})
+export type UpdatePageInput = typeof updatePageInput.inferIn

@@ -4,6 +4,7 @@
 //   view   own entries, and those cited in a site the caller sees
 //   edit   needs the map right `write`: own entries, and those cited in a site the caller may edit
 //
+// The scanned copy of an entry (bibliography/documents.ts) follows it.
 // Admins see and edit all. An entry the caller cannot see answers 404, also when
 // it is cited somewhere hidden.
 import { and, eq, or, type SQL, sql } from 'drizzle-orm'
@@ -31,6 +32,14 @@ export function editableEntriesWhere(ctx: AuthCtx): SQL {
 	return sql`(${or(own(ctx), citedIn(editableSitesWhere(ctx)))})`
 }
 
+/** For an entry the caller has already been allowed to see. */
+export const canEditEntry = (db: DbOrTx, ctx: AuthCtx, entryId: string): boolean =>
+	!!db
+		.select({ id: bibliography.id })
+		.from(bibliography)
+		.where(and(eq(bibliography.id, entryId), editableEntriesWhere(ctx)))
+		.get()
+
 export const canCreateEntry = (ctx: AuthCtx): boolean => canCreateSite(ctx)
 
 /** BIBLIOGRAPHY_NOT_FOUND (404) when invisible, BIBLIOGRAPHY_FORBIDDEN (403) when visible but not editable. */
@@ -40,15 +49,13 @@ export function requireEntryForCtx(
 	entryId: string,
 	min: 'view' | 'edit' = 'view',
 ): BibliographyEntry {
-	const load = (where: SQL) =>
-		db
-			.select()
-			.from(bibliography)
-			.where(and(eq(bibliography.id, entryId), where))
-			.get()
-	const entry = load(visibleEntriesWhere(ctx))
+	const entry = db
+		.select()
+		.from(bibliography)
+		.where(and(eq(bibliography.id, entryId), visibleEntriesWhere(ctx)))
+		.get()
 	if (!entry) throw new ItemsError(404, 'BIBLIOGRAPHY_NOT_FOUND')
-	if (min === 'edit' && !load(editableEntriesWhere(ctx)))
+	if (min === 'edit' && !canEditEntry(db, ctx, entry.id))
 		throw new ItemsError(403, 'BIBLIOGRAPHY_FORBIDDEN')
 	return entry
 }

@@ -1,5 +1,4 @@
-// Removing blobs no attachment, site photo or location photo row references any
-// more. Blobs are shared (dedup, across all these tables), so a file is only deleted after checking that no row uses its hash.
+// Removing blobs no attachment, photo or scanned document row references any more. Blobs are shared (dedup, across all these tables), so a file is only deleted after checking that no row uses its hash.
 // Safety argument: the reference check and the unlink happen synchronously in
 // one tick, and an upload re-creates its blob synchronously in the same tick
 // as its insert (BlobStore.ensureBlobSync). bun:sqlite and fs *Sync calls never
@@ -13,7 +12,14 @@ import { rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { eq } from 'drizzle-orm'
 import type { DbOrTx } from '../db/client'
-import { attachments, locationPhotos, sitePhotos } from '../db/schema'
+import {
+	attachments,
+	bibliographyDocuments,
+	bibliographyFigures,
+	bibliographyPages,
+	locationPhotos,
+	sitePhotos,
+} from '../db/schema'
 import { enqueueJob } from '../jobs/queue'
 import { type BlobStore, isSha256 } from './storage'
 
@@ -22,7 +28,14 @@ export const SWEEP_JOB = 'attachments.sweep'
 export const THUMB_JOB = 'attachments.thumbnail'
 
 /** Every table that stores blob hashes: the single list for the check and the sweep. */
-const BLOB_TABLES = [attachments, sitePhotos, locationPhotos] as const
+const BLOB_TABLES = [
+	attachments,
+	sitePhotos,
+	locationPhotos,
+	bibliographyDocuments,
+	bibliographyPages,
+	bibliographyFigures,
+] as const
 
 function isBlobReferenced(db: DbOrTx, sha256: string): boolean {
 	return BLOB_TABLES.some(

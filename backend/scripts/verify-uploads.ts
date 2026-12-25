@@ -40,7 +40,9 @@ export async function verifyUploads(args: string[]) {
 	const expected = new Set<string>()
 	let newer = 0
 	for (const { name } of tables) {
-		const rows = db.query(`SELECT sha256, created_at AS at FROM "${name}"`).all() as {
+		const rows = db
+			.query(`SELECT sha256, created_at AS at FROM "${name}" WHERE sha256 IS NOT NULL`)
+			.all() as {
 			sha256: string
 			at: number
 		}[]

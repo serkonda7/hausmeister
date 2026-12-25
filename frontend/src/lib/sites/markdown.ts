@@ -1,7 +1,8 @@
 // The Markdown subset of site articles, parsed into plain data (rendered by
 // components/sites/article.tsx without innerHTML). Blocks: paragraphs, ## and ###
 // headings, bullet and numbered lists, quotes. Inline: **bold**, *italic*,
-// [text](https://…) and [^n] citations. Anything else stays text.
+// [text](https://…) and [^n] citations. Anything else stays text. Scanned documents
+// (`pictures`) also have ![](name) on a line of its own.
 
 export type Inline =
 	| { type: 'text'; text: string }
@@ -13,11 +14,12 @@ export type Block =
 	| { type: 'heading'; level: 2 | 3; children: Inline[] }
 	| { type: 'paragraph'; children: Inline[] }
 	| { type: 'quote'; children: Inline[] }
+	| { type: 'picture'; name: string; alt: string }
 	| { type: 'list'; ordered: boolean; start: number; items: Inline[][] }
 
 // Sticky patterns, tried at one position. Inner lengths are capped so that a long
 // run of unclosed markers cannot make parsing quadratic in the article's size.
-const ESCAPE = /\\([\\*_[\]#>-])/y
+const ESCAPE = /\\([\\*_[\]#><`-])/y
 const CITE = /\[\^(\d{1,6})\]/y
 const LINK = /\[((?:\\.|[^\]\\\n]){1,500})\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\)){1,1000})\)/iy
 const BOLD = /\*\*(?=\S)([\s\S]{1,2000}?)(?<=\S)\*\*(?!\*)/y
@@ -67,15 +69,20 @@ export function parseInline(s: string): Inline[] {
 const HEADING = /^(#{2,3})\s+(.+)$/
 const BULLET = /^\s{0,3}[-*]\s+(.*)$/
 const NUMBER = /^\s{0,3}(\d{1,6})[.)]\s+(.*)$/
+const PICTURE = /^!\[([^\]\n]*)\]\(([\w.-]+)\)\s*$/
 const QUOTE = /^\s{0,3}>\s?(.*)$/
 
-export function parseMarkdown(source: string): Block[] {
+export function parseMarkdown(source: string, pictures = false): Block[] {
 	const lines = source.replace(/\r\n?/g, '\n').split('\n')
 	const blocks: Block[] = []
 	let i = 0
 	const blank = (line: string) => !line.trim()
 	const starts = (line: string) =>
-		HEADING.test(line) || BULLET.test(line) || NUMBER.test(line) || QUOTE.test(line)
+		HEADING.test(line) ||
+		BULLET.test(line) ||
+		NUMBER.test(line) ||
+		QUOTE.test(line) ||
+		(pictures && PICTURE.test(line))
 	while (i < lines.length) {
 		const line = lines[i]!
 		let match: RegExpExecArray | null
@@ -87,6 +94,9 @@ export function parseMarkdown(source: string): Block[] {
 				level: match[1]!.length as 2 | 3,
 				children: parseInline(match[2]!.trim()),
 			})
+			i++
+		} else if (pictures && (match = PICTURE.exec(line))) {
+			blocks.push({ type: 'picture', alt: match[1]!, name: match[2]! })
 			i++
 		} else if (BULLET.test(line) || NUMBER.test(line)) {
 			const ordered = !BULLET.test(line)

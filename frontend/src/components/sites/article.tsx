@@ -74,8 +74,13 @@ export const renderInlines = (
 	</For>
 )
 
-export function Article(props: { markdown: string; sources?: readonly { number: number }[] }) {
-	const blocks = createMemo(() => parseMarkdown(props.markdown))
+export function Article(props: {
+	markdown: string
+	sources?: readonly { number: number }[]
+	/** The address of a picture `![](name)`. Without it pictures stay text. */
+	pictureUrl?: (name: string) => string | undefined
+}) {
+	const blocks = createMemo(() => parseMarkdown(props.markdown, !!props.pictureUrl))
 	const known = createMemo(() => new Set(props.sources?.map((s) => s.number)))
 
 	const inlines = (nodes: Inline[], cited: Set<number>) => renderInlines(nodes, known(), cited)
@@ -94,6 +99,19 @@ export function Article(props: { markdown: string; sources?: readonly { number: 
 					return <p>{inlines(b.children, cited)}</p>
 				case 'quote':
 					return <blockquote>{inlines(b.children, cited)}</blockquote>
+				case 'picture': {
+					const url = props.pictureUrl?.(b.name)
+					return url ? (
+						<img
+							src={url}
+							alt={b.alt || m.site_article_picture()}
+							loading="lazy"
+							decoding="async"
+						/>
+					) : (
+						<p class="hint">{m.site_article_picture_missing({ name: b.name })}</p>
+					)
+				}
 				default:
 					return (
 						<Dynamic

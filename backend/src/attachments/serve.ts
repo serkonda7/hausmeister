@@ -21,7 +21,7 @@ export const fileNotFound = () =>
 	)
 
 /** RFC 6266 / 5987 header value: an ASCII fallback plus the UTF-8 name. */
-function contentDisposition(type: 'inline' | 'attachment', name: string): string {
+export function contentDisposition(type: 'inline' | 'attachment', name: string): string {
 	const ascii = name
 		.replace(/[^\x20-\x7e]/g, '_')
 		.replace(/["\\]/g, '_')

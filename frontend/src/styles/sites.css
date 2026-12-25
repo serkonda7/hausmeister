@@ -191,6 +191,11 @@
 		list-style: decimal;
 		padding-left: var(--space-5);
 	}
+	& img {
+		max-width: 100%;
+		height: auto;
+		border-radius: var(--radius-lg);
+	}
 	& blockquote {
 		border-left: 3px solid var(--border);
 		padding-left: var(--space-3);
@@ -468,4 +473,36 @@
 	&:hover {
 		background: var(--muted);
 	}
+}
+
+/* A scanned page beside its text (components/bibliography/document-page.tsx). Pages out of
+   sight are not laid out, but the browser's search still finds their text. */
+.doc-page {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 60rem;
+}
+.doc-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+	align-items: start;
+
+	@media (min-width: 64rem) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+.doc-scan {
+	display: block;
+
+	& img {
+		display: block;
+		width: 100%;
+		height: auto;
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--muted);
+	}
+}
+.doc-text {
+	min-height: 60dvh;
 }

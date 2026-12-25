@@ -1,7 +1,15 @@
-// Procedures for the bibliography. Logic and permission checks: ./service.ts.
-import { createEntryInput, entryIdInput, updateEntryInput } from 'shared/src/bibliography/inputs'
+// Procedures for the bibliography. Logic and permission checks: ./service.ts and
+// ./documents.ts (the scanned copies; their files: ./files.ts).
+import {
+	createEntryInput,
+	documentIdInput,
+	entryIdInput,
+	updateEntryInput,
+	updatePageInput,
+} from 'shared/src/bibliography/inputs'
 import { getDb } from '../db/client'
 import { ok, procedure } from '../rpc/procedure'
+import { deleteDocument, finishReview, getDocument, retryDocument, updatePage } from './documents'
 import { createEntry, deleteEntry, listEntries, updateEntry } from './service'
 
 export const bibliographyRpc = {
@@ -15,6 +23,26 @@ export const bibliographyRpc = {
 	}),
 	delete: procedure({ input: entryIdInput }, ({ ctx, data }) => {
 		deleteEntry(getDb(), ctx, data)
+		return ok
+	}),
+	/** An entry with its scanned copy. */
+	document: procedure({ input: entryIdInput }, ({ ctx, data }) =>
+		getDocument(getDb(), ctx, data),
+	),
+	retryDocument: procedure({ input: documentIdInput }, ({ ctx, data }) => {
+		retryDocument(getDb(), ctx, data)
+		return ok
+	}),
+	updatePage: procedure({ input: updatePageInput }, ({ ctx, data }) => {
+		updatePage(getDb(), ctx, data)
+		return ok
+	}),
+	finishReview: procedure({ input: documentIdInput }, ({ ctx, data }) => {
+		finishReview(getDb(), ctx, data)
+		return ok
+	}),
+	deleteDocument: procedure({ input: documentIdInput }, ({ ctx, data }) => {
+		deleteDocument(getDb(), ctx, data)
 		return ok
 	}),
 }

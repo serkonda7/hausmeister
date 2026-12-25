@@ -1,5 +1,6 @@
 // German text for attachment error codes; actionErrorText (~/lib/run-action.ts) falls back to the other mappings.
 import type { AttachmentErrorCode } from 'shared/src/attachments/rules'
+import { MAX_PDF_BYTES, MAX_PDF_PAGES } from 'shared/src/bibliography/document'
 import { errorCode } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 
@@ -16,6 +17,10 @@ const TEXT: Record<AttachmentErrorCode | 'NETWORK' | 'SERVER', () => string> = {
 	ATTACHMENTS_NOT_PHOTO: m.attachments_error_not_photo,
 	ATTACHMENTS_NOT_FOUND: m.attachments_error_not_found,
 	ATTACHMENTS_FORBIDDEN: m.attachments_error_forbidden,
+	ATTACHMENTS_PDF_TOO_LARGE: () => m.bib_doc_error_too_large({ max: MAX_PDF_BYTES / 1_000_000 }),
+	ATTACHMENTS_PDF_INVALID: m.bib_doc_error_invalid,
+	ATTACHMENTS_PDF_PAGES: () => m.bib_doc_error_pages({ max: MAX_PDF_PAGES }),
+	ATTACHMENTS_OCR_UNAVAILABLE: m.bib_doc_error_unavailable,
 	NETWORK: m.attachments_error_network,
 	SERVER: m.attachments_error_server,
 }

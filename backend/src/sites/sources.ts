@@ -17,14 +17,22 @@ import { visibleItemsWhere } from '../authz/predicates'
 import { loadSiteForCtx, requireSiteForCtx, siteAtLeast } from '../authz/sites'
 import { insertEntry } from '../bibliography/service'
 import type { AppDb, DbOrTx } from '../db/client'
-import { bibliography, items, type Site, siteRevisions, siteSources } from '../db/schema'
+import {
+	bibliography,
+	bibliographyDocuments,
+	items,
+	type Site,
+	siteRevisions,
+	siteSources,
+} from '../db/schema'
 import { ItemsError, parseInput } from '../items/errors'
 
 const sourceRows = (db: DbOrTx, siteId: string) =>
 	db
-		.select({ source: siteSources, entry: bibliography })
+		.select({ source: siteSources, entry: bibliography, documentId: bibliographyDocuments.id })
 		.from(siteSources)
 		.leftJoin(bibliography, eq(bibliography.id, siteSources.entryId))
+		.leftJoin(bibliographyDocuments, eq(bibliographyDocuments.entryId, bibliography.id))
 		.where(eq(siteSources.siteId, siteId))
 		.orderBy(asc(siteSources.number))
 		.all()
@@ -55,6 +63,7 @@ export function siteSourceList(db: DbOrTx, ctx: AuthCtx, siteId: string): SiteSo
 		...cited(row),
 		entryId: row.source.entryId,
 		pages: row.source.pages,
+		hasDocument: !!row.documentId,
 		item: itemOf.get(row.source.id) ?? null,
 	}))
 }

@@ -14,6 +14,7 @@ import {
 	text,
 	uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import { OCR_SCRIPTS } from 'shared/src/bibliography/document'
 import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
 import type { SiteEvent, SiteFact } from 'shared/src/sites/constants'
 
@@ -842,6 +843,74 @@ export const bibliography = sqliteTable(
 	],
 )
 
+/** The scanned copy of an entry, read into Markdown page by page (bibliography/documents.ts). */
+export const bibliographyDocuments = sqliteTable(
+	'bibliography_documents',
+	{
+		id: id(),
+		entryId: text('entry_id')
+			.notNull()
+			.references(() => bibliography.id, { onDelete: 'cascade' }),
+		/** The PDF in the blob store. Null once the text has been checked: it is deleted then. */
+		sha256: text('sha256'),
+		originalName: text('original_name'),
+		script: text('script', { enum: OCR_SCRIPTS }).notNull(),
+		pageCount: integer('page_count').notNull(),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+	},
+	(t) => [
+		uniqueIndex('bibliography_documents_entry_idx').on(t.entryId),
+		index('bibliography_documents_sha_idx').on(t.sha256),
+		check('bibliography_documents_script', inList('script', OCR_SCRIPTS)),
+	],
+)
+
+/** The pages read so far, without gaps. */
+export const bibliographyPages = sqliteTable(
+	'bibliography_pages',
+	{
+		id: id(),
+		documentId: text('document_id')
+			.notNull()
+			.references(() => bibliographyDocuments.id, { onDelete: 'cascade' }),
+		/** Counted from 1 in the PDF; the printed page number may differ. */
+		number: integer('number').notNull(),
+		/** The picture of the page (WebP) in the blob store. */
+		sha256: text('sha256').notNull(),
+		width: integer('width').notNull(),
+		height: integer('height').notNull(),
+		markdown: text('markdown').notNull(),
+		createdAt: createdAt(),
+		/** Optimistic locking, as on items. */
+		version: integer('version').notNull().default(1),
+	},
+	(t) => [
+		uniqueIndex('bibliography_pages_number_idx').on(t.documentId, t.number),
+		index('bibliography_pages_sha_idx').on(t.sha256),
+	],
+)
+
+/** The pictures found on a page (bibliography/layout.ts). Its Markdown refers to them by name. */
+export const bibliographyFigures = sqliteTable(
+	'bibliography_figures',
+	{
+		id: id(),
+		pageId: text('page_id')
+			.notNull()
+			.references(() => bibliographyPages.id, { onDelete: 'cascade' }),
+		/** Unique within the document, e.g. "seite-012-1.webp". */
+		name: text('name').notNull(),
+		/** WebP in the blob store. */
+		sha256: text('sha256').notNull(),
+		createdAt: createdAt(),
+	},
+	(t) => [
+		uniqueIndex('bibliography_figures_name_idx').on(t.pageId, t.name),
+		index('bibliography_figures_sha_idx').on(t.sha256),
+	],
+)
+
 /** A site's numbered citations. Each cites an entry; those from before the bibliography have their own text and url. */
 export const siteSources = sqliteTable(
 	'site_sources',
@@ -973,6 +1042,7 @@ export const shareLinks = sqliteTable(
 	],
 )
 
+export type BibliographyDocument = typeof bibliographyDocuments.$inferSelect
 export type BibliographyEntry = typeof bibliography.$inferSelect
 export type ShareLink = typeof shareLinks.$inferSelect
 export type Site = typeof sites.$inferSelect

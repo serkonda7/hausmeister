@@ -13,6 +13,8 @@ const schema = type({
 		.default('http://localhost:3000'),
 	DATABASE_PATH: "string > 0 = './data/db/app.sqlite'",
 	UPLOAD_DIR: "string > 0 = './data/uploads'",
+	/** The OCR worker (ocr/). Without it only scanned PDFs cannot be read. */
+	OCR_URL: "string.url = 'http://127.0.0.1:3002'",
 	/** Times of the latest backups, written by deploy/backup-uploads.sh. */
 	BACKUP_STATUS_DIR: "string > 0 = './data/backups'",
 	/** Compose passes unset optionals as ""; treat that as missing. */

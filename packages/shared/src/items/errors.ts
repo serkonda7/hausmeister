@@ -73,6 +73,9 @@ const ITEMS_ERROR_CODES = [
 	'BIBLIOGRAPHY_NOT_FOUND',
 	'BIBLIOGRAPHY_FORBIDDEN',
 	'BIBLIOGRAPHY_IN_USE',
+	'BIBLIOGRAPHY_DOCUMENT_NOT_FOUND',
+	'BIBLIOGRAPHY_DOCUMENT_EXISTS',
+	'BIBLIOGRAPHY_DOCUMENT_INCOMPLETE',
 	'SHARE_NOT_FOUND',
 	'SHARE_EXPIRY_INVALID',
 	'SHARE_PASSWORD_WRONG',
@@ -244,6 +247,12 @@ export function itemsErrorText(err: unknown): string {
 			return m.bib_error_forbidden()
 		case 'BIBLIOGRAPHY_IN_USE':
 			return m.bib_error_in_use()
+		case 'BIBLIOGRAPHY_DOCUMENT_NOT_FOUND':
+			return m.bib_doc_error_not_found()
+		case 'BIBLIOGRAPHY_DOCUMENT_EXISTS':
+			return m.bib_doc_error_exists()
+		case 'BIBLIOGRAPHY_DOCUMENT_INCOMPLETE':
+			return m.bib_doc_error_incomplete()
 		case 'SHARE_NOT_FOUND':
 			return m.share_invalid()
 		case 'SHARE_EXPIRY_INVALID':

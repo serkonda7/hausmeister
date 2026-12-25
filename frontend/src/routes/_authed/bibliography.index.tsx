@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
 import { citationText } from 'shared/src/bibliography/citation'
+import type { DocumentSummary } from 'shared/src/bibliography/document'
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { normalizeSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
@@ -20,7 +21,7 @@ import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
 import { steadyData } from '~/lib/steady-data'
 
-export const Route = createFileRoute('/_authed/bibliography')({
+export const Route = createFileRoute('/_authed/bibliography/')({
 	beforeLoad: ({ context }) => {
 		if (!context.user.canOpenMap) throw notFound()
 	},
@@ -89,6 +90,20 @@ function BibliographyPage() {
 	)
 }
 
+/** What is left to do with a scanned copy; nothing once it has been checked. */
+function documentState(d: DocumentSummary): string | undefined {
+	switch (d.status) {
+		case 'running':
+			return m.bib_doc_state_running({ done: d.pagesDone, total: d.pageCount })
+		case 'failed':
+			return m.bib_doc_state_failed()
+		case 'ready':
+			return m.bib_doc_state_ready()
+		default:
+			return undefined
+	}
+}
+
 function Entry(props: { entry: EntryRow; onEdit: () => void }) {
 	const { write } = useSiteWrite()
 	const e = () => props.entry
@@ -147,6 +162,25 @@ function Entry(props: { entry: EntryRow; onEdit: () => void }) {
 						{m.bib_item({ name: item().name })}
 					</Link>
 				)}
+			</Show>
+			<Show when={e().document || e().canEdit}>
+				<div class="row">
+					<Link
+						to="/bibliography/$entryId"
+						params={{ entryId: e().id }}
+						class="link small touch-line"
+						aria-label={
+							e().document
+								? m.bib_doc_read_label({ title: e().title })
+								: m.bib_doc_add_label({ title: e().title })
+						}
+					>
+						{e().document ? m.bib_doc_read() : m.bib_doc_add()}
+					</Link>
+					<Show when={e().document && documentState(e().document!)}>
+						{(state) => <span class="hint">{state()}</span>}
+					</Show>
+				</div>
 			</Show>
 			<Show when={e().sites.length} fallback={<p class="hint">{m.bib_uncited()}</p>}>
 				<p class="hint">

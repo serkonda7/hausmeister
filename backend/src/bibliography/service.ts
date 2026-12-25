@@ -22,6 +22,8 @@ import { visibleSitesWhere } from '../authz/sites'
 import type { AppDb, DbOrTx } from '../db/client'
 import { bibliography, items, sites, siteSources } from '../db/schema'
 import { conflict, ItemsError, parseInput } from '../items/errors'
+import { kickJobWorker } from '../jobs/worker'
+import { documentSummaries, enqueueFolder, removeDocument } from './documents'
 
 export function listEntries(db: AppDb, ctx: AuthCtx): EntryRow[] {
 	const rows = db
@@ -55,6 +57,7 @@ export function listEntries(db: AppDb, ctx: AuthCtx): EntryRow[] {
 		if (list) list.push(site)
 		else citing.set(entryId!, [site])
 	}
+	const documents = documentSummaries(db)
 	return rows
 		.map(({ entry: e, itemId, itemName }) => ({
 			id: e.id,
@@ -66,6 +69,7 @@ export function listEntries(db: AppDb, ctx: AuthCtx): EntryRow[] {
 			url: e.url,
 			item: itemId && itemName ? { id: itemId, name: itemName } : null,
 			canEdit: editable.has(e.id),
+			document: documents.get(e.id) ?? null,
 			sites: citing.get(e.id) ?? [],
 		}))
 		.sort(
@@ -141,10 +145,14 @@ export function updateEntry(db: AppDb, ctx: AuthCtx, raw: UpdateEntryInput): voi
 			})
 			.where(eq(bibliography.id, entry.id))
 			.run()
+		// Its files carry the citation.
+		const document = documentSummaries(tx, entry.id).get(entry.id)
+		if (document) enqueueFolder(tx, document.id)
 	})
+	kickJobWorker()
 }
 
-/** Only an entry no site cites, hidden ones included. */
+/** Only an entry no site cites, hidden ones included. Its scanned copy goes with it. */
 export function deleteEntry(db: AppDb, ctx: AuthCtx, raw: { id: string }): void {
 	const input = parseInput(entryIdInput, raw)
 	db.transaction((tx) => {
@@ -156,6 +164,8 @@ export function deleteEntry(db: AppDb, ctx: AuthCtx, raw: { id: string }): void 
 			.limit(1)
 			.get()
 		if (cited) throw new ItemsError(409, 'BIBLIOGRAPHY_IN_USE')
+		removeDocument(tx, entry.id)
 		tx.delete(bibliography).where(eq(bibliography.id, entry.id)).run()
 	})
+	kickJobWorker()
 }

@@ -6,6 +6,7 @@
   "workspaces": [
     "frontend",
     "backend",
+    "ocr",
     "packages/*"
   ],
   "scripts": {

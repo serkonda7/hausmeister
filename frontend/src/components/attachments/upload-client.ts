@@ -9,6 +9,7 @@ import {
 	MAX_FILE_BYTES,
 	uploadUrl,
 } from 'shared/src/attachments/rules'
+import { documentUploadUrl, MAX_PDF_BYTES, type OcrScript } from 'shared/src/bibliography/document'
 import { locationPhotoUploadUrl } from 'shared/src/items/constants'
 import { sitePhotoUploadUrl } from 'shared/src/sites/constants'
 import type { SitePhotoRow } from 'shared/src/sites/types'
@@ -51,10 +52,10 @@ async function downscaleForUpload(file: File, kind: AttachmentKind): Promise<Fil
 export type UploadFailure = { ok: false; error: Error }
 export type UploadResult = { ok: true; attachment: SerializedAttachment } | UploadFailure
 
-/** POSTs one multipart form. Never throws: network errors come back as an error with the code "NETWORK". */
+/** POSTs one multipart form, or a file as it is. Never throws: network errors come back as an error with the code "NETWORK". */
 function postForm<T>(
 	url: string,
-	form: FormData,
+	form: FormData | File,
 	key: string,
 	onProgress?: (sentFraction: number) => void,
 ): Promise<{ ok: true; value: T } | UploadFailure> {
@@ -131,6 +132,18 @@ export function uploadSitePhoto(
 ) {
 	const fields: Record<string, string> = group ? { group } : {}
 	return postPhoto<SitePhotoRow>(sitePhotoUploadUrl(siteId), original, fields, onProgress)
+}
+
+/** The scanned PDF of a bibliography entry. */
+export async function uploadDocument(
+	entryId: string,
+	script: OcrScript,
+	file: File,
+	onProgress?: (sentFraction: number) => void,
+): Promise<{ ok: true } | UploadFailure> {
+	if (file.size > MAX_PDF_BYTES)
+		return { ok: false, error: new Error('ATTACHMENTS_PDF_TOO_LARGE') }
+	return postForm(documentUploadUrl(entryId, script, file.name), file, 'document', onProgress)
 }
 
 /** And of a location. */

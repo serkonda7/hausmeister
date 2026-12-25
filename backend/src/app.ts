@@ -9,6 +9,8 @@
 //   /files/sites/:photoId               authorized site photos (sites/serve.ts)
 //   /api/v1/locations/:locationId/photos multipart upload of a location photo (locations/upload.ts)
 //   /files/locations/:photoId           authorized location photos (locations/serve.ts)
+//   /api/v1/bibliography/:entryId/document  upload of a scanned PDF, and
+//   /files/bibliography/…               its authorized files (both bibliography/files.ts)
 //   /files/shares/:token/:fileId        photos of a public link (shares/serve.ts)
 //   /health                             public liveness (Docker healthcheck)
 //   everything else                     the built SPA (production; in development Vite serves it and proxies the rest here)
@@ -20,6 +22,13 @@ import { serveAttachment } from './attachments/serve'
 import { getBlobStore } from './attachments/storage'
 import { handleUploadRequest } from './attachments/upload'
 import { getAuthHandler } from './auth/context'
+import {
+	handleDocumentUpload,
+	serveDocumentPdf,
+	serveDocumentZip,
+	serveFigure,
+	servePageScan,
+} from './bibliography/files'
 import { getDb } from './db/client'
 import { healthStatus } from './db/stats'
 import { getEnv } from './env'
@@ -145,6 +154,25 @@ export function createApp(opts: { publicDir?: string } = {}) {
 	// [?size=thumb]. Authorized through the location, 404 otherwise.
 	app.get('/files/locations/:photoId', requireAuth(), (c) =>
 		serveLocationPhoto(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('photoId')),
+	)
+
+	// ?script=roman|fraktur&name=…, the PDF as the body. 201 { document }.
+	app.post('/api/v1/bibliography/:entryId/document', requireAuth(), (c) =>
+		handleDocumentUpload(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('entryId')),
+	)
+
+	// Authorized through the bibliography entry, 404 otherwise.
+	app.get('/files/bibliography/pages/:pageId', requireAuth(), (c) =>
+		servePageScan(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('pageId')),
+	)
+	app.get('/files/bibliography/figures/:figureId', requireAuth(), (c) =>
+		serveFigure(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('figureId')),
+	)
+	app.get('/files/bibliography/documents/:documentId/pdf', requireAuth(), (c) =>
+		serveDocumentPdf(getDb(), c.var.ctx, getBlobStore(), c.req.raw, c.req.param('documentId')),
+	)
+	app.get('/files/bibliography/documents/:documentId/zip', requireAuth(), (c) =>
+		serveDocumentZip(getDb(), c.var.ctx, getBlobStore(), c.req.param('documentId')),
 	)
 
 	// [?size=thumb]. Public: authorized by the link, and its unlock cookie when it has a password.

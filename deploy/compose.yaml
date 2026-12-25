@@ -10,6 +10,7 @@ services:
       DATABASE_PATH: /data/db/app.sqlite
       UPLOAD_DIR: /data/uploads
       BACKUP_STATUS_DIR: /data/backups
+      OCR_URL: http://ocr:3000
       BETTER_AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (openssl rand -base64 48)}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
@@ -19,6 +20,24 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     volumes: ["./data:/data"]
+    networks: [default, ocr]
+    restart: unless-stopped
+
+  # Reads scanned PDFs for the app. Only the app reaches it, and it reaches nothing:
+  # its network has no way out, and it sees the uploads but no database and no secrets.
+  ocr:
+    image: ghcr.io/serkonda7/hausmeister:${APP_VERSION}-ocr
+    environment:
+      UPLOAD_DIR: /data/uploads
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=128m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["./data/uploads:/data/uploads:ro"]
+    networks: [ocr]
+    # A huge page fails here instead of taking the server's memory; the app goes first on the CPU.
+    mem_limit: 768m
+    cpu_shares: 256
     restart: unless-stopped
 
   caddy:
@@ -52,6 +71,10 @@ services:
       - ./data/uploads:/data/uploads:ro
       - restic_cache:/root/.cache/restic
     hostname: hausmeister
+
+networks:
+  ocr:
+    internal: true
 
 volumes:
   restic_cache: {}

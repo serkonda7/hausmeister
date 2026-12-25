@@ -1,7 +1,7 @@
 // Server entry: `bun src/server.ts` in development, the bundled dist/server.js in the image.
 // Fails fast on bad configuration and applies pending DB migrations before the first request is served.
 // On a fresh development instance it also prints the first-admin invite link.
-import { MAX_BODY_BYTES } from 'shared/src/attachments/rules'
+import { MAX_PDF_BYTES } from 'shared/src/bibliography/document'
 import { createApp } from './app'
 import { ensureBootstrapInvite } from './auth/invites'
 import { getDb } from './db/client'
@@ -42,8 +42,8 @@ function start() {
 		port: env.PORT,
 		hostname: env.HOST,
 		fetch: app.fetch,
-		// Above the upload limit (attachments/upload.ts answers ATTACHMENTS_TOO_LARGE itself).
-		maxRequestBodySize: MAX_BODY_BYTES + 8_000_000,
+		// Above the largest upload, a scanned PDF (the upload handlers answer their own limits).
+		maxRequestBodySize: MAX_PDF_BYTES + 8_000_000,
 	})
 	console.log(`[server] listening on ${server.url}`)
 	// SIGTERM/SIGINT: drain requests, stop the worker, close SQLite, exit 0.
