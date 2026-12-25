@@ -21,7 +21,10 @@ export function SiteSources(props: { site: SiteDetail }) {
 	const [editing, setEditing] = createSignal<string>()
 	const { Scope, discard } = useChangeScope()
 	const edit = (id: string | undefined) => discard(() => setEditing(id))
-	const cited = (n: number) => props.site.article.includes(`[^${n}]`)
+	const cited = (n: number) =>
+		[props.site.article, ...props.site.timeline.map((e) => e.text)].some((text) =>
+			text.includes(`[^${n}]`),
+		)
 
 	async function copy(n: number) {
 		const marker = `[^${n}]`

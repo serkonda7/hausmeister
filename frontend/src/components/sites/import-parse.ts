@@ -54,15 +54,17 @@ function findList(json: unknown): unknown[] {
 
 const asText = (v: unknown) => (typeof v === 'number' ? String(v) : v)
 
-/** Also takes { "Nutzfläche": "750 m²" }; rows without a value are unknown ones. */
-function tidyData(data: unknown): unknown {
+/** Two-part rows. Also takes { "Nutzfläche": "750 m²" }; rows without a second part are unknown ones. */
+function tidyRows(data: unknown, first: string, second: string): unknown {
 	const rows = isObject(data)
-		? Object.entries(data).map(([label, value]) => ({ label, value }))
+		? Object.entries(data).map(([a, b]) => ({ [first]: a, [second]: b }))
 		: data
 	if (!Array.isArray(rows)) return rows
 	return rows
-		.map((r: unknown) => (isObject(r) ? { label: asText(r.label), value: asText(r.value) } : r))
-		.filter((r) => !isObject(r) || (r.value !== null && r.value !== ''))
+		.map((r: unknown) =>
+			isObject(r) ? { [first]: asText(r[first]), [second]: asText(r[second]) } : r,
+		)
+		.filter((r) => !isObject(r) || (r[second] !== null && r[second] !== ''))
 }
 
 function tidyPosition(entry: Json) {
@@ -89,7 +91,8 @@ function tidy(raw: Json): Json {
 	for (const key of ['built', 'usedUntil']) {
 		if (typeof entry[key] === 'number') entry[key] = String(entry[key])
 	}
-	if (entry.facts !== undefined) entry.facts = tidyData(entry.facts)
+	if (entry.facts !== undefined) entry.facts = tidyRows(entry.facts, 'label', 'value')
+	if (entry.timeline !== undefined) entry.timeline = tidyRows(entry.timeline, 'date', 'text')
 	if (Array.isArray(entry.parts)) entry.parts = entry.parts.map(tidyPart)
 	return entry
 }
@@ -107,6 +110,7 @@ const FIELDS: Record<string, () => string> = {
 	built: m.siteform_built,
 	usedUntil: m.siteform_used_until,
 	facts: m.siteimport_data,
+	timeline: m.site_timeline,
 	summary: m.siteform_summary,
 	article: m.siteform_article,
 	sources: m.site_sources,
@@ -124,7 +128,9 @@ function errorText(entry: Json, path: readonly unknown[]): string {
 				? m.siteimport_part({ number: row })
 				: key === 'facts' && row
 					? m.siteimport_data_row({ number: row })
-					: (FIELDS[key]?.() ?? key)
+					: key === 'timeline' && row
+						? m.siteimport_timeline_row({ number: row })
+						: (FIELDS[key]?.() ?? key)
 	const value = entry[key]
 	if (value === undefined) return m.siteimport_field_missing({ field })
 	if (SHORT_VALUES.includes(key))

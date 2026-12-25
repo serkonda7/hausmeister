@@ -1033,14 +1033,18 @@ async function seedSites(
 	updateSite(db, member, {
 		id: brickworks,
 		version: 1,
-		article:
-			'## Geschichte\n\nDie Ziegelei brannte Dachziegel für die Dörfer der Umgebung.[^1]',
+		article: '## Bauwerk\n\nDie Ziegelei brannte Dachziegel für die Dörfer der Umgebung.[^1]',
 	})
 	updateSite(db, member, {
 		id: brickworks,
 		version: 2,
 		article:
-			'## Geschichte\n\nDie Ziegelei brannte Dachziegel für die Dörfer der Umgebung.[^1] Nach 1968 stand der Ofen leer.[^2]\n\n## Heute\n\n- Ringofen halb eingestürzt\n- Schornstein auf etwa 8 m gekappt',
+			'## Bauwerk\n\nDie Ziegelei brannte Dachziegel für die Dörfer der Umgebung.[^1]\n\n## Heute\n\n- Ringofen halb eingestürzt\n- Schornstein auf etwa 8 m gekappt',
+		timeline: [
+			{ date: '1897', text: 'Bau durch die Gebrüder Roth[^1]' },
+			{ date: 'um 1930', text: 'Höchststand mit etwa 40 Beschäftigten[^1]' },
+			{ date: '1968', text: 'Ende des Betriebs, danach steht der Ofen leer[^2]' },
+		],
 	})
 
 	for (const part of [

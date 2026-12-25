@@ -44,6 +44,7 @@ export type SharedSite = { kind: 'site' } & Pick<
 	| 'built'
 	| 'usedUntil'
 	| 'facts'
+	| 'timeline'
 	| 'summary'
 	| 'article'
 > & { photos: SitePhotoRow[]; parts: SitePartRow[]; sources: SiteSourceRow[] }

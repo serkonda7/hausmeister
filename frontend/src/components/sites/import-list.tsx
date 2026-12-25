@@ -111,6 +111,7 @@ function Details(props: { entry: ImportSiteEntry }) {
 				props.entry.parts?.length ||
 				props.entry.facts?.length ||
 				props.entry.article ||
+				props.entry.timeline?.length ||
 				props.entry.sources?.length
 			}
 		>
@@ -144,6 +145,18 @@ function Details(props: { entry: ImportSiteEntry }) {
 					</Show>
 					<Show when={props.entry.article}>
 						<p class="pre-line">{props.entry.article}</p>
+					</Show>
+					<Show when={props.entry.timeline?.length}>
+						<dl class="facts facts-free">
+							<For each={props.entry.timeline}>
+								{(event) => (
+									<>
+										<dt class="hint">{event.date}</dt>
+										<dd class="break">{event.text}</dd>
+									</>
+								)}
+							</For>
+						</dl>
 					</Show>
 					<ol class="stack gap-1">
 						<For each={props.entry.sources}>

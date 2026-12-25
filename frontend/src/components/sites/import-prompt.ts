@@ -6,6 +6,8 @@ import {
 	SITE_ALIASES_MAX,
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
+	SITE_EVENT_DATE_MAX,
+	SITE_EVENT_TEXT_MAX,
 	SITE_FACT_LABEL_MAX,
 	SITE_FACT_VALUE_MAX,
 	SITE_FACTS_MAX,
@@ -16,6 +18,7 @@ import {
 	SITE_PART_NOTE_MAX,
 	SITE_PARTS_MAX,
 	SITE_SUMMARY_MAX,
+	SITE_TIMELINE_MAX,
 } from 'shared/src/sites/constants'
 import {
 	siteAccessLabel,
@@ -25,8 +28,8 @@ import {
 	siteHeritageLabel,
 } from '~/lib/sites/labels'
 
-// The article follows the same outline as the editor's "insert outline" button.
-const example = (building: string, history: string) => [
+// The article starts like the editor's "insert outline" button.
+const example = (building: string) => [
 	{
 		name: 'Zeche Beispiel',
 		aliases: 'Schacht Anna, Werk Amsel',
@@ -48,16 +51,11 @@ const example = (building: string, history: string) => [
 			{ name: 'Schacht Anna', note: 'Förderturm', lat: 51.48634, lng: 7.04198 },
 			{ name: 'Eingang Nord', lat: 51.48702, lng: 7.04231 },
 		],
-		article: [
-			`## ${building}`,
-			'',
-			'- Förderturm als genietetes Stahlfachwerk[^1]',
-			'',
-			`## ${history}`,
-			'',
-			'- um 1850: Abteufen des ersten Schachts[^1]',
-			'- 1986: Ende der Kohleförderung[^1]',
-		].join('\n'),
+		article: `## ${building}\n\n- Förderturm als genietetes Stahlfachwerk[^1]`,
+		timeline: [
+			{ date: 'um 1850', text: 'Abteufen des ersten Schachts[^1]' },
+			{ date: '1986', text: 'Ende der Kohleförderung[^1]' },
+		],
 		sources: [{ text: 'Name der Quelle', url: 'https://example.org/zeche' }],
 	},
 ]
@@ -68,7 +66,6 @@ export function importPrompt(): string {
 	const text = (max: number) => m.siteimport_prompt_text({ max })
 	const required = (s: string) => `${m.siteimport_prompt_required()}, ${s}`
 	const building = m.siteform_outline_building()
-	const history = m.siteform_outline_history()
 	const fields = {
 		name: required(text(SITE_NAME_MAX)),
 		aliases: m.siteimport_prompt_aliases({ max: SITE_ALIASES_MAX }),
@@ -89,7 +86,12 @@ export function importPrompt(): string {
 			labels: siteDataLabels().join(', '),
 			building,
 		}),
-		article: m.siteimport_prompt_article({ building, history }),
+		article: m.siteimport_prompt_article({ building }),
+		timeline: m.siteimport_prompt_timeline({
+			max: SITE_TIMELINE_MAX,
+			dateMax: SITE_EVENT_DATE_MAX,
+			textMax: SITE_EVENT_TEXT_MAX,
+		}),
 		sources: m.siteimport_prompt_sources(),
 		parts: m.siteimport_prompt_parts({
 			max: SITE_PARTS_MAX,
@@ -102,6 +104,6 @@ export function importPrompt(): string {
 		fields: Object.entries(fields)
 			.map(([key, description]) => `- ${key}: ${description}`)
 			.join('\n'),
-		example: JSON.stringify(example(building, history), null, 2),
+		example: JSON.stringify(example(building), null, 2),
 	})
 }

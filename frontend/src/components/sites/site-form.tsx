@@ -24,7 +24,7 @@ import {
 	siteHeritageLabel,
 } from '~/lib/sites/labels'
 import { SiteArticleField } from './site-form-article'
-import { SiteDataField } from './site-form-data'
+import { SiteDataField, SiteTimelineField } from './site-form-data'
 import type { SiteErrors, SiteValues } from './site-form-values'
 
 type Props = {
@@ -157,6 +157,12 @@ export function SiteDetails(
 					rows={props.values.facts}
 					onChange={(rows) => props.set('facts', rows)}
 					errors={props.errors.facts}
+					disabled={props.disabled}
+				/>
+				<SiteTimelineField
+					rows={props.values.timeline}
+					onChange={(rows) => props.set('timeline', rows)}
+					errors={props.errors.timeline}
 					disabled={props.disabled}
 				/>
 				<SiteArticleField

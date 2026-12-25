@@ -16,12 +16,12 @@ export function SiteArticleField(props: {
 	const [preview, setPreview] = createSignal(false)
 	let textarea!: HTMLTextAreaElement
 
-	// The headings the import prompt asks for too, each with an empty bullet.
+	// The heading the import prompt asks for too, with an empty bullet.
 	const insertOutline = () => {
-		const first = `## ${m.siteform_outline_building()}\n\n- `
-		props.onInput(`${first}\n\n## ${m.siteform_outline_history()}\n\n- `)
+		const outline = `## ${m.siteform_outline_building()}\n\n- `
+		props.onInput(outline)
 		textarea.focus()
-		textarea.setSelectionRange(first.length, first.length)
+		textarea.setSelectionRange(outline.length, outline.length)
 	}
 
 	return (

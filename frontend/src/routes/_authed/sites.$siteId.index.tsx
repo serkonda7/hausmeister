@@ -19,6 +19,7 @@ import { SiteParts } from '~/components/sites/parts'
 import { SitePhotos } from '~/components/sites/photos'
 import { ShareDialog } from '~/components/sites/sharing'
 import { SiteSources } from '~/components/sites/sources'
+import { SiteTimeline } from '~/components/sites/timeline'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
 import {
@@ -139,12 +140,11 @@ function SiteView(props: { site: SiteDetail }) {
 						<Show when={s().summary}>
 							<p class="site-summary break">{s().summary}</p>
 						</Show>
-						<Show
-							when={s().article.trim()}
-							fallback={<p class="hint">{m.site_article_empty()}</p>}
-						>
-							<Article markdown={s().article} sources={s().sources} />
+						<Show when={!s().article.trim() && !s().timeline.length}>
+							<p class="hint">{m.site_article_empty()}</p>
 						</Show>
+						<Article markdown={s().article} sources={s().sources} />
+						<SiteTimeline site={s()} />
 						<SiteParts site={s()} />
 						<SiteSources site={s()} />
 					</div>

@@ -6,6 +6,7 @@ import {
 	SITE_CONDITIONS,
 	SITE_HERITAGE,
 	type SiteCategory,
+	type SiteEvent,
 	type SiteFact,
 } from 'shared/src/sites/constants'
 import type { SiteDetail } from 'shared/src/sites/types'
@@ -23,6 +24,7 @@ export type SiteValues = {
 	built: string
 	usedUntil: string
 	facts: SiteFact[]
+	timeline: SiteEvent[]
 	summary: string
 	article: string
 }
@@ -30,6 +32,8 @@ export type SiteValues = {
 export type SiteErrors = Partial<Record<'name' | 'category' | 'position', string>> & {
 	/** Half-filled rows of the building data: index -> the empty part. */
 	facts?: ReadonlyMap<number, keyof SiteFact>
+	/** The same for the usage history. */
+	timeline?: ReadonlyMap<number, keyof SiteEvent>
 }
 
 export const emptySiteValues = (): SiteValues => ({
@@ -44,6 +48,7 @@ export const emptySiteValues = (): SiteValues => ({
 	built: '',
 	usedUntil: '',
 	facts: [],
+	timeline: [],
 	summary: '',
 	article: '',
 })
@@ -60,6 +65,7 @@ export const siteValues = (s: SiteDetail): SiteValues => ({
 	built: s.built ?? '',
 	usedUntil: s.usedUntil ?? '',
 	facts: s.facts.map(({ label, value }) => ({ label, value })),
+	timeline: s.timeline.map(({ date, text }) => ({ date, text })),
 	summary: s.summary ?? '',
 	article: s.article,
 })
@@ -70,14 +76,31 @@ export const filledFacts = (rows: readonly SiteFact[]): SiteFact[] =>
 		.map((r) => ({ label: r.label.trim(), value: r.value.trim() }))
 		.filter((r) => r.label || r.value)
 
-const comparable = (v: SiteValues[keyof SiteValues]) =>
-	typeof v === 'string' ? v : JSON.stringify(filledFacts(v))
+export const filledTimeline = (rows: readonly SiteEvent[]): SiteEvent[] =>
+	rows.map((r) => ({ date: r.date.trim(), text: r.text.trim() })).filter((r) => r.date || r.text)
+
+const comparable = (v: SiteValues, key: keyof SiteValues) =>
+	key === 'facts'
+		? JSON.stringify(filledFacts(v.facts))
+		: key === 'timeline'
+			? JSON.stringify(filledTimeline(v.timeline))
+			: v[key]
 
 /** The fields in which `to` differs from `from`. */
 export const changedKeys = (from: SiteValues, to: SiteValues) =>
 	(Object.keys(from) as (keyof SiteValues)[]).filter(
-		(k) => comparable(from[k]) !== comparable(to[k]),
+		(k) => comparable(from, k) !== comparable(to, k),
 	)
+
+/** Half-filled rows: index -> the empty part. */
+function halfRows<K extends string>(rows: readonly Record<K, string>[], first: K, second: K) {
+	const half = new Map<number, K>()
+	rows.forEach((r, i) => {
+		const start = r[first].trim()
+		if (!start !== !r[second].trim()) half.set(i, start ? second : first)
+	})
+	return half.size ? half : undefined
+}
 
 export function siteErrors(v: SiteValues): SiteErrors {
 	const errors: SiteErrors = {}
@@ -85,20 +108,23 @@ export function siteErrors(v: SiteValues): SiteErrors {
 	if (!v.category) errors.category = m.siteform_category_required()
 	if (!v.position.trim()) errors.position = m.siteform_position_required()
 	else if (!parseCoordinates(v.position)) errors.position = m.siteform_position_invalid()
-	const half = new Map<number, keyof SiteFact>()
-	v.facts.forEach((r, i) => {
-		const label = r.label.trim()
-		if (!label !== !r.value.trim()) half.set(i, label ? 'value' : 'label')
-	})
-	if (half.size) errors.facts = half
+	const facts = halfRows(v.facts, 'label', 'value')
+	if (facts) errors.facts = facts
+	const timeline = halfRows(v.timeline, 'date', 'text')
+	if (timeline) errors.timeline = timeline
 	return errors
 }
 
 /** Focuses the first field with an error. */
 export function focusSiteError(errors: SiteErrors) {
 	const first = (['name', 'category', 'position'] as const).find((k) => errors[k])
-	const row = errors.facts?.entries().next().value
-	const id = first ? `site-${first}` : row && `site-data-${row[0]}-${row[1]}`
+	const fact = errors.facts?.entries().next().value
+	const event = errors.timeline?.entries().next().value
+	const id = first
+		? `site-${first}`
+		: fact
+			? `site-data-${fact[0]}-${fact[1]}`
+			: event && `site-timeline-${event[0]}-${event[1]}`
 	if (!id) return
 	queueMicrotask(() => {
 		const el = document.getElementById(id)
@@ -125,6 +151,7 @@ export function siteInput(v: SiteValues, keys: readonly (keyof SiteValues)[]) {
 		built: { built: v.built },
 		usedUntil: { usedUntil: v.usedUntil },
 		facts: { facts: filledFacts(v.facts) },
+		timeline: { timeline: filledTimeline(v.timeline) },
 		summary: { summary: v.summary },
 		article: { article: v.article },
 	}
@@ -140,6 +167,7 @@ export function siteInput(v: SiteValues, keys: readonly (keyof SiteValues)[]) {
 			(typeof all)['built'] &
 			(typeof all)['usedUntil'] &
 			(typeof all)['facts'] &
+			(typeof all)['timeline'] &
 			(typeof all)['summary'] &
 			(typeof all)['article']
 	>

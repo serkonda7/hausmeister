@@ -104,7 +104,7 @@ export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
 
 	const texts = new Map<string, (string | null)[]>()
-	for (const { id, facts, ...own } of db
+	for (const { id, facts, timeline, ...own } of db
 		.select({
 			id: sites.id,
 			name: sites.name,
@@ -115,11 +115,16 @@ export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string
 			usedUntil: sites.usedUntil,
 			accessNote: sites.accessNote,
 			facts: sites.facts,
+			timeline: sites.timeline,
 		})
 		.from(sites)
 		.where(visibleSitesWhere(ctx))
 		.all()) {
-		texts.set(id, [...Object.values(own), ...facts.flatMap((f) => [f.label, f.value])])
+		texts.set(id, [
+			...Object.values(own),
+			...facts.flatMap((f) => [f.label, f.value]),
+			...timeline.flatMap((e) => [e.date, e.text]),
+		])
 	}
 	for (const p of db
 		.select({ siteId: sitePhotos.siteId, caption: sitePhotos.caption, group: sitePhotos.group })
@@ -200,6 +205,7 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		built: s.built,
 		usedUntil: s.usedUntil,
 		facts: s.facts,
+		timeline: s.timeline,
 		summary: s.summary,
 		article: s.article,
 		visibility: s.visibility,
@@ -233,6 +239,7 @@ function insertSite(tx: DbOrTx, ctx: AuthCtx, input: typeof createSiteInput.infe
 			built: input.built ?? null,
 			usedUntil: input.usedUntil ?? null,
 			facts: input.facts ?? [],
+			timeline: input.timeline ?? [],
 			summary: input.summary ?? null,
 			article: input.article ?? '',
 			visibility: input.visibility ?? 'household',
@@ -324,6 +331,7 @@ export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { ver
 		if (input.built !== undefined) set.built = input.built
 		if (input.usedUntil !== undefined) set.usedUntil = input.usedUntil
 		if (input.facts !== undefined) set.facts = input.facts
+		if (input.timeline !== undefined) set.timeline = input.timeline
 		if (input.summary !== undefined) set.summary = input.summary
 		if (input.article !== undefined) set.article = input.article
 		return { version: writeSite(tx, ctx, site, set) }
@@ -423,8 +431,8 @@ export function restoreRevision(
 // --- Sources -----------------------------------------------------------------
 
 /**
- * One more than any number in use: by a source, or cited in the article or an
- * old version of it, so that a deleted source's citations never point elsewhere.
+ * One more than any number in use: by a source, or cited in the usage history,
+ * the article or an old version of it, so that a deleted source's citations never point elsewhere.
  */
 function nextSourceNumber(db: DbOrTx, site: Site): number {
 	const used = db
@@ -433,15 +441,19 @@ function nextSourceNumber(db: DbOrTx, site: Site): number {
 		.where(eq(siteSources.siteId, site.id))
 		.all()
 		.map((s) => s.number)
-	const texts = db
+	const revisions = db
 		.select({ article: siteRevisions.article })
 		.from(siteRevisions)
 		.where(eq(siteRevisions.siteId, site.id))
 		.all()
-	texts.push({ article: site.article })
+	const texts = [
+		site.article,
+		...site.timeline.map((e) => e.text),
+		...revisions.map((r) => r.article),
+	]
 	let max = Math.max(0, ...used)
-	for (const { article } of texts) {
-		for (const m of article.matchAll(/\[\^(\d{1,6})\]/g)) max = Math.max(max, Number(m[1]))
+	for (const text of texts) {
+		for (const m of text.matchAll(/\[\^(\d{1,6})\]/g)) max = Math.max(max, Number(m[1]))
 	}
 	return max + 1
 }

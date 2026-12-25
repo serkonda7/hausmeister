@@ -18,57 +18,67 @@ export function jumpTo(id: string) {
 	el?.focus({ preventScroll: true })
 }
 
+/**
+ * Inline Markdown as elements. `known`: the numbers that have a source. Only the
+ * first citation of a source, one not yet in `cited`, gets the id its "back"
+ * button returns to.
+ */
+export const renderInlines = (
+	nodes: Inline[],
+	known: ReadonlySet<number>,
+	cited: Set<number>,
+): JSX.Element => (
+	<For each={nodes}>
+		{(n) => {
+			switch (n.type) {
+				case 'text':
+					return n.text
+				case 'bold':
+					return <strong>{renderInlines(n.children, known, cited)}</strong>
+				case 'italic':
+					return <em>{renderInlines(n.children, known, cited)}</em>
+				case 'link':
+					return (
+						<a
+							href={n.href}
+							class="link-underlined"
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{renderInlines(n.children, known, cited)}
+						</a>
+					)
+				default: {
+					if (!known.has(n.number)) return `[^${n.number}]`
+					const first = !cited.has(n.number)
+					cited.add(n.number)
+					return (
+						<sup>
+							<a
+								id={first ? citeAnchor(n.number) : undefined}
+								href={`#${sourceAnchor(n.number)}`}
+								class="cite link focus-ring"
+								aria-label={m.site_cite_label({ number: n.number })}
+								onClick={(e) => {
+									e.preventDefault()
+									jumpTo(sourceAnchor(n.number))
+								}}
+							>
+								{n.number}
+							</a>
+						</sup>
+					)
+				}
+			}
+		}}
+	</For>
+)
+
 export function Article(props: { markdown: string; sources?: readonly { number: number }[] }) {
 	const blocks = createMemo(() => parseMarkdown(props.markdown))
 	const known = createMemo(() => new Set(props.sources?.map((s) => s.number)))
 
-	// Only the first citation of a source gets the id its "back" button returns to.
-	const inlines = (nodes: Inline[], cited: Set<number>): JSX.Element => (
-		<For each={nodes}>
-			{(n) => {
-				switch (n.type) {
-					case 'text':
-						return n.text
-					case 'bold':
-						return <strong>{inlines(n.children, cited)}</strong>
-					case 'italic':
-						return <em>{inlines(n.children, cited)}</em>
-					case 'link':
-						return (
-							<a
-								href={n.href}
-								class="link-underlined"
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								{inlines(n.children, cited)}
-							</a>
-						)
-					default: {
-						if (!known().has(n.number)) return `[^${n.number}]`
-						const first = !cited.has(n.number)
-						cited.add(n.number)
-						return (
-							<sup>
-								<a
-									id={first ? citeAnchor(n.number) : undefined}
-									href={`#${sourceAnchor(n.number)}`}
-									class="cite link focus-ring"
-									aria-label={m.site_cite_label({ number: n.number })}
-									onClick={(e) => {
-										e.preventDefault()
-										jumpTo(sourceAnchor(n.number))
-									}}
-								>
-									{n.number}
-								</a>
-							</sup>
-						)
-					}
-				}
-			}}
-		</For>
-	)
+	const inlines = (nodes: Inline[], cited: Set<number>) => renderInlines(nodes, known(), cited)
 
 	const rendered = createMemo(() => {
 		const cited = new Set<number>()

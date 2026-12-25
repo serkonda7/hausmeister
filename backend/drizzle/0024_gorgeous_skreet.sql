@@ -1,0 +1,1 @@
+ALTER TABLE `sites` ADD `timeline` text DEFAULT '[]' NOT NULL;

@@ -169,6 +169,13 @@
       "when": 1798215571487,
       "tag": "0023_third_tarantula",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798219071116,
+      "tag": "0024_gorgeous_skreet",
+      "breakpoints": true
     }
   ]
 }

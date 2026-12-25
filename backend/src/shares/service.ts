@@ -240,6 +240,7 @@ function sharedSite(db: DbOrTx, s: Site): SharedSite {
 		built: s.built,
 		usedUntil: s.usedUntil,
 		facts: s.facts,
+		timeline: s.timeline,
 		summary: s.summary,
 		article: s.article,
 		photos: sitePhotoList(db, s.id).map(photoRow),

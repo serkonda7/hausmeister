@@ -41,6 +41,15 @@ export const SITE_FACT_LABEL_MAX = 60
 export const SITE_FACT_VALUE_MAX = 300
 /** One free row of building data, e.g. { label: 'Nutzfläche', value: '750 m²' }. */
 export type SiteFact = { label: string; value: string }
+/** Usage history of a site: rows, and the length of their two parts. */
+export const SITE_TIMELINE_MAX = 100
+export const SITE_EVENT_DATE_MAX = 60
+export const SITE_EVENT_TEXT_MAX = 1000
+/**
+ * One event of the usage history. The date is free text ("um 1850"); the text
+ * takes the article's inline Markdown, `[^3]` cites the source with number 3.
+ */
+export type SiteEvent = { date: string; text: string }
 /** Parts of a site with their own position, e.g. an entrance or a shaft. */
 export const SITE_PARTS_MAX = 50
 export const SITE_PART_NAME_MAX = 100

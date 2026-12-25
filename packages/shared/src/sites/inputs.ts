@@ -11,6 +11,8 @@ import {
 	SITE_ARTICLE_MAX,
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
+	SITE_EVENT_DATE_MAX,
+	SITE_EVENT_TEXT_MAX,
 	SITE_FACT_LABEL_MAX,
 	SITE_FACT_VALUE_MAX,
 	SITE_FACTS_MAX,
@@ -21,6 +23,7 @@ import {
 	SITE_PART_NOTE_MAX,
 	SITE_PARTS_MAX,
 	SITE_SUMMARY_MAX,
+	SITE_TIMELINE_MAX,
 } from './constants'
 
 const version = type('number.safe & number.integer >= 1')
@@ -48,6 +51,12 @@ const fact = type({
 	value: type('string.trim').to(`1 <= string <= ${SITE_FACT_VALUE_MAX}`),
 })
 
+const event = type({
+	'+': 'delete',
+	date: type('string.trim').to(`1 <= string <= ${SITE_EVENT_DATE_MAX}`),
+	text: type('string.trim').to(`1 <= string <= ${SITE_EVENT_TEXT_MAX}`),
+})
+
 const siteFields = {
 	name: type('string.trim').to(`1 <= string <= ${SITE_NAME_MAX}`),
 	aliases: type('string.trim').to(`string <= ${SITE_ALIASES_MAX}`).pipe(nullIfEmpty).or('null'),
@@ -63,6 +72,8 @@ const siteFields = {
 	summary: type('string.trim').to(`string <= ${SITE_SUMMARY_MAX}`).pipe(nullIfEmpty).or('null'),
 	/** The whole list, in the order shown. */
 	facts: fact.array().atMostLength(SITE_FACTS_MAX),
+	/** The whole list, in the order shown. */
+	timeline: event.array().atMostLength(SITE_TIMELINE_MAX),
 	article: type(`string <= ${SITE_ARTICLE_MAX}`),
 }
 
@@ -79,6 +90,7 @@ const newSiteFields = {
 	'built?': siteFields.built,
 	'usedUntil?': siteFields.usedUntil,
 	'facts?': siteFields.facts,
+	'timeline?': siteFields.timeline,
 	'summary?': siteFields.summary,
 	'article?': siteFields.article,
 } as const
@@ -106,6 +118,7 @@ export const updateSiteInput = type({
 	'built?': siteFields.built,
 	'usedUntil?': siteFields.usedUntil,
 	'facts?': siteFields.facts,
+	'timeline?': siteFields.timeline,
 	'summary?': siteFields.summary,
 	'article?': siteFields.article,
 })

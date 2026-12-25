@@ -14,6 +14,7 @@ import { SiteDetails, SiteNameAndCategory } from '~/components/sites/site-form'
 import {
 	changedKeys,
 	filledFacts,
+	filledTimeline,
 	focusSiteError,
 	type SiteErrors,
 	siteErrors,
@@ -100,6 +101,7 @@ const FIELDS: Record<keyof SiteValues, () => string> = {
 	built: m.siteform_built,
 	usedUntil: m.siteform_used_until,
 	facts: m.siteform_data,
+	timeline: m.site_timeline,
 	summary: m.siteform_summary,
 	article: m.siteform_article,
 }
@@ -107,6 +109,10 @@ const FIELDS: Record<keyof SiteValues, () => string> = {
 function shownValue(key: keyof SiteValues, v: SiteValues) {
 	if (key === 'facts') {
 		const rows = filledFacts(v.facts).map((r) => `${r.label}: ${r.value}`)
+		return rows.join('; ') || '—'
+	}
+	if (key === 'timeline') {
+		const rows = filledTimeline(v.timeline).map((r) => `${r.date}: ${r.text}`)
 		return rows.join('; ') || '—'
 	}
 	const value = v[key]
