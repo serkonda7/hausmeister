@@ -4,14 +4,14 @@
 //   view      request a loan; the item's managers approve or decline
 //   manage    approve, decline
 //   borrower  cancel an open request, mark an approved loan as picked up, return
-// Individual items can be out once at a time and show `on_loan` while out (back to `available` on return).
+// Individual items can be out once at a time and show `on_loan` while out and get their former status back on return.
 // Stock items lend quantities: the sum of out loans never exceeds the quantity; their status does not change.
 // Gone items (archived, given away, sold, disposed) cannot be lent.
 //
 // Visibility: out loans (the current holder) are part of the item for every viewer; requests and approved loans only for managers and the borrower.
 // A borrower always sees their own loans, with the item's name, even when the item itself is not visible to them (someone lent it to them on purpose).
 // Request-workflow events are hidden below manage in the history.
-import { and, asc, eq, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
 import { isGoneStatus } from 'shared/src/items/constants'
 import {
@@ -55,6 +55,7 @@ import { writeVersioned } from '../items/access'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
 import { linkedItems } from '../items/linked'
 import { managerAudience, notify, withdrawLoanNotices } from '../notifications/service'
+import { isLent, outQuantity } from './out'
 
 function tracking(db: DbOrTx, item: Pick<Item, 'typeId'>): 'individual' | 'stock' {
 	return (
@@ -63,23 +64,6 @@ function tracking(db: DbOrTx, item: Pick<Item, 'typeId'>): 'individual' | 'stock
 			.from(itemTypes)
 			.where(eq(itemTypes.id, item.typeId))
 			.get()?.t ?? 'individual'
-	)
-}
-
-/** Sum of quantities out (excluding `exceptLoanId`). */
-function outQuantity(db: DbOrTx, itemId: string, exceptLoanId?: string): number {
-	return (
-		db
-			.select({ n: sql<number>`coalesce(sum(${loans.quantity}), 0)` })
-			.from(loans)
-			.where(
-				and(
-					eq(loans.itemId, itemId),
-					eq(loans.status, 'out'),
-					exceptLoanId ? ne(loans.id, exceptLoanId) : undefined,
-				),
-			)
-			.get()?.n ?? 0
 	)
 }
 
@@ -102,18 +86,33 @@ function assertAvailable(db: DbOrTx, item: Item, quantity: number | undefined): 
 	return q
 }
 
-/** Individual items show on_loan while out and available again on return. */
-function syncStatus(tx: DbOrTx, item: Item, out: boolean): { from: string; to: string } | null {
-	if (tracking(tx, item) !== 'individual') return null
-	if (out && item.status !== 'on_loan' && !isGoneStatus(item.status)) {
+/**
+ * Individual items show on_loan while out. The loan keeps the status from before, and the return restores it.
+ * What someone set meanwhile stays, except `lost`: it is back.
+ */
+function syncStatus(
+	tx: DbOrTx,
+	item: Item,
+	loan: Loan,
+	out: boolean,
+): { from: string; to: string } | null {
+	const individual = tracking(tx, item) === 'individual'
+	if (out) {
+		if (!individual || item.status === 'on_loan' || isGoneStatus(item.status)) return null
+		// A lost thing that can be lent has turned up.
+		const itemStatus = item.status === 'lost' ? 'available' : item.status
+		tx.update(loans).set({ itemStatus }).where(eq(loans.id, loan.id)).run()
 		writeVersioned(tx, item.id, item.version, { status: 'on_loan' })
 		return { from: item.status, to: 'on_loan' }
 	}
-	if (!out && item.status === 'on_loan' && outQuantity(tx, item.id) === 0) {
-		writeVersioned(tx, item.id, item.version, { status: 'available' })
-		return { from: 'on_loan', to: 'available' }
-	}
-	return null
+	// `itemStatus` is set: this loan made it on_loan, even if the type tracks stock by now.
+	const ours = individual
+		? item.status === 'on_loan' || item.status === 'lost'
+		: item.status === 'on_loan' && !!loan.itemStatus
+	if (!ours || isLent(tx, item.id)) return null
+	const to = loan.itemStatus ?? 'available'
+	writeVersioned(tx, item.id, item.version, { status: to })
+	return { from: item.status, to }
 }
 
 type Borrower = Pick<Loan, 'borrowerUserId' | 'borrowerContactId'>
@@ -158,7 +157,7 @@ function recordHandover(
 	item: Item,
 ) {
 	const lent = action === 'item.lent'
-	const status = syncStatus(tx, item, lent)
+	const status = syncStatus(tx, item, loan, lent)
 	recordEvent(tx, {
 		actorId: ctx.userId,
 		action,

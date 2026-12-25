@@ -15,7 +15,7 @@
 import { and, asc, count, eq } from 'drizzle-orm'
 import { diffFields, type FieldDiff } from 'shared/src/diff'
 import { collectReferences, listOf, suggestsValues } from 'shared/src/item-types/fields'
-import { ITEM_TAGS_MAX } from 'shared/src/items/constants'
+import { ITEM_TAGS_MAX, statusFitsLoan } from 'shared/src/items/constants'
 import {
 	type BulkMoveInput,
 	bulkMoveInput,
@@ -88,6 +88,7 @@ import {
 	planItemTypeChange,
 	prepareItemAttributes,
 } from '../item-types/service'
+import { isLent } from '../loans/out'
 import { canSeeLocation, visibleLocationIds } from '../locations/visibility'
 import { withdrawLoanNotices } from '../notifications/service'
 import { reindexItems, removeFromIndex } from '../search/indexer'
@@ -409,6 +410,7 @@ export function getItem(db: AppDb, ctx: AuthCtx, id: string): ItemDetail {
 		tags: tagsOfItems(db, [item.id]).get(item.id) ?? [],
 		path,
 		contentsCount,
+		lent: isLent(db, item.id),
 		attachments: filterAttachments(atts, level),
 		references: {
 			users: Object.fromEntries(userNames(db, refUsers)),
@@ -536,7 +538,14 @@ function writeItemChanges(
 	const diff = diffFields(current, place)
 	const moved = Object.keys(diff).length > 0
 	const status = input.status ?? item.status
-	if (status !== item.status && !canChangeStatus(level, item.status, status)) throw forbidden()
+	if (status !== item.status) {
+		if (!canChangeStatus(level, item.status, status)) throw forbidden()
+		if (
+			isLent(tx, item.id) &&
+			!statusFitsLoan(status, requireType(tx, item.typeId, true).tracking)
+		)
+			throw new ItemsError(409, 'ITEM_LENT')
+	}
 	if (!edits && !moved && status === item.status) return item.version
 	const version = writeVersioned(tx, item.id, item.version, {
 		...edits,
@@ -888,12 +897,14 @@ export function removeItemGrant(db: AppDb, ctx: AuthCtx, raw: RemoveGrantInput):
 /**
  * Deletes the item (grants, tags and attachment rows cascade; events stay).
  * Items inside it stay where the container was, outside any container.
+ * ITEM_LENT while it is out: its loan would vanish with it.
  */
 export function deleteItem(db: AppDb, ctx: AuthCtx, raw: { id: string; version: number }) {
 	const input = parseInput(itemRefInput, raw)
 	db.transaction((tx) => {
 		const { item } = requireItemForCtx(tx, ctx, input.id, 'manage')
 		assertVersion(item, input.version)
+		if (isLent(tx, item.id)) throw new ItemsError(409, 'ITEM_LENT')
 		const inside = tx
 			.select({ id: items.id, version: items.version })
 			.from(items)
@@ -916,7 +927,7 @@ export function deleteItem(db: AppDb, ctx: AuthCtx, raw: { id: string; version: 
 			.all()
 			.map((r) => r.sha)
 		tx.delete(items).where(eq(items.id, item.id)).run()
-		// Its loans are gone with it.
+		// Its finished loans are gone with it.
 		withdrawLoanNotices(tx, item.id)
 		enqueueBlobGc(tx, shas)
 		removeFromIndex(tx, [item.id])

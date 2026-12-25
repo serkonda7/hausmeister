@@ -134,6 +134,8 @@ export type ItemDetail = {
 	path: Crumb[]
 	/** Visible items directly inside this item. */
 	contentsCount: number
+	/** Something of it is out on loan: no delete, and only some statuses (statusFitsLoan). */
+	lent: boolean
 	/** Visible attachments (receipts only at edit+), ordered by sort. */
 	attachments: SerializedAttachment[]
 	/** Names for ids in `user`/`item` attributes; invisible items are left out. */

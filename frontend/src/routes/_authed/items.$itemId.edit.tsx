@@ -84,7 +84,7 @@ function EditItemPage() {
 						when={d().permissions.canEdit}
 						fallback={<p role="alert">{m.items_error_forbidden()}</p>}
 					>
-						<EditForm initial={untrack(d)} />
+						<EditForm initial={untrack(d)} latest={d()} />
 					</Show>
 				</div>
 			)}
@@ -98,7 +98,8 @@ type Snapshot = { version: number; base: EditValues; attributes: Record<string, 
 const pick = <T extends object>(o: T, keys: readonly (keyof T)[]) =>
 	Object.fromEntries(keys.map((k) => [k, o[k]])) as Partial<T>
 
-function EditForm(props: { initial: ItemDetail }) {
+/** `initial` fills the form; `latest` follows refetches, for what depends on the item being lent. */
+function EditForm(props: { initial: ItemDetail; latest: ItemDetail }) {
 	const qc = useQueryClient()
 	const refreshItems = useRefreshItems()
 	const navigate = useNavigate()
@@ -333,8 +334,8 @@ function EditForm(props: { initial: ItemDetail }) {
 				/>
 				<StatusField
 					id="edit-status"
+					detail={props.latest}
 					initial={snapshot().base.status}
-					canManage={props.initial.permissions.canManage}
 					value={base.status}
 					onChange={(s) => setBase('status', s)}
 				/>

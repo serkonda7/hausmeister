@@ -31,6 +31,13 @@ export const GONE_STATUSES = [
 /** Setting or leaving one of these needs `manage`; every other status change needs `use`. */
 export const isGoneStatus = (s: ItemStatus) => (GONE_STATUSES as readonly string[]).includes(s)
 
+/** While an individual item is out it is on loan, and at most broken or lost at the borrower's. */
+const LENT_STATUSES: readonly ItemStatus[] = ['on_loan', 'needs_repair', 'lost']
+
+/** Statuses an item may get while (some of) it is lent; the others need the return first. */
+export const statusFitsLoan = (s: ItemStatus, tracking: 'individual' | 'stock') =>
+	tracking === 'individual' ? LENT_STATUSES.includes(s) : !isGoneStatus(s)
+
 /** Below the minimum, when one is set (same rule as the list's lowStock filter). */
 export const isLowStock = (s: { quantity: number; minQuantity: number | null }) =>
 	s.minQuantity !== null && s.quantity < s.minQuantity

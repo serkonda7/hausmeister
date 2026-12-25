@@ -309,8 +309,7 @@ function StatusAction(props: DialogProps) {
 		>
 			<StatusField
 				id="quick-status"
-				initial={props.detail.item.status}
-				canManage={props.detail.permissions.canManage}
+				detail={props.detail}
 				value={status()}
 				onChange={setStatus}
 			/>
@@ -578,29 +577,38 @@ function DeleteAction(props: DialogProps) {
 	const refresh = useRefreshItems()
 	const navigate = useNavigate()
 	return (
-		<ConfirmDialog
-			label={m.item_action_delete()}
-			question={m.item_delete_question({ name: props.detail.item.name })}
-			destructive
-			open
-			onClose={props.onClose}
-			onConfirm={async () => {
-				const it = props.detail.item
-				const r = await runAction(
-					() => rpc.items.delete({ id: it.id, version: it.version }),
-					{
-						success: m.item_deleted({ name: it.name }),
-						onError: (err) => {
-							if (parseItemsError(err).code === 'VERSION_CONFLICT') void refresh()
-							return false
+		<Show
+			when={!props.detail.lent}
+			fallback={
+				<Modal open onClose={props.onClose} title={m.item_action_delete()}>
+					<p>{m.items_error_lent()}</p>
+				</Modal>
+			}
+		>
+			<ConfirmDialog
+				label={m.item_action_delete()}
+				question={m.item_delete_question({ name: props.detail.item.name })}
+				destructive
+				open
+				onClose={props.onClose}
+				onConfirm={async () => {
+					const it = props.detail.item
+					const r = await runAction(
+						() => rpc.items.delete({ id: it.id, version: it.version }),
+						{
+							success: m.item_deleted({ name: it.name }),
+							onError: (err) => {
+								if (parseItemsError(err).code === 'VERSION_CONFLICT') void refresh()
+								return false
+							},
 						},
-					},
-				)
-				if (!r) return
-				await navigate({ to: '/items', replace: true })
-				qc.removeQueries({ queryKey: ['items', 'detail', it.id] })
-				await refresh()
-			}}
-		/>
+					)
+					if (!r) return
+					await navigate({ to: '/items', replace: true })
+					qc.removeQueries({ queryKey: ['items', 'detail', it.id] })
+					await refresh()
+				}}
+			/>
+		</Show>
 	)
 }

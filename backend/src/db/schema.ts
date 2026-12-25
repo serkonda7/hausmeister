@@ -529,6 +529,8 @@ export const loans = sqliteTable(
 			onDelete: 'set null',
 		}),
 		status: text('status', { enum: LOAN_STATUSES }).notNull(),
+		/** The item's status before it went out; the return restores it. Null: `available`. */
+		itemStatus: text('item_status', { enum: ITEM_STATUSES }),
 		note: text('note'),
 		requestedBy: text('requested_by').references(() => users.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),

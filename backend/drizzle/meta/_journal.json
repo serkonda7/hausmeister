@@ -162,6 +162,13 @@
       "when": 1798213339277,
       "tag": "0022_happy_wild_child",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798215571487,
+      "tag": "0023_third_tarantula",
+      "breakpoints": true
     }
   ]
 }
