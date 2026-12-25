@@ -254,6 +254,8 @@ function ItemView(props: { detail: ItemDetail }) {
 
 							<Show when={perms().canUse}>
 								<MoveAction detail={d()} />
+							</Show>
+							<Show when={perms().canUse || can(ctx().user, 'items.write')}>
 								<ItemActionMenu detail={d()} user={ctx().user} />
 							</Show>
 						</div>

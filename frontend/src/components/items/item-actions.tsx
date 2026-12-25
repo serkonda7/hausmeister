@@ -1,6 +1,6 @@
 // Actions on the item page, each shown only at the level that allows it
 // (ItemDetail.permissions): move and status (use), change type (edit), owner,
-// visibility and delete (manage). Every write sends the version it read; on
+// visibility and delete (manage), duplicate (may create items). Every write sends the version it read; on
 // VERSION_CONFLICT the item is reloaded and the user told.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { createForm } from '@tanstack/solid-form'
@@ -53,6 +53,7 @@ export function ItemActionMenu(props: DetailProps) {
 	const [action, select] = createSignal<Action>()
 	const close = () => select(undefined)
 	const perms = () => props.detail.permissions
+	const navigate = useNavigate()
 	const pending = useQuery(() => itemTransferQuery(props.detail.item.id))
 	const canOffer = () => perms().canTransfer && pending.isSuccess && !pending.data
 	const ownerLabel = () =>
@@ -69,7 +70,7 @@ export function ItemActionMenu(props: DetailProps) {
 					<Icon name="dots-vertical" />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent>
-					<Show when={!perms().canEdit}>
+					<Show when={perms().canUse && !perms().canEdit}>
 						<DropdownMenuItem onSelect={() => select('status')}>
 							{m.item_action_status()}
 						</DropdownMenuItem>
@@ -77,6 +78,18 @@ export function ItemActionMenu(props: DetailProps) {
 					<Show when={perms().canEdit}>
 						<DropdownMenuItem onSelect={() => select('type')}>
 							{m.item_action_type()}
+						</DropdownMenuItem>
+					</Show>
+					<Show when={can(props.user, 'items.write')}>
+						<DropdownMenuItem
+							onSelect={() =>
+								void navigate({
+									to: '/items/new',
+									search: { from: props.detail.item.id },
+								})
+							}
+						>
+							{m.item_action_duplicate()}
 						</DropdownMenuItem>
 					</Show>
 					<Show when={perms().canChangeOwner || canOffer()}>

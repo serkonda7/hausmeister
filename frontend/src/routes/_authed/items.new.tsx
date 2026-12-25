@@ -1,7 +1,7 @@
 // The item is created first; photos are uploaded once it exists. A failed
 // upload keeps the item and the photos and offers a retry.
 // "Save and add next" mounts a fresh form that keeps type, place, owner and
-// visibility.
+// visibility; ?from=<itemId> prefills the form with a copy of that item.
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
@@ -9,6 +9,7 @@ import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { activeFields, type FieldDefinition } from 'shared/src/item-types/fields'
 import { flattenTree } from 'shared/src/item-types/tree'
 import { parseItemsError } from 'shared/src/items/errors'
+import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import {
@@ -39,6 +40,7 @@ import {
 	type Placement,
 	placementInput,
 } from '~/components/items/location-picker'
+import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
 import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { useRefreshItems } from '~/components/items/use-item-write'
@@ -50,6 +52,7 @@ import { Icon, type IconName } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
+import { duplicateValues } from '~/lib/items/duplicate'
 import {
 	type BaseErrors,
 	emptyBaseValues,
@@ -73,6 +76,8 @@ type NewItemSearch = {
 	container?: string
 	/** A scanned ISBN-13 without a match: a type with an ISBN field, filled in by lookup. */
 	isbn?: string
+	/** Duplicate this item: prefill the form with its values. */
+	from?: string
 }
 
 const parseSearch = (raw: Record<string, unknown>): NewItemSearch => ({
@@ -80,6 +85,7 @@ const parseSearch = (raw: Record<string, unknown>): NewItemSearch => ({
 	loc: id(raw.loc),
 	container: id(raw.container),
 	isbn: str(raw.isbn, 20, 1),
+	from: id(raw.from),
 })
 
 const LAST_TYPE_KEY = 'hm.lastTypeId'
@@ -89,18 +95,35 @@ export const Route = createFileRoute('/_authed/items/new')({
 	beforeLoad: ({ context }) => {
 		if (!can(context.user, 'items.write')) throw notFound()
 	},
-	loaderDeps: ({ search }) => ({ type: search.type }),
-	loader: ({ context, deps }) => {
-		if (deps.type) {
-			void context.queryClient.prefetchQuery(itemTypeQuery(deps.type))
-			void context.queryClient.prefetchQuery(fieldSuggestionsQuery(deps.type))
+	loaderDeps: ({ search }) => ({ type: search.type, from: search.from }),
+	loader: async ({ context, deps }) => {
+		const qc = context.queryClient
+		const prefetchType = (typeId: string) => {
+			void qc.prefetchQuery(itemTypeQuery(typeId))
+			void qc.prefetchQuery(fieldSuggestionsQuery(typeId))
 		}
-		return Promise.all([
-			context.queryClient.ensureQueryData(itemTypesQuery(false)),
-			context.queryClient.ensureQueryData(locationsQuery()),
-			context.queryClient.ensureQueryData(principalsQuery()),
-			context.queryClient.ensureQueryData(tagsQuery()),
+		if (deps.type) prefetchType(deps.type)
+		// The item to copy: fetched fresh. null = missing or not visible (404).
+		const source = deps.from
+			? qc.fetchQuery(itemQuery(deps.from)).then(
+					(d) => {
+						if (!d.type.archived) prefetchType(d.item.typeId)
+						return d
+					},
+					(err) => {
+						if (isMissing(err, ['ITEM_NOT_FOUND'])) return null
+						throw err
+					},
+				)
+			: undefined
+		const [item] = await Promise.all([
+			source,
+			qc.ensureQueryData(itemTypesQuery(false)),
+			qc.ensureQueryData(locationsQuery()),
+			qc.ensureQueryData(principalsQuery()),
+			qc.ensureQueryData(tagsQuery()),
 		])
+		return { source: item }
 	},
 	head: () => ({ meta: [{ title: `${m.nav_add_item()} · ${m.app_name()}` }] }),
 	component: NewItemPage,
@@ -119,8 +142,11 @@ type FormStart = {
 	attributes: Record<string, unknown>
 	place: Placement
 	containerName?: string
+	itemNames?: Record<string, string>
 	owner: OwnerValue
 	visibility: 'household' | 'private'
+	/** The item being duplicated, with what was left out. */
+	copyOf?: { id: string; name: string; notes: string[] }
 	/** The item saved just before, when adding one after another. */
 	previous?: { id: string; name: string }
 }
@@ -128,11 +154,34 @@ type FormStart = {
 function NewItemPage() {
 	const ctx = Route.useRouteContext()
 	const search = Route.useSearch()
+	const loaded = Route.useLoaderData()
 	const navigate = useNavigate()
+	const qc = useQueryClient()
 
 	// Read once: later changes of the URL don't touch a form in progress.
-	function firstStart(): FormStart {
+	function firstStart(): FormStart | null {
 		const s = search()
+		const user = ctx().user
+		if (s.from) {
+			const source: ItemDetail | null | undefined = loaded().source
+			if (!source) return null
+			const locations = new Set(
+				flattenTree(qc.getQueryData(locationsQuery().queryKey) ?? []).map((l) => l.id),
+			)
+			const users = qc.getQueryData(principalsQuery().queryKey)?.users ?? []
+			const copy = duplicateValues(source, {
+				userId: user.id,
+				canAssign: (uid) =>
+					uid === user.id || (user.admin && users.some((u) => u.id === uid && u.canOwn)),
+				canSeeLocation: (lid) => locations.has(lid),
+			})
+			return {
+				...copy,
+				noLastType: true,
+				containerName: containerName(source),
+				copyOf: { id: source.item.id, name: source.item.name, notes: copy.notes },
+			}
+		}
 		return {
 			typeId: s.type ?? null,
 			noLastType: !!(s.type || s.isbn),
@@ -143,7 +192,7 @@ function NewItemPage() {
 				locationId: s.container ? null : (s.loc ?? null),
 				containerItemId: s.container ?? null,
 			},
-			owner: { ownerKind: 'user', ownerId: ctx().user.id },
+			owner: { ownerKind: 'user', ownerId: user.id },
 			visibility: 'household',
 		}
 	}
@@ -156,7 +205,7 @@ function NewItemPage() {
 	}
 
 	return (
-		<Show when={start()} keyed>
+		<Show when={start()} keyed fallback={<NotFoundCard kind="item" />}>
 			{(s) => <NewItemForm start={s} onNext={addNext} />}
 		</Show>
 	)
@@ -384,6 +433,25 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 			<ItemPageBreadcrumbs current={m.nav_add_item()} />
 			<PageHeader title={m.nav_add_item()} />
 
+			<Show when={init.copyOf}>
+				{(source) => (
+					<div class="soft-box">
+						<p>
+							{m.item_copy_of()}{' '}
+							<Link
+								to="/items/$itemId"
+								params={{ itemId: source().id }}
+								class="link-underlined break"
+							>
+								{source().name}
+							</Link>
+						</p>
+						<p class="hint">{m.item_copy_left_out()}</p>
+						<For each={source().notes}>{(note) => <p class="hint">{note}</p>}</For>
+					</div>
+				)}
+			</Show>
+
 			<Show when={created()}>
 				{(c) => (
 					<div role="alert" class="danger-box">
@@ -592,6 +660,7 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 								fields={t().effectiveFields}
 								idPrefix="new-attr"
 								disabled={!!created()}
+								itemName={(id) => init.itemNames?.[id]}
 							/>
 						</FieldGroup>
 					)}
