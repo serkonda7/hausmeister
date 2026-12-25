@@ -64,7 +64,14 @@
 	html:has(.selection-bar) {
 		scroll-padding-bottom: 9rem;
 		@media (width < 48rem) {
-			scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 12rem);
+			scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 9rem);
+		}
+	}
+	/* Three actions share one row on a phone. */
+	@media (width < 40rem) {
+		.selection-actions > .btn {
+			flex: 1 1 auto;
+			padding-inline: var(--space-1);
 		}
 	}
 }

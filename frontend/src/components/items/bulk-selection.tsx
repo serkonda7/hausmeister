@@ -61,6 +61,7 @@ export function createSelection(
 			if (!next.delete(id)) next.add(id)
 			setIds(next)
 		},
+		allSelected: () => rows().length > 0 && selected().length === rows().length,
 		selectAll: () => setIds(new Set(rows().map((r) => r.id))),
 		deselect(remove: readonly ItemListRow[]) {
 			const next = new Set(ids())
@@ -102,21 +103,21 @@ export function SelectionBar(props: { selection: Selection }) {
 			role="region"
 			aria-label={m.items_bulk_bar()}
 		>
-			<div class="cluster gap-2">
+			<div class="row gap-1">
 				<span class="push-left medium" role="status">
 					{m.items_bulk_count({ count: count() })}
 				</span>
-				<Button variant="ghost" disabled={!count()} onClick={() => s().clear()}>
-					{m.items_bulk_clear()}
+				<Button
+					variant="ghost"
+					onClick={() => (s().allSelected() ? s().clear() : s().selectAll())}
+				>
+					{s().allSelected() ? m.items_bulk_clear() : m.items_bulk_select_all()}
 				</Button>
 				<Button variant="ghost" onClick={() => s().finish()}>
 					{m.items_bulk_done()}
 				</Button>
 			</div>
-			<div class="cluster gap-2">
-				<Button variant="outline" onClick={() => s().selectAll()}>
-					{m.items_bulk_select_all()}
-				</Button>
+			<div class="row gap-2 selection-actions">
 				<Show when={s().canMove()}>
 					<Button disabled={!count() || overBulk()} onClick={() => setDialog('move')}>
 						{m.items_bulk_move()}

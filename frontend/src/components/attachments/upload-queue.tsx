@@ -180,7 +180,11 @@ export function UploadQueue(props: {
 				<p class="hint wide-only">
 					{dragging() ? m.attachments_drop_now() : m.attachments_drop_hint()}
 				</p>
-				<p class="fine-print">{m.attachments_limits_hint()}</p>
+				<p class="fine-print">
+					{kinds().every((k) => k === 'photo')
+						? m.attachments_limits_hint_photo()
+						: m.attachments_limits_hint()}
+				</p>
 				<input
 					ref={cameraInput}
 					type="file"
