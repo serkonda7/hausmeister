@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nightly automatic update (run by hausmeister-update.timer as the owner of the checkout).
-# Installs the newest release with update.sh, then removes images older than the
-# previous one. Does nothing while deploy/auto-update.hold exists (README.md "Roll back").
+# Removes images older than the running release, then installs the newest one with
+# update.sh. Does nothing while deploy/auto-update.hold exists (README.md "Roll back").
 # There is no automatic rollback: the new release may have migrated the database.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -38,12 +38,13 @@ fi
 docker manifest inspect "$IMAGE:$newest" >/dev/null \
   || { echo "cannot find image $IMAGE:$newest: is the Release image workflow still running, or did it fail?" >&2; exit 1; }
 
-echo "== update $current -> $newest"
-./host/update.sh "$newest"
-
-echo "== remove old images"
+# Before the pull, so that the small disk never holds more than two releases.
+echo "== remove images older than $current"
 docker image ls "$IMAGE" --format '{{.Tag}}' | while read -r tag; do
   version=${tag%-ocr}
   [[ "$version" =~ $VERSION_RE && "$version" != "$newest" && "$version" != "$current" ]] || continue
   docker image rm "$IMAGE:$tag" || echo "WARN: could not remove $IMAGE:$tag" >&2
 done
+
+echo "== update $current -> $newest"
+./host/update.sh "$newest"

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "PORT=3002 HOST=127.0.0.1 UPLOAD_DIR=../backend/data/uploads bun --watch src/server.ts",
-    "build": "bun build src/server.ts --compile --minify --outfile dist/ocr",
+    "build": "bun compile --trim --no-compile-function-source --disallow-code-generation-from-strings=strict src/server.ts --outfile dist/ocr",
     "typecheck": "bun check"
   },
   "dependencies": {

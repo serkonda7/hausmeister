@@ -25,6 +25,11 @@ COPY backend/src/ backend/src/
 # Writes dist/hausmeister and, beside it, sharp's native libraries (dist/node_modules/@img).
 RUN bun run --cwd backend build && backend/dist/hausmeister selftest
 
+# The snapshots are for drizzle-kit only: half a megabyte more with every few migrations.
+FROM dependencies AS migrations
+COPY backend/drizzle/ /drizzle/
+RUN rm /drizzle/meta/*_snapshot.json
+
 # No bun and no shell: the executable carries the runtime. glibc and libstdc++ come
 # from the base image (the executable and sharp's prebuilt libvips link against them).
 FROM gcr.io/distroless/cc-debian13
@@ -33,7 +38,7 @@ WORKDIR /app
 # Not embedded in the executable: they would have to be unpacked to /tmp, which is mounted noexec.
 COPY --from=backend /app/backend/dist/node_modules/ ./node_modules/
 COPY --from=backend /app/backend/dist/hausmeister ./
-COPY backend/drizzle/ ./drizzle/
+COPY --from=migrations /drizzle/ ./drizzle/
 COPY --from=frontend /app/frontend/dist/ ./public/
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 PUBLIC_DIR=/app/public PATH=/app:/usr/bin:/bin
 # Same uid as the former bun user, so existing data volumes stay writable.
