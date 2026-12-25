@@ -11,6 +11,9 @@ import {
 	SITE_ARTICLE_MAX,
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
+	SITE_FACT_LABEL_MAX,
+	SITE_FACT_VALUE_MAX,
+	SITE_FACTS_MAX,
 	SITE_HERITAGE,
 	SITE_IMPORT_MAX,
 	SITE_NAME_MAX,
@@ -36,6 +39,12 @@ const webUrl = type('string.trim')
 	.pipe(nullIfEmpty)
 	.or('null')
 
+const fact = type({
+	'+': 'delete',
+	label: type('string.trim').to(`1 <= string <= ${SITE_FACT_LABEL_MAX}`),
+	value: type('string.trim').to(`1 <= string <= ${SITE_FACT_VALUE_MAX}`),
+})
+
 const siteFields = {
 	name: type('string.trim').to(`1 <= string <= ${SITE_NAME_MAX}`),
 	aliases: type('string.trim').to(`string <= ${SITE_ALIASES_MAX}`).pipe(nullIfEmpty).or('null'),
@@ -49,6 +58,8 @@ const siteFields = {
 	built: type('string.trim').to('string <= 60').pipe(nullIfEmpty).or('null'),
 	usedUntil: type('string.trim').to('string <= 60').pipe(nullIfEmpty).or('null'),
 	summary: type('string.trim').to(`string <= ${SITE_SUMMARY_MAX}`).pipe(nullIfEmpty).or('null'),
+	/** The whole list, in the order shown. */
+	facts: fact.array().atMostLength(SITE_FACTS_MAX),
 	article: type(`string <= ${SITE_ARTICLE_MAX}`),
 }
 
@@ -64,6 +75,7 @@ const newSiteFields = {
 	'heritage?': siteFields.heritage,
 	'built?': siteFields.built,
 	'usedUntil?': siteFields.usedUntil,
+	'facts?': siteFields.facts,
 	'summary?': siteFields.summary,
 	'article?': siteFields.article,
 } as const
@@ -90,6 +102,7 @@ export const updateSiteInput = type({
 	'heritage?': siteFields.heritage,
 	'built?': siteFields.built,
 	'usedUntil?': siteFields.usedUntil,
+	'facts?': siteFields.facts,
 	'summary?': siteFields.summary,
 	'article?': siteFields.article,
 })

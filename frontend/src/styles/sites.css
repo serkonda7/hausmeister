@@ -256,6 +256,45 @@
 	font-size: var(--text-sm);
 	line-height: var(--leading-sm);
 }
+/* Labels typed by the user: a long one wraps and leaves the value its room. */
+.facts-free {
+	grid-template-columns: fit-content(45%) minmax(0, 1fr);
+	> dt {
+		min-width: 6rem;
+		overflow-wrap: anywhere;
+		hyphens: auto;
+	}
+}
+/* The building data editor: label and value side by side, also on phones. Not a
+   `.stack`: inline forms would put the list beside its caption. */
+.site-data {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-2);
+}
+.site-data-row {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto auto;
+	gap: var(--space-1);
+}
+.site-data-row > .error-text {
+	grid-column: 1 / -1;
+}
+/* Narrow screens: the room goes to the texts. */
+@media (max-width: 39.99rem) {
+	.site-data-row {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+		> .input {
+			padding-inline: var(--space-2);
+		}
+		> .btn {
+			width: 2.25rem;
+		}
+		> .input::-webkit-calendar-picker-indicator {
+			display: none !important;
+		}
+	}
+}
 /* The tall hit area reaches into the rows around it, so the row stays one line. */
 .facts-copy {
 	margin-block: -0.75rem;

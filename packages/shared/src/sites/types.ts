@@ -4,6 +4,7 @@ import type {
 	SiteAccess,
 	SiteCategory,
 	SiteCondition,
+	SiteFact,
 	SiteHeritage,
 } from './constants'
 
@@ -59,6 +60,8 @@ export type SiteDetail = {
 	heritage: SiteHeritage | null
 	built: string | null
 	usedUntil: string | null
+	/** Building data. */
+	facts: SiteFact[]
 	summary: string | null
 	article: string
 	visibility: 'household' | 'private'

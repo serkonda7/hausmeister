@@ -6,6 +6,9 @@ import {
 	SITE_ALIASES_MAX,
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
+	SITE_FACT_LABEL_MAX,
+	SITE_FACT_VALUE_MAX,
+	SITE_FACTS_MAX,
 	SITE_HERITAGE,
 	SITE_IMPORT_MAX,
 	SITE_NAME_MAX,
@@ -15,6 +18,7 @@ import {
 	siteAccessLabel,
 	siteCategoryLabel,
 	siteConditionLabel,
+	siteDataLabels,
 	siteHeritageLabel,
 } from '~/lib/sites/labels'
 
@@ -32,6 +36,11 @@ const example = (building: string, history: string) => [
 		built: 'um 1850',
 		usedUntil: '1986',
 		summary: 'Steinkohlenzeche mit erhaltenem Förderturm.',
+		facts: [
+			{ label: m.sitedata_dimensions(), value: 'Förderturm 42 m hoch' },
+			{ label: m.sitedata_usable_area(), value: '750 m²' },
+			{ label: m.sitedata_client(), value: 'Bergbau AG Beispiel' },
+		],
 		article: [
 			`## ${building}`,
 			'',
@@ -66,6 +75,13 @@ export function importPrompt(): string {
 		built: m.siteimport_prompt_dating(),
 		usedUntil: m.siteimport_prompt_dating(),
 		summary: text(SITE_SUMMARY_MAX),
+		facts: m.siteimport_prompt_data({
+			max: SITE_FACTS_MAX,
+			labelMax: SITE_FACT_LABEL_MAX,
+			valueMax: SITE_FACT_VALUE_MAX,
+			labels: siteDataLabels().join(', '),
+			building,
+		}),
 		article: m.siteimport_prompt_article({ building, history }),
 		sources: m.siteimport_prompt_sources(),
 	}

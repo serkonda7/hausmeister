@@ -1019,6 +1019,12 @@ async function seedSites(
 		built: '1897',
 		usedUntil: '1968',
 		summary: 'Ringofen mit Schornsteinstumpf am Waldrand.',
+		facts: [
+			{ label: 'Bauart', value: 'Ringofen mit 14 Kammern' },
+			{ label: 'Nutzfläche', value: '750 m²' },
+			{ label: 'Wandstärke', value: '1,6–3,2 m' },
+			{ label: 'Bauherr', value: 'Gebrüder Roth (erfunden)' },
+		],
 	}).id
 	// Add a source before citing it: a number the article already cites counts as taken.
 	source(brickworks, 'Ortschronik Wiesental, 1987, S. 112')
@@ -1047,6 +1053,10 @@ async function seedSites(
 		built: '1912',
 		usedUntil: '1976',
 		summary: 'Sieben Steinbögen der stillgelegten Nebenbahn.',
+		facts: [
+			{ label: 'Maße', value: '142 m lang, 23 m hoch' },
+			{ label: 'Bauart', value: 'Bogenbrücke aus Kalkstein' },
+		],
 	}).id
 	source(
 		viaduct,

@@ -2,7 +2,7 @@
 import { Link } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail } from 'shared/src/sites/types'
-import { Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { SiteMapPreview } from '~/components/map/site-map'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
@@ -12,7 +12,7 @@ import { formatCoordinates, routeUrl } from './position-parse'
 
 type Facts = Pick<
 	SiteDetail,
-	'lat' | 'lng' | 'built' | 'usedUntil' | 'condition' | 'access' | 'accessNote'
+	'lat' | 'lng' | 'built' | 'usedUntil' | 'condition' | 'access' | 'accessNote' | 'facts'
 >
 
 export function SiteFacts(props: { site: SiteDetail }) {
@@ -60,7 +60,7 @@ export function SiteFactList(props: { site: Facts }) {
 				<Icon name="external-link" size={16} />
 				{m.site_route()}
 			</a>
-			<dl class="facts">
+			<dl class="facts facts-free">
 				<dt class="hint">{m.site_coordinates()}</dt>
 				<dd class="row gap-1">
 					<span class="break">{coordinates()}</span>
@@ -100,6 +100,14 @@ export function SiteFactList(props: { site: Facts }) {
 						</Show>
 					</dd>
 				</Show>
+				<For each={s().facts}>
+					{(row) => (
+						<>
+							<dt class="hint">{row.label}</dt>
+							<dd class="break">{row.value}</dd>
+						</>
+					)}
+				</For>
 			</dl>
 		</>
 	)

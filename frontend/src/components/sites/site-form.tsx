@@ -24,11 +24,12 @@ import {
 	siteHeritageLabel,
 } from '~/lib/sites/labels'
 import { SiteArticleField } from './site-form-article'
+import { SiteDataField } from './site-form-data'
 import type { SiteErrors, SiteValues } from './site-form-values'
 
 type Props = {
 	values: SiteValues
-	set: (key: keyof SiteValues, value: string) => void
+	set: <K extends keyof SiteValues>(key: K, value: SiteValues[K]) => void
 	errors: SiteErrors
 	disabled?: boolean
 }
@@ -152,6 +153,12 @@ export function SiteDetails(
 				{choice('heritage', m.siteform_heritage(), SITE_HERITAGE, siteHeritageLabel)}
 				{text('built', m.siteform_built(), 60, m.siteform_built_hint())}
 				{text('usedUntil', m.siteform_used_until(), 60)}
+				<SiteDataField
+					rows={props.values.facts}
+					onChange={(rows) => props.set('facts', rows)}
+					errors={props.errors.facts}
+					disabled={props.disabled}
+				/>
 				<SiteArticleField
 					value={props.values.article}
 					onInput={(v) => props.set('article', v)}

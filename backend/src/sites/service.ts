@@ -87,21 +87,22 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 		}))
 }
 
+/** NFKC, so that "m2" finds "m²". */
+const searchable = (s: string) => normalizeSearchText(s.normalize('NFKC'))
+
 /**
  * Ids of the visible sites whose texts contain every word of `q`, ignoring case
  * and accents. SQL alone decides what is visible; the words are matched in JS,
  * since a family's map has few enough entries to read them all.
  */
 export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string[] {
-	const words = normalizeSearchText(parseInput(searchSitesInput, raw).q)
-		.split(' ')
-		.filter(Boolean)
+	const words = searchable(parseInput(searchSitesInput, raw).q).split(' ').filter(Boolean)
 	// Only accents: an empty search would match everything.
 	if (!words.length) return []
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
 
 	const texts = new Map<string, (string | null)[]>()
-	for (const { id, ...own } of db
+	for (const { id, facts, ...own } of db
 		.select({
 			id: sites.id,
 			name: sites.name,
@@ -111,11 +112,12 @@ export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string
 			built: sites.built,
 			usedUntil: sites.usedUntil,
 			accessNote: sites.accessNote,
+			facts: sites.facts,
 		})
 		.from(sites)
 		.where(visibleSitesWhere(ctx))
 		.all()) {
-		texts.set(id, Object.values(own))
+		texts.set(id, [...Object.values(own), ...facts.flatMap((f) => [f.label, f.value])])
 	}
 	for (const p of db
 		.select({ siteId: sitePhotos.siteId, caption: sitePhotos.caption, group: sitePhotos.group })
@@ -134,7 +136,7 @@ export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string
 
 	return [...texts]
 		.filter(([, parts]) => {
-			const text = normalizeSearchText(parts.filter(Boolean).join(' '))
+			const text = searchable(parts.filter(Boolean).join(' '))
 			return words.every((w) => text.includes(w))
 		})
 		.map(([id]) => id)
@@ -188,6 +190,7 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		heritage: s.heritage,
 		built: s.built,
 		usedUntil: s.usedUntil,
+		facts: s.facts,
 		summary: s.summary,
 		article: s.article,
 		visibility: s.visibility,
@@ -219,6 +222,7 @@ function insertSite(tx: DbOrTx, ctx: AuthCtx, input: typeof createSiteInput.infe
 			heritage: input.heritage ?? null,
 			built: input.built ?? null,
 			usedUntil: input.usedUntil ?? null,
+			facts: input.facts ?? [],
 			summary: input.summary ?? null,
 			article: input.article ?? '',
 			visibility: input.visibility ?? 'household',
@@ -303,6 +307,7 @@ export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { ver
 		if (input.heritage !== undefined) set.heritage = input.heritage
 		if (input.built !== undefined) set.built = input.built
 		if (input.usedUntil !== undefined) set.usedUntil = input.usedUntil
+		if (input.facts !== undefined) set.facts = input.facts
 		if (input.summary !== undefined) set.summary = input.summary
 		if (input.article !== undefined) set.article = input.article
 		return { version: writeSite(tx, ctx, site, set) }

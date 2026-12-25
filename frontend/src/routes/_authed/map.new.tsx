@@ -69,9 +69,9 @@ function NewSitePage() {
 	})
 	useUnsavedChanges(() => touched() && !created())
 
-	const set = (key: keyof SiteValues, value: string) => {
+	const set = <K extends keyof SiteValues>(key: K, value: SiteValues[K]) => {
 		setTouched(true)
-		setValues(key, value)
+		setValues({ [key]: value })
 		if (key in errors()) setErrors({ ...errors(), [key]: undefined })
 	}
 	const addPhotos = (files: File[]) => {

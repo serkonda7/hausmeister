@@ -52,6 +52,19 @@ function findList(json: unknown): unknown[] {
 	return Object.values(json).find((v): v is unknown[] => Array.isArray(v)) ?? []
 }
 
+const asText = (v: unknown) => (typeof v === 'number' ? String(v) : v)
+
+/** Also takes { "Nutzfläche": "750 m²" }; rows without a value are unknown ones. */
+function tidyData(data: unknown): unknown {
+	const rows = isObject(data)
+		? Object.entries(data).map(([label, value]) => ({ label, value }))
+		: data
+	if (!Array.isArray(rows)) return rows
+	return rows
+		.map((r: unknown) => (isObject(r) ? { label: asText(r.label), value: asText(r.value) } : r))
+		.filter((r) => !isObject(r) || (r.value !== null && r.value !== ''))
+}
+
 /** Forgives what AIs like to mix up: numbers as text, years as numbers, null for "unknown". */
 function tidy(raw: Json): Json {
 	const entry: Json = Object.fromEntries(
@@ -64,6 +77,7 @@ function tidy(raw: Json): Json {
 	for (const key of ['built', 'usedUntil']) {
 		if (typeof entry[key] === 'number') entry[key] = String(entry[key])
 	}
+	if (entry.facts !== undefined) entry.facts = tidyData(entry.facts)
 	return entry
 }
 
@@ -79,6 +93,7 @@ const FIELDS: Record<string, () => string> = {
 	heritage: m.siteform_heritage,
 	built: m.siteform_built,
 	usedUntil: m.siteform_used_until,
+	facts: m.siteimport_data,
 	summary: m.siteform_summary,
 	article: m.siteform_article,
 	sources: m.site_sources,
@@ -87,10 +102,13 @@ const SHORT_VALUES = ['category', 'lat', 'lng', 'condition', 'access', 'heritage
 
 function errorText(entry: Json, path: readonly unknown[]): string {
 	const key = String(path[0])
+	const row = typeof path[1] === 'number' ? path[1] + 1 : undefined
 	const field =
-		key === 'sources' && typeof path[1] === 'number'
-			? m.siteimport_source({ number: path[1] + 1 })
-			: (FIELDS[key]?.() ?? key)
+		key === 'sources' && row
+			? m.siteimport_source({ number: row })
+			: key === 'facts' && row
+				? m.siteimport_data_row({ number: row })
+				: (FIELDS[key]?.() ?? key)
 	const value = entry[key]
 	if (value === undefined) return m.siteimport_field_missing({ field })
 	if (SHORT_VALUES.includes(key))

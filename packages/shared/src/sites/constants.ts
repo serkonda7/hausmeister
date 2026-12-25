@@ -35,6 +35,12 @@ export const SITE_NAME_MAX = 200
 export const SITE_SUMMARY_MAX = 300
 export const SITE_ALIASES_MAX = 300
 export const SITE_ARTICLE_MAX = 50_000
+/** Building data of a site: rows, and the length of their two parts. */
+export const SITE_FACTS_MAX = 30
+export const SITE_FACT_LABEL_MAX = 60
+export const SITE_FACT_VALUE_MAX = 300
+/** One free row of building data, e.g. { label: 'Nutzfläche', value: '750 m²' }. */
+export type SiteFact = { label: string; value: string }
 /** Entries of one import. */
 export const SITE_IMPORT_MAX = 200
 

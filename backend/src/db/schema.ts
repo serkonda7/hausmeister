@@ -15,6 +15,7 @@ import {
 	uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
+import type { SiteFact } from 'shared/src/sites/constants'
 
 export const OWNER_KINDS = ['household', 'user'] as const
 export const VISIBILITIES = ['household', 'private'] as const
@@ -723,6 +724,8 @@ export const sites = sqliteTable(
 		/** Free text, since datings are often vague ("um 1450", "15. Jh."). */
 		built: text('built'),
 		usedUntil: text('used_until'),
+		/** Building data as free label/value rows, in the order shown. */
+		facts: text('facts', { mode: 'json' }).$type<SiteFact[]>().notNull().default([]),
 		summary: text('summary'),
 		/** Small Markdown subset; `[^3]` cites the source with number 3. */
 		article: text('article').notNull().default(''),

@@ -59,3 +59,15 @@ export const siteHeritageLabel = (h: SiteHeritage): string =>
 
 export const siteVisibilityLabel = (v: 'household' | 'private'): string =>
 	v === 'household' ? m.site_visibility_household() : m.site_visibility_private()
+
+/** Suggestions for the labels of the building data. */
+export const siteDataLabels = (): string[] => [
+	m.sitedata_usable_area(),
+	m.sitedata_dimensions(),
+	m.sitedata_construction(),
+	m.sitedata_wall_thickness(),
+	m.sitedata_storeys(),
+	m.sitedata_client(),
+	m.sitedata_architect(),
+	m.sitedata_costs(),
+]
