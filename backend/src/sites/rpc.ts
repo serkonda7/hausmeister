@@ -5,6 +5,7 @@ import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import { idSchema } from 'shared/src/items/inputs'
 import {
+	addPartInput,
 	addSourceInput,
 	byIdInput,
 	createSiteInput,
@@ -16,12 +17,14 @@ import {
 	siteIdInput,
 	siteItemInput,
 	siteRefInput,
+	updatePartInput,
 	updatePhotoInput,
 	updateSiteInput,
 	updateSourceInput,
 } from 'shared/src/sites/inputs'
 import { getDb } from '../db/client'
 import { ok, procedure } from '../rpc/procedure'
+import { addPart, deletePart, updatePart } from './parts'
 import { deletePhoto, movePhoto, setCoverPhoto, updatePhoto } from './photos'
 import {
 	addSource,
@@ -79,6 +82,16 @@ export const sitesRpc = {
 	}),
 	deleteSource: procedure({ input: byIdInput }, ({ ctx, data }) => {
 		deleteSource(getDb(), ctx, data)
+		return ok
+	}),
+
+	addPart: procedure({ input: addPartInput }, ({ ctx, data }) => addPart(getDb(), ctx, data)),
+	updatePart: procedure({ input: updatePartInput }, ({ ctx, data }) => {
+		updatePart(getDb(), ctx, data)
+		return ok
+	}),
+	deletePart: procedure({ input: byIdInput }, ({ ctx, data }) => {
+		deletePart(getDb(), ctx, data)
 		return ok
 	}),
 

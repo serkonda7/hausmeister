@@ -63,6 +63,8 @@ const ITEMS_ERROR_CODES = [
 	'SITE_FORBIDDEN',
 	'SITE_PHOTO_NOT_FOUND',
 	'SITE_SOURCE_NOT_FOUND',
+	'SITE_PART_NOT_FOUND',
+	'SITE_PART_LIMIT',
 	'SITE_REVISION_NOT_FOUND',
 	'SHARE_NOT_FOUND',
 	'SHARE_EXPIRY_INVALID',
@@ -215,6 +217,10 @@ export function itemsErrorText(err: unknown): string {
 			return m.sites_error_photo_not_found()
 		case 'SITE_SOURCE_NOT_FOUND':
 			return m.sites_error_source_not_found()
+		case 'SITE_PART_NOT_FOUND':
+			return m.sites_error_part_not_found()
+		case 'SITE_PART_LIMIT':
+			return m.sites_error_part_limit({ max: detail || '50' })
 		case 'SITE_REVISION_NOT_FOUND':
 			return m.sites_error_revision_not_found()
 		case 'SHARE_NOT_FOUND':

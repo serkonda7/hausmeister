@@ -17,6 +17,11 @@ export type View = 'fit' | (MapPoint & { zoom: number }) | undefined
 export type EngineOptions = {
 	interactive: boolean
 	view: View
+	/**
+	 * A place and its numbered parts: never grouped (a count would read as a part's
+	 * number), fitted closer, and clear of the attribution line.
+	 */
+	parts?: boolean
 	onSelect: (id: string) => void
 	onMapClick: (point: MapPoint) => void
 	/** Right click or long press on the map itself. */
@@ -119,9 +124,10 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		const padding = Math.min(56, container.clientWidth / 6, container.clientHeight / 6)
 		// The zoom buttons sit on the right: keep pins out from under them.
 		const right = interactive && container.clientWidth > 320 ? padding + 40 : padding
+		const bottom = options.parts ? padding + 28 : padding
 		map.fitBounds(bounds, {
-			padding: { top: padding, bottom: padding, left: padding, right },
-			maxZoom: 14,
+			padding: { top: padding, bottom, left: padding, right },
+			maxZoom: options.parts ? UNCLUSTERED_ZOOM : 14,
 			...(animate ? {} : { duration: 0 }),
 		})
 		layout()
@@ -134,7 +140,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		const zoom = map.getZoom()
 		const rest = [...entries.values()].map((e) => e.data).filter((d) => d.id !== selected)
 		const clustered =
-			interactive && zoom < UNCLUSTERED_ZOOM
+			interactive && !options.parts && zoom < UNCLUSTERED_ZOOM
 				? cluster(rest, zoom, CLUSTER_RADIUS)
 				: rest.map((d) => [d])
 		const alone = new Set(clustered.filter((g) => g.length === 1).map((g) => g[0]?.id))

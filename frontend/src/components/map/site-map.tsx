@@ -1,6 +1,6 @@
 // The base map with site markers. Tiles and label fonts come from OpenFreeMap (shared/src/maps.ts); MapLibre loads with the first map.
 import { m } from 'shared/src/paraglide/messages'
-import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import type { Engine, View } from './engine'
 import type { MapMarker, MapPoint } from './types'
@@ -31,6 +31,8 @@ export type SiteMapProps = {
 	 * or a centre with zoom. Default: southern Germany.
 	 */
 	view?: View
+	/** The markers are a place and its numbered parts (see engine.tsx); read once. */
+	parts?: boolean
 	/** `false`: a still picture without controls. Default `true`. */
 	interactive?: boolean
 	/** Sizes the map; it fills its container by default (at least 16rem high). */
@@ -50,7 +52,7 @@ export function SiteMap(props: SiteMapProps) {
 
 	onMount(() => {
 		if (!webGl) return
-		const options = { interactive: interactive(), view: props.view }
+		const options = { interactive: interactive(), view: props.view, parts: props.parts }
 		void import('./engine')
 			.then(({ createEngine }) => {
 				if (disposed) return
@@ -167,25 +169,35 @@ export function SiteMap(props: SiteMapProps) {
 	)
 }
 
-/** A small still map with one pin, for a site's page. */
+/** A small still map of a site and its parts, for its page. */
 export function SiteMapPreview(
-	props: MapPoint & { label: string; gone: boolean; icon: MapMarker['icon']; class?: string },
+	props: MapPoint & {
+		label: string
+		gone: boolean
+		icon: MapMarker['icon']
+		/** More pins; all are fitted into view. Read once for the view: key on their positions. */
+		parts?: MapMarker[]
+		class?: string
+	},
 ) {
+	const markers = createMemo((): MapMarker[] => [
+		{
+			id: 'site',
+			lat: props.lat,
+			lng: props.lng,
+			label: props.label,
+			gone: props.gone,
+			icon: props.icon,
+		},
+		...(props.parts ?? []),
+	])
 	return (
 		<SiteMap
 			interactive={false}
 			class={props.class ? `site-map-preview ${props.class}` : 'site-map-preview'}
-			view={{ lat: props.lat, lng: props.lng, zoom: 13 }}
-			markers={[
-				{
-					id: 'site',
-					lat: props.lat,
-					lng: props.lng,
-					label: props.label,
-					gone: props.gone,
-					icon: props.icon,
-				},
-			]}
+			view={props.parts?.length ? 'fit' : { lat: props.lat, lng: props.lng, zoom: 13 }}
+			parts={!!props.parts?.length}
+			markers={markers()}
 		/>
 	)
 }

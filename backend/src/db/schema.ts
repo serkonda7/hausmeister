@@ -797,6 +797,28 @@ export const siteSources = sqliteTable(
 	(t) => [uniqueIndex('site_sources_number_idx').on(t.siteId, t.number)],
 )
 
+/** Parts of a site with their own position, numbered in the order they were added. */
+export const siteParts = sqliteTable(
+	'site_parts',
+	{
+		id: id(),
+		siteId: text('site_id')
+			.notNull()
+			.references(() => sites.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		note: text('note'),
+		/** WGS 84 degrees. */
+		lat: real('lat').notNull(),
+		lng: real('lng').notNull(),
+		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+	},
+	(t) => [
+		index('site_parts_site_idx').on(t.siteId),
+		check('site_parts_position', sql`lat between -90 and 90 and lng between -180 and 180`),
+	],
+)
+
 /** Photos share the content-addressed blob store with `attachments` (attachments/gc.ts counts both). */
 export const sitePhotos = sqliteTable(
 	'site_photos',

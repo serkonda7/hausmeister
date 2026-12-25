@@ -41,6 +41,10 @@ export const SITE_FACT_LABEL_MAX = 60
 export const SITE_FACT_VALUE_MAX = 300
 /** One free row of building data, e.g. { label: 'Nutzfläche', value: '750 m²' }. */
 export type SiteFact = { label: string; value: string }
+/** Parts of a site with their own position, e.g. an entrance or a shaft. */
+export const SITE_PARTS_MAX = 50
+export const SITE_PART_NAME_MAX = 100
+export const SITE_PART_NOTE_MAX = 300
 /** Entries of one import. */
 export const SITE_IMPORT_MAX = 200
 

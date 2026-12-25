@@ -131,6 +131,14 @@ button.map-marker {
 	color: var(--foreground);
 }
 
+/* A part of a place: smaller than the place's pin, so that both show. */
+.map-dot:has(.map-part) {
+	width: 1.625rem;
+	height: 1.625rem;
+	font-size: var(--text-sm);
+	font-weight: 600;
+}
+
 .map-picker {
 	z-index: 3;
 	cursor: grab;

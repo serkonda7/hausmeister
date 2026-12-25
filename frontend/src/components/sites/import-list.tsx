@@ -107,11 +107,29 @@ export function ImportList(props: {
 function Details(props: { entry: ImportSiteEntry }) {
 	return (
 		<Show
-			when={props.entry.facts?.length || props.entry.article || props.entry.sources?.length}
+			when={
+				props.entry.parts?.length ||
+				props.entry.facts?.length ||
+				props.entry.article ||
+				props.entry.sources?.length
+			}
 		>
 			<details>
 				<summary class="siteimport-summary small link">{m.siteimport_details()}</summary>
 				<div class="stack gap-2 small">
+					<Show when={props.entry.parts?.length}>
+						<ol class="stack gap-1">
+							<For each={props.entry.parts}>
+								{(part, i) => (
+									<li class="break">
+										{i() + 1}. {part.name}
+										<Show when={part.note}> ({part.note})</Show>
+										<span class="hint"> · {formatCoordinates(part)}</span>
+									</li>
+								)}
+							</For>
+						</ol>
+					</Show>
 					<Show when={props.entry.facts?.length}>
 						<dl class="facts facts-free">
 							<For each={props.entry.facts}>

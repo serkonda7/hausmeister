@@ -65,19 +65,32 @@ function tidyData(data: unknown): unknown {
 		.filter((r) => !isObject(r) || (r.value !== null && r.value !== ''))
 }
 
-/** Forgives what AIs like to mix up: numbers as text, years as numbers, null for "unknown". */
-function tidy(raw: Json): Json {
-	const entry: Json = Object.fromEntries(
-		Object.entries(raw).filter(([, v]) => v !== null && v !== ''),
-	)
+function tidyPosition(entry: Json) {
 	for (const key of ['lat', 'lng']) {
 		const v = entry[key]
 		if (typeof v === 'string' && Number.isFinite(Number(v))) entry[key] = Number(v)
 	}
+}
+
+const withoutUnknown = (raw: Json): Json =>
+	Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== null && v !== ''))
+
+function tidyPart(raw: unknown): unknown {
+	if (!isObject(raw)) return raw
+	const part = withoutUnknown(raw)
+	tidyPosition(part)
+	return part
+}
+
+/** Forgives what AIs like to mix up: numbers as text, years as numbers, null for "unknown". */
+function tidy(raw: Json): Json {
+	const entry = withoutUnknown(raw)
+	tidyPosition(entry)
 	for (const key of ['built', 'usedUntil']) {
 		if (typeof entry[key] === 'number') entry[key] = String(entry[key])
 	}
 	if (entry.facts !== undefined) entry.facts = tidyData(entry.facts)
+	if (Array.isArray(entry.parts)) entry.parts = entry.parts.map(tidyPart)
 	return entry
 }
 
@@ -97,6 +110,7 @@ const FIELDS: Record<string, () => string> = {
 	summary: m.siteform_summary,
 	article: m.siteform_article,
 	sources: m.site_sources,
+	parts: m.site_parts,
 }
 const SHORT_VALUES = ['category', 'lat', 'lng', 'condition', 'access', 'heritage']
 
@@ -106,9 +120,11 @@ function errorText(entry: Json, path: readonly unknown[]): string {
 	const field =
 		key === 'sources' && row
 			? m.siteimport_source({ number: row })
-			: key === 'facts' && row
-				? m.siteimport_data_row({ number: row })
-				: (FIELDS[key]?.() ?? key)
+			: key === 'parts' && row
+				? m.siteimport_part({ number: row })
+				: key === 'facts' && row
+					? m.siteimport_data_row({ number: row })
+					: (FIELDS[key]?.() ?? key)
 	const value = entry[key]
 	if (value === undefined) return m.siteimport_field_missing({ field })
 	if (SHORT_VALUES.includes(key))

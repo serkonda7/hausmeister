@@ -12,6 +12,9 @@ import {
 	SITE_HERITAGE,
 	SITE_IMPORT_MAX,
 	SITE_NAME_MAX,
+	SITE_PART_NAME_MAX,
+	SITE_PART_NOTE_MAX,
+	SITE_PARTS_MAX,
 	SITE_SUMMARY_MAX,
 } from 'shared/src/sites/constants'
 import {
@@ -40,6 +43,10 @@ const example = (building: string, history: string) => [
 			{ label: m.sitedata_dimensions(), value: 'Förderturm 42 m hoch' },
 			{ label: m.sitedata_usable_area(), value: '750 m²' },
 			{ label: m.sitedata_client(), value: 'Bergbau AG Beispiel' },
+		],
+		parts: [
+			{ name: 'Schacht Anna', note: 'Förderturm', lat: 51.48634, lng: 7.04198 },
+			{ name: 'Eingang Nord', lat: 51.48702, lng: 7.04231 },
 		],
 		article: [
 			`## ${building}`,
@@ -84,6 +91,11 @@ export function importPrompt(): string {
 		}),
 		article: m.siteimport_prompt_article({ building, history }),
 		sources: m.siteimport_prompt_sources(),
+		parts: m.siteimport_prompt_parts({
+			max: SITE_PARTS_MAX,
+			nameMax: SITE_PART_NAME_MAX,
+			noteMax: SITE_PART_NOTE_MAX,
+		}),
 	}
 	return m.siteimport_prompt({
 		max: SITE_IMPORT_MAX,

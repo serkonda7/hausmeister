@@ -42,6 +42,7 @@ import { syncBuiltinTypes } from '../src/item-types/builtin'
 import { getItemType, updateItemType } from '../src/item-types/service'
 import { createItem } from '../src/items/service'
 import { createLocation } from '../src/locations/service'
+import { addPart } from '../src/sites/parts'
 import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
 import { addSource, createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
 import { sampleItemTypes } from './sample-item-types'
@@ -1042,6 +1043,14 @@ async function seedSites(
 			'## Geschichte\n\nDie Ziegelei brannte Dachziegel für die Dörfer der Umgebung.[^1] Nach 1968 stand der Ofen leer.[^2]\n\n## Heute\n\n- Ringofen halb eingestürzt\n- Schornstein auf etwa 8 m gekappt',
 	})
 
+	for (const part of [
+		{ name: 'Ringofen', note: 'Einstieg an der Nordseite', lat: 48.4116, lng: 9.4963 },
+		{ name: 'Schornsteinstumpf', lat: 48.41085, lng: 9.4974 },
+		{ name: 'Lehmgrube', note: 'Heute ein Tümpel', lat: 48.4124, lng: 9.4956 },
+	]) {
+		addPart(db, member, { siteId: brickworks, ...part })
+	}
+
 	const viaduct = createSite(db, member, {
 		name: 'Viadukt im Seltbachtal',
 		category: 'railway',
@@ -1063,6 +1072,7 @@ async function seedSites(
 		'Denkmalliste des Landkreises (erfunden)',
 		'https://example.org/denkmal/viadukt',
 	)
+	addPart(db, member, { siteId: viaduct, name: 'Aufgang Ost', lat: 48.46452, lng: 9.42447 })
 	updateSite(db, member, {
 		id: viaduct,
 		version: 1,

@@ -43,6 +43,7 @@ import { recordEvent } from '../history/record'
 import { effectiveFieldsForType } from '../item-types/service'
 import { ItemsError, parseInput } from '../items/errors'
 import { berlinTime } from '../jobs/schedule'
+import { sitePartList } from '../sites/parts'
 import { photoRow, sitePhotoList } from '../sites/photos'
 
 const hashToken = (token: string) => Bun.CryptoHasher.hash('sha256', token, 'hex')
@@ -242,6 +243,7 @@ function sharedSite(db: DbOrTx, s: Site): SharedSite {
 		summary: s.summary,
 		article: s.article,
 		photos: sitePhotoList(db, s.id).map(photoRow),
+		parts: sitePartList(db, s.id),
 		sources: db
 			.select({
 				id: siteSources.id,

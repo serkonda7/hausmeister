@@ -17,6 +17,9 @@ import {
 	SITE_HERITAGE,
 	SITE_IMPORT_MAX,
 	SITE_NAME_MAX,
+	SITE_PART_NAME_MAX,
+	SITE_PART_NOTE_MAX,
+	SITE_PARTS_MAX,
 	SITE_SUMMARY_MAX,
 } from './constants'
 
@@ -129,10 +132,22 @@ export type AddSourceInput = typeof addSourceInput.inferIn
 export const updateSourceInput = type({ id: idSchema, text: sourceText, 'url?': webUrl })
 export type UpdateSourceInput = typeof updateSourceInput.inferIn
 
+const partFields = {
+	name: type('string.trim').to(`1 <= string <= ${SITE_PART_NAME_MAX}`),
+	'note?': type('string.trim').to(`string <= ${SITE_PART_NOTE_MAX}`).pipe(nullIfEmpty).or('null'),
+	lat: siteFields.lat,
+	lng: siteFields.lng,
+}
+export const addPartInput = type({ siteId: idSchema, ...partFields })
+export type AddPartInput = typeof addPartInput.inferIn
+export const updatePartInput = type({ id: idSchema, ...partFields })
+export type UpdatePartInput = typeof updatePartInput.inferIn
+
 /** One entry of an import; `[^1]` in the article cites the first of `sources`. */
 export const importSiteEntry = type({
 	...newSiteFields,
 	'sources?': type({ text: sourceText, 'url?': webUrl }).array().atMostLength(100),
+	'parts?': type(partFields).array().atMostLength(SITE_PARTS_MAX),
 })
 export type ImportSiteEntry = typeof importSiteEntry.infer
 export const importSitesInput = type({

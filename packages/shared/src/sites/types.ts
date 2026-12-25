@@ -37,6 +37,15 @@ export type SitePhotoRow = {
 
 export type SiteSourceRow = { id: string; number: number; text: string; url: string | null }
 
+/** A part of a site with its own position. */
+export type SitePartRow = {
+	id: string
+	name: string
+	note: string | null
+	lat: number
+	lng: number
+}
+
 /** A linked inventory item the caller can see; hidden ones are left out without a trace. */
 export type SiteItemRow = {
 	id: string
@@ -68,6 +77,8 @@ export type SiteDetail = {
 	createdAt: Date
 	updatedAt: Date
 	photos: SitePhotoRow[]
+	/** In the order they were added; shown numbered from 1. */
+	parts: SitePartRow[]
 	sources: SiteSourceRow[]
 	items: SiteItemRow[]
 	/** The people it is shared with; null below `manage`. */

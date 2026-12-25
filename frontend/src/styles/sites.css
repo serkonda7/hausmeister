@@ -227,6 +227,34 @@
 	color: var(--muted-foreground);
 }
 
+.parts {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-3);
+}
+.part {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: start;
+	gap: var(--space-2);
+	border-radius: var(--radius-sm);
+	scroll-margin-block: 6rem;
+	&[aria-current] {
+		outline: 2px solid var(--ring);
+		outline-offset: 4px;
+	}
+}
+/* Looks like its pin on the map. */
+.part-number {
+	display: grid;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	border: 1px solid var(--primary);
+	border-radius: 50%;
+	font-size: var(--text-sm);
+}
+
 /* Links that stand on their own line are as tall as a control. */
 .touch-line {
 	display: flex;

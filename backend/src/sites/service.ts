@@ -3,7 +3,7 @@
 // Who may do what: authz/sites.ts.
 //
 // Site writes pass the `version` they read (VERSION_CONFLICT on mismatch).
-// Sources, photos and links don't touch it.
+// Sources, parts, photos and links don't touch it.
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { normalizeSearchText } from 'shared/src/normalize'
 import {
@@ -46,6 +46,7 @@ import {
 	type Site,
 	siteGrants,
 	siteItems,
+	siteParts,
 	sitePhotos,
 	siteRevisions,
 	sites,
@@ -54,6 +55,7 @@ import {
 } from '../db/schema'
 import { conflict, ItemsError, parseInput } from '../items/errors'
 import { kickJobWorker } from '../jobs/worker'
+import { sitePartList } from './parts'
 import { photoOrder, photoRow, sitePhotoList } from './photos'
 
 export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
@@ -133,6 +135,13 @@ export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string
 		.all()) {
 		texts.get(s.siteId)?.push(s.text)
 	}
+	for (const p of db
+		.select({ siteId: siteParts.siteId, name: siteParts.name, note: siteParts.note })
+		.from(siteParts)
+		.where(inArray(siteParts.siteId, visibleIds))
+		.all()) {
+		texts.get(p.siteId)?.push(p.name, p.note)
+	}
 
 	return [...texts]
 		.filter(([, parts]) => {
@@ -197,6 +206,7 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		createdAt: s.createdAt,
 		updatedAt: s.updatedAt,
 		photos: photos.map(photoRow),
+		parts: sitePartList(db, s.id),
 		sources: sources.map((q) => ({ id: q.id, number: q.number, text: q.text, url: q.url })),
 		items: linked,
 		sharedWith,
@@ -240,13 +250,19 @@ export function createSite(db: AppDb, ctx: AuthCtx, raw: CreateSiteInput): { id:
 	return db.transaction((tx) => ({ id: insertSite(tx, ctx, input) }))
 }
 
-/** Creates all entries with their sources, or none. */
+/** Creates all entries with their sources and parts, or none. */
 export function importSites(db: AppDb, ctx: AuthCtx, raw: ImportSitesInput): { count: number } {
 	const input = parseInput(importSitesInput, raw)
 	if (!canCreateSite(ctx)) throw new ItemsError(403, 'SITE_FORBIDDEN')
 	return db.transaction((tx) => {
-		for (const { sources, ...site } of input.sites) {
+		for (const { sources, parts, ...site } of input.sites) {
 			const siteId = insertSite(tx, ctx, { ...site, visibility: input.visibility })
+			// One by one: their ids keep the order given.
+			for (const { name, note, lat, lng } of parts ?? []) {
+				tx.insert(siteParts)
+					.values({ siteId, name, note: note ?? null, lat, lng, createdBy: ctx.userId })
+					.run()
+			}
 			if (!sources?.length) continue
 			tx.insert(siteSources)
 				.values(

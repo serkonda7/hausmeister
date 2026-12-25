@@ -15,6 +15,7 @@ import { SiteFacts } from '~/components/sites/facts'
 import { HistoryDialog } from '~/components/sites/history'
 import { SiteLinkedItems } from '~/components/sites/linked-items'
 import { SiteNotFound } from '~/components/sites/not-found'
+import { SiteParts } from '~/components/sites/parts'
 import { SitePhotos } from '~/components/sites/photos'
 import { ShareDialog } from '~/components/sites/sharing'
 import { SiteSources } from '~/components/sites/sources'
@@ -144,6 +145,7 @@ function SiteView(props: { site: SiteDetail }) {
 						>
 							<Article markdown={s().article} sources={s().sources} />
 						</Show>
+						<SiteParts site={s()} />
 						<SiteSources site={s()} />
 					</div>
 				</div>

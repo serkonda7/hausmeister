@@ -8,6 +8,7 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { showToast } from '~/components/ui/toast'
 import { SITE_CATEGORY_ICONS, siteAccessLabel, siteConditionLabel } from '~/lib/sites/labels'
+import { partMarkers } from './parts'
 import { formatCoordinates, routeUrl } from './position-parse'
 
 type Facts = Pick<
@@ -20,13 +21,19 @@ export function SiteFacts(props: { site: SiteDetail }) {
 	return (
 		<section class="page-section" aria-label={m.site_facts()}>
 			<div class="site-mini-map">
-				<SiteMapPreview
-					lat={s().lat}
-					lng={s().lng}
-					label={s().name}
-					gone={s().condition === 'gone'}
-					icon={SITE_CATEGORY_ICONS[s().category]}
-				/>
+				{/* The view is set when the map is made: a new one when the parts move. */}
+				<Show when={JSON.stringify(s().parts.map((p) => [p.lat, p.lng]))} keyed>
+					{(_positions) => (
+						<SiteMapPreview
+							lat={s().lat}
+							lng={s().lng}
+							label={s().name}
+							gone={s().condition === 'gone'}
+							icon={SITE_CATEGORY_ICONS[s().category]}
+							parts={partMarkers(s().parts)}
+						/>
+					)}
+				</Show>
 				<Link to="/map" search={{ site: s().id }} class="site-mini-map-link focus-ring">
 					<span class="sr-only">{m.site_on_map()}</span>
 				</Link>
