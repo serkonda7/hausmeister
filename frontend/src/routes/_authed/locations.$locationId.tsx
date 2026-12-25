@@ -153,6 +153,13 @@ function LocationView(props: { loc: LocationDetail }) {
 					>
 						<Icon name="plus" size={18} /> {m.locations_add_item_here()}
 					</Link>
+					<Link
+						to="/items/place"
+						search={{ loc: l().id }}
+						class={buttonVariants({ variant: 'outline' })}
+					>
+						<Icon name="scan" size={18} /> {m.place_scan_here()}
+					</Link>
 				</Show>
 				<Show when={l().canEdit}>
 					<EditLocationDialog location={l()} />

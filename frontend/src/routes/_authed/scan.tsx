@@ -21,6 +21,7 @@ const Scan = iconOf('scan')
 const Camera = iconOf('camera')
 const Search = iconOf('search')
 const Book = iconOf('book')
+const Package = iconOf('package')
 
 /** Digits (and X) that look like an ISBN attempt: 10 or 13 characters, starting 97 if 13. */
 const looksLikeIsbn = (s: string) => /^(97[89]\d{10}|\d{9}[\dX])$/.test(s)
@@ -35,6 +36,7 @@ function ScanPage() {
 	const [result, setResult] = createSignal<CodeLookup>()
 	const [busy, setBusy] = createSignal(false)
 	const canAdd = () => can(ctx().user, 'items.write')
+	const canPlace = () => can(ctx().user, 'items.read')
 
 	async function lookup(raw: string) {
 		const value = raw.trim()
@@ -176,6 +178,11 @@ function ScanPage() {
 				<Show when={support() === 'no'}>
 					<p class="note">{m.scan_unsupported()}</p>
 				</Show>
+			</Show>
+			<Show when={canPlace()}>
+				<Link to="/items/place" class="row link small scan-shelf">
+					<Package /> {m.place_scan_link()}
+				</Link>
 			</Show>
 			<Show when={canAdd()}>
 				<Link to="/items/shelf" class="row link small scan-shelf">
