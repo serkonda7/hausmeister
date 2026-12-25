@@ -65,8 +65,6 @@ const ITEMS_ERROR_CODES = [
 	'SITE_SOURCE_NOT_FOUND',
 	'SITE_REVISION_NOT_FOUND',
 	'VISIT_NOT_FOUND',
-	'TRIP_NOT_FOUND',
-	'TRIP_FORBIDDEN',
 	'SHARE_NOT_FOUND',
 	'SHARE_EXPIRY_INVALID',
 	'SHARE_PASSWORD_WRONG',
@@ -222,10 +220,6 @@ export function itemsErrorText(err: unknown): string {
 			return m.sites_error_revision_not_found()
 		case 'VISIT_NOT_FOUND':
 			return m.sites_error_visit_not_found()
-		case 'TRIP_NOT_FOUND':
-			return m.trips_error_not_found()
-		case 'TRIP_FORBIDDEN':
-			return m.trips_error_forbidden()
 		case 'SHARE_NOT_FOUND':
 			return m.share_invalid()
 		case 'SHARE_EXPIRY_INVALID':

@@ -8,7 +8,7 @@ import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, For, Show, untrack } from 'solid-js'
 import { createStore, unwrap } from 'solid-js/store'
 import { isMissing } from '~/components/items/not-found'
-import { ExploreNotFound } from '~/components/sites/not-found'
+import { SiteNotFound } from '~/components/sites/not-found'
 import { PositionField } from '~/components/sites/position-field'
 import { SiteDetails, SiteNameAndCategory } from '~/components/sites/site-form'
 import {
@@ -50,7 +50,7 @@ export const Route = createFileRoute('/_authed/sites/$siteId/edit')({
 			},
 		],
 	}),
-	notFoundComponent: () => <ExploreNotFound kind="site" />,
+	notFoundComponent: () => <SiteNotFound />,
 	component: EditSitePage,
 })
 
@@ -62,7 +62,7 @@ function EditSitePage() {
 			when={q.data}
 			fallback={
 				<Show when={q.isError}>
-					<ExploreNotFound kind="site" />
+					<SiteNotFound />
 				</Show>
 			}
 		>

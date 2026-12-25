@@ -14,7 +14,7 @@ import { Article } from '~/components/sites/article'
 import { SiteFacts } from '~/components/sites/facts'
 import { HistoryDialog } from '~/components/sites/history'
 import { SiteLinkedItems } from '~/components/sites/linked-items'
-import { ExploreNotFound } from '~/components/sites/not-found'
+import { SiteNotFound } from '~/components/sites/not-found'
 import { SitePhotos } from '~/components/sites/photos'
 import { ShareDialog } from '~/components/sites/sharing'
 import { SiteSources } from '~/components/sites/sources'
@@ -37,16 +37,15 @@ import {
 	siteHeritageLabel,
 	siteVisibilityLabel,
 } from '~/lib/sites/labels'
-import { forgetSite, siteQuery, tripsQuery } from '~/lib/sites/queries'
+import { forgetSite, siteQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	loader: async ({ context, params }) => {
 		if (params.siteId.length > 64) throw notFound()
 		const qc = context.queryClient
 		if (can(context.user, 'map.write')) {
-			// Read by the share and visit dialogs.
+			// Read by the share dialog.
 			void qc.prefetchQuery(principalsQuery())
-			void qc.prefetchQuery(tripsQuery())
 		}
 		try {
 			const site = await qc.ensureQueryData(siteQuery(params.siteId))
@@ -59,7 +58,7 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	head: ({ loaderData }) => ({
 		meta: [{ title: `${loaderData?.name ?? m.site_not_found_title()} · ${m.app_name()}` }],
 	}),
-	notFoundComponent: () => <ExploreNotFound kind="site" />,
+	notFoundComponent: () => <SiteNotFound />,
 	component: SitePage,
 })
 
@@ -71,7 +70,7 @@ function SitePage() {
 			when={q.data}
 			fallback={
 				<Show when={q.isError}>
-					<ExploreNotFound kind="site" />
+					<SiteNotFound />
 				</Show>
 			}
 		>

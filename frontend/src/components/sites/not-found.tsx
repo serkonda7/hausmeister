@@ -1,23 +1,17 @@
-// The page for a site or trip that does not exist or that the caller may not see.
+// The page for a site that does not exist or that the caller may not see.
 import { Link } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
 
-export function ExploreNotFound(props: { kind: 'site' | 'trip' }) {
+export function SiteNotFound() {
 	return (
 		<Card>
 			<CardHeader>
 				<CardTitle>
-					<h1>
-						{props.kind === 'site'
-							? m.site_not_found_title()
-							: m.trips_not_found_title()}
-					</h1>
+					<h1>{m.site_not_found_title()}</h1>
 				</CardTitle>
-				<CardDescription>
-					{props.kind === 'site' ? m.site_not_found_body() : m.trips_not_found_body()}
-				</CardDescription>
+				<CardDescription>{m.site_not_found_body()}</CardDescription>
 			</CardHeader>
 			<CardContent class="cluster">
 				<Link to="/map" class={buttonVariants({ variant: 'default' })}>

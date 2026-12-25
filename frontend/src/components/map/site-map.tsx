@@ -3,16 +3,16 @@ import { m } from 'shared/src/paraglide/messages'
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import type { Engine, View } from './engine'
-import type { MapMarker, MapPoint, MapRouteStop, MapStatus } from './types'
+import type { MapMarker, MapPoint, MapStatus } from './types'
 
-export type { MapMarker, MapPoint, MapRouteStop, MapStatus, View }
+export type { MapMarker, MapPoint, MapStatus, View }
 
 export type SiteMapProps = {
 	/** Status pins with the category icon; close ones are grouped with a count. */
 	markers?: MapMarker[]
-	/** Highlighted marker or route stop; the map eases to it when this changes. */
+	/** Highlighted marker; the map eases to it when this changes. */
 	selectedId?: string
-	/** A marker or route stop was activated. */
+	/** A marker was activated. */
 	onSelect?: (id: string) => void
 	/** A click on the map itself (not on a marker). */
 	onMapClick?: (point: MapPoint) => void
@@ -26,8 +26,6 @@ export type SiteMapProps = {
 	picker?: MapPoint
 	/** The pin was moved. Pass the point back as `picker`. */
 	onPick?: (point: MapPoint) => void
-	/** Stops in order: numbered pins joined by a dashed line. */
-	route?: MapRouteStop[]
 	/**
 	 * Initial view, read once: `'fit'` shows all points (as soon as there are some),
 	 * or a centre with zoom. Default: southern Germany.
@@ -78,7 +76,6 @@ export function SiteMap(props: SiteMapProps) {
 	})
 
 	createEffect(() => engine()?.setMarkers(props.markers ?? []))
-	createEffect(() => engine()?.setRoute(props.route ?? []))
 	createEffect(() => engine()?.setPicker(props.picker))
 	createEffect(() => {
 		if (props.focus) engine()?.focus(props.focus)

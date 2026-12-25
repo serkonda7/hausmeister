@@ -1,4 +1,4 @@
-// Runs a site or trip write, then reloads what shows them. A version conflict
+// Runs a site write, then reloads what shows it. A version conflict
 // (someone else wrote in between) also reloads, with a message saying so.
 import { useQueryClient } from '@tanstack/solid-query'
 import { parseItemsError } from 'shared/src/items/errors'

@@ -325,7 +325,7 @@ function PhotoForm(props: {
 							emptyLabel={m.site_photo_visit_none()}
 							options={props.site.visits.map((v) => ({
 								value: v.id,
-								label: v.trip ? `${visitWhen(v)} · ${v.trip.title}` : visitWhen(v),
+								label: visitWhen(v),
 							}))}
 						/>
 					)}

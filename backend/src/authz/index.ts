@@ -20,14 +20,11 @@ export {
 export { loadSharedTarget, requireShareTarget, type SharedTarget } from './shares'
 export {
 	canCreateSite,
-	canDeleteTrip,
-	canEditTrips,
 	canOpenMap,
 	canSeeVisits,
 	type LeveledSite,
 	loadSiteForCtx,
 	requireSiteForCtx,
-	requireTrips,
 	siteAtLeast,
 	siteLevel,
 	visibleSitesWhere,

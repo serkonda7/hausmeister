@@ -71,7 +71,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
 				needsMap: true,
 				add: { to: '/map/new', label: m.nav_map_add, needs: 'map.write' },
 			},
-			{ to: '/trips', label: m.nav_trips, icon: 'route', needs: 'map.read' },
 		],
 	},
 	{

@@ -137,15 +137,6 @@ button.map-marker {
 	color: var(--foreground);
 }
 
-.map-stop {
-	z-index: 2;
-}
-
-.map-stop .map-dot {
-	width: 1.75rem;
-	height: 1.75rem;
-}
-
 .map-picker {
 	z-index: 3;
 	cursor: grab;

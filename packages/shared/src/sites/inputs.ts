@@ -1,4 +1,4 @@
-// Input schemas of the site and trip procedures.
+// Input schemas of the site procedures.
 import '../arktype.config'
 import { type } from 'arktype'
 import { isValidIsoDate } from '../iso-date'
@@ -129,7 +129,6 @@ const visitFields = {
 	'visitedAt?': time.or('null'),
 	'companions?': type('string.trim').to('string <= 200').pipe(nullIfEmpty).or('null'),
 	'notes?': type('string.trim').to('string <= 5000').pipe(nullIfEmpty).or('null'),
-	'tripId?': idSchema.or('null'),
 } as const
 export const createVisitInput = type({ siteId: idSchema, ...visitFields })
 export type CreateVisitInput = typeof createVisitInput.inferIn
@@ -150,17 +149,3 @@ export type UpdatePhotoInput = typeof updatePhotoInput.inferIn
 
 export const siteItemInput = type({ siteId: idSchema, itemId: idSchema })
 export const byIdInput = type({ id: idSchema })
-
-const tripFields = {
-	title: type('string.trim').to('1 <= string <= 200'),
-	startedOn: isoDate,
-	'endedOn?': isoDate.or('null'),
-	'distanceKm?': type('0 <= number <= 100000 | null'),
-	'companions?': type('string.trim').to('string <= 200').pipe(nullIfEmpty).or('null'),
-	'notes?': type('string.trim').to('string <= 5000').pipe(nullIfEmpty).or('null'),
-} as const
-export const createTripInput = type(tripFields)
-export type CreateTripInput = typeof createTripInput.inferIn
-/** Replaces the trip's fields; optional ones left out become null. */
-export const updateTripInput = type({ id: idSchema, version, ...tripFields })
-export type UpdateTripInput = typeof updateTripInput.inferIn

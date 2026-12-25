@@ -1,4 +1,4 @@
-// Answers of the site and trip procedures (backend/src/sites).
+// Answers of the site procedures (backend/src/sites).
 import type {
 	PhotoCompare,
 	SiteAccess,
@@ -44,7 +44,6 @@ export type SiteVisitRow = {
 	visitedAt: string | null
 	companions: string | null
 	notes: string | null
-	trip: { id: string; title: string } | null
 	/** This visit's photos, in display order. */
 	photoIds: string[]
 }
@@ -92,42 +91,4 @@ export type SiteRevisionRow = {
 	article: string
 	createdAt: Date
 	author: string | null
-}
-
-export type TripListRow = {
-	id: string
-	title: string
-	startedOn: string
-	endedOn: string | null
-	distanceKm: number | null
-	companions: string | null
-	/** Only stops at sites the caller can see are counted. */
-	stopCount: number
-	coverPhotoId: string | null
-}
-
-export type TripStop = {
-	visitId: string
-	visitedOn: string
-	visitedAt: string | null
-	notes: string | null
-	photoIds: string[]
-	site: { id: string; name: string; category: SiteCategory; lat: number; lng: number }
-}
-
-export type TripDetail = {
-	id: string
-	version: number
-	title: string
-	startedOn: string
-	endedOn: string | null
-	distanceKm: number | null
-	companions: string | null
-	notes: string | null
-	/** Everyone with the map right `write`. */
-	canEdit: boolean
-	/** Creator or admin. */
-	canDelete: boolean
-	/** By date, then time, then creation. */
-	stops: TripStop[]
 }

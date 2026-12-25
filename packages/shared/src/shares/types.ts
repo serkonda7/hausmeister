@@ -29,7 +29,7 @@ export type SharedItem = {
 	photoIds: string[]
 }
 
-/** What anyone with the link sees of a site. Never visits, trips, linked items or people. */
+/** What anyone with the link sees of a site. Never visits, linked items or people. */
 export type SharedSite = { kind: 'site' } & Pick<
 	SiteDetail,
 	| 'name'

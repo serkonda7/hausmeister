@@ -1,5 +1,5 @@
 // Historic sites: list, detail, article with revisions, sharing, sources and
-// linked inventory items. Photos: ./photos.ts, visits: ./visits.ts, trips: ./trips.ts.
+// linked inventory items. Photos: ./photos.ts, visits: ./visits.ts.
 // Who may do what: authz/sites.ts.
 //
 // Site writes pass the `version` they read (VERSION_CONFLICT on mismatch).

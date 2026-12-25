@@ -1,6 +1,6 @@
 // Fills the local dev database with an example household in German: users,
 // locations, tags, items, photos, stock movements, loans, transfers, relations,
-// notifications, a little history and a few historic sites with a trip. Uses the real item service so the
+// notifications, a little history and a few historic sites with visits. Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
 //   bun run seed-dev-data               # from backend/
@@ -44,7 +44,6 @@ import { createItem } from '../src/items/service'
 import { createLocation } from '../src/locations/service'
 import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
 import { addSource, createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
-import { createTrip } from '../src/sites/trips'
 import { createVisit } from '../src/sites/visits'
 import { sampleItemTypes } from './sample-item-types'
 
@@ -1129,16 +1128,8 @@ async function seedSites(
 		summary: 'Wappenstein dreier Herrschaften, 1985 neu aufgestellt.',
 	})
 
-	const trip = createTrip(db, member, {
-		title: 'Herbsttour ins Seltbachtal',
-		startedOn: isoInDays(-70),
-		distanceKm: 34,
-		companions: 'Anna, Max',
-		notes: 'Mit dem Rad entlang der alten Bahntrasse.',
-	}).id
 	const atViaduct = createVisit(db, member, {
 		siteId: viaduct,
-		tripId: trip,
 		visitedOn: isoInDays(-70),
 		visitedAt: '10:30',
 		companions: 'Anna, Max',
@@ -1146,7 +1137,6 @@ async function seedSites(
 	}).id
 	const atBrickworks = createVisit(db, member, {
 		siteId: brickworks,
-		tripId: trip,
 		visitedOn: isoInDays(-70),
 		visitedAt: '14:00',
 		notes: 'Ziegel mit Stempel gefunden.',

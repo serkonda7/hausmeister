@@ -703,7 +703,7 @@ export const maintenanceDocuments = sqliteTable(
 )
 
 // --- Historic sites -----------------------------------------------------------
-// Places outside the home (map, wiki article, visits, trips). Unrelated to
+// Places outside the home (map, wiki article, visits). Unrelated to
 // `locations`, which is the storage tree. Access rules: authz/sites.ts.
 export const sites = sqliteTable(
 	'sites',
@@ -792,26 +792,6 @@ export const siteSources = sqliteTable(
 	(t) => [uniqueIndex('site_sources_number_idx').on(t.siteId, t.number)],
 )
 
-/** A day out that strings visits together. */
-export const trips = sqliteTable(
-	'trips',
-	{
-		id: id(),
-		title: text('title').notNull(),
-		/** 'YYYY-MM-DD' */
-		startedOn: text('started_on').notNull(),
-		endedOn: text('ended_on'),
-		distanceKm: real('distance_km'),
-		companions: text('companions'),
-		notes: text('notes'),
-		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
-		createdAt: createdAt(),
-		updatedAt: updatedAt(),
-		version: integer('version').notNull().default(1),
-	},
-	(t) => [index('trips_started_idx').on(t.startedOn)],
-)
-
 export const siteVisits = sqliteTable(
 	'site_visits',
 	{
@@ -819,10 +799,9 @@ export const siteVisits = sqliteTable(
 		siteId: text('site_id')
 			.notNull()
 			.references(() => sites.id, { onDelete: 'cascade' }),
-		tripId: text('trip_id').references(() => trips.id, { onDelete: 'set null' }),
 		/** 'YYYY-MM-DD' */
 		visitedOn: text('visited_on').notNull(),
-		/** 'HH:MM', orders the stops of a trip. */
+		/** 'HH:MM' */
 		visitedAt: text('visited_at'),
 		companions: text('companions'),
 		notes: text('notes'),
@@ -830,10 +809,7 @@ export const siteVisits = sqliteTable(
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 	},
-	(t) => [
-		index('site_visits_site_idx').on(t.siteId, t.visitedOn),
-		index('site_visits_trip_idx').on(t.tripId, t.visitedOn),
-	],
+	(t) => [index('site_visits_site_idx').on(t.siteId, t.visitedOn)],
 )
 
 /** Photos share the content-addressed blob store with `attachments` (attachments/gc.ts counts both). */
@@ -924,4 +900,3 @@ export type ShareLink = typeof shareLinks.$inferSelect
 export type Site = typeof sites.$inferSelect
 export type SitePhoto = typeof sitePhotos.$inferSelect
 export type SiteVisit = typeof siteVisits.$inferSelect
-export type Trip = typeof trips.$inferSelect

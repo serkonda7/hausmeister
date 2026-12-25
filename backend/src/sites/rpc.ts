@@ -1,4 +1,4 @@
-// Procedures for sites and trips. Logic and permission checks live in the
+// Procedures for sites. Logic and permission checks live in the
 // services; these add auth and input validation. The photo upload is the
 // multipart route POST /api/v1/sites/:siteId/photos (./upload.ts).
 import 'shared/src/arktype.config'
@@ -8,7 +8,6 @@ import {
 	addSourceInput,
 	byIdInput,
 	createSiteInput,
-	createTripInput,
 	createVisitInput,
 	importSitesInput,
 	restoreRevisionInput,
@@ -19,7 +18,6 @@ import {
 	updatePhotoInput,
 	updateSiteInput,
 	updateSourceInput,
-	updateTripInput,
 	updateVisitInput,
 } from 'shared/src/sites/inputs'
 import { getDb } from '../db/client'
@@ -42,7 +40,6 @@ import {
 	updateSite,
 	updateSource,
 } from './service'
-import { createTrip, deleteTrip, getTrip, listTrips, updateTrip } from './trips'
 import { createVisit, deleteVisit, updateVisit } from './visits'
 
 export const sitesRpc = {
@@ -117,19 +114,4 @@ export const sitesRpc = {
 	forItem: procedure({ input: type({ itemId: idSchema }) }, ({ ctx, data }) =>
 		sitesForItem(getDb(), ctx, data.itemId),
 	),
-}
-
-export const tripsRpc = {
-	list: procedure({}, ({ ctx }) => listTrips(getDb(), ctx)),
-	get: procedure({ input: byIdInput }, ({ ctx, data }) => getTrip(getDb(), ctx, data)),
-	create: procedure({ input: createTripInput }, ({ ctx, data }) =>
-		createTrip(getDb(), ctx, data),
-	),
-	update: procedure({ input: updateTripInput }, ({ ctx, data }) =>
-		updateTrip(getDb(), ctx, data),
-	),
-	delete: procedure({ input: siteRefInput }, ({ ctx, data }) => {
-		deleteTrip(getDb(), ctx, data)
-		return ok
-	}),
 }

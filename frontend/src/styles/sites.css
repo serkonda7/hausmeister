@@ -1,4 +1,4 @@
-/* Historic sites and trips (components/sites). */
+/* Historic sites (components/sites). */
 
 /* Phones: pictures, facts, text, then visits and items. From 64rem the facts
    and everything about visits move into a column on the right. */
@@ -335,90 +335,6 @@
 	text-align: center;
 }
 
-.trip-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
-	gap: var(--space-3);
-}
-.trip-card {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	align-content: start;
-	height: 100%;
-	overflow: hidden;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-lg);
-	background: var(--card);
-	&:hover {
-		border-color: var(--input);
-	}
-}
-.trip-cover {
-	width: 100%;
-	aspect-ratio: 16 / 9;
-	object-fit: cover;
-	background: var(--muted);
-}
-.trip-cover-empty {
-	display: grid;
-	place-items: center;
-	color: var(--muted-foreground);
-}
-.trip-card-body {
-	padding: var(--space-3);
-}
-
-.trip-notes {
-	max-width: 70ch;
-}
-.trip-layout {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--space-4);
-}
-.trip-map {
-	height: 18rem;
-	overflow: hidden;
-	border-radius: var(--radius-lg);
-}
-@media (min-width: 64rem) {
-	.trip-layout-mapped {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
-		align-items: start;
-	}
-	.trip-map {
-		order: 2;
-		position: sticky;
-		top: calc(var(--topbar-height) + var(--space-4));
-		height: min(36rem, calc(100dvh - var(--topbar-height) - 2rem));
-	}
-}
-.trip-stop {
-	display: flex;
-	gap: var(--space-3);
-	padding-block: var(--space-3);
-	scroll-margin-block: 6rem;
-}
-.trip-stop-when {
-	display: grid;
-	justify-items: center;
-	align-content: start;
-	gap: var(--space-1);
-	width: 2.75rem;
-	flex-shrink: 0;
-	padding-top: 0.625rem;
-}
-.trip-stop-number {
-	display: grid;
-	place-items: center;
-	width: 1.5rem;
-	height: 1.5rem;
-	border-radius: 50%;
-	background: var(--primary-solid);
-	color: var(--primary-solid-foreground);
-	font-size: var(--text-xs);
-	font-weight: 700;
-}
 /* In a stack the tall hit area may reach into the gaps around it. */
 .stack > .touch-line {
 	justify-self: start;

@@ -1,5 +1,4 @@
 // A site's visits, newest first. Only shown with the map right.
-import { Link } from '@tanstack/solid-router'
 import { formatIsoDay } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { sitePhotoUrl } from 'shared/src/sites/constants'
@@ -82,18 +81,6 @@ export function SiteVisits(props: { site: SiteDetail; onOpenPhoto: (id: string) 
 										</span>
 									</Show>
 								</div>
-								<Show when={v.trip}>
-									{(t) => (
-										<Link
-											to="/trips/$tripId"
-											params={{ tripId: t().id }}
-											class="link small touch-line"
-										>
-											<Icon name="route" class="icon-inline" size={16} />
-											{t().title}
-										</Link>
-									)}
-								</Show>
 								<Show when={v.companions}>
 									<p class="small muted break">
 										{m.site_with({ who: v.companions ?? '' })}

@@ -16,6 +16,3 @@ export type MapMarker = MapPoint & {
 	/** Leaves the status out of the accessible name. */
 	hideStatus?: boolean
 }
-
-/** One stop of a route, shown with its position in the list (1, 2, …). */
-export type MapRouteStop = MapPoint & { id: string; label: string }

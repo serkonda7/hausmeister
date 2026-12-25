@@ -1,11 +1,5 @@
 // Everything that needs MapLibre. Imported lazily by site-map.tsx, so none of it is in the initial bundle.
-import {
-	type GeoJSONSource,
-	LngLatBounds,
-	Map as MapLibre,
-	Marker,
-	setWorkerUrl,
-} from 'maplibre-gl'
+import { LngLatBounds, Map as MapLibre, Marker, setWorkerUrl } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { m } from 'shared/src/paraglide/messages'
 import { render } from 'solid-js/web'
@@ -13,7 +7,7 @@ import { Icon } from '~/components/ui/icons'
 import './maplibre.css'
 import { cluster } from './cluster'
 import { BASE_SOURCE, mapStyle } from './style'
-import type { MapMarker, MapPoint, MapRouteStop, MapStatus } from './types'
+import type { MapMarker, MapPoint, MapStatus } from './types'
 
 // A real same-origin file (CSP `worker-src 'self'`), never a blob: worker.
 setWorkerUrl(workerUrl)
@@ -79,8 +73,6 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	const entries = new Map<string, Entry>()
 	let selected: string | undefined
 	let groups: Marker[] = []
-	let stops: Marker[] = []
-	let route: MapRouteStop[] = []
 	let picker: Marker | undefined
 	let position: Marker | undefined
 	/** `view: 'fit'` waits for the first points, unless the map was moved before. */
@@ -123,7 +115,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	})
 
 	function fit() {
-		const points: MapPoint[] = [...[...entries.values()].map((e) => e.data), ...route]
+		const points: MapPoint[] = [...entries.values()].map((e) => e.data)
 		const at = picker?.getLngLat()
 		if (at) points.push(at)
 		if (!points.length) return
@@ -230,58 +222,12 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	function select(id: string | undefined, move: boolean) {
 		selected = id
 		for (const entry of entries.values()) paint(entry)
-		for (const stop of stops) {
-			const el = stop.getElement()
-			el.classList.toggle('selected', el.dataset.id === id)
-		}
 		layout()
-		const target = id ? (entries.get(id)?.data ?? route.find((s) => s.id === id)) : undefined
+		const target = id ? entries.get(id)?.data : undefined
 		if (target && move) {
 			fitPending = false
 			ease(target, 12)
 		}
-	}
-
-	function drawRoute() {
-		const data = {
-			type: 'Feature' as const,
-			properties: {},
-			geometry: {
-				type: 'LineString' as const,
-				coordinates: route.map((s) => [s.lng, s.lat]),
-			},
-		}
-		const source = map.getSource<GeoJSONSource>('route')
-		if (source) return void source.setData(data)
-		map.addSource('route', { type: 'geojson', data })
-		map.addLayer({
-			id: 'route',
-			type: 'line',
-			source: 'route',
-			paint: { 'line-color': '#50db62', 'line-width': 3.5, 'line-dasharray': [2, 1.6] },
-		})
-	}
-	let loaded = false
-	map.on('style.load', () => {
-		loaded = true
-		if (route.length) drawRoute()
-	})
-
-	function setRoute(next: MapRouteStop[]) {
-		route = next
-		if (loaded) drawRoute()
-		for (const stop of stops) stop.remove()
-		stops = route.map((s, i) => {
-			const { el, dot } = markerElement(interactive, 'map-stop')
-			dot.textContent = String(i + 1)
-			el.dataset.id = s.id
-			el.classList.toggle('selected', s.id === selected)
-			el.setAttribute('aria-label', m.map_stop({ number: i + 1, label: s.label }))
-			el.title = s.label
-			el.addEventListener('click', () => options.onSelect(s.id))
-			return new Marker({ element: el }).setLngLat([s.lng, s.lat]).addTo(map)
-		})
-		if (fitPending) fit()
 	}
 
 	function setPicker(point: MapPoint | undefined) {
@@ -328,7 +274,6 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	return {
 		setMarkers,
 		select,
-		setRoute,
 		setPicker,
 		zoomBy: (delta: number) => void map.easeTo({ zoom: map.getZoom() + delta }),
 		/** Brings a point into view, close enough to place a pin. */
