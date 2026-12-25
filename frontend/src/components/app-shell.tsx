@@ -38,6 +38,7 @@ import { cn } from '~/lib/cn'
 import { useQuickSearch } from '~/lib/items/use-quick-search'
 import { canAdd, isActivePath, NAV_HOME, type NavEntry, navFor, TAB_BAR } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
+import { steadyData } from '~/lib/steady-data'
 
 export async function logout() {
 	// Loaded on demand: the auth client (with WebAuthn) is large and only needed here.
@@ -161,7 +162,9 @@ function QuickSearch() {
 /** The inbox with its unread count (polled every two minutes and on focus). */
 function InboxLink() {
 	const q = useQuery(() => unreadNotificationsQuery())
-	const unread = () => q.data?.unread ?? 0
+	// A refetch must not suspend the shell: an open dialog on the page would stop being modal.
+	const counts = steadyData(q)
+	const unread = () => counts()?.unread ?? 0
 	return (
 		<Link
 			to="/notifications"
