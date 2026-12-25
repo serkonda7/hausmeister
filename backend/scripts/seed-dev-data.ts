@@ -1094,6 +1094,41 @@ async function seedSites(
 		summary: '1990 abgerissen, nur der Bahnsteig ist zu erahnen.',
 	})
 
+	// Three neighbours within walking distance of each other, close to the viaduct.
+	createSite(db, member, {
+		name: 'Erzstollen Seltbach',
+		category: 'mining',
+		lat: 48.4582,
+		lng: 9.4371,
+		condition: 'decayed',
+		access: 'closed',
+		accessNote: 'Mundloch vergittert, Fledermausquartier.',
+		built: 'um 1780',
+		usedUntil: '1923',
+		summary: 'Kurzer Stollen auf Bohnerz mit gemauertem Mundloch.',
+	})
+	createSite(db, member, {
+		name: 'Kapelle St. Wendelin',
+		category: 'religious',
+		lat: 48.4547,
+		lng: 9.4316,
+		condition: 'intact',
+		access: 'free',
+		heritage: 'building',
+		built: '1734',
+		summary: 'Feldkapelle unter zwei Linden, tagsüber geöffnet.',
+	})
+	createSite(db, admin, {
+		name: 'Grenzstein am Dreiländereck',
+		category: 'monument',
+		lat: 48.4613,
+		lng: 9.4298,
+		condition: 'altered',
+		access: 'free',
+		built: '1558',
+		summary: 'Wappenstein dreier Herrschaften, 1985 neu aufgestellt.',
+	})
+
 	const trip = createTrip(db, member, {
 		title: 'Herbsttour ins Seltbachtal',
 		startedOn: isoInDays(-70),
