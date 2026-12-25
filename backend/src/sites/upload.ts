@@ -1,5 +1,5 @@
-// POST /api/v1/sites/:siteId/photos (multipart/form-data: `file`), one
-// file per request. Body limit and errors as for item attachments.
+// POST /api/v1/sites/:siteId/photos (multipart/form-data: `file`, optional
+// `group`), one file per request. Body limit and errors as for item attachments.
 import { AttachmentError } from '../attachments/errors'
 import type { BlobStore } from '../attachments/storage'
 import { readUploadForm } from '../attachments/upload'
@@ -25,6 +25,7 @@ export async function handlePhotoUploadRequest(
 	const photo = await uploadSitePhoto(db, ctx, store, {
 		siteId,
 		fileName: file instanceof File ? file.name : null,
+		group: form.get('group'),
 		bytes: await file.bytes(),
 	})
 	return Response.json({ photo }, { status: 201 })

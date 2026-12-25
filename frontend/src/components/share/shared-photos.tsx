@@ -2,9 +2,11 @@
 // Read-only and without any call that needs a session.
 import { m } from 'shared/src/paraglide/messages'
 import { sharedPhotoUrl } from 'shared/src/shares/constants'
+import { groupPhotos } from 'shared/src/sites/photo-groups'
 import type { SitePhotoRow } from 'shared/src/sites/types'
-import { createSignal, For, Show } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { CompareSlider } from '~/components/sites/compare-slider'
+import { PhotoGrid } from '~/components/sites/photo-grid'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
@@ -15,8 +17,10 @@ export type SharedPhoto = { id: string } & Partial<Omit<SitePhotoRow, 'id'>>
 export function SharedPhotos(props: { token: string; name: string; photos: SharedPhoto[] }) {
 	const [open, setOpen] = createSignal<number>()
 	const total = () => props.photos.length
+	/** The order of the grid, in which the viewer pages. Item photos have no groups. */
+	const shown = () => groupPhotos(props.photos).flatMap((g) => g.photos)
 	const alt = (i: number) =>
-		props.photos[i]?.caption ?? m.attachments_photo_alt({ n: i + 1, total: total() })
+		shown()[i]?.caption ?? m.attachments_photo_alt({ n: i + 1, total: total() })
 	const text = (p: SharedPhoto) => [p.caption, p.credit, p.dated].filter(Boolean).join(' · ')
 	const side = (role: 'then' | 'now') => {
 		const p = props.photos.find((x) => x.compare === role)
@@ -29,7 +33,7 @@ export function SharedPhotos(props: { token: string; name: string; photos: Share
 	}
 	const current = () => {
 		const i = open()
-		return i === undefined ? undefined : props.photos[i]
+		return i === undefined ? undefined : shown()[i]
 	}
 
 	return (
@@ -60,27 +64,23 @@ export function SharedPhotos(props: { token: string; name: string; photos: Share
 						/>
 					)}
 				</Show>
-				<Show when={total() > 1}>
-					<ul class="photo-grid">
-						<For each={props.photos}>
-							{(p, i) => (
-								<li>
-									<button
-										type="button"
-										class="photo-tile focus-ring"
-										onClick={() => setOpen(i())}
-									>
-										<img
-											src={sharedPhotoUrl(props.token, p.id, 'thumb')}
-											alt={alt(i())}
-											loading="lazy"
-											decoding="async"
-										/>
-									</button>
-								</li>
-							)}
-						</For>
-					</ul>
+				<Show when={total() > 1 || props.photos.some((p) => p.group)}>
+					<PhotoGrid photos={props.photos}>
+						{(p) => (
+							<button
+								type="button"
+								class="photo-tile focus-ring"
+								onClick={() => setOpen(shown().indexOf(p))}
+							>
+								<img
+									src={sharedPhotoUrl(props.token, p.id, 'thumb')}
+									alt={alt(shown().indexOf(p))}
+									loading="lazy"
+									decoding="async"
+								/>
+							</button>
+						)}
+					</PhotoGrid>
 				</Show>
 				<Modal
 					open={!!current()}

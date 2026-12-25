@@ -5,6 +5,7 @@ import { isValidIsoDate } from '../iso-date'
 import { idSchema } from '../items/inputs'
 import {
 	PHOTO_COMPARE,
+	PHOTO_GROUP_MAX,
 	SITE_ACCESS,
 	SITE_ARTICLE_MAX,
 	SITE_CATEGORIES,
@@ -123,15 +124,23 @@ export const importSitesInput = type({
 })
 export type ImportSitesInput = typeof importSitesInput.inferIn
 
+/** The heading a photo appears under; empty means none. */
+export const photoGroup = type('string.trim').to(`string <= ${PHOTO_GROUP_MAX}`).pipe(nullIfEmpty)
+
 export const updatePhotoInput = type({
 	id: idSchema,
 	'caption?': type('string.trim').to('string <= 300').pipe(nullIfEmpty).or('null'),
 	'credit?': type('string.trim').to('string <= 200').pipe(nullIfEmpty).or('null'),
 	'dated?': type('string.trim').to('string <= 60').pipe(nullIfEmpty).or('null'),
+	'group?': photoGroup.or('null'),
 	/** Takes the role from the photo that has it now. */
 	'compare?': type.enumerated(...PHOTO_COMPARE).or('null'),
 })
 export type UpdatePhotoInput = typeof updatePhotoInput.inferIn
+
+/** Swaps a photo with its neighbour in the same group. */
+export const movePhotoInput = type({ id: idSchema, direction: "'back' | 'forward'" })
+export type MovePhotoInput = typeof movePhotoInput.infer
 
 export const siteItemInput = type({ siteId: idSchema, itemId: idSchema })
 export const byIdInput = type({ id: idSchema })

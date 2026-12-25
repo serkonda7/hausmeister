@@ -29,6 +29,7 @@ export type SitePhotoRow = {
 	credit: string | null
 	dated: string | null
 	compare: PhotoCompare | null
+	group: string | null
 }
 
 export type SiteSourceRow = { id: string; number: number; text: string; url: string | null }

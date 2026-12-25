@@ -107,6 +107,7 @@ export async function uploadFile(
 export async function uploadSitePhoto(
 	siteId: string,
 	original: File,
+	group: string,
 	onProgress?: (sentFraction: number) => void,
 ): Promise<{ ok: true; photo: SitePhotoRow } | UploadFailure> {
 	const file = await downscaleForUpload(original, 'photo')
@@ -115,6 +116,7 @@ export async function uploadSitePhoto(
 	}
 	const form = new FormData()
 	form.set('file', file, file.name)
+	if (group) form.set('group', group)
 	const r = await postForm<SitePhotoRow>(sitePhotoUploadUrl(siteId), form, 'photo', onProgress)
 	return r.ok ? { ok: true, photo: r.value } : r
 }

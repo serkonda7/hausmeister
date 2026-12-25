@@ -43,7 +43,7 @@ import { recordEvent } from '../history/record'
 import { effectiveFieldsForType } from '../item-types/service'
 import { ItemsError, parseInput } from '../items/errors'
 import { berlinTime } from '../jobs/schedule'
-import { sitePhotoList } from '../sites/photos'
+import { photoRow, sitePhotoList } from '../sites/photos'
 
 const hashToken = (token: string) => Bun.CryptoHasher.hash('sha256', token, 'hex')
 const shareNotFound = () => new ItemsError(404, 'SHARE_NOT_FOUND')
@@ -239,13 +239,7 @@ function sharedSite(db: DbOrTx, s: Site): SharedSite {
 		usedUntil: s.usedUntil,
 		summary: s.summary,
 		article: s.article,
-		photos: sitePhotoList(db, s.id).map((p) => ({
-			id: p.id,
-			caption: p.caption,
-			credit: p.credit,
-			dated: p.dated,
-			compare: p.compare,
-		})),
+		photos: sitePhotoList(db, s.id).map(photoRow),
 		sources: db
 			.select({
 				id: siteSources.id,

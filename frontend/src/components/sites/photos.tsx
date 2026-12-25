@@ -2,13 +2,15 @@
 // and the viewer in which editors describe and arrange a photo.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
-import { PHOTO_COMPARE, sitePhotoUrl } from 'shared/src/sites/constants'
+import { PHOTO_COMPARE, PHOTO_GROUP_MAX, sitePhotoUrl } from 'shared/src/sites/constants'
+import { groupPhotos } from 'shared/src/sites/photo-groups'
 import type { SiteDetail, SitePhotoRow } from 'shared/src/sites/types'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { uploadSitePhoto } from '~/components/attachments/upload-client'
 import { UploadQueue } from '~/components/attachments/upload-queue'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
+import { Combobox } from '~/components/ui/combobox'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
@@ -18,14 +20,22 @@ import { rpc } from '~/lib/rpc'
 import { invalidateSites } from '~/lib/sites/queries'
 import { CompareSlider } from './compare-slider'
 import { field } from './form-dialog'
+import { PhotoGrid } from './photo-grid'
 import { useSiteWrite } from './use-site-write'
 
 const compareLabel = (role: (typeof PHOTO_COMPARE)[number]) =>
 	role === 'then' ? m.site_compare_then() : m.site_compare_now()
 
+/** The photos as the grid shows them; the viewer pages in this order. */
+const shownPhotos = (site: SiteDetail) => groupPhotos(site.photos).flatMap((g) => g.photos)
+
 const photoAlt = (site: SiteDetail, p: SitePhotoRow) =>
 	p.caption ??
-	m.attachments_photo_alt({ n: site.photos.indexOf(p) + 1, total: site.photos.length })
+	m.attachments_photo_alt({ n: shownPhotos(site).indexOf(p) + 1, total: site.photos.length })
+
+/** The groups already used at this site, to suggest them. */
+const groupOptions = (site: SiteDetail) =>
+	groupPhotos(site.photos).flatMap((g) => (g.group ? [{ value: g.group, label: g.group }] : []))
 
 export function SitePhotos(props: {
 	site: SiteDetail
@@ -38,6 +48,9 @@ export function SitePhotos(props: {
 	const now = () => props.site.photos.find((p) => p.compare === 'now')
 	const cover = () => props.site.photos[0]
 	const [adding, setAdding] = createSignal(false)
+	const [uploadGroup, setUploadGroup] = createSignal('')
+	const [uploading, setUploading] = createSignal(false)
+	const grouped = () => props.site.photos.some((p) => p.group)
 	const { qc } = useSiteWrite()
 
 	return (
@@ -71,36 +84,34 @@ export function SitePhotos(props: {
 				</figure>
 			</Show>
 
-			<Show when={props.site.photos.length > 1 || (then() && now())}>
-				<ul class="photo-grid">
-					<For each={props.site.photos}>
-						{(p, i) => (
-							<li>
-								<button
-									type="button"
-									class="photo-tile focus-ring"
-									onClick={() => props.onOpen(p.id)}
-								>
-									<img
-										src={sitePhotoUrl(p.id, 'thumb')}
-										alt={photoAlt(props.site, p)}
-										loading="lazy"
-										decoding="async"
-									/>
-								</button>
-								<Show when={p.compare ?? (i() === 0 ? 'cover' : undefined)}>
-									{(role) => (
-										<span class="photo-badge">
-											{role() === 'cover'
-												? m.attachments_cover()
-												: compareLabel(role() as 'then' | 'now')}
-										</span>
-									)}
-								</Show>
-							</li>
-						)}
-					</For>
-				</ul>
+			<Show when={props.site.photos.length > 1 || (then() && now()) || grouped()}>
+				<PhotoGrid photos={props.site.photos}>
+					{(p) => (
+						<>
+							<button
+								type="button"
+								class="photo-tile focus-ring"
+								onClick={() => props.onOpen(p.id)}
+							>
+								<img
+									src={sitePhotoUrl(p.id, 'thumb')}
+									alt={photoAlt(props.site, p)}
+									loading="lazy"
+									decoding="async"
+								/>
+							</button>
+							<Show when={p.compare ?? (p.id === cover()?.id ? 'cover' : undefined)}>
+								{(role) => (
+									<span class="photo-badge">
+										{role() === 'cover'
+											? m.attachments_cover()
+											: compareLabel(role() as 'then' | 'now')}
+									</span>
+								)}
+							</Show>
+						</>
+					)}
+				</PhotoGrid>
 			</Show>
 
 			<Show when={!props.site.photos.length && !canEdit()}>
@@ -117,10 +128,37 @@ export function SitePhotos(props: {
 					{m.site_photos_add()}
 				</Button>
 				<Show when={adding()}>
+					<div class="inline-fields">
+						<FormRow
+							id="photo-upload-group"
+							label={m.site_photo_group()}
+							hint={m.site_photos_group_hint()}
+						>
+							{(a) => (
+								<Combobox
+									freeText
+									id={a.id}
+									describedBy={a['aria-describedby']}
+									options={groupOptions(props.site)}
+									value={uploadGroup()}
+									maxLength={PHOTO_GROUP_MAX}
+									onChange={setUploadGroup}
+									// Waiting files take the group when their turn comes.
+									disabled={uploading()}
+								/>
+							)}
+						</FormRow>
+					</div>
 					<UploadQueue
 						kinds={['photo']}
+						onBusyChange={setUploading}
 						upload={async (file, _kind, onProgress) => {
-							const r = await uploadSitePhoto(props.site.id, file, onProgress)
+							const r = await uploadSitePhoto(
+								props.site.id,
+								file,
+								uploadGroup().trim(),
+								onProgress,
+							)
 							if (r.ok) await invalidateSites(qc)
 							return r
 						}}
@@ -151,10 +189,10 @@ function Viewer(props: {
 	onOpen: (id: string | undefined) => void
 }) {
 	const { Scope, discard } = useChangeScope()
-	const index = createMemo(() => props.site.photos.findIndex((p) => p.id === props.openId))
-	const photo = () => props.site.photos[index()]
-	const title = () =>
-		m.attachments_photo_title({ n: index() + 1, total: props.site.photos.length })
+	const shown = createMemo(() => shownPhotos(props.site))
+	const index = createMemo(() => shown().findIndex((p) => p.id === props.openId))
+	const photo = () => shown()[index()]
+	const title = () => m.attachments_photo_title({ n: index() + 1, total: shown().length })
 	const go = (id: string | undefined) => discard(() => props.onOpen(id))
 
 	return (
@@ -175,7 +213,7 @@ function Viewer(props: {
 									size="icon"
 									aria-label={m.attachments_previous()}
 									disabled={index() === 0}
-									onClick={() => go(props.site.photos[index() - 1]?.id)}
+									onClick={() => go(shown()[index() - 1]?.id)}
 								>
 									<Icon name="chevron-left" size={16} />
 								</Button>
@@ -184,7 +222,7 @@ function Viewer(props: {
 									size="icon"
 									aria-label={m.attachments_next()}
 									disabled={index() >= props.site.photos.length - 1}
-									onClick={() => go(props.site.photos[index() + 1]?.id)}
+									onClick={() => go(shown()[index() + 1]?.id)}
 								>
 									<Icon name="chevron-right" size={16} />
 								</Button>
@@ -214,6 +252,7 @@ function Details(props: { photo: SitePhotoRow }) {
 	const rows = () =>
 		[
 			[m.site_photo_caption(), props.photo.caption],
+			[m.site_photo_group(), props.photo.group],
 			[m.site_photo_credit(), props.photo.credit],
 			[m.site_photo_dated(), props.photo.dated],
 		].filter((r): r is [string, string] => !!r[1])
@@ -249,6 +288,7 @@ function PhotoForm(props: {
 				rpc.sites.updatePhoto({
 					id: props.photo.id,
 					caption: field(data, 'caption') || null,
+					group: field(data, 'group') || null,
 					credit: field(data, 'credit') || null,
 					dated: field(data, 'dated') || null,
 					compare: role === 'then' || role === 'now' ? role : null,
@@ -259,9 +299,16 @@ function PhotoForm(props: {
 	}
 
 	const [role, setRole] = createSignal<string>(props.photo.compare ?? 'none')
+	const [group, setGroup] = createSignal(props.photo.group ?? '')
+
+	/** The photos it can change places with. */
+	const peers = () => props.site.photos.filter((p) => p.group === props.photo.group)
+	const place = () => peers().findIndex((p) => p.id === props.photo.id)
+	const move = (direction: 'back' | 'forward') =>
+		void write(() => rpc.sites.movePhoto({ id: props.photo.id, direction }))
 
 	async function remove() {
-		const { photos } = props.site
+		const photos = shownPhotos(props.site)
 		const next = photos[props.index + 1] ?? photos[props.index - 1]
 		const id = props.photo.id
 		await write(() => rpc.sites.deletePhoto({ id }), {
@@ -282,6 +329,20 @@ function PhotoForm(props: {
 						name="caption"
 						maxLength={300}
 						value={props.photo.caption ?? ''}
+					/>
+				)}
+			</FormRow>
+			<FormRow id="photo-group" label={m.site_photo_group()}>
+				{(a) => (
+					<Combobox
+						freeText
+						id={a.id}
+						describedBy={a['aria-describedby']}
+						name="group"
+						options={groupOptions(props.site)}
+						value={group()}
+						maxLength={PHOTO_GROUP_MAX}
+						onChange={setGroup}
 					/>
 				)}
 			</FormRow>
@@ -312,6 +373,24 @@ function PhotoForm(props: {
 				/>
 				<p class="hint">{m.site_photo_compare_hint()}</p>
 			</div>
+			<Show when={props.site.photos.length > 1}>
+				<div class="cluster">
+					<Button
+						variant="outline"
+						disabled={busy() || place() === 0}
+						onClick={() => move('back')}
+					>
+						{m.site_photo_move_back()}
+					</Button>
+					<Button
+						variant="outline"
+						disabled={busy() || place() === peers().length - 1}
+						onClick={() => move('forward')}
+					>
+						{m.site_photo_move_forward()}
+					</Button>
+				</div>
+			</Show>
 			<div class="cluster">
 				<Button type="submit" disabled={busy()}>
 					{m.common_save()}

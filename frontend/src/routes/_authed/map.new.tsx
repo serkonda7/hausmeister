@@ -127,7 +127,7 @@ function NewSitePage() {
 			const progress = (percent: number) =>
 				setStatus(m.siteform_uploading({ n, total: photoTotal, percent }))
 			progress(0)
-			const r = await uploadSitePhoto(c.id, photos()[0]!.file, (sent) =>
+			const r = await uploadSitePhoto(c.id, photos()[0]!.file, '', (sent) =>
 				progress(Math.round(sent * 100)),
 			)
 			if (!r.ok) return fail(r.error)

@@ -9,6 +9,7 @@ import {
 	byIdInput,
 	createSiteInput,
 	importSitesInput,
+	movePhotoInput,
 	restoreRevisionInput,
 	shareSiteInput,
 	siteIdInput,
@@ -20,7 +21,7 @@ import {
 } from 'shared/src/sites/inputs'
 import { getDb } from '../db/client'
 import { ok, procedure } from '../rpc/procedure'
-import { deletePhoto, setCoverPhoto, updatePhoto } from './photos'
+import { deletePhoto, movePhoto, setCoverPhoto, updatePhoto } from './photos'
 import {
 	addSource,
 	createSite,
@@ -85,6 +86,11 @@ export const sitesRpc = {
 	}),
 	setCoverPhoto: procedure({ input: byIdInput }, ({ ctx, data }) => {
 		setCoverPhoto(getDb(), ctx, data)
+		return ok
+	}),
+
+	movePhoto: procedure({ input: movePhotoInput }, ({ ctx, data }) => {
+		movePhoto(getDb(), ctx, data)
 		return ok
 	}),
 

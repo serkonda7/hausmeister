@@ -811,6 +811,8 @@ export const sitePhotos = sqliteTable(
 		dated: text('dated'),
 		/** The pair of the then/now comparison. */
 		compare: text('compare', { enum: PHOTO_COMPARE }),
+		/** Free text; the grid shows the photos of a group together. */
+		group: text('group_name'),
 		/** The first photo is the cover. */
 		sort: integer('sort').notNull().default(0),
 		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),

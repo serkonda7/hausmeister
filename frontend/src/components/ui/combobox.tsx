@@ -6,7 +6,7 @@ import {
 	type MultiComboboxProps,
 } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, type JSX, Show, splitProps } from 'solid-js'
+import { createSignal, type JSX, onMount, Show, splitProps } from 'solid-js'
 import { cn } from '~/lib/cn'
 
 export type { ComboboxOption }
@@ -25,9 +25,16 @@ type Extra = {
 }
 
 /** Calls `onBlur` once focus leaves everything inside the control. */
-function FocusScope(props: { onBlur?: () => void; children: JSX.Element }) {
+function FocusScope(props: { onBlur?: () => void; maxLength?: number; children: JSX.Element }) {
+	let scope!: HTMLDivElement
+	// The base combobox takes no length limit for its (free text) input.
+	onMount(() => {
+		const input = scope.querySelector('input:not([type="hidden"])')
+		if (props.maxLength) input?.setAttribute('maxlength', String(props.maxLength))
+	})
 	return (
 		<div
+			ref={scope}
 			class="focus-scope"
 			onFocusOut={(e) => {
 				if (!e.currentTarget.contains(e.relatedTarget as Node | null)) props.onBlur?.()
@@ -45,6 +52,8 @@ type Props = Omit<ComboboxProps, 'value'> &
 		defaultValue?: string
 		/** Submits the value with the enclosing form (as a hidden input). */
 		name?: string
+		/** Limit of the typed text, for `freeText`. */
+		maxLength?: number
 	}
 
 /**
@@ -60,11 +69,12 @@ export function Combobox(props: Props) {
 		'invalid',
 		'onBlur',
 		'class',
+		'maxLength',
 	])
 	const [own, setOwn] = createSignal(local.defaultValue ?? '')
 	const value = () => local.value ?? own()
 	return (
-		<FocusScope onBlur={local.onBlur}>
+		<FocusScope onBlur={local.onBlur} maxLength={local.maxLength}>
 			<BaseCombobox
 				{...labels()}
 				{...others}

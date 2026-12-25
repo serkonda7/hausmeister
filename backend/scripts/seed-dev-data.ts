@@ -1136,6 +1136,14 @@ async function seedSites(
 		dated: 'um 1930',
 		credit: 'Gemeindearchiv (erfunden)',
 	})
+	for (const [label, group] of [
+		['Brennkammer', 'Ringofen'],
+		['Trockenschuppen', 'Nebengebäude'],
+		['Schürlöcher', 'Ringofen'],
+	] as const) {
+		const { id } = await photo(brickworks, label)
+		updatePhoto(db, member, { id, group, caption: label })
+	}
 	linkItem(db, member, { siteId: brickworks, itemId: who.brickId })
 
 	shareSite(db, admin, {

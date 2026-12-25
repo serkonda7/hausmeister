@@ -1,0 +1,1 @@
+ALTER TABLE `site_photos` ADD `group_name` text;

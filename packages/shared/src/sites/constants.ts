@@ -29,6 +29,8 @@ export type SiteHeritage = (typeof SITE_HERITAGE)[number]
 export const PHOTO_COMPARE = ['then', 'now'] as const
 export type PhotoCompare = (typeof PHOTO_COMPARE)[number]
 
+export const PHOTO_GROUP_MAX = 60
+
 export const SITE_NAME_MAX = 200
 export const SITE_SUMMARY_MAX = 300
 export const SITE_ARTICLE_MAX = 50_000
