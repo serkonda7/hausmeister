@@ -37,7 +37,7 @@ function LocationsPage() {
 	const facets = useQuery(() => itemFacetsQuery({}))
 	const canWrite = () => can(ctx().user, 'items.write')
 	const [search, setSearch] = createSignal('')
-	const results = createMemo(() => matchingTree(tree.data ?? [], search().trim().toLowerCase()))
+	const results = createMemo(() => matchingTree(tree.data ?? [], search()))
 	const params = Route.useSearch()
 	const navigate = Route.useNavigate()
 	const [localCreation, setCreation] = createSignal<{ parent: LocationNode | null }>()

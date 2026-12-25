@@ -49,7 +49,7 @@ function TypesPage() {
 	const ctx = Route.useRouteContext()
 	const types = useQuery(() => itemTypesQuery())
 	const [search, setSearch] = createSignal('')
-	const results = createMemo(() => matchingTree(types.data ?? [], search().trim().toLowerCase()))
+	const results = createMemo(() => matchingTree(types.data ?? [], search()))
 	const canCreate = () => can(ctx().user, 'types.create')
 
 	const [sort, setSort] = createSignal<DataTableSort | undefined>({

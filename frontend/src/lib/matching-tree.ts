@@ -1,15 +1,20 @@
 import type { TreeNode } from 'shared/src/item-types/tree'
+import { normalizeSearchText } from 'shared/src/normalize'
 
+// Ignores case and accents, like the item search.
 // Keep the path to each match so equally named children stay distinguishable.
 export function matchingTree<T extends { name: string }>(
 	nodes: TreeNode<T>[],
-	term: string,
+	search: string,
 ): TreeNode<T>[] {
+	const term = normalizeSearchText(search)
 	if (!term) return nodes
-	return nodes.flatMap((node) => {
-		const children = matchingTree(node.children, term)
-		return children.length || node.name.toLowerCase().includes(term)
-			? [{ ...node, children }]
-			: []
-	})
+	const matching = (list: TreeNode<T>[]): TreeNode<T>[] =>
+		list.flatMap((node) => {
+			const children = matching(node.children)
+			return children.length || normalizeSearchText(node.name).includes(term)
+				? [{ ...node, children }]
+				: []
+		})
+	return matching(nodes)
 }
