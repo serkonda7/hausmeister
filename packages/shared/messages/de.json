@@ -596,6 +596,8 @@
   "item_new_uploading": "Foto wird hochgeladen … (noch {total})",
   "item_new_upload_failed": "Der Gegenstand ist gespeichert, aber ein Foto konnte nicht hochgeladen werden.",
   "item_new_continue_without_photo": "Ohne Foto weiter",
+  "item_new_save_next": "Speichern und nächsten anlegen",
+  "item_new_created": "Angelegt:",
   "item_edit_title": "{name} bearbeiten",
   "item_saving": "Wird gespeichert …",
   "item_saved": "Gespeichert",

@@ -1,5 +1,7 @@
 // The item is created first; photos are uploaded once it exists. A failed
 // upload keeps the item and the photos and offers a retry.
+// "Save and add next" mounts a fresh form that keeps type, place, owner and
+// visibility.
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
@@ -9,7 +11,16 @@ import { flattenTree } from 'shared/src/item-types/tree'
 import { parseItemsError } from 'shared/src/items/errors'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
-import { createEffect, createSignal, For, type JSX, onCleanup, Show } from 'solid-js'
+import {
+	createEffect,
+	createSignal,
+	For,
+	type JSX,
+	onCleanup,
+	onMount,
+	Show,
+	untrack,
+} from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { uploadFile } from '~/components/attachments/upload-client'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
@@ -22,7 +33,12 @@ import {
 	ItemBaseFields,
 	NameField,
 } from '~/components/items/item-form'
-import { LocationPicker, type Placement, placementInput } from '~/components/items/location-picker'
+import {
+	containerName,
+	LocationPicker,
+	type Placement,
+	placementInput,
+} from '~/components/items/location-picker'
 import { OwnerSelect, type OwnerValue } from '~/components/items/owner-picker'
 import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { useRefreshItems } from '~/components/items/use-item-write'
@@ -34,9 +50,15 @@ import { Icon, type IconName } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
-import { type BaseErrors, emptyBaseValues, parseBaseValues } from '~/lib/items/form'
+import {
+	type BaseErrors,
+	emptyBaseValues,
+	type ItemBaseValues,
+	parseBaseValues,
+} from '~/lib/items/form'
 import {
 	fieldSuggestionsQuery,
+	itemQuery,
 	locationsQuery,
 	principalsQuery,
 	tagsQuery,
@@ -86,44 +108,99 @@ export const Route = createFileRoute('/_authed/items/new')({
 
 type Photo = { file: File; url: string }
 
+/** What one form starts with. */
+type FormStart = {
+	typeId: string | null
+	/** Don't preselect the last used type. */
+	noLastType?: boolean
+	/** ISBN to look up right away. */
+	isbn?: string
+	base: ItemBaseValues
+	attributes: Record<string, unknown>
+	place: Placement
+	containerName?: string
+	owner: OwnerValue
+	visibility: 'household' | 'private'
+	/** The item saved just before, when adding one after another. */
+	previous?: { id: string; name: string }
+}
+
 function NewItemPage() {
 	const ctx = Route.useRouteContext()
 	const search = Route.useSearch()
+	const navigate = useNavigate()
+
+	// Read once: later changes of the URL don't touch a form in progress.
+	function firstStart(): FormStart {
+		const s = search()
+		return {
+			typeId: s.type ?? null,
+			noLastType: !!(s.type || s.isbn),
+			isbn: s.isbn,
+			base: emptyBaseValues(),
+			attributes: {},
+			place: {
+				locationId: s.container ? null : (s.loc ?? null),
+				containerItemId: s.container ?? null,
+			},
+			owner: { ownerKind: 'user', ownerId: ctx().user.id },
+			visibility: 'household',
+		}
+	}
+	const [start, setStart] = createSignal(firstStart())
+
+	function addNext(next: FormStart) {
+		setStart(next)
+		// A reload or a later form must not be prefilled from the URL again.
+		void navigate({ to: '/items/new', search: {}, replace: true, resetScroll: false })
+	}
+
+	return (
+		<Show when={start()} keyed>
+			{(s) => <NewItemForm start={s} onNext={addNext} />}
+		</Show>
+	)
+}
+
+function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => void }) {
+	// Never changes: every new start mounts a new form.
+	const init = untrack(() => props.start)
+	const ctx = Route.useRouteContext()
 	const navigate = useNavigate()
 	const qc = useQueryClient()
 	const refreshItems = useRefreshItems()
 	const types = useQuery(() => itemTypesQuery(false))
 
-	const [typeId, setTypeId] = createSignal<string | null>(search().type ?? null)
+	const [typeId, setTypeId] = createSignal<string | null>(init.typeId)
 	const type = useQuery(() => ({ ...itemTypeQuery(typeId() ?? ''), enabled: !!typeId() }))
-	const [base, setBase] = createStore(emptyBaseValues())
+	const [base, setBase] = createStore(init.base)
 	const [errors, setErrors] = createSignal<BaseErrors>({})
 	const [typeError, setTypeError] = createSignal<string>()
-	const [owner, setOwner] = createSignal<OwnerValue>({
-		ownerKind: 'user',
-		ownerId: ctx().user.id,
-	})
-	const [visibility, setVisibility] = createSignal<'household' | 'private'>('household')
-	const [place, setPlace] = createSignal<Placement>({
-		locationId: search().container ? null : (search().loc ?? null),
-		containerItemId: search().container ?? null,
-	})
+	const [owner, setOwner] = createSignal<OwnerValue>(init.owner)
+	const [visibility, setVisibility] = createSignal(init.visibility)
+	const [place, setPlace] = createSignal<Placement>(init.place)
 	const [photos, setPhotos] = createSignal<Photo[]>([])
 	const [busy, setBusy] = createSignal(false)
-	const [created, setCreated] = createSignal<{ id: string } | null>(null)
+	const [created, setCreated] = createSignal<{ id: string; name: string } | null>(null)
+	/** The chosen save button, kept for upload retries. */
+	const [thenNext, setThenNext] = createSignal(false)
 	const [uploadError, setUploadError] = createSignal<string | null>(null)
 	const [uploadStatus, setUploadStatus] = createSignal('')
 	const [touched, setTouched] = createSignal(false)
+	// Filled after mounting, so the status region announces it.
+	const [previous, setPrevious] = createSignal<FormStart['previous']>()
+	let disposed = false
+	onCleanup(() => (disposed = true))
 
 	// Select a type only when the ISBN-capable choice is unambiguous.
 	createEffect(() => {
-		if (typeId() || search().type || !search().isbn) return
+		if (typeId() || !init.isbn) return
 		const candidates = flattenTree(types.data ?? []).filter((t) => t.hasIsbn)
 		if (candidates.length === 1) setTypeId(candidates[0]!.id)
 	})
 	// Remember the last type for the next quick add.
 	createEffect(() => {
-		if (typeId() || search().type || search().isbn) return
+		if (typeId() || init.noLastType) return
 		try {
 			const last = localStorage.getItem(LAST_TYPE_KEY)
 			if (last && flattenTree(types.data ?? []).some((t) => t.id === last)) setTypeId(last)
@@ -155,11 +232,23 @@ function NewItemPage() {
 	}
 
 	const form = createForm(() => ({
-		defaultValues: { attributes: {} as Record<string, unknown> },
+		defaultValues: { attributes: init.attributes },
 		onSubmit: ({ value }) => save(value.attributes),
 	}))
 
 	useUnsavedChanges(() => touched() && !created())
+
+	// After "save and add next": report it and go to the first field.
+	let focusPending = !!init.previous
+	onMount(() => {
+		if (init.previous) setTimeout(() => setPrevious(init.previous))
+	})
+	createEffect(() => {
+		if (!focusPending || (typeId() && !type.data)) return
+		focusPending = false
+		const field = isbnField() ? 'isbn-fill' : 'new-name'
+		setTimeout(() => document.getElementById(field)?.focus())
+	})
 
 	function addPhotos(list: FileList | null) {
 		if (!list) return
@@ -180,8 +269,9 @@ function NewItemPage() {
 
 	async function onSubmit(e: SubmitEvent) {
 		e.preventDefault()
-		if (busy()) return
+		if (busy() || form.state.isSubmitting) return
 		if (created()) return void uploadAll()
+		setThenNext((e.submitter as HTMLButtonElement | null)?.value === 'next')
 		setTypeError(typeId() ? undefined : m.item_error_type_required())
 		parsed = parseBaseValues(base, { withPrice: true, stock: isStock() })
 		setErrors(parsed.ok ? {} : parsed.errors)
@@ -224,14 +314,14 @@ function NewItemPage() {
 				},
 			},
 		)
-		setBusy(false)
-		if (!r) return
+		if (!r) return void setBusy(false)
 		try {
 			localStorage.setItem(LAST_TYPE_KEY, tid)
 		} catch {
 			// ignore
 		}
-		setCreated({ id: r.id })
+		// Still busy until the photos are up: no second click in between.
+		setCreated({ id: r.id, name: rest.name })
 		await Promise.all([refreshItems(), qc.invalidateQueries({ queryKey: ['tags'] })])
 		await uploadAll()
 	}
@@ -256,9 +346,34 @@ function NewItemPage() {
 			removePhoto(0)
 		}
 		setUploadStatus('')
-		setBusy(false)
 		await qc.invalidateQueries({ queryKey: ['items'] })
+		if (disposed) return
+		if (thenNext()) return void startNext()
+		setBusy(false)
 		await navigate({ to: '/items/$itemId', params: { itemId: c.id } })
+	}
+
+	/** A fresh form for the next item: type, place, owner and visibility stay. */
+	async function startNext() {
+		const c = created()
+		if (!c) return
+		setBusy(true)
+		// The container picker needs the name of the chosen container.
+		const name = place().containerItemId
+			? await qc.fetchQuery(itemQuery(c.id)).then(containerName, () => undefined)
+			: undefined
+		if (disposed) return
+		props.onNext({
+			typeId: typeId(),
+			noLastType: true,
+			base: emptyBaseValues(),
+			attributes: {},
+			place: place(),
+			containerName: name,
+			owner: owner(),
+			visibility: visibility(),
+			previous: c,
+		})
 	}
 
 	let camera!: HTMLInputElement
@@ -282,13 +397,26 @@ function NewItemPage() {
 								<Button onClick={() => void uploadAll()} disabled={busy()}>
 									{m.attachments_retry()}
 								</Button>
-								<Link
-									class={buttonVariants({ variant: 'outline' })}
-									to="/items/$itemId"
-									params={{ itemId: c().id }}
+								<Show
+									when={thenNext()}
+									fallback={
+										<Link
+											class={buttonVariants({ variant: 'outline' })}
+											to="/items/$itemId"
+											params={{ itemId: c().id }}
+										>
+											{m.item_new_continue_without_photo()}
+										</Link>
+									}
 								>
-									{m.item_new_continue_without_photo()}
-								</Link>
+									<Button
+										variant="outline"
+										disabled={busy()}
+										onClick={() => void startNext()}
+									>
+										{m.item_new_continue_without_photo()}
+									</Button>
+								</Show>
 							</div>
 						</Show>
 					</div>
@@ -426,7 +554,7 @@ function NewItemPage() {
 					{(tid) => (
 						<IsbnFill
 							typeId={tid}
-							initial={search().isbn}
+							initial={init.isbn}
 							onFound={applyBook}
 							onIsbn={(isbn) => {
 								const set = form.setFieldValue as (
@@ -500,6 +628,11 @@ function NewItemPage() {
 								compact
 								value={place()}
 								onChange={setPlace}
+								containerName={
+									place().containerItemId === init.place.containerItemId
+										? init.containerName
+										: undefined
+								}
 								disabled={!!created()}
 							/>
 						</FieldGroup>
@@ -537,6 +670,19 @@ function NewItemPage() {
 									? m.attachments_retry()
 									: m.common_save()}
 						</Button>
+						<Show when={!created()}>
+							<Button
+								type="submit"
+								name="then"
+								value="next"
+								variant="secondary"
+								size="lg"
+								class="save-next"
+								disabled={busy() || !types.data?.length}
+							>
+								{m.item_new_save_next()}
+							</Button>
+						</Show>
 						<Link
 							to="/items"
 							class={buttonVariants({ variant: 'outline', size: 'lg' })}
@@ -544,6 +690,22 @@ function NewItemPage() {
 							{m.common_cancel()}
 						</Link>
 					</div>
+					<p role="status" class="success-text break">
+						<Show when={previous()}>
+							{(p) => (
+								<>
+									{m.item_new_created()}{' '}
+									<Link
+										to="/items/$itemId"
+										params={{ itemId: p().id }}
+										class="link-underlined"
+									>
+										{p().name}
+									</Link>
+								</>
+							)}
+						</Show>
+					</p>
 					<Show when={uploadStatus()}>
 						<p role="status" class="hint pad-top-sm">
 							{uploadStatus()}

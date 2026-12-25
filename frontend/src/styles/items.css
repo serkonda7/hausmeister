@@ -275,6 +275,10 @@
 		padding-block: var(--space-2);
 	}
 	@media (width < 40rem) {
+		/* Save and cancel share a row; the long third button goes below. */
+		.save-next {
+			order: 1;
+		}
 		input[type="date"] {
 			padding-inline: var(--space-1);
 		}
