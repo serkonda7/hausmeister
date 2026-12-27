@@ -76,7 +76,8 @@ export function documentSummaries(db: DbOrTx, entryId?: string): Map<string, Doc
 			.map((j) => j.id),
 	)
 	const rows = db
-		.select({ document: bibliographyDocuments, pagesDone: count(bibliographyPages.id) })
+		// Counts a column of the joining index: any other would read every page with its text.
+		.select({ document: bibliographyDocuments, pagesDone: count(bibliographyPages.documentId) })
 		.from(bibliographyDocuments)
 		.leftJoin(bibliographyPages, eq(bibliographyPages.documentId, bibliographyDocuments.id))
 		.where(entryId ? eq(bibliographyDocuments.entryId, entryId) : undefined)
