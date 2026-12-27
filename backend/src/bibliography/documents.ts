@@ -6,8 +6,10 @@
 // Who may do what: authz/bibliography.ts.
 //
 // The OCR worker, a service of its own, opens the PDF (./ocr.ts).
-// One job reads one page and queues the next. A long book then never holds up
-// other jobs, and a restart continues at the page it interrupted.
+// One job reads one page and queues the next in the same place in line, so one
+// document is read to its end before the next starts, in upload order. Other
+// kinds of jobs go first: a long book never holds them up. A restart continues
+// at the page it interrupted.
 import { relative } from 'node:path'
 import { and, asc, count, eq, isNull, sql } from 'drizzle-orm'
 import { cleanFileName } from 'shared/src/attachments/rules'
@@ -67,14 +69,15 @@ const documentOfJob = sql<string>`json_extract(${jobs.payload}, '$.documentId')`
 
 /** Of all documents, or one entry's, by entry id. The caller has checked the entries. */
 export function documentSummaries(db: DbOrTx, entryId?: string): Map<string, DocumentSummary> {
-	const reading = new Set(
-		db
-			.select({ id: documentOfJob })
-			.from(jobs)
-			.where(and(eq(jobs.kind, OCR_JOB), isNull(jobs.doneAt)))
-			.all()
-			.map((j) => j.id),
-	)
+	// The whole queue, in the order it is worked off: the first one is being read.
+	const queue = db
+		.select({ id: documentOfJob })
+		.from(jobs)
+		.where(and(eq(jobs.kind, OCR_JOB), isNull(jobs.doneAt)))
+		.orderBy(asc(jobs.runAt), asc(jobs.id))
+		.all()
+		.map((j) => j.id)
+	const queued = new Set(queue)
 	const rows = db
 		// Counts a column of the joining index: any other would read every page with its text.
 		.select({ document: bibliographyDocuments, pagesDone: count(bibliographyPages.documentId) })
@@ -87,8 +90,10 @@ export function documentSummaries(db: DbOrTx, entryId?: string): Map<string, Doc
 		rows.map(({ document: d, pagesDone }) => {
 			const status: DocumentStatus =
 				pagesDone < d.pageCount
-					? reading.has(d.id)
-						? 'running'
+					? queued.has(d.id)
+						? d.id === queue[0]
+							? 'running'
+							: 'waiting'
 						: 'failed'
 					: d.sha256
 						? 'ready'
@@ -250,11 +255,15 @@ export async function uploadDocument(
 	}
 }
 
-/** Reads the next page that is missing. The job handler (./jobs.ts). */
+/**
+ * Reads the next page that is missing. The job handler (./jobs.ts).
+ * `runAt` is the running job's: the job for the page after inherits it.
+ */
 export async function readNextPage(
 	db: AppDb,
 	store: BlobStore,
 	documentId: string,
+	runAt: Date,
 	signal: AbortSignal,
 ): Promise<void> {
 	const next = () => {
@@ -347,12 +356,12 @@ export async function readNextPage(
 			tx.insert(bibliographyFigures)
 				.values({ pageId: page.id, name, sha256: blobs[i + 1]!.sha256 })
 				.run()
-		if (todo.page < todo.pageCount) enqueueJob(tx, OCR_JOB, { documentId })
+		if (todo.page < todo.pageCount) enqueueJob(tx, OCR_JOB, { documentId }, { runAt })
 		else enqueueFolder(tx, documentId)
 	})
 }
 
-/** Starts again after a page failed for good. Does nothing while it is running or complete. */
+/** Queues anew after a page failed for good. Does nothing while it is queued or complete. */
 export function retryDocument(db: AppDb, ctx: AuthCtx, raw: { id: string }): void {
 	const input = parseInput(documentIdInput, raw)
 	db.transaction((tx) => {

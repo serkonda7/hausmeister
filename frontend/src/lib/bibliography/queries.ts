@@ -3,7 +3,7 @@
 import { queryOptions } from '@tanstack/solid-query'
 import { rpc } from '~/lib/rpc'
 
-/** An entry with its scanned copy. Asks again while pages are being read, less often the longer it gets. */
+/** An entry with its scanned copy. Asks again while pages are waiting or being read, less often the longer it gets. */
 export const documentQuery = (entryId: string) =>
 	queryOptions({
 		queryKey: ['sites', 'document', entryId],
@@ -12,7 +12,8 @@ export const documentQuery = (entryId: string) =>
 		reconcile: 'id',
 		refetchInterval: ({ state }) => {
 			const document = state.data?.document
-			return document?.status === 'running' && Math.max(4000, document.pagesDone * 100)
+			const pending = document?.status === 'waiting' || document?.status === 'running'
+			return pending && Math.max(4000, document.pagesDone * 100)
 		},
 	})
 

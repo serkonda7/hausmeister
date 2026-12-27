@@ -11,12 +11,13 @@ export const MAX_PDF_PAGES = 1000
 export const MAX_PAGE_MARKDOWN = 50_000
 
 /**
- *   running   pages are still being read
+ *   waiting   its turn comes when the documents before it are read, some pages may be there already
+ *   running   its pages are being read, one document at a time
  *   failed    reading stopped at a page, it can be started again
  *   ready     all pages read, the PDF is kept until someone has checked them
  *   reviewed  checked, the PDF is gone
  */
-export type DocumentStatus = 'running' | 'failed' | 'ready' | 'reviewed'
+export type DocumentStatus = 'waiting' | 'running' | 'failed' | 'ready' | 'reviewed'
 
 export type DocumentSummary = {
 	id: string

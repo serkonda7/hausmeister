@@ -132,6 +132,11 @@ function DocumentView(props: { data: EntryDocument }) {
 				{(d) => (
 					<>
 						<Switch>
+							<Match when={d().status === 'waiting'}>
+								<p class="hint" role="status">
+									{m.bib_doc_waiting()}
+								</p>
+							</Match>
 							<Match when={d().status === 'running'}>
 								<div class="stack gap-1">
 									<p class="hint" role="status">

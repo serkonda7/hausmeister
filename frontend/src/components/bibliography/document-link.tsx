@@ -9,10 +9,18 @@ import { Pill } from '~/components/ui/pill'
 const Book = iconOf('book')
 const Search = iconOf('search')
 const Activity = iconOf('activity')
+const Clock = iconOf('clock')
 const Alert = iconOf('alert-triangle')
 
 function look(d: DocumentSummary) {
 	switch (d.status) {
+		case 'waiting':
+			return {
+				icon: Clock,
+				variant: 'neutral',
+				text: m.bib_doc_short_waiting(),
+				title: m.bib_doc_state_waiting(),
+			} as const
 		case 'running':
 			return {
 				icon: Activity,

@@ -12,9 +12,9 @@ export function addBibliographyJobs(registry: JobRegistry, store: BlobStore) {
 	addJobHandler(
 		registry,
 		OCR_JOB,
-		(payload, { db, signal }) =>
-			readNextPage(db, store, documentPayload.assert(payload).documentId, signal),
-		{ maxAttempts: 3, backoffBaseMs: 10_000 },
+		(payload, { db, job, signal }) =>
+			readNextPage(db, store, documentPayload.assert(payload).documentId, job.runAt, signal),
+		{ maxAttempts: 3, backoffBaseMs: 10_000, background: true },
 	)
 	addJobHandler(registry, FOLDER_JOB, (payload, { db }) =>
 		syncFolder(db, store, documentPayload.assert(payload).documentId),

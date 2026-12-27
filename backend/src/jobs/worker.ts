@@ -37,6 +37,8 @@ export type JobHandlerOptions = {
 	timeoutMs?: number
 	/** Keeps exactly one pending row of this kind, scheduled at next(now). */
 	recurring?: { next: (now: Date) => Date }
+	/** Runs only when no job of another kind is due (default false). */
+	background?: boolean
 }
 
 type Entry = {
@@ -58,6 +60,7 @@ export function addJobHandler(
 			backoffBaseMs: 30_000,
 			backoffMaxMs: 3_600_000,
 			timeoutMs: 300_000,
+			background: false,
 			...opts,
 		},
 	})
@@ -112,6 +115,7 @@ function createJobWorker(db: AppDb, registry: JobRegistry) {
 			now: Date.now(),
 			lockMs: LOCK_MS,
 			kinds: [...registry.keys()],
+			background: [...registry].filter(([, e]) => e.opts.background).map(([kind]) => kind),
 		})
 		if (!job) return false
 		const entry = registry.get(job.kind)!

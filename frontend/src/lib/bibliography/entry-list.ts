@@ -14,7 +14,8 @@ const DOCUMENT_ORDER: Record<DocumentStatus, number> = {
 	failed: 0,
 	ready: 1,
 	running: 2,
-	reviewed: 3,
+	waiting: 3,
+	reviewed: 4,
 }
 
 /** Years are free text ("um 1900", "14.05.1971"): the first four digits in a row count. */

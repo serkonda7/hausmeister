@@ -49,15 +49,22 @@ type RawJob = {
 
 /**
  * Atomically leases the next due job whose kind is in `kinds` (the ones this
- * worker can run) and whose attempts are below its limit. Returns null when
- * nothing is due.
+ * worker can run) and whose attempts are below its limit. Due jobs of the
+ * `background` kinds wait for all other due jobs. Returns null when nothing is
+ * due.
  */
 export function claimNextJob(
 	db: DbOrTx,
-	opts: { now: number; lockMs: number; kinds: readonly string[] },
+	opts: {
+		now: number
+		lockMs: number
+		kinds: readonly string[]
+		background?: readonly string[]
+	},
 ): Job | null {
 	if (opts.kinds.length === 0) return null
-	const marks = opts.kinds.map(() => '?').join(',')
+	const background = opts.background ?? []
+	const marks = (list: readonly string[]) => list.map(() => '?').join(',')
 	const client = clientOf(db)
 	const r = client
 		.query(
@@ -65,11 +72,17 @@ export function claimNextJob(
        WHERE id = (
          SELECT id FROM jobs
          WHERE done_at IS NULL AND run_at <= ? AND (locked_until IS NULL OR locked_until <= ?)
-           AND kind IN (${marks})
-         ORDER BY run_at, id LIMIT 1)
+           AND kind IN (${marks(opts.kinds)})
+         ORDER BY kind IN (${marks(background)}), run_at, id LIMIT 1)
        RETURNING *`,
 		)
-		.get(opts.now + opts.lockMs, opts.now, opts.now, ...opts.kinds) as RawJob | null
+		.get(
+			opts.now + opts.lockMs,
+			opts.now,
+			opts.now,
+			...opts.kinds,
+			...background,
+		) as RawJob | null
 	return r ? fromRaw(r) : null
 }
 
