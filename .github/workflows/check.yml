@@ -1,0 +1,62 @@
+name: Check
+
+# Runs on pull requests and main, and before release-image.yml publishes anything.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A newer push replaces the run of a pull request; every commit on main and every release is checked.
+# github.workflow is the caller's name when called, so a release never waits for the run on main.
+concurrency:
+  group: ${{ github.workflow }}-check-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The version of package.json's packageManager field.
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run lint:ci
+      # The route tree and Paraglide are not committed. Generated here, once, so that
+      # the parallel typecheck tasks don't read files that frontend:gen is rewriting.
+      - run: bun run gen
+      - run: bun run typecheck
+      - name: ArkType AOT (backend)
+        working-directory: backend
+        run: bun --bun ./node_modules/.bin/ark check src
+      - name: ArkType AOT (frontend)
+        working-directory: frontend
+        run: bun --bun ./node_modules/.bin/ark check src ../packages/shared/src
+      # By its message, not by changed files: drizzle-kit exits 0 and writes nothing when
+      # it would have to ask something (a renamed column or table).
+      - name: Migrations match the schema
+        run: |
+          out=$(bun run db:generate </dev/null 2>&1) || true
+          echo "$out"
+          grep -q 'No schema changes' <<<"$out" || {
+            echo '::error::backend/src/db/schema.ts has changes without a migration: run bun run db:generate'
+            exit 1
+          }
+
+  browser-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # Uses the runner's Chrome.
+      - run: bun run test
