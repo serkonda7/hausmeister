@@ -28,21 +28,9 @@ export function DocumentPage(props: { page: DocumentPageRow; canEdit: boolean })
 	const headingId = () => `doc-page-${p().number}`
 	return (
 		<section class="page-section doc-page" aria-labelledby={headingId()}>
-			<div class="split">
-				<h2 id={headingId()} class="section-title">
-					{m.bib_doc_page({ number: p().number })}
-				</h2>
-				<Show when={props.canEdit && !editing()}>
-					<Button
-						variant="ghost"
-						size="icon"
-						aria-label={m.bib_doc_page_edit_label({ number: p().number })}
-						onClick={() => setEditing(true)}
-					>
-						<Icon name="pencil" size={16} />
-					</Button>
-				</Show>
-			</div>
+			<h2 id={headingId()} class="section-title">
+				{m.bib_doc_page({ number: p().number })}
+			</h2>
 			<div class="doc-columns">
 				<a
 					href={pageScanUrl(p().id)}
@@ -62,12 +50,26 @@ export function DocumentPage(props: { page: DocumentPageRow; canEdit: boolean })
 				<Show
 					when={editing()}
 					fallback={
-						<Show
-							when={p().markdown.trim()}
-							fallback={<p class="hint">{m.bib_doc_page_empty()}</p>}
-						>
-							<Article markdown={p().markdown} pictureUrl={pictureUrl} />
-						</Show>
+						<div class="doc-recognized">
+							<Show when={props.canEdit}>
+								<Button
+									variant="ghost"
+									size="icon"
+									class="doc-edit"
+									title={m.bib_doc_page_edit_label({ number: p().number })}
+									aria-label={m.bib_doc_page_edit_label({ number: p().number })}
+									onClick={() => setEditing(true)}
+								>
+									<Icon name="pencil" size={16} />
+								</Button>
+							</Show>
+							<Show
+								when={p().markdown.trim()}
+								fallback={<p class="hint">{m.bib_doc_page_empty()}</p>}
+							>
+								<Article markdown={p().markdown} pictureUrl={pictureUrl} />
+							</Show>
+						</div>
 					}
 				>
 					<Scope>

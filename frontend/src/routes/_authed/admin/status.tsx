@@ -63,7 +63,9 @@ function StatusPage() {
 	const status = useQuery(() => adminStatusQuery())
 	return (
 		<div class="stack gap-4">
-			<PageHeader title={m.admin_nav_status()} />
+			<PageHeader title={m.admin_nav_status()}>
+				<p class="hint">{m.status_daily_hint()}</p>
+			</PageHeader>
 			<QueryStatus
 				pending={status.isPending}
 				error={status.error ? errorText(status.error) : undefined}
@@ -104,7 +106,7 @@ function StatusSections(props: { status: SystemStatus }) {
 						]}
 					/>
 				</Panel>
-				<Panel title={m.status_resources()} hint={m.status_resources_hint()}>
+				<Panel title={m.status_resources()}>
 					<Facts
 						rows={[
 							[
@@ -115,8 +117,10 @@ function StatusSections(props: { status: SystemStatus }) {
 								}),
 							],
 							[m.status_database(), formatBytes(s().database.sizeBytes)],
-							[m.status_uploads(), formatBytes(s().uploads.totalBytes)],
-							[m.status_uploads_documents(), formatBytes(s().uploads.documentBytes)],
+							[
+								m.status_uploads_scans(),
+								`${formatBytes(s().uploads.totalBytes)} / ${formatBytes(s().uploads.documentBytes)}`,
+							],
 							[m.status_memory(), formatBytes(s().memoryBytes)],
 							[
 								m.status_load(),

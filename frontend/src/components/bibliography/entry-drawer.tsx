@@ -6,16 +6,21 @@ import { m } from 'shared/src/paraglide/messages'
 import { For, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { useSiteWrite } from '~/components/sites/use-site-write'
-import { Button, buttonVariants } from '~/components/ui/button'
-import { Icon } from '~/components/ui/icons'
+import { Button } from '~/components/ui/button'
+import { Icon, type IconName } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
-import { DocumentLink } from './document-link'
+import { SITE_CATEGORY_ICONS, siteCategoryLabel } from '~/lib/sites/labels'
+import { DocumentCard } from './document-card'
+import { DrawerResize } from './drawer-resize'
 
 export function EntryDrawer(props: {
 	/** Closed without one. */
 	entry?: EntryRow
+	/** The entries of the table as it is shown now, to page through. */
+	entries: readonly EntryRow[]
+	onShow: (id: string) => void
 	onClose: () => void
 	onEdit: () => void
 }) {
@@ -26,7 +31,8 @@ export function EntryDrawer(props: {
 					open
 					placement="end"
 					class="entry-drawer"
-					title={<span class="break">{entry().title}</span>}
+					ariaLabel={entry().title}
+					hideCloseButton
 					onClose={props.onClose}
 					footer={
 						entry().canEdit ? (
@@ -38,10 +44,87 @@ export function EntryDrawer(props: {
 						) : undefined
 					}
 				>
+					<EntryBar
+						entry={entry()}
+						entries={props.entries}
+						onShow={props.onShow}
+						onClose={props.onClose}
+					/>
 					<EntryDetails entry={entry()} />
+					<DrawerResize />
 				</Modal>
 			)}
 		</Show>
+	)
+}
+
+/** Place in the table, the entries before and after, and the way out. Stays while the rest scrolls. */
+function EntryBar(props: {
+	entry: EntryRow
+	entries: readonly EntryRow[]
+	onShow: (id: string) => void
+	onClose: () => void
+}) {
+	let bar!: HTMLDivElement
+	/** -1 when an edit took the entry out of the filtered table. */
+	const index = () => props.entries.findIndex((e) => e.id === props.entry.id)
+	const step = (by: 1 | -1) => {
+		const next = props.entries[index() + by]
+		if (!next) return
+		props.onShow(next.id)
+		bar.closest('.modal-body')?.scrollTo({ top: 0 })
+	}
+	return (
+		<div class="entry-bar" ref={bar}>
+			<Show when={index() >= 0 && props.entries.length > 1}>
+				<span class="hint numeric" role="status">
+					{m.bib_position({ n: index() + 1, total: props.entries.length })}
+				</span>
+				<StepButton
+					label={m.bib_previous()}
+					icon="chevron-left"
+					disabled={index() === 0}
+					onClick={() => step(-1)}
+				/>
+				<StepButton
+					label={m.bib_next()}
+					icon="chevron-right"
+					disabled={index() === props.entries.length - 1}
+					onClick={() => step(1)}
+				/>
+			</Show>
+			<Button
+				variant="ghost"
+				size="icon"
+				autofocus
+				title={m.common_close()}
+				aria-label={m.common_close()}
+				onClick={props.onClose}
+			>
+				<Icon name="x" />
+			</Button>
+		</div>
+	)
+}
+
+/** Keeps the focus at either end, which a disabled button would lose. */
+function StepButton(props: {
+	label: string
+	icon: IconName
+	disabled: boolean
+	onClick: () => void
+}) {
+	return (
+		<Button
+			variant="ghost"
+			size="icon"
+			title={props.label}
+			aria-label={props.label}
+			aria-disabled={props.disabled}
+			onClick={props.onClick}
+		>
+			<Icon name={props.icon} />
+		</Button>
 	)
 }
 
@@ -50,12 +133,12 @@ function EntryActions(props: { entry: EntryRow; onEdit: () => void; onDeleted: (
 	return (
 		<>
 			<Show when={!props.entry.sites.length}>
-				<div class="push-left">
+				<div class="push-left entry-delete">
 					<ConfirmButton
 						label={m.bib_delete()}
 						question={m.bib_delete_question({ title: props.entry.title })}
-						ariaLabel={m.bib_delete()}
-						size="icon"
+						size="default"
+						variant="ghost"
 						destructive
 						onConfirm={() =>
 							write(() => rpc.bibliography.delete({ id: props.entry.id }), {
@@ -63,12 +146,12 @@ function EntryActions(props: { entry: EntryRow; onEdit: () => void; onDeleted: (
 							})
 						}
 					>
-						<Icon name="trash" size={16} />
+						<Icon name="trash" size={16} /> {m.item_action_delete()}
 					</ConfirmButton>
 				</div>
 			</Show>
-			<Button onClick={props.onEdit}>
-				<Icon name="pencil" size={16} /> {m.bib_edit()}
+			<Button variant="secondary" onClick={props.onEdit}>
+				<Icon name="pencil" size={16} /> {m.item_action_edit()}
 			</Button>
 		</>
 	)
@@ -82,16 +165,22 @@ function EntryDetails(props: { entry: EntryRow }) {
 			copied: m.bib_citation_copied(),
 			failed: m.bib_citation_copy_failed(),
 		})
+	const byline = () => [e().author, e().year].filter(Boolean).join(' · ')
 	return (
 		<>
-			<Show when={e().subtitle}>
-				<p class="muted break">{e().subtitle}</p>
-			</Show>
-			<Show when={e().author || e().publisher || e().year || e().url || e().item}>
-				<dl class="entry-facts small">
-					<Fact label={m.bib_field_author()} value={e().author} />
+			<header class="entry-head">
+				<h2 class="entry-heading break">{e().title}</h2>
+				<Show when={e().subtitle}>
+					<p class="muted break">{e().subtitle}</p>
+				</Show>
+				<Show when={byline()}>
+					<p class="entry-byline break">{byline()}</p>
+				</Show>
+			</header>
+			<DocumentCard entry={e()} />
+			<Show when={e().publisher || e().url || e().item}>
+				<dl class="entry-facts entry-section">
 					<Fact label={m.bib_field_publisher()} value={e().publisher} />
-					<Fact label={m.bib_field_year()} value={e().year} />
 					<Fact
 						label={m.bib_field_url()}
 						value={
@@ -99,10 +188,12 @@ function EntryDetails(props: { entry: EntryRow }) {
 								<a
 									href={e().url!}
 									class="link break-all"
+									title={e().url!}
 									target="_blank"
 									rel="noopener noreferrer"
 								>
-									{e().url}
+									{siteName(e().url!)}{' '}
+									<Icon name="external-link" class="icon-inline" />
 								</a>
 							)
 						}
@@ -123,45 +214,31 @@ function EntryDetails(props: { entry: EntryRow }) {
 					/>
 				</dl>
 			</Show>
-			<Show when={e().document || e().canEdit}>
-				<section class="stack divided-top">
-					<h3 class="subheading">{m.bib_document()}</h3>
-					<Show
-						when={e().document}
-						fallback={
-							<Link
-								to="/bibliography/$entryId"
-								params={{ entryId: e().id }}
-								class={`${buttonVariants({ variant: 'secondary', size: 'sm' })} self-start`}
-							>
-								<Icon name="plus" size={16} /> {m.bib_doc_add()}
-							</Link>
-						}
-					>
-						{(d) => (
-							<div class="split">
-								<span class="hint">
-									{m.bib_doc_page_count({ count: d().pageCount })}
-								</span>
-								<DocumentLink entry={e()} document={d()} />
-							</div>
-						)}
+			<section class="entry-section">
+				<h3 class="subheading">
+					{m.bib_cited_in()}{' '}
+					<Show when={e().sites.length}>
+						<span class="entry-count">{e().sites.length}</span>
 					</Show>
-				</section>
-			</Show>
-			<section class="stack divided-top">
-				<h3 class="subheading">{m.bib_cited_in()}</h3>
-				<Show when={e().sites.length} fallback={<p class="hint">{m.bib_uncited()}</p>}>
-					<ul class="stack gap-0 small">
+				</h3>
+				<Show when={e().sites.length} fallback={<p class="muted">{m.bib_uncited()}</p>}>
+					<ul class="entry-places">
 						<For each={e().sites}>
 							{(site) => (
 								<li>
 									<Link
 										to="/sites/$siteId"
 										params={{ siteId: site.id }}
-										class="link break touch-line"
+										class="nav-row"
+										title={siteCategoryLabel(site.category)}
 									>
-										{site.name}
+										<Icon
+											name={SITE_CATEGORY_ICONS[site.category]}
+											size={18}
+											class="muted"
+										/>
+										<span class="grow break">{site.name}</span>
+										<Icon name="chevron-right" size={16} class="muted" />
 									</Link>
 								</li>
 							)}
@@ -169,16 +246,28 @@ function EntryDetails(props: { entry: EntryRow }) {
 					</ul>
 				</Show>
 			</section>
-			<section class="stack divided-top">
+			<section class="entry-section">
 				<h3 class="subheading">{m.bib_citation()}</h3>
-				<p class="note break">{citation()}</p>
-				<Button variant="secondary" size="sm" class="self-start" onClick={copy}>
-					<Icon name="copy" size={16} /> {m.bib_citation_copy()}
-				</Button>
+				<div class="entry-citation">
+					<p class="muted break grow">{citation()}</p>
+					<Button
+						variant="ghost"
+						size="icon"
+						title={m.bib_citation_copy()}
+						aria-label={m.bib_citation_copy_label()}
+						onClick={copy}
+					>
+						<Icon name="copy" size={18} />
+					</Button>
+				</div>
 			</section>
 		</>
 	)
 }
+
+/** The website of a link: "archiv.example.org". */
+const siteName = (url: string) =>
+	URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') || url : url
 
 function Fact(props: { label: string; value: JSX.Element }) {
 	return (

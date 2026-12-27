@@ -40,9 +40,6 @@ export function EntryDialog(props: {
 				)
 			}}
 		>
-			<Show when={props.entry}>
-				<p class="hint">{m.bib_edit_hint()}</p>
-			</Show>
 			{/* Keyed: after a version conflict the fields show what the other person saved. */}
 			<Show when={props.entry?.version ?? 'new'} keyed>
 				{(_version) => <EntryFields id="bib-entry" entry={props.entry} />}

@@ -241,7 +241,6 @@ export function ItemPicker(
 						</div>
 					</Show>
 				</div>
-				<p class="fine-print">{m.field_item_search_hint()}</p>
 			</Show>
 		</div>
 	)

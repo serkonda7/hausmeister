@@ -10,8 +10,8 @@ export type EntryRow = CitedWork & {
 	/** The copy in the inventory; null also when the caller cannot see it. */
 	item: { id: string; name: string } | null
 	canEdit: boolean
-	/** The scanned copy. */
-	document: DocumentSummary | null
+	/** The scanned copy. Its `canEdit` is stricter than the entry's. */
+	document: (DocumentSummary & { canEdit: boolean }) | null
 	/** The sites citing it that the caller can see. */
 	sites: { id: string; name: string; category: SiteCategory }[]
 }

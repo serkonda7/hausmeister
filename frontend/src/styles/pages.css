@@ -339,9 +339,9 @@ td.admin-items:has(a) {
 	inset: 0;
 }
 .tree-indent {
-	width: var(--space-3);
+	width: 0.75rem;
 	@media (min-width: 40rem) {
-		width: var(--space-5);
+		width: 1.25rem;
 	}
 }
 .tree-name {

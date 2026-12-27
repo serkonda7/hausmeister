@@ -156,11 +156,7 @@ export function EntryFields(props: {
 				placeholder: 'https://',
 				similar: 'url',
 			})}
-			<FormRow
-				id={`${props.id}-item`}
-				label={m.bib_field_item()}
-				hint={m.bib_field_item_hint()}
-			>
+			<FormRow id={`${props.id}-item`} label={m.bib_field_item()}>
 				{(a) => (
 					<>
 						<ItemPicker

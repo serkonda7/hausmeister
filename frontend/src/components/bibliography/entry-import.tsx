@@ -1,7 +1,7 @@
 // Fills the fields of an entry from an AI's answer about its PDF. Sits inside the
 // entry's form, so its own controls have no name and nothing here submits.
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { CopyPrompt } from '~/components/ai-import/copy-prompt'
 import { Button } from '~/components/ui/button'
 import { FormRow } from '~/components/ui/form-row'
@@ -37,36 +37,37 @@ export function EntryImport(props: {
 
 	return (
 		<details
-			class="siteform-more"
+			class="siteform-more entry-import"
 			open={open()}
 			onToggle={(e) => setOpen(e.currentTarget.open)}
 		>
 			<summary class="focus-ring">{m.bib_ai()}</summary>
-			<div class="stack gap-3">
-				<p class="hint">{m.bib_ai_intro()}</p>
-				<CopyPrompt prompt={entryPrompt} />
+			<div class="stack">
+				<div class="cluster">
+					<p class="hint">{m.bib_ai_intro()}</p>
+					<CopyPrompt prompt={entryPrompt} />
+				</div>
 				<FormRow id={inputId()} label={m.bib_ai_answer()} error={error()}>
 					{(a) => (
-						<Textarea
-							{...a}
-							class="siteimport-text mono"
-							spellcheck={false}
-							value={text()}
-							onInput={(e) => {
-								setText(e.currentTarget.value)
-								setError(undefined)
-							}}
-						/>
+						<>
+							<Textarea
+								{...a}
+								class="entry-import-text mono"
+								spellcheck={false}
+								value={text()}
+								onInput={(e) => {
+									setText(e.currentTarget.value)
+									setError(undefined)
+								}}
+							/>
+							<Show when={text().trim()}>
+								<Button variant="outline" class="self-start" onClick={fill}>
+									{m.bib_ai_fill()}
+								</Button>
+							</Show>
+						</>
 					)}
 				</FormRow>
-				<Button
-					variant="outline"
-					class="self-start"
-					disabled={!text().trim()}
-					onClick={fill}
-				>
-					{m.bib_ai_fill()}
-				</Button>
 			</div>
 		</details>
 	)

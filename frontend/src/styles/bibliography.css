@@ -159,15 +159,139 @@
 }
 
 .entry-drawer {
-	--modal-drawer-width: 26rem;
-	/* Not the page's, which it is part of. */
-	--gap: var(--space-2);
+	--inset: var(--space-5);
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
 	.modal-body {
+		gap: 0;
 		align-content: start;
+		padding: 0;
 	}
+}
+/* Sets --modal-drawer-width (drawer-resize.tsx). Phones show the drawer almost full width anyway. */
+.entry-drawer-resize {
+	position: absolute;
+	inset: 0 auto 0 0;
+	z-index: 2;
+	width: 8px;
+	cursor: col-resize;
+	touch-action: none;
+	user-select: none;
+	&:is(:hover, :active, :focus-visible) {
+		outline: none;
+		box-shadow: inset 3px 0 0 var(--primary);
+	}
+	@media (width < 40rem) {
+		display: none;
+	}
+}
+.entry-bar {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	background: var(--background);
+	padding: var(--space-2) var(--space-2) 0 var(--inset);
+	> .hint {
+		margin-inline-end: auto;
+	}
+	> [aria-disabled="true"] {
+		opacity: 0.4;
+		cursor: default;
+		&:hover {
+			background: transparent;
+		}
+	}
+}
+.entry-head {
+	padding: var(--space-1) var(--inset) var(--space-5);
+}
+.entry-heading {
+	font-size: var(--text-xl);
+	line-height: var(--leading-xl);
+	font-weight: 600;
+	text-wrap: balance;
+}
+.entry-byline {
+	margin-top: var(--space-2);
+}
+.entry-doc {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	margin: 0 var(--inset) var(--space-5);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	padding: var(--space-3);
+	> .progress {
+		flex-basis: 100%;
+	}
+}
+.entry-doc-none {
+	border-style: dashed;
+	background: none;
+}
+.entry-doc-text {
+	flex: 1 1 9rem;
+}
+.entry-doc-warning {
+	color: var(--warning);
+}
+.entry-section {
+	border-top: 1px solid var(--border);
+	padding: var(--space-4) var(--inset);
+	> .subheading {
+		margin-bottom: var(--space-1);
+	}
+}
+.entry-count {
+	color: var(--muted-foreground);
+	font-weight: 400;
 }
 .entry-facts {
 	display: grid;
 	grid-template-columns: 6.5rem minmax(0, 1fr);
 	gap: var(--space-2) var(--space-3);
+}
+/* The rows' own padding reaches into the edge, so their icons line up with the text. */
+.entry-places {
+	margin: 0 calc(-1 * var(--space-2)) calc(-1 * var(--space-2));
+	.nav-row {
+		gap: var(--space-3);
+	}
+}
+.entry-citation {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-2);
+	> .btn {
+		margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+	}
+}
+.entry-delete .btn {
+	margin-inline-start: calc(-1 * var(--space-2));
+	padding-inline: var(--space-2);
+	color: var(--destructive);
+}
+
+/* Filling the form with an AI: opens above the fields, so it stays small. */
+.entry-import {
+	> summary {
+		min-height: var(--control-height);
+		border-top: 0;
+	}
+	&[open] > summary {
+		margin-bottom: var(--space-1);
+	}
+	.cluster > .hint {
+		flex: 1 1 14rem;
+	}
+}
+.entry-import-text {
+	min-height: 4rem;
+	max-height: 50vh;
 }

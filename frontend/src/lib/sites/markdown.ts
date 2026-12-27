@@ -2,7 +2,8 @@
 // components/sites/article.tsx without innerHTML). Blocks: paragraphs, ## and ###
 // headings, bullet and numbered lists, quotes. Inline: **bold**, *italic*,
 // [text](https://…) and [^n] citations. Anything else stays text. Scanned documents
-// (`pictures`) also have ![](name) on a line of its own.
+// (`pictures`) also have ![](name) on a line of its own. Line breaks inside a paragraph
+// or quote stay in its text; HTML shows them as spaces unless CSS says otherwise.
 
 export type Inline =
 	| { type: 'text'; text: string }
@@ -19,9 +20,9 @@ export type Block =
 
 // Sticky patterns, tried at one position. Inner lengths are capped so that a long
 // run of unclosed markers cannot make parsing quadratic in the article's size.
-const ESCAPE = /\\([\\*_[\]#><`-])/y
+const ESCAPE = /\\([\\*_[\]#><`+=~.)-])/y
 const CITE = /\[\^(\d{1,6})\]/y
-const LINK = /\[((?:\\.|[^\]\\\n]){1,500})\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\)){1,1000})\)/iy
+const LINK = /\[((?:\\.|[^\]\\]){1,500})\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\)){1,1000})\)/iy
 const BOLD = /\*\*(?=\S)([\s\S]{1,2000}?)(?<=\S)\*\*(?!\*)/y
 const STAR = /\*(?=[^\s*])((?:\*\*|[^*]){1,2000}?)(?<=[^\s])\*(?!\*)/y
 const UNDERSCORE = /(?<![\p{L}\p{N}_])_(?=[^\s_])([^_]{1,2000}?)(?<=\S)_(?![\p{L}\p{N}_])/uy
@@ -129,7 +130,7 @@ export function parseMarkdown(source: string, pictures = false): Block[] {
 			}
 			blocks.push({
 				type: quote ? 'quote' : 'paragraph',
-				children: parseInline(text.join(' ').trim()),
+				children: parseInline(text.join('\n').trim()),
 			})
 		}
 	}
