@@ -2,25 +2,24 @@
 // and garbage collection with item attachments. The cover is the first photo.
 // Rights follow the location: seen with it (otherwise 404), changed by those who
 // may edit locations (./service.ts).
-import { asc, eq, sql } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import { cleanFileName } from 'shared/src/attachments/rules'
 import type { MovePhotoInput } from 'shared/src/sites/inputs'
 import { byIdInput, movePhotoInput } from 'shared/src/sites/inputs'
-import { enqueueBlobGc, THUMB_JOB } from '../attachments/gc'
-import { prepareUpload } from '../attachments/process'
-import { writeSortOrder } from '../attachments/sort-order'
+import { enqueueBlobGc } from '../attachments/gc'
+import { nextSort, writeSortOrder } from '../attachments/sort-order'
 import type { BlobStore } from '../attachments/storage'
+import { storeUpload } from '../attachments/store-upload'
 import { can } from '../authz'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
 import { type LocationPhoto, locationPhotos, locations } from '../db/schema'
 import { recordEvent } from '../history/record'
 import { ItemsError, parseInput } from '../items/errors'
-import { enqueueJob } from '../jobs/queue'
 import { kickJobWorker } from '../jobs/worker'
 import { canSeeLocation, visibleLocationIds } from './visibility'
 
-export const MAX_LOCATION_PHOTOS = 30
+const MAX_LOCATION_PHOTOS = 30
 
 /** Display order, the cover first (the same order as `coverPhotoId` in ./service.ts). */
 export function locationPhotoList(db: DbOrTx, locationId: string): LocationPhoto[] {
@@ -57,53 +56,41 @@ function assertRoom(db: DbOrTx, locationId: string) {
 		throw new ItemsError(409, 'LOCATION_PHOTO_LIMIT', String(MAX_LOCATION_PHOTOS))
 }
 
-/** Validates, sanitizes and stores one photo, appends it and queues the thumbnail. */
-export async function uploadLocationPhoto(
+/** Stores one photo (attachments/store-upload.ts) as the location's last. */
+export function uploadLocationPhoto(
 	db: AppDb,
 	ctx: AuthCtx,
 	store: BlobStore,
 	input: { locationId: string; fileName?: string | null; bytes: Uint8Array },
 ): Promise<{ id: string }> {
 	const { locationId } = input
-	requireLocationForPhotos(db, ctx, locationId)
-	assertRoom(db, locationId)
-	const prepared = await prepareUpload('photo', input.bytes)
-	const sha256 = await store.put(prepared.data)
-
-	// Synchronous from here: check again (it may have changed while sharp ran),
-	// and make blob and row consistent in one tick (attachments/gc.ts).
-	requireLocationForPhotos(db, ctx, locationId)
-	store.ensureBlobSync(sha256, prepared.data)
-	const row = db.transaction((tx) => {
-		assertRoom(tx, locationId)
-		const { next } = tx
-			.select({ next: sql<number>`coalesce(max(${locationPhotos.sort}), -1) + 1` })
-			.from(locationPhotos)
-			.where(eq(locationPhotos.locationId, locationId))
-			.get()!
-		const inserted = tx
-			.insert(locationPhotos)
-			.values({
-				locationId,
-				sha256,
-				mime: prepared.mime,
-				bytes: prepared.data.byteLength,
-				originalName: cleanFileName(input.fileName),
-				sort: next,
-				createdBy: ctx.userId,
+	return storeUpload(db, store, {
+		kind: 'photo',
+		bytes: input.bytes,
+		authorize: () => {
+			requireLocationForPhotos(db, ctx, locationId)
+			assertRoom(db, locationId)
+		},
+		insert: (tx, file) => {
+			const row = tx
+				.insert(locationPhotos)
+				.values({
+					...file,
+					locationId,
+					originalName: cleanFileName(input.fileName),
+					sort: nextSort(tx, locationPhotos, eq(locationPhotos.locationId, locationId)),
+					createdBy: ctx.userId,
+				})
+				.returning({ id: locationPhotos.id })
+				.get()
+			recordEvent(tx, {
+				actorId: ctx.userId,
+				action: 'location.photo_added',
+				diff: { locationId, photoId: row.id },
 			})
-			.returning({ id: locationPhotos.id })
-			.get()
-		if (!store.hasThumb(sha256)) enqueueJob(tx, THUMB_JOB, { sha256 })
-		recordEvent(tx, {
-			actorId: ctx.userId,
-			action: 'location.photo_added',
-			diff: { locationId, photoId: inserted.id },
-		})
-		return inserted
+			return row
+		},
 	})
-	kickJobWorker()
-	return row
 }
 
 export function deleteLocationPhoto(db: AppDb, ctx: AuthCtx, raw: { id: string }): void {

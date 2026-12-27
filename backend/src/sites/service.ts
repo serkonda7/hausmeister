@@ -314,22 +314,7 @@ export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { ver
 	const input = parseInput(updateSiteInput, raw)
 	return db.transaction((tx) => {
 		const site = requireSiteVersion(tx, ctx, input, 'edit')
-		const set: Partial<Site> = {}
-		if (input.name !== undefined) set.name = input.name
-		if (input.aliases !== undefined) set.aliases = input.aliases
-		if (input.category !== undefined) set.category = input.category
-		if (input.lat !== undefined) set.lat = input.lat
-		if (input.lng !== undefined) set.lng = input.lng
-		if (input.condition !== undefined) set.condition = input.condition
-		if (input.access !== undefined) set.access = input.access
-		if (input.accessNote !== undefined) set.accessNote = input.accessNote
-		if (input.heritage !== undefined) set.heritage = input.heritage
-		if (input.built !== undefined) set.built = input.built
-		if (input.usedUntil !== undefined) set.usedUntil = input.usedUntil
-		if (input.facts !== undefined) set.facts = input.facts
-		if (input.timeline !== undefined) set.timeline = input.timeline
-		if (input.summary !== undefined) set.summary = input.summary
-		if (input.article !== undefined) set.article = input.article
+		const { id: _id, version: _version, ...set } = input
 		return { version: writeSite(tx, ctx, site, set) }
 	})
 }

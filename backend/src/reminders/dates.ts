@@ -88,27 +88,14 @@ function sendOnce(
 	until: string,
 	due = false,
 ) {
-	const already = new Set(
-		tx
-			.select({ u: notifications.userId })
-			.from(notifications)
-			.where(
-				and(
-					eq(notifications.itemId, itemId),
-					eq(notifications.kind, DATE_REMINDER_KIND),
-					sql`json_extract(${notifications.payload}, '$.until') = ${until}`,
-					sql`json_extract(${notifications.payload}, '$.field') = ${key}`,
-					sql`coalesce(json_extract(${notifications.payload}, '$.due'), 0) = ${due ? 1 : 0}`,
-				),
-			)
-			.all()
-			.map((r) => r.u),
-	)
 	return notify(tx, {
-		userIds: audience.filter((u) => !already.has(u)),
+		userIds: audience,
 		kind: DATE_REMINDER_KIND,
 		itemId,
 		payload: { until, field: key, label, ...(due ? { due } : {}) },
+		once: sql`json_extract(${notifications.payload}, '$.until') = ${until}
+			and json_extract(${notifications.payload}, '$.field') = ${key}
+			and coalesce(json_extract(${notifications.payload}, '$.due'), 0) = ${due ? 1 : 0}`,
 	})
 }
 

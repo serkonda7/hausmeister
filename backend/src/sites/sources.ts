@@ -14,7 +14,7 @@ import type { SiteSourceRow } from 'shared/src/sites/types'
 import { requireEntryForCtx } from '../authz/bibliography'
 import type { AuthCtx } from '../authz/ctx'
 import { visibleItemsWhere } from '../authz/predicates'
-import { loadSiteForCtx, requireSiteForCtx, siteAtLeast } from '../authz/sites'
+import { requireSiteChildForEdit, requireSiteForCtx } from '../authz/sites'
 import { insertEntry } from '../bibliography/service'
 import type { AppDb, DbOrTx } from '../db/client'
 import {
@@ -130,13 +130,9 @@ export function addSource(
 	})
 }
 
-/** 404 when unknown or its site is invisible, 403 below `edit`. */
 function requireSourceForEdit(db: DbOrTx, ctx: AuthCtx, sourceId: string) {
 	const source = db.select().from(siteSources).where(eq(siteSources.id, sourceId)).get()
-	const found = source && loadSiteForCtx(db, ctx, source.siteId)
-	if (!source || !found) throw new ItemsError(404, 'SITE_SOURCE_NOT_FOUND')
-	if (!siteAtLeast(found.level, 'edit')) throw new ItemsError(403, 'SITE_FORBIDDEN')
-	return source
+	return requireSiteChildForEdit(db, ctx, source, 'SITE_SOURCE_NOT_FOUND')
 }
 
 /** Also gives a source from before the bibliography its entry; its own text and url then go. */

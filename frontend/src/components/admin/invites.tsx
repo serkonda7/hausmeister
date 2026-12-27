@@ -11,9 +11,9 @@ import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
-import { showToast } from '~/components/ui/toast'
 import { useFormChanges } from '~/components/unsaved-changes'
 import { adminInvitesQuery, adminRolesQuery } from '~/lib/admin-queries'
+import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 
@@ -56,13 +56,9 @@ export function InviteButton() {
 	async function copy() {
 		const l = link()
 		if (!l) return
-		try {
-			await navigator.clipboard.writeText(l)
-			showToast({ title: m.invite_copied(), variant: 'success' })
-		} catch {
-			// Clipboard blocked (e.g. plain http): the field is selectable instead.
+		// Without a clipboard the field is selectable instead.
+		if (!(await copyText(l, { copied: m.invite_copied() })))
 			document.getElementById('invite-link')?.focus()
-		}
 	}
 
 	return (

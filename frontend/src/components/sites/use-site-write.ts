@@ -16,14 +16,16 @@ export function useSiteWrite() {
 	/** True when it worked: most procedures answer nothing worth reading. */
 	async function write<T>(
 		fn: () => Promise<T>,
-		opts: ActionOptions<T> & { done?: (r: T) => unknown } = {},
+		opts: Pick<ActionOptions<T>, 'onError'> & {
+			success?: string
+			done?: (r: T) => unknown
+		} = {},
 	): Promise<boolean> {
 		setBusy(true)
 		try {
 			let result: { value: T } | undefined
 			await runAction(async () => (result = { value: await fn() }), {
-				success:
-					typeof opts.success === 'function' ? undefined : (opts.success ?? undefined),
+				success: opts.success,
 				onError: (err) => {
 					if (parseItemsError(err).code !== 'VERSION_CONFLICT') return opts.onError?.(err)
 					showToast({ title: m.site_error_version_conflict(), variant: 'error' })

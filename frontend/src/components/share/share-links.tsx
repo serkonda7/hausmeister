@@ -18,8 +18,8 @@ import { Checkbox } from '~/components/ui/checkbox'
 import { FormRow } from '~/components/ui/form-row'
 import { Input } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
-import { showToast } from '~/components/ui/toast'
 import { useChangeScope, useFormChanges } from '~/components/unsaved-changes'
+import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { shareLinksQuery } from '~/lib/shares/queries'
@@ -164,13 +164,8 @@ function NewLink(props: { target: ShareTarget; onCreated: (url: string) => Promi
 function CreatedLink(props: { url: string; onAnother: () => void }) {
 	let input!: HTMLInputElement
 	async function copy() {
-		try {
-			await navigator.clipboard.writeText(props.url)
-			showToast({ title: m.invite_copied(), variant: 'success' })
-		} catch {
-			// Clipboard blocked (e.g. plain http): the field is selectable instead.
-			input.focus()
-		}
+		// Without a clipboard the field is selectable instead.
+		if (!(await copyText(props.url, { copied: m.invite_copied() }))) input.focus()
 	}
 	return (
 		<div class="soft-box soft-box-primary">

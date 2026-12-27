@@ -23,6 +23,11 @@ import {
 	untrack,
 } from 'solid-js'
 import { createStore } from 'solid-js/store'
+import {
+	createPhotoPicks,
+	PhotoPickButtons,
+	PhotoPickList,
+} from '~/components/attachments/photo-picks'
 import { uploadFile } from '~/components/attachments/upload-client'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
 import { typeOptions } from '~/components/item-types/type-options'
@@ -129,8 +134,6 @@ export const Route = createFileRoute('/_authed/items/new')({
 	component: NewItemPage,
 })
 
-type Photo = { file: File; url: string }
-
 /** What one form starts with. */
 type FormStart = {
 	typeId: string | null
@@ -228,7 +231,7 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 	const [owner, setOwner] = createSignal<OwnerValue>(init.owner)
 	const [visibility, setVisibility] = createSignal(init.visibility)
 	const [place, setPlace] = createSignal<Placement>(init.place)
-	const [photos, setPhotos] = createSignal<Photo[]>([])
+	const { photos, add, remove } = createPhotoPicks()
 	const [busy, setBusy] = createSignal(false)
 	const [created, setCreated] = createSignal<{ id: string; name: string } | null>(null)
 	/** The chosen save button, kept for upload retries. */
@@ -259,9 +262,6 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 	})
 	createEffect(() => {
 		if (owner().ownerKind === 'household') setVisibility('household')
-	})
-	onCleanup(() => {
-		for (const p of photos()) URL.revokeObjectURL(p.url)
 	})
 
 	// ISBN auto-fill: for types whose ISBN field names lookup sources.
@@ -299,18 +299,9 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 		setTimeout(() => document.getElementById(field)?.focus())
 	})
 
-	function addPhotos(list: FileList | null) {
-		if (!list) return
+	function addPhotos(files: File[]) {
 		setTouched(true)
-		setPhotos((p) => [
-			...p,
-			...[...list].map((file) => ({ file, url: URL.createObjectURL(file) })),
-		])
-	}
-	function removePhoto(i: number) {
-		const p = photos()[i]
-		if (p) URL.revokeObjectURL(p.url)
-		setPhotos((list) => list.filter((_, j) => j !== i))
+		add(files)
 	}
 
 	const isStock = () => type.data?.tracking === 'stock'
@@ -392,7 +383,7 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 				setBusy(false)
 				return
 			}
-			removePhoto(0)
+			remove(0)
 		}
 		setUploadStatus('')
 		await qc.invalidateQueries({ queryKey: ['items'] })
@@ -424,9 +415,6 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 			previous: c,
 		})
 	}
-
-	let camera!: HTMLInputElement
-	let picker!: HTMLInputElement
 
 	return (
 		<div class="new-item stack">
@@ -540,81 +528,16 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 							<h2 id="new-photos-h" class="label-text">
 								{m.attachments_photos()}
 							</h2>
-							<div class="new-photo-actions row">
-								<Button
-									type="button"
-									variant="secondary"
-									disabled={busy() || !!created()}
-									aria-label={m.item_new_take_photo()}
-									onClick={() => camera.click()}
-								>
-									<Icon name="camera" size={18} />
-									<span>{m.item_new_take_photo()}</span>
-								</Button>
-								<Button
-									type="button"
-									variant="outline"
-									disabled={busy() || !!created()}
-									aria-label={m.item_new_pick_photo()}
-									onClick={() => picker.click()}
-								>
-									<Icon name="photo" size={18} />
-									<span>{m.item_new_pick_photo()}</span>
-								</Button>
-							</div>
+							<PhotoPickButtons
+								class="new-photo-actions row"
+								disabled={busy() || !!created()}
+								onAdd={addPhotos}
+							/>
 						</div>
-						<Show when={photos().length}>
-							<ul class="photo-picks" aria-label={m.item_new_selected_photos()}>
-								<For each={photos()}>
-									{(p, i) => (
-										<li class="relative">
-											<img
-												src={p.url}
-												alt={m.attachments_photo_alt({
-													n: i() + 1,
-													total: photos().length,
-												})}
-											/>
-											<button
-												type="button"
-												class="photo-remove focus-ring"
-												aria-label={m.item_new_remove_photo({ n: i() + 1 })}
-												disabled={busy() || !!created()}
-												onClick={() => removePhoto(i())}
-											>
-												<Icon name="x" size={16} />
-											</button>
-										</li>
-									)}
-								</For>
-							</ul>
-						</Show>
-						<input
-							ref={camera}
-							type="file"
-							accept="image/*"
-							capture="environment"
-							class="sr-only"
-							tabIndex={-1}
-							aria-hidden="true"
-							onChange={(e) => {
-								addPhotos(e.currentTarget.files)
-								e.currentTarget.value = ''
-							}}
-						/>
-						<input
-							ref={picker}
-							type="file"
-							accept="image/*,.heic,.heif"
-							multiple
-							class="sr-only"
-							tabIndex={-1}
-							aria-hidden="true"
-							data-testid="photo-input"
-							onChange={(e) => {
-								addPhotos(e.currentTarget.files)
-								e.currentTarget.value = ''
-							}}
+						<PhotoPickList
+							photos={photos()}
+							disabled={busy() || !!created()}
+							onRemove={remove}
 						/>
 					</section>
 				</div>

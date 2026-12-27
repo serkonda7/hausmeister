@@ -29,7 +29,7 @@ export async function firstGpsPosition(files: readonly Blob[]) {
 	return undefined
 }
 
-export function parseJpegGps(view: DataView): GpsPosition | undefined {
+function parseJpegGps(view: DataView): GpsPosition | undefined {
 	if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return
 	let at = 2
 	while (at + 4 <= view.byteLength) {

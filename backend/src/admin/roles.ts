@@ -65,7 +65,8 @@ export function listRoles(db: AppDb, ctx: AuthCtx, now = new Date()): RoleRow[] 
 		.sort((a, b) => Number(b.admin) - Number(a.admin) || a.name.localeCompare(b.name, 'de'))
 }
 
-const openInvite = (now: Date) => and(isNull(invites.acceptedAt), gt(invites.expiresAt, now))
+/** Neither used nor expired. */
+export const openInvite = (now: Date) => and(isNull(invites.acceptedAt), gt(invites.expiresAt, now))
 
 /** 404 for an unknown role. */
 export function requireRoleRow(db: DbOrTx, id: string) {

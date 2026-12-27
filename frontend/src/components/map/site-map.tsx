@@ -1,6 +1,6 @@
 // The base map with site markers. Tiles and label fonts come from OpenFreeMap (shared/src/maps.ts); MapLibre loads with the first map.
 import { m } from 'shared/src/paraglide/messages'
-import { createEffect, createMemo, createSignal, on, onCleanup, onMount, Show } from 'solid-js'
+import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import type { Engine, View } from './engine'
 import type { MapMarker, MapPoint } from './types'
@@ -170,34 +170,20 @@ export function SiteMap(props: SiteMapProps) {
 }
 
 /** A small still map of a site and its parts, for its page. */
-export function SiteMapPreview(
-	props: MapPoint & {
-		label: string
-		gone: boolean
-		icon: MapMarker['icon']
-		/** More pins; all are fitted into view. Read once for the view: key on their positions. */
-		parts?: MapMarker[]
-		class?: string
-	},
-) {
-	const markers = createMemo((): MapMarker[] => [
-		{
-			id: 'site',
-			lat: props.lat,
-			lng: props.lng,
-			label: props.label,
-			gone: props.gone,
-			icon: props.icon,
-		},
-		...(props.parts ?? []),
-	])
+export function SiteMapPreview(props: {
+	site: MapMarker
+	/** More pins; all are fitted into view. Read once for the view: key on their positions. */
+	parts: MapMarker[]
+}) {
 	return (
 		<SiteMap
 			interactive={false}
-			class={props.class ? `site-map-preview ${props.class}` : 'site-map-preview'}
-			view={props.parts?.length ? 'fit' : { lat: props.lat, lng: props.lng, zoom: 13 }}
-			parts={!!props.parts?.length}
-			markers={markers()}
+			class="site-map-preview"
+			view={
+				props.parts.length ? 'fit' : { lat: props.site.lat, lng: props.site.lng, zoom: 13 }
+			}
+			parts={props.parts.length > 0}
+			markers={[props.site, ...props.parts]}
 		/>
 	)
 }

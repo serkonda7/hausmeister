@@ -5,13 +5,8 @@
 // change needs `edit` (edit changes photos and sees receipts). An item
 // the caller cannot see, and a receipt the caller cannot read, answer 404;
 // a visible item below `edit` answers 403.
-import { and, asc, eq, sql } from 'drizzle-orm'
-import {
-	ACCEPTED_MIMES,
-	type AttachmentKind,
-	cleanFileName,
-	isImageMime,
-} from 'shared/src/attachments/rules'
+import { and, asc, eq } from 'drizzle-orm'
+import { ACCEPTED_MIMES, type AttachmentKind, cleanFileName } from 'shared/src/attachments/rules'
 import type { SniffedMime } from 'shared/src/mime-sniff'
 import type { AuthCtx } from '../authz/ctx'
 import { atLeast, type VisibleLevel } from '../authz/levels'
@@ -20,12 +15,12 @@ import { canReadAttachment, filterAttachments, type SerializedAttachment } from 
 import type { AppDb, DbOrTx } from '../db/client'
 import { type Attachment, attachments } from '../db/schema'
 import { recordEvent } from '../history/record'
-import { enqueueJob } from '../jobs/queue'
 import { kickJobWorker } from '../jobs/worker'
 import { AttachmentError } from './errors'
-import { enqueueBlobGc, THUMB_JOB } from './gc'
-import { prepareUpload } from './process'
+import { enqueueBlobGc } from './gc'
+import { nextSort } from './sort-order'
 import type { BlobStore } from './storage'
+import { storeUpload } from './store-upload'
 
 export type ItemAttachments = { level: VisibleLevel; attachments: SerializedAttachment[] }
 
@@ -68,60 +63,39 @@ export type UploadInput = {
 	bytes: Uint8Array
 }
 
-/**
- * Validates, sanitizes and stores one file, then inserts its row (last in
- * sort order), writes `attachment.added` and queues the thumbnail.
- * Inline: type check, image re-encode (rotate + strip metadata; it must happen
- * before anything touches disk) and the atomic write. Queued: the thumbnail.
- */
-export async function uploadAttachment(
+/** Stores one file (./store-upload.ts) as the item's last and writes `attachment.added`. */
+export function uploadAttachment(
 	db: AppDb,
 	ctx: AuthCtx,
 	store: BlobStore,
 	input: UploadInput,
 ): Promise<SerializedAttachment> {
-	requireItemForCtx(db, ctx, input.itemId, 'edit')
-	const prepared = await prepareUpload(input.kind, input.bytes)
-	const sha256 = await store.put(prepared.data)
-
-	// From here on synchronous: the level is checked again (it may have changed
-	// while sharp ran), and blob + row are made consistent in one tick (gc.ts).
-	requireItemForCtx(db, ctx, input.itemId, 'edit')
-	store.ensureBlobSync(sha256, prepared.data)
-	const originalName = cleanFileName(input.fileName)
-	const row = db.transaction((tx) => {
-		const { next } = tx
-			.select({ next: sql<number>`coalesce(max(${attachments.sort}), -1) + 1` })
-			.from(attachments)
-			.where(eq(attachments.itemId, input.itemId))
-			.get()!
-		const inserted = tx
-			.insert(attachments)
-			.values({
+	return storeUpload(db, store, {
+		kind: input.kind,
+		bytes: input.bytes,
+		authorize: () => requireItemForCtx(db, ctx, input.itemId, 'edit'),
+		insert: (tx, file) => {
+			const row = tx
+				.insert(attachments)
+				.values({
+					...file,
+					itemId: input.itemId,
+					kind: input.kind,
+					originalName: cleanFileName(input.fileName),
+					sort: nextSort(tx, attachments, eq(attachments.itemId, input.itemId)),
+					createdBy: ctx.userId,
+				})
+				.returning()
+				.get()
+			recordEvent(tx, {
+				actorId: ctx.userId,
+				action: 'attachment.added',
 				itemId: input.itemId,
-				kind: input.kind,
-				sha256,
-				mime: prepared.mime,
-				bytes: prepared.data.byteLength,
-				originalName,
-				sort: next,
-				createdBy: ctx.userId,
+				diff: { attachmentId: row.id, kind: row.kind, originalName: row.originalName },
 			})
-			.returning()
-			.get()
-		recordEvent(tx, {
-			actorId: ctx.userId,
-			action: 'attachment.added',
-			itemId: input.itemId,
-			diff: { attachmentId: inserted.id, kind: inserted.kind, originalName },
-		})
-		if (isImageMime(prepared.mime) && !store.hasThumb(sha256)) {
-			enqueueJob(tx, THUMB_JOB, { sha256 })
-		}
-		return inserted
+			return row
+		},
 	})
-	kickJobWorker()
-	return row
 }
 
 /** Deletes the row, writes `attachment.removed`, and queues the blob's reference check. */
