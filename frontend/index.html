@@ -6,6 +6,10 @@
     <meta name="theme-color" content="#232528" />
     <!-- Dark canvas before the stylesheet arrives (the app is dark only; no inline <style> under the CSP). -->
     <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <!-- The routes' `head` titles replace it once the app runs (DocumentTitle in src/routes/__root.tsx). -->
     <title>%m.app_name%</title>
     <!-- The session check (rpcGet('auth', 'session'), src/lib/session-query.ts) starts with the page instead of after the app's code has loaded; the root route's beforeLoad then finds it done. -->
