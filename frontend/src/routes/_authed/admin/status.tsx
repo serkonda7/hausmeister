@@ -85,7 +85,7 @@ function StatusSections(props: { status: SystemStatus }) {
 						<dd>{backupTime(s().backups.database)}</dd>
 					</div>
 					<div>
-						<dt class="hint">{m.status_backup_uploads()}</dt>
+						<dt class="hint">{m.status_uploads()}</dt>
 						<dd>{backupTime(s().backups.uploads)}</dd>
 					</div>
 				</dl>
@@ -104,7 +104,7 @@ function StatusSections(props: { status: SystemStatus }) {
 						]}
 					/>
 				</Panel>
-				<Panel title={m.status_resources()}>
+				<Panel title={m.status_resources()} hint={m.status_resources_hint()}>
 					<Facts
 						rows={[
 							[
@@ -115,12 +115,17 @@ function StatusSections(props: { status: SystemStatus }) {
 								}),
 							],
 							[m.status_database(), formatBytes(s().database.sizeBytes)],
+							[m.status_uploads(), formatBytes(s().uploads.totalBytes)],
+							[m.status_uploads_documents(), formatBytes(s().uploads.documentBytes)],
 							[m.status_memory(), formatBytes(s().memoryBytes)],
 							[
 								m.status_load(),
-								s()
-									.loadAverage.map((n) => formatNumber(n))
-									.join(' · '),
+								m.status_load_value({
+									load: s()
+										.loadAverage.map((n) => formatNumber(n))
+										.join(' · '),
+									cores: s().cpuCores,
+								}),
 							],
 						]}
 					/>

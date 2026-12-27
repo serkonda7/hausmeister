@@ -22,7 +22,7 @@ const kb = new Intl.NumberFormat('de-DE', {
 
 export function formatBytes(n: number): string {
 	if (n >= 1_000_000_000) return gb.format(n / 1_000_000_000)
-	return n >= 1_000_000 ? mb.format(n / 1_000_000) : kb.format(Math.max(1, Math.round(n / 1000)))
+	return n >= 1_000_000 ? mb.format(n / 1_000_000) : kb.format(Math.ceil(n / 1000))
 }
 
 export const KIND_LABEL: Record<AttachmentKind, () => string> = {

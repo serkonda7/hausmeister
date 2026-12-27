@@ -1,8 +1,10 @@
 // Figures of the admin status page (/admin/status).
 import { readFileSync, statfsSync } from 'node:fs'
-import { loadavg } from 'node:os'
+import { cpus, loadavg } from 'node:os'
 import { dirname, join } from 'node:path'
 import { version } from '../../../package.json'
+import { getBlobStore } from '../attachments/storage'
+import { type StorageUsage, storageUsage } from '../attachments/usage'
 import type { AppDb } from '../db/client'
 import { getEnv } from '../env'
 import { type EndpointTiming, slowestEndpoints } from '../http/request-timing'
@@ -14,8 +16,11 @@ export type SystemStatus = {
 	uptimeSeconds: number
 	memoryBytes: number
 	loadAverage: number[]
+	/** Cores of the host, which the load average also covers. */
+	cpuCores: number
 	disk: { freeBytes: number; totalBytes: number }
 	database: { sizeBytes: number; sqliteVersion: string }
+	uploads: StorageUsage
 	/** Latest known backups; null when none was recorded. */
 	backups: { database: Date | null; uploads: Date | null }
 	slowestEndpoints: EndpointTiming[]
@@ -36,7 +41,7 @@ function readBackupTime(name: 'database' | 'uploads'): Date | null {
 	return Number.isNaN(at.getTime()) ? null : at
 }
 
-export function systemStatus(db: AppDb): SystemStatus {
+export async function systemStatus(db: AppDb): Promise<SystemStatus> {
 	const uptimeSeconds = Math.floor(process.uptime())
 	const disk = statfsSync(dirname(getEnv().DATABASE_PATH))
 	const database = db.$client
@@ -52,11 +57,13 @@ export function systemStatus(db: AppDb): SystemStatus {
 		uptimeSeconds,
 		memoryBytes: process.memoryUsage.rss(),
 		loadAverage: loadavg(),
+		cpuCores: cpus().length,
 		disk: {
 			freeBytes: disk.bavail * disk.bsize,
 			totalBytes: disk.blocks * disk.bsize,
 		},
 		database,
+		uploads: await storageUsage(db, getBlobStore()),
 		backups: { database: readBackupTime('database'), uploads: readBackupTime('uploads') },
 		slowestEndpoints: slowestEndpoints(),
 	}
