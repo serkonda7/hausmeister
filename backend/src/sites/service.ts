@@ -52,7 +52,23 @@ import { siteSourceList } from './sources'
 
 export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
-	const rows = db.select().from(sites).where(visibleSitesWhere(ctx)).all()
+	// Not the whole rows: the articles are most of the table.
+	const rows = db
+		.select({
+			id: sites.id,
+			name: sites.name,
+			aliases: sites.aliases,
+			category: sites.category,
+			lat: sites.lat,
+			lng: sites.lng,
+			condition: sites.condition,
+			access: sites.access,
+			summary: sites.summary,
+			updatedAt: sites.updatedAt,
+		})
+		.from(sites)
+		.where(visibleSitesWhere(ctx))
+		.all()
 
 	const covers = new Map<string, string>()
 	for (const p of db
@@ -66,18 +82,10 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 
 	return rows
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
-		.map((s) => ({
-			id: s.id,
-			name: s.name,
-			aliases: s.aliases,
-			category: s.category,
-			lat: s.lat,
-			lng: s.lng,
-			condition: s.condition,
-			access: s.access,
-			summary: s.summary,
+		.map(({ updatedAt, ...s }) => ({
+			...s,
 			coverPhotoId: covers.get(s.id) ?? null,
-			updatedAt: s.updatedAt,
+			updatedAt,
 		}))
 }
 
