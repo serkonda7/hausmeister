@@ -9,6 +9,7 @@ import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button } from '~/components/ui/button'
 import { Icon, type IconName } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
+import { useChangeScope } from '~/components/unsaved-changes'
 import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
 import { SITE_CATEGORY_ICONS, siteCategoryLabel } from '~/lib/sites/labels'
@@ -23,7 +24,10 @@ export function EntryDrawer(props: {
 	onShow: (id: string) => void
 	onClose: () => void
 	onEdit: () => void
+	onUploading: (uploading: boolean) => void
 }) {
+	const { Scope, discard } = useChangeScope()
+	const close = () => discard(props.onClose)
 	return (
 		<Show when={props.entry}>
 			{(entry) => (
@@ -33,7 +37,7 @@ export function EntryDrawer(props: {
 					class="entry-drawer"
 					ariaLabel={entry().title}
 					hideCloseButton
-					onClose={props.onClose}
+					onClose={close}
 					footer={
 						entry().canEdit ? (
 							<EntryActions
@@ -48,9 +52,12 @@ export function EntryDrawer(props: {
 						entry={entry()}
 						entries={props.entries}
 						onShow={props.onShow}
-						onClose={props.onClose}
+						discard={discard}
+						onClose={close}
 					/>
-					<EntryDetails entry={entry()} />
+					<Scope>
+						<EntryDetails entry={entry()} onUploading={props.onUploading} />
+					</Scope>
 					<DrawerResize />
 				</Modal>
 			)}
@@ -63,6 +70,8 @@ function EntryBar(props: {
 	entry: EntryRow
 	entries: readonly EntryRow[]
 	onShow: (id: string) => void
+	/** Asks first while something is unfinished. */
+	discard: (go: () => void) => void
 	onClose: () => void
 }) {
 	let bar!: HTMLDivElement
@@ -71,8 +80,10 @@ function EntryBar(props: {
 	const step = (by: 1 | -1) => {
 		const next = props.entries[index() + by]
 		if (!next) return
-		props.onShow(next.id)
-		bar.closest('.modal-body')?.scrollTo({ top: 0 })
+		props.discard(() => {
+			props.onShow(next.id)
+			bar.closest('.modal-body')?.scrollTo({ top: 0 })
+		})
 	}
 	return (
 		<div class="entry-bar" ref={bar}>
@@ -157,7 +168,7 @@ function EntryActions(props: { entry: EntryRow; onEdit: () => void; onDeleted: (
 	)
 }
 
-function EntryDetails(props: { entry: EntryRow }) {
+function EntryDetails(props: { entry: EntryRow; onUploading: (uploading: boolean) => void }) {
 	const e = () => props.entry
 	const citation = () => citationText(e())
 	const copy = () =>
@@ -177,7 +188,7 @@ function EntryDetails(props: { entry: EntryRow }) {
 					<p class="entry-byline break">{byline()}</p>
 				</Show>
 			</header>
-			<DocumentCard entry={e()} />
+			<DocumentCard entry={e()} onUploading={props.onUploading} />
 			<Show when={e().publisher || e().url || e().item}>
 				<dl class="entry-facts entry-section">
 					<Fact label={m.bib_field_publisher()} value={e().publisher} />

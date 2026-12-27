@@ -4,6 +4,8 @@ import { type JSX, Show } from 'solid-js'
 export function PageHeader(props: {
 	title: JSX.Element
 	description?: string
+	/** Who made it and when, under the description. */
+	byline?: string
 	/** A quieter line under the description. */
 	note?: string
 	children?: JSX.Element
@@ -15,6 +17,7 @@ export function PageHeader(props: {
 				<Show when={props.description}>
 					{(description) => <p class="hint">{description()}</p>}
 				</Show>
+				<Show when={props.byline}>{(byline) => <p class="small break">{byline()}</p>}</Show>
 				<Show when={props.note}>{(note) => <p class="fine-print break">{note()}</p>}</Show>
 			</div>
 			{props.children}

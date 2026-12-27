@@ -4,15 +4,23 @@ import { createContext, createSignal, type JSX, onCleanup, onMount, useContext }
 import { ConfirmDialog } from '~/components/confirm-dialog'
 
 type Check = () => boolean
-type Pending = { navigation: boolean; finish: (discard: boolean) => void }
+/** What the dialog says when leaving the page, if it isn't about unsaved changes. */
+export type LeaveText = { label: string; question: string }
+type Pending = {
+	navigation: boolean
+	text?: LeaveText
+	finish: (discard: boolean) => void
+}
+type Checks = Map<Check, (() => LeaveText | undefined) | undefined>
+const leaveTextOf = (checks: Checks) => Array.from(checks).find(([check]) => check())?.[1]?.()
 const Guard = createContext<{
-	checks: Set<Check>
+	checks: Checks
 	ask: (pending: Pending) => void
 }>()
 
 export function UnsavedChanges(props: { children: JSX.Element }) {
-	const checks = new Set<Check>()
-	const dirty = () => Array.from(checks).some((check) => check())
+	const checks: Checks = new Map()
+	const dirty = () => Array.from(checks.keys()).some((check) => check())
 	const [pending, setPending] = createSignal<Pending>()
 	function ask(request: Pending) {
 		if (pending()) request.finish(false)
@@ -29,7 +37,11 @@ export function UnsavedChanges(props: { children: JSX.Element }) {
 		shouldBlockFn: () =>
 			dirty() &&
 			new Promise<boolean>((resolve) =>
-				ask({ navigation: true, finish: (discard) => resolve(!discard) }),
+				ask({
+					navigation: true,
+					text: leaveTextOf(checks),
+					finish: (discard) => resolve(!discard),
+				}),
 			),
 	})
 	return (
@@ -37,9 +49,10 @@ export function UnsavedChanges(props: { children: JSX.Element }) {
 			{props.children}
 			<ConfirmDialog
 				open={!!pending()}
-				label={m.common_discard_changes()}
+				label={pending()?.text?.label ?? m.common_discard_changes()}
 				question={
-					pending()?.navigation ? m.item_leave_confirm() : m.common_discard_confirm()
+					pending()?.text?.question ??
+					(pending()?.navigation ? m.item_leave_confirm() : m.common_discard_confirm())
 				}
 				destructive
 				onConfirm={() => finish(true)}
@@ -49,14 +62,15 @@ export function UnsavedChanges(props: { children: JSX.Element }) {
 	)
 }
 
-export function useUnsavedChanges(dirty: Check) {
+export function useUnsavedChanges(dirty: Check, leaveText?: () => LeaveText | undefined) {
 	const guard = useContext(Guard)!
-	guard.checks.add(dirty)
+	guard.checks.set(dirty, leaveText)
 	onCleanup(() => guard.checks.delete(dirty))
 	return (close: () => void) => {
 		if (!dirty()) return close()
 		guard.ask({
 			navigation: false,
+			text: leaveText?.(),
 			finish: (discard) => {
 				if (discard) close()
 			},
@@ -90,8 +104,11 @@ export function useFormChanges(extra: Check = () => false) {
 // A dialog with switchable forms must check its active form before switching or closing.
 export function useChangeScope() {
 	const { ask } = useContext(Guard)!
-	const checks = new Set<Check>()
-	const discard = useUnsavedChanges(() => Array.from(checks).some((check) => check()))
+	const checks: Checks = new Map()
+	const discard = useUnsavedChanges(
+		() => Array.from(checks.keys()).some((check) => check()),
+		() => leaveTextOf(checks),
+	)
 	const Scope = (props: { children: JSX.Element }) => (
 		<Guard.Provider value={{ checks, ask }}>{props.children}</Guard.Provider>
 	)

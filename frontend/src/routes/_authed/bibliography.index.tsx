@@ -47,6 +47,8 @@ function BibliographyPage() {
 	const ctx = Route.useRouteContext()
 	/** The id of the entry in the drawer. */
 	const [viewing, setViewing] = createSignal<string>()
+	/** The drawer is uploading a PDF, which going to another entry would cancel. */
+	const [uploading, setUploading] = createSignal(false)
 	const q = useQuery(() => ({
 		...bibliographyQuery(),
 		// The drawer shows how far the text recognition is.
@@ -82,6 +84,7 @@ function BibliographyPage() {
 		const id = editing()
 		if (!id) return
 		if (id === 'new') return { label: m.bib_save_add_next(), go: () => setEditing('new') }
+		if (uploading()) return
 		const rows = shown()
 		const index = rows.findIndex((e) => e.id === id)
 		const nextId = index < 0 ? undefined : rows.slice(index + 1).find((e) => e.canEdit)?.id
@@ -244,6 +247,7 @@ function BibliographyPage() {
 				onShow={setViewing}
 				onClose={() => setViewing(undefined)}
 				onEdit={() => setEditing(viewing())}
+				onUploading={setUploading}
 			/>
 			<EntryDialog
 				open={!!editing()}

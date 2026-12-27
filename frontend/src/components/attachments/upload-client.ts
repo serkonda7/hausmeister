@@ -14,6 +14,7 @@ function postForm<T>(
 	form: FormData | File,
 	key: string,
 	onProgress?: (sentFraction: number) => void,
+	signal?: AbortSignal,
 ): Promise<{ ok: true; value: T } | UploadFailure> {
 	return new Promise((resolve) => {
 		const xhr = new XMLHttpRequest()
@@ -34,6 +35,8 @@ function postForm<T>(
 			fail(body?.error ?? (xhr.status === 413 ? 'ATTACHMENTS_TOO_LARGE' : 'SERVER'))
 		}
 		xhr.onerror = () => fail('NETWORK')
+		xhr.onabort = () => fail('ABORTED')
+		signal?.addEventListener('abort', () => xhr.abort(), { once: true })
 		xhr.send(form)
 	})
 }
@@ -88,8 +91,15 @@ export async function uploadDocument(
 	script: OcrScript,
 	file: File,
 	onProgress?: (sentFraction: number) => void,
+	signal?: AbortSignal,
 ): Promise<{ ok: true } | UploadFailure> {
 	if (file.size > MAX_PDF_BYTES)
 		return { ok: false, error: new Error('ATTACHMENTS_PDF_TOO_LARGE') }
-	return postForm(documentUploadUrl(entryId, script, file.name), file, 'document', onProgress)
+	return postForm(
+		documentUploadUrl(entryId, script, file.name),
+		file,
+		'document',
+		onProgress,
+		signal,
+	)
 }
