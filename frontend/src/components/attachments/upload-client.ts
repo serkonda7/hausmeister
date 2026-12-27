@@ -4,7 +4,6 @@ import { type AttachmentKind, MAX_FILE_BYTES, uploadUrl } from 'shared/src/attac
 import { documentUploadUrl, MAX_PDF_BYTES, type OcrScript } from 'shared/src/bibliography/document'
 import { locationPhotoUploadUrl } from 'shared/src/items/constants'
 import { sitePhotoUploadUrl } from 'shared/src/sites/constants'
-import type { SitePhotoRow } from 'shared/src/sites/types'
 
 export type UploadFailure = { ok: false; error: Error }
 export type UploadResult = { ok: true; attachment: SerializedAttachment } | UploadFailure
@@ -39,6 +38,23 @@ function postForm<T>(
 	})
 }
 
+/** Posts one file with further form fields; `key` is what the server answers it under. */
+async function postFile<T>(
+	url: string,
+	key: 'attachment' | 'photo',
+	file: File,
+	fields: Record<string, string>,
+	onProgress?: (sentFraction: number) => void,
+): Promise<{ ok: true; value: T } | UploadFailure> {
+	if (file.size > MAX_FILE_BYTES) {
+		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
+	}
+	const form = new FormData()
+	for (const [name, value] of Object.entries(fields)) form.set(name, value)
+	form.set('file', file, file.name)
+	return postForm<T>(url, form, key, onProgress)
+}
+
 /** Uploads the file as an item attachment. */
 export async function uploadFile(
 	itemId: string,
@@ -46,48 +62,25 @@ export async function uploadFile(
 	file: File,
 	onProgress?: (sentFraction: number) => void,
 ): Promise<UploadResult> {
-	if (file.size > MAX_FILE_BYTES) {
-		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
-	}
-	const form = new FormData()
-	form.set('kind', kind)
-	form.set('file', file, file.name)
-	const r = await postForm<SerializedAttachment>(
-		uploadUrl(itemId),
-		form,
-		'attachment',
-		onProgress,
-	)
+	const url = uploadUrl(itemId)
+	const r = await postFile<SerializedAttachment>(url, 'attachment', file, { kind }, onProgress)
 	return r.ok ? { ok: true, attachment: r.value } : r
 }
 
-/** Posts one photo, with optional further form fields. */
-async function postPhoto<T>(
-	url: string,
-	file: File,
-	fields: Record<string, string>,
-	onProgress?: (sentFraction: number) => void,
-): Promise<{ ok: true; photo: T } | UploadFailure> {
-	if (file.size > MAX_FILE_BYTES) {
-		return { ok: false, error: new Error('ATTACHMENTS_TOO_LARGE') }
-	}
-	const form = new FormData()
-	form.set('file', file, file.name)
-	for (const [name, value] of Object.entries(fields)) form.set(name, value)
-	const r = await postForm<T>(url, form, 'photo', onProgress)
-	return r.ok ? { ok: true, photo: r.value } : r
-}
-
 /** The same for a photo of a historic site. */
-export function uploadSitePhoto(
+export const uploadSitePhoto = (
 	siteId: string,
-	original: File,
+	file: File,
 	group: string,
 	onProgress?: (sentFraction: number) => void,
-) {
-	const fields: Record<string, string> = group ? { group } : {}
-	return postPhoto<SitePhotoRow>(sitePhotoUploadUrl(siteId), original, fields, onProgress)
-}
+) => postFile(sitePhotoUploadUrl(siteId), 'photo', file, group ? { group } : {}, onProgress)
+
+/** And of a location. */
+export const uploadLocationPhoto = (
+	locationId: string,
+	file: File,
+	onProgress?: (sentFraction: number) => void,
+) => postFile(locationPhotoUploadUrl(locationId), 'photo', file, {}, onProgress)
 
 /** The scanned PDF of a bibliography entry. */
 export async function uploadDocument(
@@ -99,13 +92,4 @@ export async function uploadDocument(
 	if (file.size > MAX_PDF_BYTES)
 		return { ok: false, error: new Error('ATTACHMENTS_PDF_TOO_LARGE') }
 	return postForm(documentUploadUrl(entryId, script, file.name), file, 'document', onProgress)
-}
-
-/** And of a location. */
-export function uploadLocationPhoto(
-	locationId: string,
-	original: File,
-	onProgress?: (sentFraction: number) => void,
-) {
-	return postPhoto<{ id: string }>(locationPhotoUploadUrl(locationId), original, {}, onProgress)
 }
