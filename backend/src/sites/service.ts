@@ -5,7 +5,7 @@
 // Site writes pass the `version` they read (VERSION_CONFLICT on mismatch).
 // Sources, parts, photos and links don't touch it.
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
-import { normalizeSearchText } from 'shared/src/normalize'
+import { foldSearchText, normalizeSearchText } from 'shared/src/normalize'
 import {
 	type CreateSiteInput,
 	createSiteInput,
@@ -81,16 +81,16 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 		}))
 }
 
-/** NFKC, so that "m2" finds "m²". */
-const searchable = (s: string) => normalizeSearchText(s.normalize('NFKC'))
-
 /**
  * Ids of the visible sites whose texts contain every word of `q`, ignoring case
  * and accents. SQL alone decides what is visible; the words are matched in JS,
  * since a family's map has few enough entries to read them all.
  */
 export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string[] {
-	const words = searchable(parseInput(searchSitesInput, raw).q).split(' ').filter(Boolean)
+	// NFKC here and below, so that "m2" finds "m²".
+	const words = normalizeSearchText(parseInput(searchSitesInput, raw).q.normalize('NFKC'))
+		.split(' ')
+		.filter(Boolean)
 	// Only accents: an empty search would match everything.
 	if (!words.length) return []
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
@@ -150,7 +150,7 @@ export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string
 
 	return [...texts]
 		.filter(([, parts]) => {
-			const text = searchable(parts.filter(Boolean).join(' '))
+			const text = foldSearchText(parts.filter(Boolean).join(' ').normalize('NFKC'))
 			return words.every((w) => text.includes(w))
 		})
 		.map(([id]) => id)
