@@ -294,6 +294,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	const location = useLocation()
 	const newType = useMatch({ from: '/_authed/admin/types/new', shouldThrow: false })
 	const editType = useMatch({ from: '/_authed/admin/types/$typeId', shouldThrow: false })
+	const bibliography = useMatch({ from: '/_authed/bibliography/', shouldThrow: false })
 	// The map uses all the room beside the sidebar and does not scroll the page.
 	const map = useMatch({ from: '/_authed/map/', shouldThrow: false })
 	const menuId = createUniqueId()
@@ -324,7 +325,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 					id="main"
 					class="shell-main"
 					classList={{
-						'shell-main-wide': !!newType() || !!editType(),
+						'shell-main-wide': !!newType() || !!editType() || !!bibliography(),
 						'shell-main-full': !!map(),
 					}}
 				>
