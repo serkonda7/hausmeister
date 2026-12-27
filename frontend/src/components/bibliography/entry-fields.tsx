@@ -11,14 +11,17 @@ import {
 import type { CreateEntryInput } from 'shared/src/bibliography/inputs'
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
 import { field } from '~/components/sites/form-dialog'
 import { FormRow } from '~/components/ui/form-row'
 import { Input } from '~/components/ui/input'
+import { bibliographyQuery } from '~/lib/bibliography/queries'
+import { findSimilar, type SimilarBy } from '~/lib/bibliography/similar'
 import { itemQuery } from '~/lib/items/queries'
 import { EntryImport } from './entry-import'
 import { asText } from './entry-prompt'
+import { SimilarEntries } from './similar-entries'
 
 type Texts = Record<'title' | 'subtitle' | 'author' | 'publisher' | 'year' | 'url', string>
 
@@ -42,6 +45,8 @@ export function EntryFields(props: {
 	entry?: EntryRow
 	/** What a new entry starts with. */
 	initial?: Partial<Pick<Texts, 'title' | 'url'>>
+	/** Offers to take a similar entry instead. */
+	onUse?: (entryId: string) => void
 }) {
 	const qc = useQueryClient()
 	const start = (key: keyof Texts) =>
@@ -55,6 +60,24 @@ export function EntryFields(props: {
 		url: start('url'),
 	})
 	const [itemId, setItemId] = createSignal(props.entry?.item?.id)
+
+	const ownId = props.entry?.id
+	/** Only typing updates it, so it reads the cache and not `props.entry`: saving reloads the
+	    list, and the entry just saved would show up as its own double until the form closes. */
+	const similar = createMemo(() =>
+		findSimilar(
+			{ ...texts(), id: ownId, itemId: itemId() },
+			qc.getQueryData(bibliographyQuery().queryKey) ?? [],
+		),
+	)
+	const similarBy = (by: SimilarBy) => (
+		<SimilarEntries
+			entries={similar()
+				.filter((s) => s.by === by)
+				.map((s) => s.entry)}
+			onUse={props.onUse}
+		/>
+	)
 
 	/** Fills what is still empty from the item, by the field keys of the built-in book type. */
 	async function pickItem(id: string | undefined) {
@@ -78,7 +101,13 @@ export function EntryFields(props: {
 		key: keyof Texts,
 		label: string,
 		maxLength: number,
-		more: { hint?: string; placeholder?: string; type?: string; pattern?: string } = {},
+		more: {
+			hint?: string
+			placeholder?: string
+			type?: string
+			pattern?: string
+			similar?: SimilarBy
+		} = {},
 	) => (
 		<FormRow
 			id={`${props.id}-${key}`}
@@ -87,20 +116,23 @@ export function EntryFields(props: {
 			required={key === 'title'}
 		>
 			{(a) => (
-				<Input
-					{...a}
-					name={key}
-					type={more.type ?? 'text'}
-					pattern={more.pattern}
-					placeholder={more.placeholder}
-					maxLength={maxLength}
-					autocomplete="off"
-					value={texts()[key]}
-					onInput={(e) => {
-						const value = e.currentTarget.value
-						setTexts((t) => ({ ...t, [key]: value }))
-					}}
-				/>
+				<>
+					<Input
+						{...a}
+						name={key}
+						type={more.type ?? 'text'}
+						pattern={more.pattern}
+						placeholder={more.placeholder}
+						maxLength={maxLength}
+						autocomplete="off"
+						value={texts()[key]}
+						onInput={(e) => {
+							const value = e.currentTarget.value
+							setTexts((t) => ({ ...t, [key]: value }))
+						}}
+					/>
+					{more.similar && similarBy(more.similar)}
+				</>
 			)}
 		</FormRow>
 	)
@@ -111,7 +143,7 @@ export function EntryFields(props: {
 				id={props.id}
 				onFill={(details) => setTexts((t) => ({ ...t, ...details }))}
 			/>
-			{text('title', m.bib_field_title(), ENTRY_TITLE_MAX)}
+			{text('title', m.bib_field_title(), ENTRY_TITLE_MAX, { similar: 'title' })}
 			{text('subtitle', m.bib_field_subtitle(), ENTRY_SUBTITLE_MAX)}
 			{text('author', m.bib_field_author(), ENTRY_AUTHOR_MAX)}
 			{text('publisher', m.bib_field_publisher(), ENTRY_PUBLISHER_MAX, {
@@ -122,6 +154,7 @@ export function EntryFields(props: {
 				type: 'url',
 				pattern: 'https?://.*',
 				placeholder: 'https://',
+				similar: 'url',
 			})}
 			<FormRow
 				id={`${props.id}-item`}
@@ -129,17 +162,20 @@ export function EntryFields(props: {
 				hint={m.bib_field_item_hint()}
 			>
 				{(a) => (
-					<ItemPicker
-						id={a.id}
-						describedBy={a['aria-describedby']}
-						label={m.bib_field_item()}
-						value={itemId()}
-						search={searchVisibleItems}
-						itemName={(id) =>
-							id === props.entry?.item?.id ? props.entry.item.name : undefined
-						}
-						onChange={(v) => void pickItem(typeof v === 'string' ? v : undefined)}
-					/>
+					<>
+						<ItemPicker
+							id={a.id}
+							describedBy={a['aria-describedby']}
+							label={m.bib_field_item()}
+							value={itemId()}
+							search={searchVisibleItems}
+							itemName={(id) =>
+								id === props.entry?.item?.id ? props.entry.item.name : undefined
+							}
+							onChange={(v) => void pickItem(typeof v === 'string' ? v : undefined)}
+						/>
+						{similarBy('item')}
+					</>
 				)}
 			</FormRow>
 			<Show when={itemId()}>

@@ -71,6 +71,14 @@ function Fields(props: Props & { entries: EntryRow[] }) {
 	const [editing, setEditing] = createSignal(false)
 	const chosen = () => props.entries.find((e) => e.id === entryId())
 
+	/** Cites an entry that is already there instead of the new one being written. */
+	function use(entry: string) {
+		setEntryId(entry)
+		setMissing(false)
+		setMode('known')
+		document.getElementById(`${id()}-entry`)?.focus()
+	}
+
 	async function submit(e: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		e.preventDefault()
 		const data = new FormData(e.currentTarget)
@@ -117,6 +125,7 @@ function Fields(props: Props & { entries: EntryRow[] }) {
 						<EntryFields
 							id={id()}
 							initial={old() && { title: old()!.text, url: old()!.url ?? '' }}
+							onUse={use}
 						/>
 					}
 				>
