@@ -1,5 +1,7 @@
 // All RPC procedures, served at POST /api/rpc/<namespace>.<name> (body and answer: shared/src/rpc.ts); those declared `get: true` also at GET, without input.
 // The UI's client (frontend/src/lib/rpc.ts) is typed from `AppRouter`; it imports nothing else from here.
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { type } from 'arktype'
 import { Hono } from 'hono'
 import { decodeRpc, encodeRpc } from 'shared/src/rpc'
@@ -68,6 +70,11 @@ function findProcedure(path: string): Procedure<unknown, unknown> | undefined {
 	return group && Object.hasOwn(group, name) ? group[name] : undefined
 }
 
+const gzipAsync = promisify(gzip)
+
+/** Answers from here on are compressed: nothing in front of the app does it. Smaller ones fit into a packet or two. */
+const GZIP_MIN_LENGTH = 2048
+
 export const rpcRoutes = new Hono<AppEnv>().on(['GET', 'POST'], '/:path', async (c) => {
 	const proc = findProcedure(c.req.param('path'))
 	if (!proc) return c.json({ error: 'NOT_FOUND' }, 404)
@@ -92,11 +99,18 @@ export const rpcRoutes = new Hono<AppEnv>().on(['GET', 'POST'], '/:path', async 
 			data = parsed
 		}
 		const out = await proc.handler({ ctx, data, c } as never)
-		return c.body(encodeRpc(out ?? null), 200, {
+		const body = encodeRpc(out ?? null)
+		const headers = {
 			'content-type': 'application/json',
+			vary: 'Accept-Encoding',
 			// Answers are per user: a GET must never come from an HTTP cache (the page's preload is held apart from it).
 			...(isGet && { 'cache-control': 'no-store' }),
-		})
+		}
+		if (body.length < GZIP_MIN_LENGTH || !c.req.header('accept-encoding')?.includes('gzip'))
+			return c.body(body, 200, headers)
+		// Off the main thread, so other requests go on meanwhile.
+		const compressed = await gzipAsync(body, { level: 5 })
+		return c.body(compressed, 200, { ...headers, 'content-encoding': 'gzip' })
 	} catch (err) {
 		return errorResponse(err)
 	}
