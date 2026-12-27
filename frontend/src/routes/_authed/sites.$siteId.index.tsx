@@ -33,12 +33,7 @@ import { PageHeader } from '~/components/ui/page-header'
 import { bibliographyQuery } from '~/lib/bibliography/queries'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
-import {
-	siteCategoryLabel,
-	siteConditionLabel,
-	siteHeritageLabel,
-	siteVisibilityLabel,
-} from '~/lib/sites/labels'
+import { siteSubtitle, siteVisibilityLabel } from '~/lib/sites/labels'
 import { forgetSite, siteQuery } from '~/lib/sites/queries'
 import { steadyData } from '~/lib/steady-data'
 
@@ -97,20 +92,12 @@ function SiteView(props: { site: SiteDetail }) {
 	const onMap = () => can(ctx().user, 'map.read')
 	const [photo, setPhoto] = createSignal<string>()
 	const [history, setHistory] = createSignal(false)
-	const subtitle = () =>
-		[
-			siteCategoryLabel(s().category),
-			s().condition && siteConditionLabel(s().condition!),
-			s().heritage && siteHeritageLabel(s().heritage!),
-		]
-			.filter(Boolean)
-			.join(' · ')
 
 	return (
 		<article class="stack gap-4">
 			<PageHeader
 				title={s().name}
-				description={subtitle()}
+				description={siteSubtitle(s())}
 				note={s().aliases ? m.site_also_known({ names: s().aliases! }) : undefined}
 			>
 				<Show when={canEdit()}>

@@ -30,6 +30,7 @@ import {
 	siteAccessLabel,
 	siteCategoryLabel,
 	siteConditionLabel,
+	siteMarker,
 } from '~/lib/sites/labels'
 import {
 	distanceMeters,
@@ -105,16 +106,7 @@ function MapPage() {
 		const s = all().find((x) => x.id === search().site)
 		return s ? { lat: s.lat, lng: s.lng, zoom: 13 } : ('fit' as const)
 	})
-	const markers = createMemo(() =>
-		shown().map((s) => ({
-			id: s.id,
-			lat: s.lat,
-			lng: s.lng,
-			label: s.name,
-			gone: s.condition === 'gone',
-			icon: SITE_CATEGORY_ICONS[s.category],
-		})),
-	)
+	const markers = createMemo(() => shown().map((s) => siteMarker(s.id, s.name, s)))
 
 	// Right click or long press: a pin to adjust, then "new entry here".
 	const [spot, setSpot] = createSignal<MapPoint>()

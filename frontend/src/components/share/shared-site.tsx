@@ -8,47 +8,24 @@ import { SiteFactList } from '~/components/sites/facts'
 import { partAnchor, partMarkers, SitePartList } from '~/components/sites/parts'
 import { SiteTimeline } from '~/components/sites/timeline'
 import { PageHeader } from '~/components/ui/page-header'
-import {
-	SITE_CATEGORY_ICONS,
-	siteCategoryLabel,
-	siteConditionLabel,
-	siteHeritageLabel,
-} from '~/lib/sites/labels'
+import { siteMarker, siteSubtitle } from '~/lib/sites/labels'
 import { SharedPhotos } from './shared-photos'
 
 export function SharedSiteView(props: { token: string; site: SharedSite }) {
 	const s = () => props.site
 	/** The part whose pin was tapped. */
 	const [selected, setSelected] = createSignal<string>()
-	const markers = createMemo(() => [
-		{
-			id: 'site',
-			lat: s().lat,
-			lng: s().lng,
-			label: s().name,
-			gone: s().condition === 'gone',
-			icon: SITE_CATEGORY_ICONS[s().category],
-		},
-		...partMarkers(s().parts),
-	])
+	const markers = createMemo(() => [siteMarker('site', s().name, s()), ...partMarkers(s().parts)])
 	function showPart(id: string) {
 		if (id === 'site') return
 		setSelected(id)
 		document.getElementById(partAnchor(id))?.scrollIntoView({ block: 'center' })
 	}
-	const subtitle = () =>
-		[
-			siteCategoryLabel(s().category),
-			s().condition && siteConditionLabel(s().condition!),
-			s().heritage && siteHeritageLabel(s().heritage!),
-		]
-			.filter(Boolean)
-			.join(' · ')
 	return (
 		<article class="stack gap-4">
 			<PageHeader
 				title={s().name}
-				description={subtitle()}
+				description={siteSubtitle(s())}
 				note={s().aliases ? m.site_also_known({ names: s().aliases! }) : undefined}
 			/>
 			<div class="site-layout">

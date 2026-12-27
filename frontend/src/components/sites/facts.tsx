@@ -7,7 +7,7 @@ import { SiteMapPreview } from '~/components/map/site-map'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { copyText } from '~/lib/copy-text'
-import { SITE_CATEGORY_ICONS, siteAccessLabel, siteConditionLabel } from '~/lib/sites/labels'
+import { siteAccessLabel, siteConditionLabel, siteMarker } from '~/lib/sites/labels'
 import { partMarkers } from './parts'
 import { formatCoordinates, geoportalUrl, routeUrl } from './position-parse'
 
@@ -25,11 +25,7 @@ export function SiteFacts(props: { site: SiteDetail }) {
 				<Show when={JSON.stringify(s().parts.map((p) => [p.lat, p.lng]))} keyed>
 					{(_positions) => (
 						<SiteMapPreview
-							lat={s().lat}
-							lng={s().lng}
-							label={s().name}
-							gone={s().condition === 'gone'}
-							icon={SITE_CATEGORY_ICONS[s().category]}
+							site={siteMarker('site', s().name, s())}
 							parts={partMarkers(s().parts)}
 						/>
 					)}

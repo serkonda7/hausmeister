@@ -7,6 +7,7 @@ import type {
 	SiteCondition,
 	SiteHeritage,
 } from 'shared/src/sites/constants'
+import type { MapMarker, MapPoint } from '~/components/map/types'
 import type { IconName } from '~/components/ui/icons'
 
 export const siteCategoryLabel = (c: SiteCategory): string =>
@@ -56,6 +57,34 @@ export const siteAccessLabel = (a: SiteAccess): string =>
 
 export const siteHeritageLabel = (h: SiteHeritage): string =>
 	({ building: m.site_heritage_building, ground: m.site_heritage_ground })[h]()
+
+/** "Industrie · Ruine · Baudenkmal" */
+export const siteSubtitle = (site: {
+	category: SiteCategory
+	condition: SiteCondition | null
+	heritage: SiteHeritage | null
+}): string =>
+	[
+		siteCategoryLabel(site.category),
+		site.condition && siteConditionLabel(site.condition),
+		site.heritage && siteHeritageLabel(site.heritage),
+	]
+		.filter(Boolean)
+		.join(' · ')
+
+/** A site's pin on a map. */
+export const siteMarker = (
+	id: string,
+	label: string,
+	site: MapPoint & { category: SiteCategory; condition?: SiteCondition | null },
+): MapMarker => ({
+	id,
+	lat: site.lat,
+	lng: site.lng,
+	label,
+	gone: site.condition === 'gone',
+	icon: SITE_CATEGORY_ICONS[site.category],
+})
 
 export const siteVisibilityLabel = (v: 'household' | 'private'): string =>
 	v === 'household' ? m.site_visibility_household() : m.site_visibility_private()
