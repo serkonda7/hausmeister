@@ -9,7 +9,7 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
-import { levelLabel } from '~/lib/items/labels'
+import { levelLabel, personLabel } from '~/lib/items/labels'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
@@ -39,12 +39,7 @@ export function ItemSharing(props: {
 		const taken = new Set(props.grants.map((g) => g.principalId))
 		return (principals.data?.users ?? [])
 			.filter((u) => u.id !== props.meId && u.id !== props.owner.id && !taken.has(u.id))
-			.map((u) => ({
-				value: u.id,
-				label: u.canOwn
-					? u.displayName
-					: m.item_share_person_role({ name: u.displayName, role: u.roleName }),
-			}))
+			.map((u) => ({ value: u.id, label: personLabel(u) }))
 	})
 	const levelsFor = (capped: boolean) => (capped ? CAPPED_LEVELS : GRANT_LEVELS)
 
