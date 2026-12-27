@@ -71,7 +71,8 @@ export function managerAudience(db: DbOrTx, item: AudienceItem): string[] {
 
 /**
  * Adds one notice per recipient (active users only, `exclude` left out, usually the actor).
- * With `dedupe`, a user who still has an unread notice of the same kind for the item gets no second one.
+ * With `dedupe`, a user who still has an unread notice of the same kind for the item gets no second one;
+ * with `once`, a user who has one that matches this condition, read or not.
  */
 export function notify(
 	db: DbOrTx,
@@ -82,13 +83,15 @@ export function notify(
 		itemId: string | null
 		payload?: Record<string, unknown>
 		dedupe?: boolean
+		once?: SQL
 	},
 ): number {
 	let ids = activeUsers(
 		db,
 		n.userIds.filter((id) => id !== n.exclude),
 	)
-	if (n.dedupe && n.itemId && ids.length) {
+	const same = n.once ?? (n.dedupe ? isNull(notifications.readAt) : undefined)
+	if (same && n.itemId && ids.length) {
 		const has = new Set(
 			db
 				.select({ u: notifications.userId })
@@ -97,7 +100,7 @@ export function notify(
 					and(
 						eq(notifications.itemId, n.itemId),
 						eq(notifications.kind, n.kind),
-						isNull(notifications.readAt),
+						same,
 						inArray(notifications.userId, ids),
 					),
 				)
