@@ -63,6 +63,7 @@ export function listEntries(db: AppDb, ctx: AuthCtx): EntryRow[] {
 			id: e.id,
 			version: e.version,
 			title: e.title,
+			subtitle: e.subtitle,
 			author: e.author,
 			publisher: e.publisher,
 			year: e.year,
@@ -91,6 +92,7 @@ export function insertEntry(
 		.insert(bibliography)
 		.values({
 			title: input.title,
+			subtitle: input.subtitle ?? null,
 			author: input.author ?? null,
 			publisher: input.publisher ?? null,
 			year: input.year ?? null,
@@ -135,6 +137,7 @@ export function updateEntry(db: AppDb, ctx: AuthCtx, raw: UpdateEntryInput): voi
 		tx.update(bibliography)
 			.set({
 				title: input.title,
+				subtitle: input.subtitle ?? null,
 				author: input.author ?? null,
 				publisher: input.publisher ?? null,
 				year: input.year ?? null,

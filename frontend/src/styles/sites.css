@@ -392,9 +392,6 @@
 	}
 }
 
-.history-dialog {
-	--modal-width: 44rem;
-}
 .revision {
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);

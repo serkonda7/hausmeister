@@ -127,6 +127,7 @@ export function getDocument(db: AppDb, ctx: AuthCtx, raw: { id: string }): Entry
 		entry: {
 			id: e.id,
 			title: e.title,
+			subtitle: e.subtitle,
 			author: e.author,
 			publisher: e.publisher,
 			year: e.year,

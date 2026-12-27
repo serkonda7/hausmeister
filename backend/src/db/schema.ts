@@ -823,6 +823,7 @@ export const bibliography = sqliteTable(
 	{
 		id: id(),
 		title: text('title').notNull(),
+		subtitle: text('subtitle'),
 		author: text('author'),
 		publisher: text('publisher'),
 		/** Free text ("um 1900", "1987, 2. Aufl."). */

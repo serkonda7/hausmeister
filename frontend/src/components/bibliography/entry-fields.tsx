@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/solid-query'
 import {
 	ENTRY_AUTHOR_MAX,
 	ENTRY_PUBLISHER_MAX,
+	ENTRY_SUBTITLE_MAX,
 	ENTRY_TITLE_MAX,
 	ENTRY_YEAR_MAX,
 } from 'shared/src/bibliography/citation'
@@ -19,13 +20,14 @@ import { itemQuery } from '~/lib/items/queries'
 import { EntryImport } from './entry-import'
 import { asText } from './entry-prompt'
 
-type Texts = Record<'title' | 'author' | 'publisher' | 'year' | 'url', string>
+type Texts = Record<'title' | 'subtitle' | 'author' | 'publisher' | 'year' | 'url', string>
 
 /** The item is only sent when it changed: one the user cannot see stays linked. */
 export function readEntry(data: FormData, entry?: EntryRow): CreateEntryInput {
 	const itemId = field(data, 'itemId') || null
 	return {
 		title: field(data, 'title'),
+		subtitle: field(data, 'subtitle') || null,
 		author: field(data, 'author') || null,
 		publisher: field(data, 'publisher') || null,
 		year: field(data, 'year') || null,
@@ -46,6 +48,7 @@ export function EntryFields(props: {
 		props.entry?.[key] ?? (key === 'title' || key === 'url' ? props.initial?.[key] : '') ?? ''
 	const [texts, setTexts] = createSignal<Texts>({
 		title: start('title'),
+		subtitle: start('subtitle'),
 		author: start('author'),
 		publisher: start('publisher'),
 		year: start('year'),
@@ -60,10 +63,11 @@ export function EntryFields(props: {
 		const found = await qc.fetchQuery(itemQuery(id)).catch(() => undefined)
 		if (!found || itemId() !== id) return
 		const a = found.item.attributes
-		const subtitle = asText(a.subtitle)
 		setTexts((t) => ({
 			...t,
-			title: t.title || [found.item.name, subtitle].filter(Boolean).join('. '),
+			title: t.title || found.item.name,
+			// A title that is already there may include the subtitle.
+			subtitle: t.subtitle || (t.title ? '' : asText(a.subtitle)),
 			author: t.author || asText(a.authors),
 			publisher: t.publisher || asText(a.publisher),
 			year: t.year || asText(a.year),
@@ -108,6 +112,7 @@ export function EntryFields(props: {
 				onFill={(details) => setTexts((t) => ({ ...t, ...details }))}
 			/>
 			{text('title', m.bib_field_title(), ENTRY_TITLE_MAX)}
+			{text('subtitle', m.bib_field_subtitle(), ENTRY_SUBTITLE_MAX)}
 			{text('author', m.bib_field_author(), ENTRY_AUTHOR_MAX)}
 			{text('publisher', m.bib_field_publisher(), ENTRY_PUBLISHER_MAX, {
 				hint: m.bib_field_publisher_hint(),

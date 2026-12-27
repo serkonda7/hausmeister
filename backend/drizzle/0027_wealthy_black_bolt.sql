@@ -1,0 +1,1 @@
+ALTER TABLE `bibliography` ADD `subtitle` text;

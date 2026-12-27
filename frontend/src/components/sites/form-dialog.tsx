@@ -11,6 +11,8 @@ type Props = {
 	open: boolean
 	onClose: () => void
 	title: string
+	/** Of the dialog, e.g. `wide-dialog`. */
+	class?: string
 	submitLabel: string
 	busy?: boolean
 	onSubmit: (data: FormData) => Promise<boolean>
@@ -45,7 +47,7 @@ export function FormDialog(props: Props) {
 	const { Scope, discard } = useChangeScope()
 	const close = () => discard(props.onClose)
 	return (
-		<Modal open={props.open} onClose={close} title={props.title}>
+		<Modal open={props.open} onClose={close} title={props.title} class={props.class}>
 			<Show when={props.open}>
 				<Scope>
 					<Body {...props} onCancel={close} />

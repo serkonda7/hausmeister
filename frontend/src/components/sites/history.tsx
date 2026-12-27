@@ -19,7 +19,7 @@ export function HistoryDialog(props: { site: SiteDetail; open: boolean; onClose:
 			open={props.open}
 			onClose={props.onClose}
 			title={m.site_history()}
-			class="history-dialog"
+			class="wide-dialog"
 		>
 			<Show when={props.open}>
 				<Revisions site={props.site} onRestored={props.onClose} />

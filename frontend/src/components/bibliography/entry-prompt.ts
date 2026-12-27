@@ -3,6 +3,7 @@
 import {
 	ENTRY_AUTHOR_MAX,
 	ENTRY_PUBLISHER_MAX,
+	ENTRY_SUBTITLE_MAX,
 	ENTRY_TITLE_MAX,
 	ENTRY_YEAR_MAX,
 } from 'shared/src/bibliography/citation'
@@ -11,6 +12,11 @@ import { findJson, isObject, NOTHING } from '~/components/ai-import/find-json'
 
 const FIELDS = {
 	title: { label: m.bib_field_title, max: ENTRY_TITLE_MAX, prompt: m.bib_ai_prompt_title },
+	subtitle: {
+		label: m.bib_field_subtitle,
+		max: ENTRY_SUBTITLE_MAX,
+		prompt: m.bib_ai_prompt_subtitle,
+	},
 	author: { label: m.bib_field_author, max: ENTRY_AUTHOR_MAX, prompt: m.bib_ai_prompt_author },
 	publisher: {
 		label: m.bib_field_publisher,
@@ -25,7 +31,8 @@ const KEYS = Object.keys(FIELDS) as Key[]
 export type EntryDetails = Partial<Record<Key, string>>
 
 const EXAMPLE: Record<Key, string | null> = {
-	title: 'Ortschronik Beispielstadt. Von den Anfängen bis 1945',
+	title: 'Ortschronik Beispielstadt',
+	subtitle: 'Von den Anfängen bis 1945',
 	author: 'Roth, Karl; Weber, Anna',
 	publisher: 'Selbstverlag',
 	year: '1987, 2. Aufl.',

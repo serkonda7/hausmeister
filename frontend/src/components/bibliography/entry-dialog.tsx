@@ -13,6 +13,7 @@ export function EntryDialog(props: { open: boolean; entry?: EntryRow; onClose: (
 		<FormDialog
 			open={props.open}
 			onClose={props.onClose}
+			class="wide-dialog"
 			title={props.entry ? m.bib_edit() : m.bib_add()}
 			submitLabel={m.common_save()}
 			busy={busy()}

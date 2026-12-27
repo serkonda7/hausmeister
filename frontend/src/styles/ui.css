@@ -345,6 +345,10 @@
 .modal:not(.modal-drawer) > .modal-panel {
 	max-height: calc(100dvh - 2rem - 2px);
 }
+/* For long texts and forms with long values. */
+.wide-dialog {
+	--modal-width: 44rem;
+}
 /* Dialog bodies stack their parts like the app's cards do. */
 .modal-body {
 	display: grid;
