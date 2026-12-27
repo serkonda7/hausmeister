@@ -305,6 +305,11 @@ body {
 	border: 0;
 	padding: 0;
 }
+/* The drawer body scrolls. As a scroll container of its own, the list would
+   swallow swipes (`overscroll-behavior: contain`) without having room to scroll. */
+.drawer-nav .nav-sidebar-nav {
+	overflow: visible;
+}
 .menu-drawer .nav-sidebar-link {
 	min-height: var(--control-height);
 }

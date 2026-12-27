@@ -15,7 +15,7 @@ Self-hosted family asset manager. Bun workspaces, Solid SPA, Hono RPC, Drizzle o
 - Pin dependencies with `bun add --exact` in the importing workspace. Share versions via the root catalog (`catalog:`).
 - Run `bun run dev` from the root (Vite :3000, backend :3001, OCR worker :3002). `bun run gen` regenerates routes and Paraglide. Never edit `frontend/src/routeTree.gen.ts` or `packages/shared/src/paraglide/`.
 - **Run `bun run lint:ci` and `bun run typecheck` before finishing.** `bun run lint` writes fixes.
-- No automated application tests. Reproduce or smoke-test changed behavior and report gaps. Inspect UI changes at narrow and wide widths when browser access is available.
+- `bun run test` runs the few browser tests in `frontend/tests` (needs Chrome or Chromium, `BUN_CHROME_PATH` overrides the path). Otherwise reproduce or smoke-test changed behavior and report gaps. Inspect UI changes at narrow and wide widths when browser access is available.
 
 ## API and security
 

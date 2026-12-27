@@ -7,7 +7,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "gen": "bun run scripts/gen.ts",
-    "typecheck": "bun check"
+    "typecheck": "bun check",
+    "test": "bun test tests"
   },
   "dependencies": {
     "@better-auth/passkey": "catalog:",
