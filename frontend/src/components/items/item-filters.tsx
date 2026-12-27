@@ -49,8 +49,7 @@ function Group(props: { title: string; children: JSX.Element }) {
 /** The location select's value for "no location, no container". */
 const UNPLACED = '__unplaced'
 
-const showEuros = (v: number | undefined) =>
-	v === undefined ? '' : formatNumber(v).replace(/\./g, '')
+const showEuros = (v: number | undefined) => (v === undefined ? '' : formatNumber(v))
 
 /** A "von"/"bis" pair of inputs. */
 function BoundInputs(props: {

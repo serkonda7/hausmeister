@@ -33,7 +33,7 @@ export const emptyBaseValues = (): ItemBaseValues => ({
 	tags: [],
 })
 
-const plain = (n: number) => formatNumber(n, 6).replace(/\./g, '')
+const plain = (n: number) => formatNumber(n, 6)
 
 export type EditValues = ItemBaseValues & {
 	status: ItemStatus

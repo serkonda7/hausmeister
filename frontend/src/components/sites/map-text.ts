@@ -3,7 +3,7 @@ import { m } from 'shared/src/paraglide/messages'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { siteAccessLabel, siteCategoryLabel, siteConditionLabel } from '~/lib/sites/labels'
 
-const km = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
+const km = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, useGrouping: false })
 
 export function distanceText(meters: number) {
 	if (meters < 995) return m.mappage_distance_m({ value: Math.round(meters / 10) * 10 })

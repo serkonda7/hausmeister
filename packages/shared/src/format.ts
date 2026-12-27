@@ -50,7 +50,7 @@ const euros = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR
 export function formatNumber(n: number, maximumFractionDigits = 2): string {
 	let formatter = numbers.get(maximumFractionDigits)
 	if (!formatter) {
-		formatter = new Intl.NumberFormat('de-DE', { maximumFractionDigits })
+		formatter = new Intl.NumberFormat('de-DE', { maximumFractionDigits, useGrouping: false })
 		numbers.set(maximumFractionDigits, formatter)
 	}
 	return formatter.format(n)
