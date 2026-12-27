@@ -353,6 +353,13 @@
 .modal-body {
 	display: grid;
 	gap: var(--space-4);
+	padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.modal-header {
+	padding: var(--space-3) var(--space-3) 0 var(--space-4);
+}
+.modal-footer {
+	padding: var(--space-3) var(--space-4);
 }
 .pill:not(.pill-neutral) {
 	--pill-default-bg: var(--primary-tint);
