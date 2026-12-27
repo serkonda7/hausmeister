@@ -8,13 +8,12 @@ import { can } from 'shared/src/roles/rights'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, Show } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
-import { isMissing } from '~/components/items/not-found'
+import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { ShareLinksDialog } from '~/components/share/share-links'
 import { Article } from '~/components/sites/article'
 import { SiteFacts } from '~/components/sites/facts'
 import { HistoryDialog } from '~/components/sites/history'
 import { SiteLinkedItems } from '~/components/sites/linked-items'
-import { SiteNotFound } from '~/components/sites/not-found'
 import { SiteParts } from '~/components/sites/parts'
 import { SitePhotos } from '~/components/sites/photos'
 import { ShareDialog } from '~/components/sites/sharing'
@@ -58,7 +57,7 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	head: ({ loaderData }) => ({
 		meta: [{ title: `${loaderData?.name ?? m.site_not_found_title()} · ${m.app_name()}` }],
 	}),
-	notFoundComponent: () => <SiteNotFound />,
+	notFoundComponent: () => <NotFoundCard kind="site" />,
 	component: SitePage,
 })
 
@@ -71,7 +70,7 @@ function SitePage() {
 			when={site()}
 			fallback={
 				<Show when={q.isError}>
-					<SiteNotFound />
+					<NotFoundCard kind="site" />
 				</Show>
 			}
 		>
