@@ -341,6 +341,10 @@
 	min-width: var(--combobox-anchor-width);
 	max-width: calc(100vw - var(--combobox-anchor-left, 0px) - var(--space-3));
 }
+/* The library's panel inherits the dialog's full height, borders included; without them only the body scrolls. */
+.modal:not(.modal-drawer) > .modal-panel {
+	max-height: calc(100dvh - 2rem - 2px);
+}
 /* Dialog bodies stack their parts like the app's cards do. */
 .modal-body {
 	display: grid;
