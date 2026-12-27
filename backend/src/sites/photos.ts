@@ -1,6 +1,6 @@
 // Photos of a site. They share the blob store, image sanitizing, thumbnails and
 // garbage collection with item attachments. The cover is the first photo (`sort`).
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { cleanFileName } from 'shared/src/attachments/rules'
 import {
 	byIdInput,
@@ -11,16 +11,15 @@ import {
 	updatePhotoInput,
 } from 'shared/src/sites/inputs'
 import type { SitePhotoRow } from 'shared/src/sites/types'
-import { enqueueBlobGc, THUMB_JOB } from '../attachments/gc'
-import { prepareUpload } from '../attachments/process'
-import { writeSortOrder } from '../attachments/sort-order'
+import { enqueueBlobGc } from '../attachments/gc'
+import { nextSort, writeSortOrder } from '../attachments/sort-order'
 import type { BlobStore } from '../attachments/storage'
+import { storeUpload } from '../attachments/store-upload'
 import type { AuthCtx } from '../authz/ctx'
 import { requireSiteChildForEdit, requireSiteForCtx } from '../authz/sites'
 import type { AppDb, DbOrTx } from '../db/client'
 import { type SitePhoto, sitePhotos } from '../db/schema'
 import { parseInput } from '../items/errors'
-import { enqueueJob } from '../jobs/queue'
 import { kickJobWorker } from '../jobs/worker'
 
 export const photoRow = (p: SitePhoto): SitePhotoRow => ({
@@ -57,46 +56,33 @@ export type PhotoUpload = {
 	bytes: Uint8Array
 }
 
-/** Validates, sanitizes and stores one photo, appends it to the site and queues the thumbnail. */
+/** Stores one photo (attachments/store-upload.ts) as the site's last. */
 export async function uploadSitePhoto(
 	db: AppDb,
 	ctx: AuthCtx,
 	store: BlobStore,
 	input: PhotoUpload,
 ): Promise<SitePhotoRow> {
-	requireSiteForCtx(db, ctx, input.siteId, 'edit')
+	const { siteId } = input
 	const group = parseInput(photoGroup, input.group ?? '')
-	const prepared = await prepareUpload('photo', input.bytes)
-	const sha256 = await store.put(prepared.data)
-
-	// Synchronous from here: check again (it may have changed while sharp ran),
-	// and make blob and row consistent in one tick (attachments/gc.ts).
-	requireSiteForCtx(db, ctx, input.siteId, 'edit')
-	store.ensureBlobSync(sha256, prepared.data)
-	const row = db.transaction((tx) => {
-		const { next } = tx
-			.select({ next: sql<number>`coalesce(max(${sitePhotos.sort}), -1) + 1` })
-			.from(sitePhotos)
-			.where(eq(sitePhotos.siteId, input.siteId))
-			.get()!
-		const inserted = tx
-			.insert(sitePhotos)
-			.values({
-				siteId: input.siteId,
-				sha256,
-				mime: prepared.mime,
-				bytes: prepared.data.byteLength,
-				originalName: cleanFileName(input.fileName),
-				group,
-				sort: next,
-				createdBy: ctx.userId,
-			})
-			.returning()
-			.get()
-		if (!store.hasThumb(sha256)) enqueueJob(tx, THUMB_JOB, { sha256 })
-		return inserted
+	const row = await storeUpload(db, store, {
+		kind: 'photo',
+		bytes: input.bytes,
+		authorize: () => requireSiteForCtx(db, ctx, siteId, 'edit'),
+		insert: (tx, file) =>
+			tx
+				.insert(sitePhotos)
+				.values({
+					...file,
+					siteId,
+					originalName: cleanFileName(input.fileName),
+					group,
+					sort: nextSort(tx, sitePhotos, eq(sitePhotos.siteId, siteId)),
+					createdBy: ctx.userId,
+				})
+				.returning()
+				.get(),
 	})
-	kickJobWorker()
 	return photoRow(row)
 }
 
