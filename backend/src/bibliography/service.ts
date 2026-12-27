@@ -11,6 +11,7 @@ import {
 import type { EntryRow } from 'shared/src/bibliography/types'
 import {
 	canCreateEntry,
+	canEditDocument,
 	editableEntriesWhere,
 	requireEntryForCtx,
 	visibleEntriesWhere,
@@ -20,16 +21,22 @@ import { requireItemForCtx } from '../authz/load'
 import { visibleItemsWhere } from '../authz/predicates'
 import { visibleSitesWhere } from '../authz/sites'
 import type { AppDb, DbOrTx } from '../db/client'
-import { bibliography, items, sites, siteSources } from '../db/schema'
+import { bibliography, bibliographyDocuments, items, sites, siteSources } from '../db/schema'
 import { conflict, ItemsError, parseInput } from '../items/errors'
 import { kickJobWorker } from '../jobs/worker'
 import { documentSummaries, enqueueFolder, removeDocument } from './documents'
 
 export function listEntries(db: AppDb, ctx: AuthCtx): EntryRow[] {
 	const rows = db
-		.select({ entry: bibliography, itemId: items.id, itemName: items.name })
+		.select({
+			entry: bibliography,
+			itemId: items.id,
+			itemName: items.name,
+			documentCreatedBy: bibliographyDocuments.createdBy,
+		})
 		.from(bibliography)
 		.leftJoin(items, and(eq(items.id, bibliography.itemId), visibleItemsWhere(ctx)))
+		.leftJoin(bibliographyDocuments, eq(bibliographyDocuments.entryId, bibliography.id))
 		.where(visibleEntriesWhere(ctx))
 		.all()
 	const editable = new Set(
@@ -59,20 +66,28 @@ export function listEntries(db: AppDb, ctx: AuthCtx): EntryRow[] {
 	}
 	const documents = documentSummaries(db)
 	return rows
-		.map(({ entry: e, itemId, itemName }) => ({
-			id: e.id,
-			version: e.version,
-			title: e.title,
-			subtitle: e.subtitle,
-			author: e.author,
-			publisher: e.publisher,
-			year: e.year,
-			url: e.url,
-			item: itemId && itemName ? { id: itemId, name: itemName } : null,
-			canEdit: editable.has(e.id),
-			document: documents.get(e.id) ?? null,
-			sites: citing.get(e.id) ?? [],
-		}))
+		.map(({ entry: e, itemId, itemName, documentCreatedBy }) => {
+			const document = documents.get(e.id)
+			return {
+				id: e.id,
+				version: e.version,
+				title: e.title,
+				subtitle: e.subtitle,
+				author: e.author,
+				publisher: e.publisher,
+				year: e.year,
+				url: e.url,
+				item: itemId && itemName ? { id: itemId, name: itemName } : null,
+				canEdit: editable.has(e.id),
+				document: document
+					? {
+							...document,
+							canEdit: canEditDocument(ctx, e, { createdBy: documentCreatedBy }),
+						}
+					: null,
+				sites: citing.get(e.id) ?? [],
+			}
+		})
 		.sort(
 			(a, b) =>
 				(a.author ?? a.title).localeCompare(b.author ?? b.title, 'de') ||

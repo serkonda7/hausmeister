@@ -45,14 +45,21 @@ const matchesFilter = (e: EntryRow, filter: EntryFilter) =>
 
 function BibliographyPage() {
 	const ctx = Route.useRouteContext()
-	const q = useQuery(() => bibliographyQuery())
+	/** The id of the entry in the drawer. */
+	const [viewing, setViewing] = createSignal<string>()
+	const q = useQuery(() => ({
+		...bibliographyQuery(),
+		// The drawer shows how far the text recognition is.
+		refetchInterval: ({ state }) => {
+			const status = state.data?.find((e) => e.id === viewing())?.document?.status
+			return (status === 'waiting' || status === 'running') && 10_000
+		},
+	}))
 	const all = steadyData(q)
 	const writer = () => can(ctx().user, 'map.write')
 	const [text, setText] = createSignal('')
 	const [filter, setFilter] = createSignal<EntryFilter>('all')
 	const [sort, setSort] = createSignal<DataTableSort>(DEFAULT_ENTRY_SORT)
-	/** The id of the entry in the drawer. */
-	const [viewing, setViewing] = createSignal<string>()
 	/** The id of the entry being edited, or 'new'. */
 	const [editing, setEditing] = createSignal<string>()
 	const find = (id: string | undefined) => all()?.find((e) => e.id === id)
@@ -233,6 +240,8 @@ function BibliographyPage() {
 			</Show>
 			<EntryDrawer
 				entry={find(viewing())}
+				entries={shown()}
+				onShow={setViewing}
 				onClose={() => setViewing(undefined)}
 				onEdit={() => setEditing(viewing())}
 			/>
