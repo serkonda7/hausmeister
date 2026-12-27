@@ -1,6 +1,7 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "ui": "stream",
+  "globalDependencies": ["tsconfig.json"],
   "tasks": {
     "gen": {
       "dependsOn": ["^gen"],
@@ -16,15 +17,22 @@
       "dependsOn": ["gen", "^gen"],
       "outputs": []
     },
+    "shared#typecheck": {
+      "dependsOn": ["gen", "^gen"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/backend/src/**"],
+      "outputs": []
+    },
     "backend#build": {
       "dependsOn": ["^gen"],
       "outputs": ["dist/**"]
     },
     "ocr#build": {
+      "dependsOn": ["^gen"],
       "outputs": ["dist/**"]
     },
     "frontend#build": {
       "dependsOn": ["^gen"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/package.json"],
       "outputs": ["dist/**"]
     },
     "dev": {
