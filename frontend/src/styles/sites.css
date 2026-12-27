@@ -485,11 +485,13 @@
 	align-items: start;
 
 	@media (min-width: 64rem) {
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: min(42%, 36rem) minmax(0, 1fr);
 	}
 }
+/* A portrait page fits on the screen; a click opens the scan in full size. */
 .doc-scan {
 	display: block;
+	max-width: 36rem;
 
 	& img {
 		display: block;
@@ -498,6 +500,37 @@
 		border: 1px solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--muted);
+	}
+}
+/* The edit button is at the end of the text's first line, on phones above the text. */
+.doc-recognized {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-2);
+	align-items: start;
+
+	@media (min-width: 40rem) {
+		grid-template-columns: minmax(0, 70ch) auto;
+		justify-content: start;
+	}
+}
+/* Beside the scan the text breaks its lines where the scan does, if a printed line fits. */
+@media (min-width: 64rem) {
+	.doc-recognized {
+		container-type: inline-size;
+	}
+	@container (min-width: 33rem) {
+		.doc-recognized .article :is(p, blockquote) {
+			white-space: pre-line;
+		}
+	}
+}
+.doc-edit {
+	justify-self: end;
+
+	@media (min-width: 40rem) {
+		grid-area: 1 / 2;
+		margin-top: calc(-1 * var(--space-2));
 	}
 }
 .doc-text {

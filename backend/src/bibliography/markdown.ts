@@ -12,21 +12,29 @@ const LETTERING = 75
 const KEEPS_HYPHEN = /^(?:und|oder|bis|bzw|sowie|u)(?![\p{L}\p{N}])/u
 const SPLIT_WORD = /\p{L}[-⸗¬]$/u
 
-/** Joins the lines of a paragraph, putting words split at the line end back together. */
+/**
+ * Keeps the lines of a paragraph as they are in the scan, to compare the two. Only a word
+ * split at the line end is put back together, on the line it starts on.
+ */
 function joinLines(lines: readonly string[]): string {
 	let text = ''
 	for (const line of lines) {
 		if (!text) text = line
-		else if (SPLIT_WORD.test(text) && /^\p{L}/u.test(line)) {
-			if (KEEPS_HYPHEN.test(line)) text += ` ${line}`
-			else if (/^\p{Ll}/u.test(line)) text = text.slice(0, -1) + line
-			else text += line
-		} else text += ` ${line}`
+		else if (SPLIT_WORD.test(text) && /^\p{L}/u.test(line) && !KEEPS_HYPHEN.test(line)) {
+			const [word = '', ...rest] = line.split(' ')
+			text = (/^\p{Ll}/u.test(word) ? text.slice(0, -1) : text) + word
+			if (rest.length) text += `\n${rest.join(' ')}`
+		} else text += `\n${line}`
 	}
 	return text
 }
 
-const escape = (text: string) => text.replace(/[\\*_[\]<`]/g, '\\$&').replace(/^[#>]/, '\\$&')
+/** Also what would start a list, a heading or a code block at the start of a line, like "1848. ". */
+const escape = (text: string) =>
+	text
+		.replace(/[\\*_[\]<`]/g, '\\$&')
+		.replace(/^[#>+=~-]/gm, '\\$&')
+		.replace(/^(\d+)([.)])(?=\s|$)/gm, '$1\\$2')
 
 const confidence = ({ words }: Line) =>
 	words.reduce((sum, w) => sum + w.confidence, 0) / words.length

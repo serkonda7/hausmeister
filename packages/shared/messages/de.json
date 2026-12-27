@@ -1289,7 +1289,7 @@
   "bib_doc_progress": "Texterkennung",
   "bib_doc_failed": "Die Texterkennung ist bei Seite {page} von {total} stehen geblieben.",
   "bib_doc_retry": "Weiter versuchen",
-  "bib_doc_ready": "Alle Seiten sind erkannt. Vergleiche den Text mit den Bildern. Eine falsch erkannte Abbildung entfernst du, indem du ihre Zeile ![](…) löschst. Danach kann das PDF gelöscht werden, die Scans der Seiten bleiben.",
+  "bib_doc_ready": "Falsch erkannte Abbildungen entfernst du, indem du ihre Zeile ![](…) löschst.",
   "bib_doc_finish": "Geprüft, PDF löschen",
   "bib_doc_finish_question": "Das PDF wird endgültig vom Server gelöscht. Text, Abbildungen und Scans der Seiten bleiben und können weiter bearbeitet werden.",
   "bib_doc_finished": "PDF gelöscht",
