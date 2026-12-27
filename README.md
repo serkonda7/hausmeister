@@ -11,7 +11,7 @@ Run all commands in `/opt/hausmeister/deploy`.
 
 It checks out the release tag, sets `APP_VERSION` in `.env`, pulls the image and restarts the stack.
 
-The server also installs the newest release by itself every night at 04:30, so pushing a release tag is enough. This needs the timers from `sudo host/install-timers.sh`.
+The server also installs the newest release by itself every night at 04:30, so pushing a release tag is enough. CI publishes the images only if the checks (`.github/workflows/check.yml`, also run on pull requests and `main`) pass on the tagged commit; if they fail, re-run the workflow (flaky failure) or push a fix under a new tag. This needs the timers from `sudo host/install-timers.sh`.
 
 ```sh
 journalctl -u hausmeister-update -n 50   # what the last runs did

@@ -2,21 +2,29 @@ name: Release image
 
 # Push a tag like 1.2.0 to build the app image and publish it as
 # ghcr.io/<owner>/hausmeister:1.2.0 (and :latest), and the OCR worker as :1.2.0-ocr. The VPS only pulls them (deploy/host/update.sh).
+# Nothing is published unless the checks (check.yml) pass on the tagged commit.
 on:
   push:
     tags: ["[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: release-image-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
   image:
+    needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
         with:
