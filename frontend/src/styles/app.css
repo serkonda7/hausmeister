@@ -18,6 +18,7 @@
 @import "./map.css" layer(app);
 @import "./map-page.css" layer(app);
 @import "./sites.css" layer(app);
+@import "./bibliography.css" layer(app);
 @import "./utilities.css" layer(utilities);
 
 /* Design tokens (shadcn-style names, conex palette: neutral dark surfaces

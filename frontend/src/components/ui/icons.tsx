@@ -3,6 +3,7 @@
 import {
 	IconActivity,
 	IconAddressBook,
+	IconAlertTriangle,
 	IconArchive,
 	IconArchiveOff,
 	IconArmchair,
@@ -104,6 +105,7 @@ import { Dynamic } from 'solid-js/web'
 const ICONS = {
 	activity: IconActivity,
 	'address-book': IconAddressBook,
+	'alert-triangle': IconAlertTriangle,
 	archive: IconArchive,
 	'archive-off': IconArchiveOff,
 	armchair: IconArmchair,

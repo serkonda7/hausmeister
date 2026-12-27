@@ -1,0 +1,173 @@
+/* The bibliography (src/routes/_authed/bibliography.index.tsx). */
+.entry-toolbar .search-bar {
+	flex: 1 1 14rem;
+	max-width: 26rem;
+	@media (width < 40rem) {
+		flex-basis: 100%;
+		max-width: none;
+	}
+}
+
+/* The container is the table's own width: the sidebar takes part of the window. */
+.entry-table {
+	container-type: inline-size;
+	.data-table {
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
+	}
+	th {
+		white-space: nowrap;
+	}
+	td {
+		padding-block: var(--space-2);
+		vertical-align: top;
+		overflow-wrap: break-word;
+	}
+	td.data-table-actions {
+		padding-block: 2px;
+		vertical-align: middle;
+	}
+	.data-table-actions .row {
+		justify-content: flex-end;
+	}
+	.entry-year,
+	.entry-document {
+		white-space: nowrap;
+	}
+	.entry-year {
+		font-variant-numeric: tabular-nums;
+	}
+	.entry-card-year,
+	.entry-sites-count,
+	.entry-sites-label {
+		display: none;
+	}
+
+	/* Tighter columns: the drawer has the link and the names of the places. They only fit from 60rem. */
+	@container (min-width: 40rem) and (width < 60rem) {
+		th,
+		td {
+			padding-inline: var(--space-2);
+		}
+		.entry-author {
+			min-width: 8.5rem;
+			hyphens: auto;
+		}
+		.data-table-sort-indicator:empty,
+		.entry-url,
+		.entry-sites-names {
+			display: none;
+		}
+		.entry-sites-count {
+			display: inline;
+		}
+	}
+
+	@container (min-width: 60rem) {
+		.entry-title {
+			width: 36%;
+		}
+		.entry-sites {
+			min-width: 11rem;
+		}
+	}
+
+	/* One card per entry. The header stays to sort by the first columns. */
+	@container (width < 40rem) {
+		.data-table,
+		thead,
+		tbody {
+			display: block;
+		}
+		thead tr {
+			display: flex;
+			gap: var(--space-4);
+			background: var(--muted);
+			padding-inline: var(--space-3);
+		}
+		th,
+		th:not(:first-child) {
+			padding: 0;
+		}
+		th:is(.entry-document, .entry-sites, .data-table-actions) {
+			display: none;
+		}
+		tbody tr {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: var(--space-1) var(--space-2);
+			border-top: 1px solid var(--border);
+			padding: var(--space-3);
+		}
+		td,
+		td:not(:first-child) {
+			grid-column: 1;
+			border: 0;
+			padding: 0;
+		}
+		.entry-none,
+		td.entry-year,
+		td:has(> .entry-none:only-child) {
+			display: none;
+		}
+		td.entry-author {
+			color: var(--muted-foreground);
+		}
+		.entry-card-year {
+			display: inline;
+		}
+		td.data-table-actions {
+			grid-area: 1 / 2 / span 2;
+			align-self: start;
+			width: auto;
+			margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+		}
+		td:is(.entry-document, .entry-sites) {
+			grid-column: 1 / -1;
+		}
+		.entry-sites-label {
+			display: inline;
+		}
+	}
+}
+
+/* Opens the drawer. */
+.entry-open {
+	display: block;
+	width: 100%;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+	> span {
+		display: block;
+	}
+	&:hover .medium {
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
+}
+
+.document-link {
+	display: inline-flex;
+	border-radius: 9999px;
+	&:hover .pill {
+		border-color: currentColor;
+	}
+}
+
+.entry-drawer {
+	--modal-drawer-width: 26rem;
+	/* Not the page's, which it is part of. */
+	--gap: var(--space-2);
+	.modal-body {
+		align-content: start;
+	}
+}
+.entry-facts {
+	display: grid;
+	grid-template-columns: 6.5rem minmax(0, 1fr);
+	gap: var(--space-2) var(--space-3);
+}
