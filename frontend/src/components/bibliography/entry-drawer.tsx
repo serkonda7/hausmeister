@@ -9,7 +9,7 @@ import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
-import { showToast } from '~/components/ui/toast'
+import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
 import { DocumentLink } from './document-link'
 
@@ -77,15 +77,11 @@ function EntryActions(props: { entry: EntryRow; onEdit: () => void; onDeleted: (
 function EntryDetails(props: { entry: EntryRow }) {
 	const e = () => props.entry
 	const citation = () => citationText(e())
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(citation())
-			showToast({ title: m.bib_citation_copied() })
-		} catch {
-			// No clipboard without HTTPS: it is in the drawer to select.
-			showToast({ title: m.bib_citation_copy_failed(), variant: 'error' })
-		}
-	}
+	const copy = () =>
+		copyText(citation(), {
+			copied: m.bib_citation_copied(),
+			failed: m.bib_citation_copy_failed(),
+		})
 	return (
 		<>
 			<Show when={e().subtitle}>

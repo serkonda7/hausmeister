@@ -6,8 +6,8 @@ import { createMemo, createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
-import { showToast } from '~/components/ui/toast'
 import { useChangeScope } from '~/components/unsaved-changes'
+import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
 import { citeAnchor, jumpTo, sourceAnchor } from './article'
 import { SourceForm } from './source-form'
@@ -27,15 +27,12 @@ export function SiteSources(props: { site: SiteDetail }) {
 			text.includes(`[^${n}]`),
 		)
 
-	async function copy(n: number) {
+	function copy(n: number) {
 		const marker = `[^${n}]`
-		try {
-			await navigator.clipboard.writeText(marker)
-			showToast({ title: m.site_source_copied({ marker }), variant: 'success' })
-		} catch {
-			// No clipboard without HTTPS: the marker is on the button to type off.
-			showToast({ title: m.site_source_copy_failed({ marker }), variant: 'error' })
-		}
+		return copyText(marker, {
+			copied: m.site_source_copied({ marker }),
+			failed: m.site_source_copy_failed({ marker }),
+		})
 	}
 
 	return (

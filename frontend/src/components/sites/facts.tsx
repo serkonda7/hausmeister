@@ -6,7 +6,7 @@ import { For, Show } from 'solid-js'
 import { SiteMapPreview } from '~/components/map/site-map'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
-import { showToast } from '~/components/ui/toast'
+import { copyText } from '~/lib/copy-text'
 import { SITE_CATEGORY_ICONS, siteAccessLabel, siteConditionLabel } from '~/lib/sites/labels'
 import { partMarkers } from './parts'
 import { formatCoordinates, geoportalUrl, routeUrl } from './position-parse'
@@ -69,15 +69,11 @@ export function SiteFacts(props: { site: SiteDetail }) {
 export function SiteFactList(props: { site: Facts }) {
 	const s = () => props.site
 	const coordinates = () => formatCoordinates(s())
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(coordinates())
-			showToast({ title: m.site_coordinates_copied() })
-		} catch {
-			// No clipboard without HTTPS: they are on the page to select.
-			showToast({ title: m.site_coordinates_copy_failed(), variant: 'error' })
-		}
-	}
+	const copy = () =>
+		copyText(coordinates(), {
+			copied: m.site_coordinates_copied(),
+			failed: m.site_coordinates_copy_failed(),
+		})
 	return (
 		<>
 			<a
