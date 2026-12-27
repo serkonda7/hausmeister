@@ -7,9 +7,6 @@ import type { GrantLevel, Item, ItemGrant } from '../db/schema'
 import { can } from './actions'
 import type { AuthCtx } from './ctx'
 
-/** What the item rules read of the caller. */
-type ItemCaller = AuthCtx
-
 /** `none < view < use < edit < manage`. */
 const LEVELS = ['none', 'view', 'use', 'edit', 'manage'] as const
 export type Level = (typeof LEVELS)[number]
@@ -42,7 +39,7 @@ export type GrantRef = Pick<ItemGrant, 'principalId' | 'level'> & {
 	itemId?: string
 }
 
-function ownsItem(ctx: ItemCaller, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
+function ownsItem(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
 	return item.ownerKind === 'user' && item.ownerId === ctx.userId
 }
 
@@ -66,11 +63,7 @@ function grantLevel(
  * allows on household items and the grants, then capped at the role's ceiling.
  * `grants` are that item's grants (all of them, or only the ones for ctx).
  */
-export function itemLevel(
-	ctx: ItemCaller,
-	item: ItemAuthFields,
-	grants: readonly GrantRef[],
-): Level {
+export function itemLevel(ctx: AuthCtx, item: ItemAuthFields, grants: readonly GrantRef[]): Level {
 	if (ctx.admin) return 'manage'
 
 	let lvl: Level = 'none'
@@ -94,7 +87,7 @@ export const canSeeMoney = (lvl: Level): boolean => atLeast(lvl, 'edit')
  */
 export function canChangeOwner(ctx: AuthCtx, item: Pick<Item, 'ownerKind' | 'ownerId'>): boolean {
 	if (ctx.admin) return true
-	return can(ctx, 'items.write') && item.ownerKind === 'user' && item.ownerId === ctx.userId
+	return can(ctx, 'items.write') && ownsItem(ctx, item)
 }
 
 export function canChangeStatus(level: Level, from: ItemStatus, to: ItemStatus) {
