@@ -42,7 +42,7 @@ const collator = new Intl.Collator('de', { numeric: true })
 const compare = (a: string | number, b: string | number) =>
 	typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b))
 
-/** Entries without a value come last in both directions, equal ones by title. */
+/** Entries without a value come last in both directions, equal ones by title, then subtitle. */
 export function sortEntries(entries: readonly EntryRow[], sort: DataTableSort): EntryRow[] {
 	const sign = sort.direction === 'asc' ? 1 : -1
 	return entries
@@ -52,7 +52,11 @@ export function sortEntries(entries: readonly EntryRow[], sort: DataTableSort): 
 				a.value === undefined || b.value === undefined
 					? Number(a.value === undefined) - Number(b.value === undefined)
 					: sign * compare(a.value, b.value)
-			return byValue || collator.compare(a.entry.title, b.entry.title)
+			return (
+				byValue ||
+				collator.compare(a.entry.title, b.entry.title) ||
+				collator.compare(a.entry.subtitle ?? '', b.entry.subtitle ?? '')
+			)
 		})
 		.map(({ entry }) => entry)
 }
