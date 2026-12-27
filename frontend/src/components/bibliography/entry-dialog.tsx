@@ -2,12 +2,18 @@
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { m } from 'shared/src/paraglide/messages'
 import { Show } from 'solid-js'
-import { FormDialog } from '~/components/sites/form-dialog'
+import { FormDialog, type NextStep } from '~/components/sites/form-dialog'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { rpc } from '~/lib/rpc'
 import { EntryFields, readEntry } from './entry-fields'
 
-export function EntryDialog(props: { open: boolean; entry?: EntryRow; onClose: () => void }) {
+export function EntryDialog(props: {
+	open: boolean
+	entry?: EntryRow
+	onClose: () => void
+	/** Adds a button that saves and goes on. */
+	next?: NextStep
+}) {
 	const { write, busy } = useSiteWrite()
 	return (
 		<FormDialog
@@ -17,6 +23,7 @@ export function EntryDialog(props: { open: boolean; entry?: EntryRow; onClose: (
 			title={props.entry ? m.bib_edit() : m.bib_add()}
 			submitLabel={m.common_save()}
 			busy={busy()}
+			next={props.next}
 			onSubmit={(data) => {
 				const entry = props.entry
 				const input = readEntry(data, entry)

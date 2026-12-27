@@ -16,6 +16,7 @@ import { createMemo, createSignal, Show } from 'solid-js'
 import { DocumentLink } from '~/components/bibliography/document-link'
 import { EntryDialog } from '~/components/bibliography/entry-dialog'
 import { EntryDrawer } from '~/components/bibliography/entry-drawer'
+import type { NextStep } from '~/components/sites/form-dialog'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
@@ -68,6 +69,26 @@ function BibliographyPage() {
 		})
 		return sortEntries(found, sort())
 	})
+
+	/** After saving: another new entry, or the next one of the table as it is shown now. */
+	const nextStep = (): NextStep | undefined => {
+		const id = editing()
+		if (!id) return
+		if (id === 'new') return { label: m.bib_save_add_next(), go: () => setEditing('new') }
+		const rows = shown()
+		const index = rows.findIndex((e) => e.id === id)
+		const nextId = index < 0 ? undefined : rows.slice(index + 1).find((e) => e.canEdit)?.id
+		if (!nextId) return
+		return {
+			label: m.bib_save_next(),
+			go: () => {
+				// Someone may have deleted it in the meantime: then the dialog closes.
+				const next = find(nextId)?.id
+				if (viewing()) setViewing(next)
+				setEditing(next)
+			},
+		}
+	}
 
 	const columns: DataTableColumn<EntryRow>[] = [
 		{
@@ -218,6 +239,7 @@ function BibliographyPage() {
 			<EntryDialog
 				open={!!editing()}
 				entry={find(editing())}
+				next={nextStep()}
 				onClose={() => setEditing(undefined)}
 			/>
 		</div>

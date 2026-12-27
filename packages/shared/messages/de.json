@@ -1212,6 +1212,8 @@
   "bib_edit_label": "{title} bearbeiten",
   "bib_edit_hint": "Änderungen gelten in allen Einträgen, die diese Quelle zitieren.",
   "bib_saved": "Quelle gespeichert",
+  "bib_save_next": "Speichern und nächste",
+  "bib_save_add_next": "Speichern und nächste anlegen",
   "bib_delete": "Quelle löschen",
   "bib_delete_question": "{title} wirklich löschen?",
   "bib_item": "Im Bestand: {name}",

@@ -55,6 +55,12 @@
 
 .dialog-actions {
 	width: 100%;
+	/* On phones save and cancel share a row; the long third button goes below. */
+	@media (width < 40rem) {
+		.save-next {
+			order: 1;
+		}
+	}
 }
 
 .gap-0 {
