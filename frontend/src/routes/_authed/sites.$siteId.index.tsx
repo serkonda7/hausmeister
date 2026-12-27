@@ -30,7 +30,6 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
-import { bibliographyQuery } from '~/lib/bibliography/queries'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import {
@@ -49,8 +48,6 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 		if (can(context.user, 'map.write')) {
 			// Read by the share dialog.
 			void qc.prefetchQuery(principalsQuery())
-			// Read by the source form.
-			void qc.prefetchQuery(bibliographyQuery())
 		}
 		try {
 			const site = await qc.ensureQueryData(siteQuery(params.siteId))
