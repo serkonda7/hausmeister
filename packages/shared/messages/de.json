@@ -1232,6 +1232,7 @@
   "bib_citation_copy": "Kopieren",
   "bib_citation_copy_label": "Quellenangabe kopieren",
   "bib_position": "{n} von {total}",
+  "bib_drawer_resize": "Breite der Seitenleiste",
   "bib_previous": "Vorherige Quelle",
   "bib_next": "Nächste Quelle",
   "bib_citation_copied": "Quellenangabe kopiert",

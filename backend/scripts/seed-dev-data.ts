@@ -1,6 +1,7 @@
 // Fills the local dev database with an example household in German: users,
 // locations, tags, items, photos, stock movements, loans, transfers, relations,
-// notifications, a little history, a few historic sites and their bibliography. Uses the real item service so the
+// notifications, a little history, a few historic sites and their bibliography
+// (one entry with a scan waiting to be checked). Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
 //   bun run seed-dev-data               # from backend/
@@ -22,9 +23,13 @@ import { uploadAttachment } from '../src/attachments/service'
 import { getBlobStore } from '../src/attachments/storage'
 import { createUserWithPassword, storePasswordHash } from '../src/auth/users'
 import type { AuthCtx } from '../src/authz/ctx'
+import { enqueueFolder } from '../src/bibliography/documents'
 import { createEntry } from '../src/bibliography/service'
 import { type AppDb, closeDatabase, openDatabase } from '../src/db/client'
 import {
+	bibliographyDocuments,
+	bibliographyFigures,
+	bibliographyPages,
 	contacts,
 	events,
 	itemRelations,
@@ -49,6 +54,7 @@ import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
 import { createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
 import { addSource } from '../src/sites/sources'
 import { sampleItemTypes } from './sample-item-types'
+import { sampleScan } from './sample-scan'
 
 const DEV_ADMIN_PASSWORD = 'admin'
 const DEV_PASSWORD = 'hausmeister-dev'
@@ -1060,6 +1066,7 @@ async function seedSites(
 		year: '1987',
 		itemId: who.chronicleId,
 	}).id
+	await seedScan(db, member.userId, chronicle)
 	// Not cited anywhere, so it can be deleted.
 	createEntry(db, member, {
 		title: 'Mühlen der Alb (erfunden)',
@@ -1232,6 +1239,46 @@ async function seedSites(
 		version: 1,
 		visibility: 'household',
 		principalIds: [who.guestId],
+	})
+}
+
+/** A scan that has been read and waits to be checked, written without the OCR worker. */
+async function seedScan(db: AppDb, userId: string, entryId: string) {
+	const store = getBlobStore()
+	const { pdf, pages } = await sampleScan()
+	const sha256 = await store.put(pdf)
+	const stored = await Promise.all(
+		pages.map(async (page) => ({
+			...page,
+			sha256: await store.put(page.scan),
+			figure: page.figure && { ...page.figure, sha256: await store.put(page.figure.data) },
+		})),
+	)
+	db.transaction((tx) => {
+		const { id: documentId } = tx
+			.insert(bibliographyDocuments)
+			.values({
+				entryId,
+				sha256,
+				originalName: 'ortschronik-wiesental.pdf',
+				script: 'roman',
+				pageCount: stored.length,
+				createdBy: userId,
+			})
+			.returning({ id: bibliographyDocuments.id })
+			.get()
+		for (const { number, width, height, markdown, sha256, figure } of stored) {
+			const { id: pageId } = tx
+				.insert(bibliographyPages)
+				.values({ documentId, number, width, height, markdown, sha256 })
+				.returning({ id: bibliographyPages.id })
+				.get()
+			if (figure)
+				tx.insert(bibliographyFigures)
+					.values({ pageId, name: figure.name, sha256: figure.sha256 })
+					.run()
+		}
+		enqueueFolder(tx, documentId)
 	})
 }
 

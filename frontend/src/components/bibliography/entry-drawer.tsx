@@ -13,6 +13,7 @@ import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
 import { SITE_CATEGORY_ICONS, siteCategoryLabel } from '~/lib/sites/labels'
 import { DocumentCard } from './document-card'
+import { DrawerResize } from './drawer-resize'
 
 export function EntryDrawer(props: {
 	/** Closed without one. */
@@ -50,6 +51,7 @@ export function EntryDrawer(props: {
 						onClose={props.onClose}
 					/>
 					<EntryDetails entry={entry()} />
+					<DrawerResize />
 				</Modal>
 			)}
 		</Show>
