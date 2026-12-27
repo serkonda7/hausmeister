@@ -4,7 +4,14 @@
 import { formatIsoDay, formatNumber } from '../format'
 import { normalizeSearchText } from '../normalize'
 import { m } from '../paraglide/messages'
-import { activeFields, type FieldDefinition, type FieldKind, listOf } from './fields'
+import {
+	activeFields,
+	type FieldDefinition,
+	type FieldKind,
+	isValidIsbn,
+	listOf,
+	normalizeIsbn,
+} from './fields'
 
 export const fieldKindLabel = (kind: FieldKind): string =>
 	({
@@ -77,6 +84,15 @@ export function formatAttributeValue(
 		default:
 			return join(listOf(value), (p) => formatUnknown(p))
 	}
+}
+
+/** External page for a value: the URL itself, or an ISBN in the German National Library's catalogue. */
+export function attributeHref(field: FieldDefinition | undefined, value: unknown): string | null {
+	if (typeof value !== 'string') return null
+	if (field?.kind === 'url') return /^https?:\/\//i.test(value) ? value : null
+	if (field?.kind === 'isbn' && isValidIsbn(value))
+		return `https://portal.dnb.de/opac.htm?method=simpleSearch&query=${normalizeIsbn(value)}`
+	return null
 }
 
 /** Best-effort text for values whose field is unknown (legacy keys) or mistyped. */

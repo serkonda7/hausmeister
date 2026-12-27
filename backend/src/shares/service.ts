@@ -7,7 +7,7 @@
 import { hashPassword, verifyPassword } from 'better-auth/crypto'
 import { and, asc, desc, eq, gt, lte } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
-import { formatAttributeValue, splitAttributes } from 'shared/src/item-types/display'
+import { attributeHref, formatAttributeValue, splitAttributes } from 'shared/src/item-types/display'
 import { addDays } from 'shared/src/reminders'
 import { SHARE_MAX_DAYS } from 'shared/src/shares/constants'
 import {
@@ -195,8 +195,7 @@ function sharedFields(db: DbOrTx, item: Item): SharedField[] {
 		if (!field || field.kind === 'user' || field.kind === 'item') continue
 		const text = formatAttributeValue(field, value)
 		if (!text) continue
-		const link = field.kind === 'url' && typeof value === 'string'
-		out.push({ label, text, href: link && /^https?:\/\//i.test(value) ? value : null })
+		out.push({ label, text, href: attributeHref(field, value) })
 	}
 	return out
 }

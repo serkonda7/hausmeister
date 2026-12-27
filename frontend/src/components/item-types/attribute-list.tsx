@@ -3,6 +3,7 @@
 
 import { isoDayInBerlin } from 'shared/src/format'
 import {
+	attributeHref,
 	type DisplayEntry,
 	formatAttributeValue,
 	formatUnknown,
@@ -12,6 +13,7 @@ import { type FieldDefinition, isMultiple } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
 import { reminderState } from 'shared/src/reminders'
 import { For, Show } from 'solid-js'
+import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { usePickerUsers } from './pickers'
 
@@ -74,19 +76,26 @@ export function AttributeList(props: {
 				{(e: DisplayEntry) => (
 					<>
 						<dt class="hint">{e.label}</dt>
-						<dd class="row break">
-							<Show
-								when={e.field?.kind === 'url' && typeof e.value === 'string'}
-								fallback={text(e)}
-							>
-								<a
-									class="link-underlined"
-									href={e.value as string}
-									rel="noopener noreferrer"
-									target="_blank"
-								>
-									{e.value as string}
-								</a>
+						<dd class="row pre-line">
+							<Show when={attributeHref(e.field, e.value)} fallback={text(e)}>
+								{(href) => (
+									<a
+										class="link-underlined"
+										href={href()}
+										rel="noopener noreferrer"
+										target="_blank"
+									>
+										{text(e)}
+										<Show when={e.field?.kind === 'isbn'}>
+											{' '}
+											<Icon
+												name="external-link"
+												size={14}
+												class="icon-inline"
+											/>
+										</Show>
+									</a>
+								)}
 							</Show>
 							<Show when={reminder(e)}>
 								{(w) => (
