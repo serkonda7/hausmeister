@@ -16,10 +16,10 @@ import { prepareUpload } from '../attachments/process'
 import { writeSortOrder } from '../attachments/sort-order'
 import type { BlobStore } from '../attachments/storage'
 import type { AuthCtx } from '../authz/ctx'
-import { loadSiteForCtx, requireSiteForCtx, siteAtLeast } from '../authz/sites'
+import { requireSiteChildForEdit, requireSiteForCtx } from '../authz/sites'
 import type { AppDb, DbOrTx } from '../db/client'
 import { type SitePhoto, sitePhotos } from '../db/schema'
-import { ItemsError, parseInput } from '../items/errors'
+import { parseInput } from '../items/errors'
 import { enqueueJob } from '../jobs/queue'
 import { kickJobWorker } from '../jobs/worker'
 
@@ -44,13 +44,9 @@ export function sitePhotoList(db: DbOrTx, siteId: string): SitePhoto[] {
 		.all()
 }
 
-/** A photo to change: 404 when unknown or its site is invisible, 403 below `edit`. */
 function requirePhotoForEdit(db: DbOrTx, ctx: AuthCtx, photoId: string): SitePhoto {
 	const photo = db.select().from(sitePhotos).where(eq(sitePhotos.id, photoId)).get()
-	const found = photo && loadSiteForCtx(db, ctx, photo.siteId)
-	if (!photo || !found) throw new ItemsError(404, 'SITE_PHOTO_NOT_FOUND')
-	if (!siteAtLeast(found.level, 'edit')) throw new ItemsError(403, 'SITE_FORBIDDEN')
-	return photo
+	return requireSiteChildForEdit(db, ctx, photo, 'SITE_PHOTO_NOT_FOUND')
 }
 
 export type PhotoUpload = {

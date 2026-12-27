@@ -11,7 +11,7 @@ import {
 } from 'shared/src/sites/inputs'
 import type { SitePartRow } from 'shared/src/sites/types'
 import type { AuthCtx } from '../authz/ctx'
-import { loadSiteForCtx, requireSiteForCtx, siteAtLeast } from '../authz/sites'
+import { requireSiteChildForEdit, requireSiteForCtx } from '../authz/sites'
 import type { AppDb, DbOrTx } from '../db/client'
 import { siteParts } from '../db/schema'
 import { ItemsError, parseInput } from '../items/errors'
@@ -54,13 +54,9 @@ export function addPart(db: AppDb, ctx: AuthCtx, raw: AddPartInput): { id: strin
 	})
 }
 
-/** 404 when unknown or its site is invisible, 403 below `edit`. */
 function requirePartForEdit(db: DbOrTx, ctx: AuthCtx, partId: string) {
 	const part = db.select().from(siteParts).where(eq(siteParts.id, partId)).get()
-	const found = part && loadSiteForCtx(db, ctx, part.siteId)
-	if (!part || !found) throw new ItemsError(404, 'SITE_PART_NOT_FOUND')
-	if (!siteAtLeast(found.level, 'edit')) throw new ItemsError(403, 'SITE_FORBIDDEN')
-	return part
+	return requireSiteChildForEdit(db, ctx, part, 'SITE_PART_NOT_FOUND')
 }
 
 export function updatePart(db: AppDb, ctx: AuthCtx, raw: UpdatePartInput): void {
