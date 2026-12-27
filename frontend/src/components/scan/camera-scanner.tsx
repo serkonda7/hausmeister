@@ -9,7 +9,7 @@ import { createSignal, onCleanup, onMount, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 
 /** Labels (QR), ISBNs (EAN-13). */
-export const SCAN_FORMATS = ['qr_code', 'ean_13'] as const
+const SCAN_FORMATS = ['qr_code', 'ean_13'] as const
 const FRAME_MS = 125
 /** The same code again within this time is the same scan. */
 const REPEAT_MS = 2500
