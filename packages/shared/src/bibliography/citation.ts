@@ -1,4 +1,9 @@
 // How a work is written out where it is cited. No ArkType here: client and server use it.
+export const ENTRY_TITLE_MAX = 500
+export const ENTRY_AUTHOR_MAX = 300
+export const ENTRY_PUBLISHER_MAX = 300
+export const ENTRY_YEAR_MAX = 60
+
 export type CitedWork = {
 	title: string
 	author: string | null

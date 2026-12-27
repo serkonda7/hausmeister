@@ -6,16 +6,15 @@ import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import type { ImportSiteEntry } from 'shared/src/sites/inputs'
 import { createMemo, createSignal, Show } from 'solid-js'
+import { CopyPrompt } from '~/components/ai-import/copy-prompt'
 import { SiteMap } from '~/components/map/site-map'
 import { ImportList, importRowId } from '~/components/sites/import-list'
 import { findDuplicates, type ImportRow, parseImport } from '~/components/sites/import-parse'
 import { importPrompt } from '~/components/sites/import-prompt'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { FormRow } from '~/components/ui/form-row'
-import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { Textarea } from '~/components/ui/textarea'
-import { showToast } from '~/components/ui/toast'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
@@ -48,7 +47,6 @@ function ImportPage() {
 	const [visibility, setVisibility] = createSignal<'household' | 'private'>('household')
 	const [busy, setBusy] = createSignal(false)
 	const [saved, setSaved] = createSignal(false)
-	const [promptShown, setPromptShown] = createSignal(false)
 	let map: HTMLDivElement | undefined
 	useUnsavedChanges(() => !saved() && !!text().trim())
 
@@ -67,17 +65,6 @@ function ImportPage() {
 			icon: SITE_CATEGORY_ICONS[entry.category],
 		})),
 	)
-
-	async function copyPrompt() {
-		try {
-			await navigator.clipboard.writeText(importPrompt())
-			showToast({ title: m.siteimport_copied(), variant: 'success' })
-		} catch {
-			// No clipboard without HTTPS: show the prompt instead.
-			setPromptShown(true)
-			showToast({ title: m.siteimport_copy_failed(), variant: 'error' })
-		}
-	}
 
 	function edit(value: string) {
 		setText(value)
@@ -144,18 +131,7 @@ function ImportPage() {
 
 			<div class="stack gap-3">
 				<p class="hint">{m.siteimport_intro()}</p>
-				<Button variant="secondary" class="self-start" onClick={() => void copyPrompt()}>
-					<Icon name="copy" size={18} /> {m.siteimport_copy()}
-				</Button>
-				<Show when={promptShown()}>
-					<Textarea
-						class="siteimport-text"
-						aria-label={m.siteimport_prompt_label()}
-						readOnly
-						value={importPrompt()}
-						onFocus={(e) => e.currentTarget.select()}
-					/>
-				</Show>
+				<CopyPrompt prompt={importPrompt} />
 			</div>
 
 			<form

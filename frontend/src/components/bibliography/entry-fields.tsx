@@ -1,6 +1,12 @@
 // The fields of a bibliography entry, inside a form: the entry's own dialog, or
 // a new entry while citing it. `readEntry` turns the submitted form into input.
 import { useQueryClient } from '@tanstack/solid-query'
+import {
+	ENTRY_AUTHOR_MAX,
+	ENTRY_PUBLISHER_MAX,
+	ENTRY_TITLE_MAX,
+	ENTRY_YEAR_MAX,
+} from 'shared/src/bibliography/citation'
 import type { CreateEntryInput } from 'shared/src/bibliography/inputs'
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -10,6 +16,8 @@ import { field } from '~/components/sites/form-dialog'
 import { FormRow } from '~/components/ui/form-row'
 import { Input } from '~/components/ui/input'
 import { itemQuery } from '~/lib/items/queries'
+import { EntryImport } from './entry-import'
+import { asText } from './entry-prompt'
 
 type Texts = Record<'title' | 'author' | 'publisher' | 'year' | 'url', string>
 
@@ -25,13 +33,6 @@ export function readEntry(data: FormData, entry?: EntryRow): CreateEntryInput {
 		...(itemId !== (entry?.item?.id ?? null) && { itemId }),
 	}
 }
-
-const asText = (v: unknown): string =>
-	Array.isArray(v)
-		? v.map(asText).filter(Boolean).join('; ')
-		: typeof v === 'string' || typeof v === 'number'
-			? String(v)
-			: ''
 
 export function EntryFields(props: {
 	/** Prefix of the element ids. */
@@ -102,12 +103,16 @@ export function EntryFields(props: {
 
 	return (
 		<>
-			{text('title', m.bib_field_title(), 500)}
-			{text('author', m.bib_field_author(), 300)}
-			{text('publisher', m.bib_field_publisher(), 300, {
+			<EntryImport
+				id={props.id}
+				onFill={(details) => setTexts((t) => ({ ...t, ...details }))}
+			/>
+			{text('title', m.bib_field_title(), ENTRY_TITLE_MAX)}
+			{text('author', m.bib_field_author(), ENTRY_AUTHOR_MAX)}
+			{text('publisher', m.bib_field_publisher(), ENTRY_PUBLISHER_MAX, {
 				hint: m.bib_field_publisher_hint(),
 			})}
-			{text('year', m.bib_field_year(), 60)}
+			{text('year', m.bib_field_year(), ENTRY_YEAR_MAX)}
 			{text('url', m.bib_field_url(), 1000, {
 				type: 'url',
 				pattern: 'https?://.*',

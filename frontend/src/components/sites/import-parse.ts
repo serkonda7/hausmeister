@@ -5,6 +5,7 @@ import { normalizeSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
 import { SITE_IMPORT_MAX } from 'shared/src/sites/constants'
 import { type ImportSiteEntry, importSiteEntry } from 'shared/src/sites/inputs'
+import { findJson, isObject, type Json, NOTHING } from '~/components/ai-import/find-json'
 import { distanceMeters } from '~/lib/sites/list-search'
 import { distanceText } from './map-text'
 
@@ -15,33 +16,6 @@ export type ImportRow = {
 	/** Missing when there are errors. */
 	entry?: ImportSiteEntry
 	errors: string[]
-}
-
-type Json = Record<string, unknown>
-const isObject = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v)
-
-const NOTHING = Symbol('no JSON')
-function tryJson(text: string | undefined): unknown {
-	try {
-		return text === undefined ? NOTHING : JSON.parse(text)
-	} catch {
-		return NOTHING
-	}
-}
-
-/** The JSON itself, in a code block, or between other text. */
-function findJson(text: string): unknown {
-	const plain = text.replace(/^\uFEFF/, '').trim()
-	const candidates = [
-		plain,
-		/```\w*\s*\n([\s\S]*?)\n\s*```/.exec(plain)?.[1],
-		plain.slice(Math.max(0, plain.indexOf('[')), plain.lastIndexOf(']') + 1),
-	]
-	for (const c of candidates) {
-		const value = tryJson(c)
-		if (value !== NOTHING) return value
-	}
-	return NOTHING
 }
 
 /** The list, a list inside an object ({ "sites": […] }), or a single entry. */
@@ -153,7 +127,7 @@ function readRow(raw: unknown, index: number): ImportRow {
 }
 
 export function parseImport(text: string): { rows: ImportRow[] } | { error: string } {
-	const json = findJson(text)
+	const json = findJson(text, '[]')
 	if (json === NOTHING) return { error: m.siteimport_error_json() }
 	const list = findList(json)
 	if (!list.length) return { error: m.siteimport_error_empty() }
