@@ -1,4 +1,4 @@
-// The friendly page for an item or location that does not exist or that the
+// The friendly page for an item, location or site that does not exist or that the
 // caller may not see; both look exactly the same.
 import { Link } from '@tanstack/solid-router'
 import { splitErrorCode } from 'shared/src/error-text'
@@ -6,29 +6,40 @@ import { m } from 'shared/src/paraglide/messages'
 import { buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
 
-export function NotFoundCard(props: { kind: 'item' | 'location' }) {
+const TEXTS = {
+	item: {
+		title: m.item_not_found_title,
+		body: m.item_not_found_body,
+		to: '/items',
+		back: m.item_not_found_to_list,
+	},
+	location: {
+		title: m.locations_not_found_title,
+		body: m.locations_not_found_body,
+		to: '/locations',
+		back: m.locations_not_found_to_list,
+	},
+	site: {
+		title: m.site_not_found_title,
+		body: m.site_not_found_body,
+		to: '/map',
+		back: m.site_not_found_to_map,
+	},
+} as const
+
+export function NotFoundCard(props: { kind: keyof typeof TEXTS }) {
+	const text = () => TEXTS[props.kind]
 	return (
 		<Card>
 			<CardHeader>
 				<CardTitle>
-					<h1>
-						{props.kind === 'item'
-							? m.item_not_found_title()
-							: m.locations_not_found_title()}
-					</h1>
+					<h1>{text().title()}</h1>
 				</CardTitle>
-				<CardDescription>
-					{props.kind === 'item' ? m.item_not_found_body() : m.locations_not_found_body()}
-				</CardDescription>
+				<CardDescription>{text().body()}</CardDescription>
 			</CardHeader>
 			<CardContent class="cluster">
-				<Link
-					to={props.kind === 'item' ? '/items' : '/locations'}
-					class={buttonVariants({ variant: 'default' })}
-				>
-					{props.kind === 'item'
-						? m.item_not_found_to_list()
-						: m.locations_not_found_to_list()}
+				<Link to={text().to} class={buttonVariants({ variant: 'default' })}>
+					{text().back()}
 				</Link>
 				<Link to="/" class={buttonVariants({ variant: 'outline' })}>
 					{m.nav_home()}

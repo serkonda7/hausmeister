@@ -8,13 +8,17 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-ro
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
-import { createSignal, onCleanup, Show, untrack } from 'solid-js'
+import { createSignal, Show, untrack } from 'solid-js'
 import { createStore } from 'solid-js/store'
+import {
+	createPhotoPicks,
+	PhotoPickButtons,
+	PhotoPickList,
+} from '~/components/attachments/photo-picks'
 import { uploadSitePhoto } from '~/components/attachments/upload-client'
 import { PositionField } from '~/components/sites/position-field'
 import { formatCoordinates } from '~/components/sites/position-parse'
 import { SiteDetails, SiteNameAndCategory } from '~/components/sites/site-form'
-import { type PickedPhoto, SiteFormPhotos } from '~/components/sites/site-form-photos'
 import {
 	emptySiteValues,
 	focusSiteError,
@@ -55,7 +59,7 @@ function NewSitePage() {
 	})
 	const [errors, setErrors] = createSignal<SiteErrors>({})
 	const [visibility, setVisibility] = createSignal<'household' | 'private'>('household')
-	const [photos, setPhotos] = createSignal<PickedPhoto[]>([])
+	const { photos, add, remove } = createPhotoPicks()
 	const [touched, setTouched] = createSignal(false)
 	const [busy, setBusy] = createSignal(false)
 	const [status, setStatus] = createSignal('')
@@ -64,9 +68,6 @@ function NewSitePage() {
 	const [created, setCreated] = createSignal<{ id: string }>()
 	let photoTotal = 0
 
-	onCleanup(() => {
-		for (const p of photos()) URL.revokeObjectURL(p.url)
-	})
 	useUnsavedChanges(() => touched() && !created())
 
 	const set = <K extends keyof SiteValues>(key: K, value: SiteValues[K]) => {
@@ -76,12 +77,7 @@ function NewSitePage() {
 	}
 	const addPhotos = (files: File[]) => {
 		setTouched(true)
-		setPhotos((p) => [...p, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))])
-	}
-	function removePhoto(index: number) {
-		const p = photos()[index]
-		if (p) URL.revokeObjectURL(p.url)
-		setPhotos((list) => list.filter((_, i) => i !== index))
+		add(files)
 	}
 
 	async function onSubmit(e: SubmitEvent) {
@@ -131,7 +127,7 @@ function NewSitePage() {
 				progress(Math.round(sent * 100)),
 			)
 			if (!r.ok) return fail(r.error)
-			removePhoto(0)
+			remove(0)
 		}
 		setStatus('')
 		await invalidateSites(qc)
@@ -173,12 +169,15 @@ function NewSitePage() {
 			</Show>
 
 			<form class="stack gap-3 inline-fields" noValidate onSubmit={onSubmit}>
-				<SiteFormPhotos
-					photos={photos()}
-					disabled={locked()}
-					onAdd={addPhotos}
-					onRemove={removePhoto}
-				/>
+				<div class="stack">
+					<span class="label-text label">{m.attachments_photos()}</span>
+					<PhotoPickButtons
+						class="siteform-position-actions"
+						disabled={locked()}
+						onAdd={addPhotos}
+					/>
+					<PhotoPickList photos={photos()} disabled={locked()} onRemove={remove} />
+				</div>
 				<SiteNameAndCategory
 					values={values}
 					set={set}

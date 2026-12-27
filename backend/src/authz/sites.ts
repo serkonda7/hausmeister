@@ -10,6 +10,7 @@
 // `siteLevel` and `visibleSitesWhere` are twins: keep them in sync by hand.
 import { eq, or, type SQL, sql } from 'drizzle-orm'
 import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import type { ItemsErrorCode } from 'shared/src/items/errors'
 import type { SiteLevel } from 'shared/src/sites/types'
 import type { DbOrTx } from '../db/client'
 import { type Site, siteGrants, sites } from '../db/schema'
@@ -100,6 +101,22 @@ export function requireSiteForCtx(
 	if (!found) throw new ItemsError(404, 'SITE_NOT_FOUND')
 	if (!siteAtLeast(found.level, min)) throw new ItemsError(403, 'SITE_FORBIDDEN')
 	return found
+}
+
+/**
+ * A photo, source or part of a site, to be changed: `notFound` (404) when there is no such row
+ * or its site is invisible, SITE_FORBIDDEN (403) below `edit`.
+ */
+export function requireSiteChildForEdit<T extends { siteId: string }>(
+	db: DbOrTx,
+	ctx: AuthCtx,
+	row: T | undefined,
+	notFound: ItemsErrorCode,
+): T {
+	const found = row && loadSiteForCtx(db, ctx, row.siteId)
+	if (!found) throw new ItemsError(404, notFound)
+	if (!siteAtLeast(found.level, 'edit')) throw new ItemsError(403, 'SITE_FORBIDDEN')
+	return row
 }
 
 /**

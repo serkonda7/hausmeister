@@ -6,6 +6,7 @@ import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, Show } from 'solid-js'
 import { MultiCombobox } from '~/components/ui/combobox'
+import { personLabel } from '~/lib/items/labels'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { siteVisibilityLabel } from '~/lib/sites/labels'
@@ -60,12 +61,7 @@ function Fields(props: { site: SiteDetail; user: SessionUser }) {
 				.map((p) => ({ value: p.id, label: p.displayName })),
 			...users
 				.filter((u) => u.id !== props.user.id || shared.some((p) => p.id === u.id))
-				.map((u) => ({
-					value: u.id,
-					label: u.canOwn
-						? u.displayName
-						: m.item_share_person_role({ name: u.displayName, role: u.roleName }),
-				})),
+				.map((u) => ({ value: u.id, label: personLabel(u) })),
 		]
 	}
 	return (

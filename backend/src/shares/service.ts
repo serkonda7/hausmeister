@@ -37,7 +37,7 @@ import {
 	sitePhotos,
 	users,
 } from '../db/schema'
-import { randomToken } from '../encoding'
+import { hashToken, randomToken } from '../encoding'
 import { recordEvent } from '../history/record'
 import { effectiveFieldsForType } from '../item-types/service'
 import { ItemsError, parseInput } from '../items/errors'
@@ -46,7 +46,6 @@ import { sitePartList } from '../sites/parts'
 import { photoRow, sitePhotoList } from '../sites/photos'
 import { publicSourceList } from '../sites/sources'
 
-const hashToken = (token: string) => Bun.CryptoHasher.hash('sha256', token, 'hex')
 const shareNotFound = () => new ItemsError(404, 'SHARE_NOT_FOUND')
 
 const targetOf = (link: ShareLink): ShareTarget =>

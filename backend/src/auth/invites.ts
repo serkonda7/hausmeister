@@ -3,14 +3,14 @@
 // link can be shown exactly once. Accepting claims the invite and creates the
 // user in one synchronous SQLite transaction: the conditional UPDATE makes
 // single use and expiry atomic, so two simultaneous accepts cannot both win.
-import { and, asc, eq, gt, isNull } from 'drizzle-orm'
+import { and, asc, eq, isNull } from 'drizzle-orm'
 import { ADMIN_ROLE_ID } from 'shared/src/roles/rights'
-import { requireRoleRow } from '../admin/roles'
+import { openInvite, requireRoleRow } from '../admin/roles'
 import { requireCan } from '../authz/actions'
 import type { AuthCtx } from '../authz/ctx'
 import type { AppDb } from '../db/client'
 import { invites, roles, users } from '../db/schema'
-import { randomToken } from '../encoding'
+import { hashToken, randomToken } from '../encoding'
 import { recordEvent } from '../history/record'
 import { HttpError } from '../http/errors'
 import { insertPreparedUser, type PreparedUser, prepareUser } from './users'
@@ -28,14 +28,6 @@ export class InviteInvalidError extends HttpError {
 	}
 }
 
-function generateInviteToken(): string {
-	return randomToken(32)
-}
-
-function hashInviteToken(token: string): string {
-	return Bun.CryptoHasher.hash('sha256', token, 'hex')
-}
-
 function inviteUrl(origin: string, token: string): string {
 	return `${origin}/invite/${token}`
 }
@@ -50,13 +42,13 @@ function insertInvite(
 		now?: Date
 	},
 ): { id: string; token: string; expiresAt: Date } {
-	const token = generateInviteToken()
+	const token = randomToken(32)
 	return db.transaction((tx) => {
 		const row = tx
 			.insert(invites)
 			.values({
 				role: opts.role,
-				tokenHash: hashInviteToken(token),
+				tokenHash: hashToken(token),
 				expiresAt: opts.expiresAt,
 				createdBy: opts.createdBy,
 				createdAt: opts.now ?? new Date(),
@@ -122,7 +114,7 @@ export function listPendingInvites(db: AppDb, ctx: AuthCtx, now = new Date()): P
 		.from(invites)
 		.innerJoin(roles, eq(roles.id, invites.role))
 		.leftJoin(users, eq(users.id, invites.createdBy))
-		.where(and(isNull(invites.acceptedAt), gt(invites.expiresAt, now)))
+		.where(openInvite(now))
 		.orderBy(asc(invites.expiresAt))
 		.all()
 }
@@ -156,13 +148,7 @@ export function inviteStatus(
 		.select({ roleName: roles.name })
 		.from(invites)
 		.innerJoin(roles, eq(roles.id, invites.role))
-		.where(
-			and(
-				eq(invites.tokenHash, hashInviteToken(token)),
-				isNull(invites.acceptedAt),
-				gt(invites.expiresAt, now),
-			),
-		)
+		.where(and(eq(invites.tokenHash, hashToken(token)), openInvite(now)))
 		.get()
 	return row ?? null
 }
@@ -192,19 +178,13 @@ export function claimInvite(
 	prepared: PreparedUser,
 	now = () => new Date(),
 ) {
-	const tokenHash = hashInviteToken(token)
+	const tokenHash = hashToken(token)
 	return db.transaction((tx) => {
 		const at = now()
 		const claimed = tx
 			.update(invites)
 			.set({ acceptedAt: at })
-			.where(
-				and(
-					eq(invites.tokenHash, tokenHash),
-					isNull(invites.acceptedAt),
-					gt(invites.expiresAt, at),
-				),
-			)
+			.where(and(eq(invites.tokenHash, tokenHash), openInvite(at)))
 			.returning({ id: invites.id, role: invites.role })
 			.get()
 		if (!claimed?.role) throw new InviteInvalidError()

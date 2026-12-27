@@ -18,7 +18,7 @@ import { Textarea } from '~/components/ui/textarea'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
-import { SITE_CATEGORY_ICONS } from '~/lib/sites/labels'
+import { siteMarker } from '~/lib/sites/labels'
 import { invalidateSites, sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/map/import')({
@@ -56,14 +56,7 @@ function ImportPage() {
 	const duplicates = createMemo(() => findDuplicates(rows() ?? [], sites.data ?? []))
 	const duplicateTaken = () => taken().some((r) => duplicates().has(r.id))
 	const markers = createMemo(() =>
-		taken().map(({ id, name, entry }) => ({
-			id,
-			lat: entry.lat,
-			lng: entry.lng,
-			label: name,
-			gone: entry.condition === 'gone',
-			icon: SITE_CATEGORY_ICONS[entry.category],
-		})),
+		taken().map(({ id, name, entry }) => siteMarker(id, name, entry)),
 	)
 
 	function edit(value: string) {

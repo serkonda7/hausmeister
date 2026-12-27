@@ -12,11 +12,11 @@ import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { canEditAttachments } from './format'
+import { PhotoPager } from './photo-pager'
 import { attachmentsQuery, attachmentsQueryKey } from './queries'
 
 /** Thumbnails shown before "Alle n Fotos anzeigen" (two rows on a phone). */
@@ -201,26 +201,11 @@ export function GalleryView(props: {
 									alt={props.alt((open() ?? 0) + 1, photos().length)}
 								/>
 							</a>
-							<div class="split">
-								<Button
-									variant="outline"
-									size="icon"
-									aria-label={m.attachments_previous()}
-									disabled={(open() ?? 0) === 0}
-									onClick={() => setOpen((open() ?? 0) - 1)}
-								>
-									<Icon name="chevron-left" size={16} />
-								</Button>
-								<Button
-									variant="outline"
-									size="icon"
-									aria-label={m.attachments_next()}
-									disabled={(open() ?? 0) >= photos().length - 1}
-									onClick={() => setOpen((open() ?? 0) + 1)}
-								>
-									<Icon name="chevron-right" size={16} />
-								</Button>
-							</div>
+							<PhotoPager
+								index={open() ?? 0}
+								total={photos().length}
+								onGo={setOpen}
+							/>
 							<Show when={editable()}>
 								<div class="cluster">
 									<Show when={(open() ?? 0) > 0}>

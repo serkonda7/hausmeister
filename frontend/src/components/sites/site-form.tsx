@@ -34,7 +34,7 @@ type Props = {
 	disabled?: boolean
 }
 
-export function SiteNameAndCategory(props: Props & { autofocus?: boolean }) {
+export function SiteNameAndCategory(props: Props) {
 	return (
 		<>
 			<FormRow id="site-name" label={m.siteform_name()} error={props.errors.name} required>
@@ -44,7 +44,6 @@ export function SiteNameAndCategory(props: Props & { autofocus?: boolean }) {
 						maxLength={SITE_NAME_MAX}
 						autocomplete="off"
 						enterkeyhint="done"
-						autofocus={props.autofocus}
 						disabled={props.disabled}
 						value={props.values.name}
 						onInput={(e) => props.set('name', e.currentTarget.value)}

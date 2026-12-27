@@ -5,7 +5,7 @@
 // Site writes pass the `version` they read (VERSION_CONFLICT on mismatch).
 // Sources, parts, photos and links don't touch it.
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
-import { normalizeSearchText } from 'shared/src/normalize'
+import { foldSearchText, normalizeSearchText } from 'shared/src/normalize'
 import {
 	type CreateSiteInput,
 	createSiteInput,
@@ -52,7 +52,23 @@ import { siteSourceList } from './sources'
 
 export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
-	const rows = db.select().from(sites).where(visibleSitesWhere(ctx)).all()
+	// Not the whole rows: the articles are most of the table.
+	const rows = db
+		.select({
+			id: sites.id,
+			name: sites.name,
+			aliases: sites.aliases,
+			category: sites.category,
+			lat: sites.lat,
+			lng: sites.lng,
+			condition: sites.condition,
+			access: sites.access,
+			summary: sites.summary,
+			updatedAt: sites.updatedAt,
+		})
+		.from(sites)
+		.where(visibleSitesWhere(ctx))
+		.all()
 
 	const covers = new Map<string, string>()
 	for (const p of db
@@ -66,23 +82,12 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 
 	return rows
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
-		.map((s) => ({
-			id: s.id,
-			name: s.name,
-			aliases: s.aliases,
-			category: s.category,
-			lat: s.lat,
-			lng: s.lng,
-			condition: s.condition,
-			access: s.access,
-			summary: s.summary,
+		.map(({ updatedAt, ...s }) => ({
+			...s,
 			coverPhotoId: covers.get(s.id) ?? null,
-			updatedAt: s.updatedAt,
+			updatedAt,
 		}))
 }
-
-/** NFKC, so that "m2" finds "m²". */
-const searchable = (s: string) => normalizeSearchText(s.normalize('NFKC'))
 
 /**
  * Ids of the visible sites whose texts contain every word of `q`, ignoring case
@@ -90,7 +95,10 @@ const searchable = (s: string) => normalizeSearchText(s.normalize('NFKC'))
  * since a family's map has few enough entries to read them all.
  */
 export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string[] {
-	const words = searchable(parseInput(searchSitesInput, raw).q).split(' ').filter(Boolean)
+	// NFKC here and below, so that "m2" finds "m²".
+	const words = normalizeSearchText(parseInput(searchSitesInput, raw).q.normalize('NFKC'))
+		.split(' ')
+		.filter(Boolean)
 	// Only accents: an empty search would match everything.
 	if (!words.length) return []
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
@@ -150,7 +158,7 @@ export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string
 
 	return [...texts]
 		.filter(([, parts]) => {
-			const text = searchable(parts.filter(Boolean).join(' '))
+			const text = foldSearchText(parts.filter(Boolean).join(' ').normalize('NFKC'))
 			return words.every((w) => text.includes(w))
 		})
 		.map(([id]) => id)
@@ -314,22 +322,7 @@ export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { ver
 	const input = parseInput(updateSiteInput, raw)
 	return db.transaction((tx) => {
 		const site = requireSiteVersion(tx, ctx, input, 'edit')
-		const set: Partial<Site> = {}
-		if (input.name !== undefined) set.name = input.name
-		if (input.aliases !== undefined) set.aliases = input.aliases
-		if (input.category !== undefined) set.category = input.category
-		if (input.lat !== undefined) set.lat = input.lat
-		if (input.lng !== undefined) set.lng = input.lng
-		if (input.condition !== undefined) set.condition = input.condition
-		if (input.access !== undefined) set.access = input.access
-		if (input.accessNote !== undefined) set.accessNote = input.accessNote
-		if (input.heritage !== undefined) set.heritage = input.heritage
-		if (input.built !== undefined) set.built = input.built
-		if (input.usedUntil !== undefined) set.usedUntil = input.usedUntil
-		if (input.facts !== undefined) set.facts = input.facts
-		if (input.timeline !== undefined) set.timeline = input.timeline
-		if (input.summary !== undefined) set.summary = input.summary
-		if (input.article !== undefined) set.article = input.article
+		const { id: _id, version: _version, ...set } = input
 		return { version: writeSite(tx, ctx, site, set) }
 	})
 }

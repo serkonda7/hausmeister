@@ -48,6 +48,14 @@ export const levelLabel = (l: 'view' | 'use' | 'edit' | 'manage'): string =>
 		manage: m.items_level_manage,
 	})[l]()
 
+/** A person to share with; the role is named when it can't edit items. */
+export const personLabel = (u: {
+	displayName: string
+	canOwn: boolean
+	roleName: string
+}): string =>
+	u.canOwn ? u.displayName : m.item_share_person_role({ name: u.displayName, role: u.roleName })
+
 export const stockReasonLabel = (r: StockReason): string =>
 	({
 		used: m.stock_reason_used,

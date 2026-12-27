@@ -4,20 +4,17 @@ import { createSignal, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { Textarea } from '~/components/ui/textarea'
-import { showToast } from '~/components/ui/toast'
+import { copyText } from '~/lib/copy-text'
 
 export function CopyPrompt(props: { prompt: () => string }) {
 	const [shown, setShown] = createSignal(false)
 
 	async function copy() {
-		try {
-			await navigator.clipboard.writeText(props.prompt())
-			showToast({ title: m.siteimport_copied(), variant: 'success' })
-		} catch {
-			// No clipboard without HTTPS: show the prompt instead.
-			setShown(true)
-			showToast({ title: m.siteimport_copy_failed(), variant: 'error' })
-		}
+		const copied = await copyText(props.prompt(), {
+			copied: m.siteimport_copied(),
+			failed: m.siteimport_copy_failed(),
+		})
+		if (!copied) setShown(true)
 	}
 
 	return (

@@ -8,13 +8,12 @@ import { can } from 'shared/src/roles/rights'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, Show } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
-import { isMissing } from '~/components/items/not-found'
+import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { ShareLinksDialog } from '~/components/share/share-links'
 import { Article } from '~/components/sites/article'
 import { SiteFacts } from '~/components/sites/facts'
 import { HistoryDialog } from '~/components/sites/history'
 import { SiteLinkedItems } from '~/components/sites/linked-items'
-import { SiteNotFound } from '~/components/sites/not-found'
 import { SiteParts } from '~/components/sites/parts'
 import { SitePhotos } from '~/components/sites/photos'
 import { ShareDialog } from '~/components/sites/sharing'
@@ -30,15 +29,9 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
-import { bibliographyQuery } from '~/lib/bibliography/queries'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
-import {
-	siteCategoryLabel,
-	siteConditionLabel,
-	siteHeritageLabel,
-	siteVisibilityLabel,
-} from '~/lib/sites/labels'
+import { siteSubtitle, siteVisibilityLabel } from '~/lib/sites/labels'
 import { forgetSite, siteQuery } from '~/lib/sites/queries'
 import { steadyData } from '~/lib/steady-data'
 
@@ -49,8 +42,6 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 		if (can(context.user, 'map.write')) {
 			// Read by the share dialog.
 			void qc.prefetchQuery(principalsQuery())
-			// Read by the source form.
-			void qc.prefetchQuery(bibliographyQuery())
 		}
 		try {
 			const site = await qc.ensureQueryData(siteQuery(params.siteId))
@@ -63,7 +54,7 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	head: ({ loaderData }) => ({
 		meta: [{ title: `${loaderData?.name ?? m.site_not_found_title()} · ${m.app_name()}` }],
 	}),
-	notFoundComponent: () => <SiteNotFound />,
+	notFoundComponent: () => <NotFoundCard kind="site" />,
 	component: SitePage,
 })
 
@@ -76,7 +67,7 @@ function SitePage() {
 			when={site()}
 			fallback={
 				<Show when={q.isError}>
-					<SiteNotFound />
+					<NotFoundCard kind="site" />
 				</Show>
 			}
 		>
@@ -97,20 +88,12 @@ function SiteView(props: { site: SiteDetail }) {
 	const onMap = () => can(ctx().user, 'map.read')
 	const [photo, setPhoto] = createSignal<string>()
 	const [history, setHistory] = createSignal(false)
-	const subtitle = () =>
-		[
-			siteCategoryLabel(s().category),
-			s().condition && siteConditionLabel(s().condition!),
-			s().heritage && siteHeritageLabel(s().heritage!),
-		]
-			.filter(Boolean)
-			.join(' · ')
 
 	return (
 		<article class="stack gap-4">
 			<PageHeader
 				title={s().name}
-				description={subtitle()}
+				description={siteSubtitle(s())}
 				note={s().aliases ? m.site_also_known({ names: s().aliases! }) : undefined}
 			>
 				<Show when={canEdit()}>

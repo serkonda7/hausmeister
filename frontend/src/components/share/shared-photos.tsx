@@ -5,10 +5,9 @@ import { sharedPhotoUrl } from 'shared/src/shares/constants'
 import { groupPhotos } from 'shared/src/sites/photo-groups'
 import type { SitePhotoRow } from 'shared/src/sites/types'
 import { createSignal, Show } from 'solid-js'
+import { PhotoPager } from '~/components/attachments/photo-pager'
 import { CompareSlider } from '~/components/sites/compare-slider'
 import { PhotoGrid } from '~/components/sites/photo-grid'
-import { Button } from '~/components/ui/button'
-import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 
 /** Item photos only have an id. */
@@ -105,26 +104,11 @@ export function SharedPhotos(props: { token: string; name: string; photos: Share
 									{(t) => <p class="fine-print break">{t()}</p>}
 								</Show>
 								<Show when={total() > 1}>
-									<div class="split">
-										<Button
-											variant="outline"
-											size="icon"
-											aria-label={m.attachments_previous()}
-											disabled={open() === 0}
-											onClick={() => setOpen((open() ?? 0) - 1)}
-										>
-											<Icon name="chevron-left" size={16} />
-										</Button>
-										<Button
-											variant="outline"
-											size="icon"
-											aria-label={m.attachments_next()}
-											disabled={(open() ?? 0) >= total() - 1}
-											onClick={() => setOpen((open() ?? 0) + 1)}
-										>
-											<Icon name="chevron-right" size={16} />
-										</Button>
-									</div>
+									<PhotoPager
+										index={open() ?? 0}
+										total={total()}
+										onGo={setOpen}
+									/>
 								</Show>
 							</div>
 						)}

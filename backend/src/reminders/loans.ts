@@ -33,26 +33,13 @@ function sendOnce(
 	userIds: readonly string[],
 	payload: Record<string, unknown>,
 ): number {
-	const already = new Set(
-		tx
-			.select({ u: notifications.userId })
-			.from(notifications)
-			.where(
-				and(
-					eq(notifications.itemId, loan.itemId),
-					eq(notifications.kind, kind),
-					sql`json_extract(${notifications.payload}, '$.loanId') = ${loan.id}`,
-					sql`json_extract(${notifications.payload}, '$.dueOn') = ${loan.dueOn}`,
-				),
-			)
-			.all()
-			.map((r) => r.u),
-	)
 	return notify(tx, {
-		userIds: userIds.filter((u) => !already.has(u)),
+		userIds,
 		kind,
 		itemId: loan.itemId,
 		payload: { loanId: loan.id, dueOn: loan.dueOn, ...payload },
+		once: sql`json_extract(${notifications.payload}, '$.loanId') = ${loan.id}
+			and json_extract(${notifications.payload}, '$.dueOn') = ${loan.dueOn}`,
 	})
 }
 

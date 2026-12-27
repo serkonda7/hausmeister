@@ -6,6 +6,7 @@ import { PHOTO_COMPARE, PHOTO_GROUP_MAX, sitePhotoUrl } from 'shared/src/sites/c
 import { groupPhotos } from 'shared/src/sites/photo-groups'
 import type { SiteDetail, SitePhotoRow } from 'shared/src/sites/types'
 import { createMemo, createSignal, For, Show } from 'solid-js'
+import { PhotoPager } from '~/components/attachments/photo-pager'
 import { uploadSitePhoto } from '~/components/attachments/upload-client'
 import { UploadQueue } from '~/components/attachments/upload-queue'
 import { ConfirmButton } from '~/components/confirm-dialog'
@@ -207,26 +208,11 @@ function Viewer(props: {
 							/>
 						</a>
 						<Show when={props.site.photos.length > 1}>
-							<div class="split">
-								<Button
-									variant="outline"
-									size="icon"
-									aria-label={m.attachments_previous()}
-									disabled={index() === 0}
-									onClick={() => go(shown()[index() - 1]?.id)}
-								>
-									<Icon name="chevron-left" size={16} />
-								</Button>
-								<Button
-									variant="outline"
-									size="icon"
-									aria-label={m.attachments_next()}
-									disabled={index() >= props.site.photos.length - 1}
-									onClick={() => go(shown()[index() + 1]?.id)}
-								>
-									<Icon name="chevron-right" size={16} />
-								</Button>
-							</div>
+							<PhotoPager
+								index={index()}
+								total={shown().length}
+								onGo={(i) => go(shown()[i]?.id)}
+							/>
 						</Show>
 						<Show
 							when={props.site.level !== 'view'}
