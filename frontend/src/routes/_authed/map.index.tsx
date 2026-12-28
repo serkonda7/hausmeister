@@ -6,21 +6,10 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-ro
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import {
-	SITE_ACCESS,
-	SITE_CATEGORIES,
-	SITE_CHECKS,
-	SITE_CONDITIONS,
-	type SiteAccess,
-	type SiteCategory,
-	type SiteCheck,
-	type SiteCondition,
-} from 'shared/src/sites/constants'
-import {
 	createEffect,
 	createMemo,
 	createSignal,
 	type JSX,
-	on,
 	onCleanup,
 	Show,
 	untrack,
@@ -32,9 +21,9 @@ import { MapCard } from '~/components/sites/map-card'
 import { MapList } from '~/components/sites/map-list'
 import { createDevicePosition } from '~/components/sites/map-position'
 import { isPin, type MapEntry, pinSearchText, siteSearchText } from '~/components/sites/map-text'
+import { SiteFilters } from '~/components/sites/site-filters'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { MultiCombobox } from '~/components/ui/combobox'
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -48,22 +37,17 @@ import { locationsQuery } from '~/lib/items/queries'
 import { pinMarker } from '~/lib/map-pins/labels'
 import { invalidateMapPins, mapPinsQuery } from '~/lib/map-pins/queries'
 import { rpc } from '~/lib/rpc'
-import {
-	SITE_CATEGORY_ICONS,
-	siteAccessLabel,
-	siteCategoryLabel,
-	siteCheckLabel,
-	siteConditionLabel,
-	siteMarker,
-} from '~/lib/sites/labels'
+import { siteMarker } from '~/lib/sites/labels'
 import {
 	distanceMeters,
 	filterSites,
 	type MapSearch,
 	matchesWords,
+	NO_FILTERS,
 	parseMapSearch,
 } from '~/lib/sites/list-search'
 import { createSiteSearch, sitesQuery } from '~/lib/sites/queries'
+import { createSearchText } from '~/lib/sites/search-text'
 
 export const Route = createFileRoute('/_authed/map/')({
 	validateSearch: (raw: Record<string, unknown>): MapSearch => parseMapSearch(raw),
@@ -79,14 +63,6 @@ export const Route = createFileRoute('/_authed/map/')({
 	head: () => ({ meta: [{ title: `${m.nav_map()} · ${m.app_name()}` }] }),
 	component: MapPage,
 })
-
-const NO_FILTERS = {
-	q: undefined,
-	cat: undefined,
-	access: undefined,
-	cond: undefined,
-	check: undefined,
-} satisfies Partial<MapSearch>
 
 const byName = (a: MapEntry, b: MapEntry) => a.name.localeCompare(b.name, 'de')
 
@@ -169,23 +145,10 @@ function MapPage() {
 
 	const [pinDraft, setPinDraft] = createSignal<PinDraft>()
 
-	// Search box: the URL follows after a short pause.
-	const [text, setText] = createSignal(untrack(() => search().q) ?? '')
-	createEffect(
-		on(
-			() => search().q,
-			(q) => {
-				if ((q ?? '') !== text().trim()) setText(q ?? '')
-			},
-			{ defer: true },
-		),
+	const box = createSearchText(
+		() => search().q,
+		(q) => void go({ q }),
 	)
-	let timer: ReturnType<typeof setTimeout> | undefined
-	onCleanup(() => clearTimeout(timer))
-	const applyText = () => {
-		clearTimeout(timer)
-		void go({ q: text().trim() || undefined })
-	}
 
 	// `?sort=distance` from a link or a reload asks for the position, too.
 	createEffect(() => {
@@ -194,8 +157,7 @@ function MapPage() {
 
 	const [filtersOpen, setFiltersOpen] = createSignal(false)
 	const reset = () => {
-		clearTimeout(timer)
-		setText('')
+		box.clear()
 		void go(NO_FILTERS)
 	}
 
@@ -255,19 +217,15 @@ function MapPage() {
 						class="grow"
 						onSubmit={(e) => {
 							e.preventDefault()
-							applyText()
+							box.apply()
 						}}
 					>
 						<SearchBar
 							class="full-width"
 							ariaLabel={m.mappage_search()}
 							placeholder={m.common_search_placeholder()}
-							value={text()}
-							onInput={(v) => {
-								setText(v)
-								clearTimeout(timer)
-								timer = setTimeout(applyText, 300)
-							}}
+							value={box.text()}
+							onInput={box.input}
 						/>
 					</form>
 					<Button
@@ -304,49 +262,7 @@ function MapPage() {
 					/>
 				</div>
 				<div class="mappage-more" data-open={filtersOpen() || filtered() ? '' : undefined}>
-					<MultiCombobox
-						ariaLabel={m.mappage_categories()}
-						placeholder={m.mappage_categories()}
-						options={SITE_CATEGORIES.map((c) => ({
-							value: c,
-							label: siteCategoryLabel(c),
-							icon: iconOf(SITE_CATEGORY_ICONS[c]),
-						}))}
-						values={[...(search().cat ?? [])]}
-						onChange={(v) =>
-							void go({ cat: v.length ? (v as SiteCategory[]) : undefined })
-						}
-					/>
-					<MultiCombobox
-						ariaLabel={m.site_access()}
-						placeholder={m.site_access()}
-						options={SITE_ACCESS.map((a) => ({ value: a, label: siteAccessLabel(a) }))}
-						values={[...(search().access ?? [])]}
-						onChange={(v) =>
-							void go({ access: v.length ? (v as SiteAccess[]) : undefined })
-						}
-					/>
-					<MultiCombobox
-						ariaLabel={m.site_condition()}
-						placeholder={m.site_condition()}
-						options={SITE_CONDITIONS.map((c) => ({
-							value: c,
-							label: siteConditionLabel(c),
-						}))}
-						values={[...(search().cond ?? [])]}
-						onChange={(v) =>
-							void go({ cond: v.length ? (v as SiteCondition[]) : undefined })
-						}
-					/>
-					<MultiCombobox
-						ariaLabel={m.site_check()}
-						placeholder={m.site_check()}
-						options={SITE_CHECKS.map((c) => ({ value: c, label: siteCheckLabel(c) }))}
-						values={[...(search().check ?? [])]}
-						onChange={(v) =>
-							void go({ check: v.length ? (v as SiteCheck[]) : undefined })
-						}
-					/>
+					<SiteFilters search={search()} onChange={(patch) => void go(patch)} />
 				</div>
 			</div>
 

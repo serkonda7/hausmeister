@@ -1,4 +1,4 @@
-// The URL state of /map and /map/new, and the filtering of the (already
+// The URL state of /map, /sites and /map/new, and the filtering of the (already
 // authorised) site list. No ArkType here: validateSearch is in the entry chunk.
 
 import {
@@ -47,6 +47,24 @@ export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
 	}
 }
 
+/** What narrows the list down; `/map` and `/sites` have it in common. */
+export type SiteFilterSearch = Pick<MapSearch, 'q' | 'cat' | 'access' | 'cond' | 'check'>
+
+export const NO_FILTERS = {
+	q: undefined,
+	cat: undefined,
+	access: undefined,
+	cond: undefined,
+	check: undefined,
+} satisfies SiteFilterSearch
+
+export type SiteListSearch = SiteFilterSearch & Pick<MapSearch, 'sort'>
+
+export function parseSiteListSearch(raw: Record<string, unknown>): SiteListSearch {
+	const { view: _view, site: _site, ...search } = parseMapSearch(raw)
+	return search
+}
+
 export type NewSiteSearch = { lat?: number; lng?: number }
 
 function coordinate(raw: unknown, max: number) {
@@ -75,7 +93,7 @@ export function matchesWords(q: string | undefined, text: string) {
  */
 export function filterSites(
 	sites: readonly SiteListRow[],
-	s: MapSearch,
+	s: SiteFilterSearch,
 	searchText: (site: SiteListRow) => string,
 	found?: ReadonlySet<string>,
 ): SiteListRow[] {

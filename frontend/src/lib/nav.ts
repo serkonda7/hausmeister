@@ -49,6 +49,7 @@ const MAP: NavEntry = {
 	needsMap: true,
 	add: { to: '/map/new', label: m.nav_map_add, needs: 'map.write' },
 }
+const SITES: NavEntry = { to: '/sites', label: m.nav_sites, icon: 'list', needsMap: true }
 const BIBLIOGRAPHY: NavEntry = {
 	to: '/bibliography',
 	label: m.nav_bibliography,
@@ -57,7 +58,7 @@ const BIBLIOGRAPHY: NavEntry = {
 }
 
 const PRIMARY_INVENTORY = [ITEMS, LOCATIONS, SCAN]
-const EXPLORE = [MAP, BIBLIOGRAPHY]
+const EXPLORE = [MAP, SITES, BIBLIOGRAPHY]
 
 const NAV_GROUPS: readonly NavGroup[] = [
 	{

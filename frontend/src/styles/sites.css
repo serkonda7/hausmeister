@@ -472,6 +472,45 @@
 	}
 }
 
+/* The list of all sites (src/routes/_authed/sites.index.tsx). */
+.sitelist-filters {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+	gap: var(--space-2);
+}
+.sitelist-rows li + li {
+	border-top: 1px solid var(--border);
+}
+.sitelist-row {
+	display: flex;
+	gap: var(--space-3);
+	padding: var(--space-3) var(--space-2);
+	border-radius: var(--radius-md);
+	&:hover {
+		background: var(--muted);
+	}
+}
+.sitelist-cover {
+	flex-shrink: 0;
+	width: 4.5rem;
+	height: 4.5rem;
+	border-radius: var(--radius-md);
+	object-fit: cover;
+}
+.sitelist-cover-empty {
+	display: grid;
+	place-items: center;
+	background: var(--muted);
+	color: var(--muted-foreground);
+}
+.sitelist-summary {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
 /* A scanned page beside its text (components/bibliography/document-page.tsx). Pages out of
    sight are not laid out, but the browser's search still finds their text. */
 .doc-page {
