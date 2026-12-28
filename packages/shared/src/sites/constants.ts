@@ -26,6 +26,10 @@ export type SiteAccess = (typeof SITE_ACCESS)[number]
 export const SITE_HERITAGE = ['building', 'ground'] as const
 export type SiteHeritage = (typeof SITE_HERITAGE)[number]
 
+/** Whether someone has checked the entry; the map's filter. */
+export const SITE_CHECKS = ['confirmed', 'unconfirmed'] as const
+export type SiteCheck = (typeof SITE_CHECKS)[number]
+
 export const PHOTO_COMPARE = ['then', 'now'] as const
 export type PhotoCompare = (typeof PHOTO_COMPARE)[number]
 

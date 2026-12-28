@@ -20,6 +20,7 @@ export const siteSearchText = (site: SiteListRow) =>
 		site.summary,
 		siteCategoryLabel(site.category),
 		site.condition && siteConditionLabel(site.condition),
+		site.unconfirmed && m.site_unconfirmed(),
 		site.access && siteAccessLabel(site.access),
 	]
 		.filter(Boolean)
@@ -31,6 +32,7 @@ export const siteMeta = (site: SiteListRow, distance?: number) =>
 		siteCategoryLabel(site.category),
 		distance === undefined ? undefined : distanceText(distance),
 		site.condition && siteConditionLabel(site.condition),
+		site.unconfirmed && m.site_unconfirmed(),
 	]
 		.filter(Boolean)
 		.join(' · ')

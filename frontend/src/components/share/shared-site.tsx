@@ -8,6 +8,7 @@ import { SiteFactList } from '~/components/sites/facts'
 import { partAnchor, partMarkers, SitePartList } from '~/components/sites/parts'
 import { SiteTimeline } from '~/components/sites/timeline'
 import { PageHeader } from '~/components/ui/page-header'
+import { Pill } from '~/components/ui/pill'
 import { siteMarker, siteSubtitle } from '~/lib/sites/labels'
 import { SharedPhotos } from './shared-photos'
 
@@ -28,6 +29,12 @@ export function SharedSiteView(props: { token: string; site: SharedSite }) {
 				description={siteSubtitle(s())}
 				note={s().aliases ? m.site_also_known({ names: s().aliases! }) : undefined}
 			/>
+			<Show when={s().unconfirmed}>
+				<div class="cluster">
+					<Pill tone="warning">{m.site_unconfirmed()}</Pill>
+					<span class="small">{m.site_unconfirmed_hint()}</span>
+				</div>
+			</Show>
 			<div class="site-layout">
 				<div class="site-main">
 					<div class="site-media">

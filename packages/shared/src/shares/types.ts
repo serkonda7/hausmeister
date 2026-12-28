@@ -47,6 +47,7 @@ export type SharedSite = { kind: 'site' } & Pick<
 	| 'timeline'
 	| 'summary'
 	| 'article'
+	| 'unconfirmed'
 > & { photos: SitePhotoRow[]; parts: SitePartRow[]; sources: PublicSourceRow[] }
 
 export type SharedContent = (SharedItem | SharedSite) & { expiresAt: Date }

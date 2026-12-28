@@ -8,9 +8,11 @@ import { can } from 'shared/src/roles/rights'
 import {
 	SITE_ACCESS,
 	SITE_CATEGORIES,
+	SITE_CHECKS,
 	SITE_CONDITIONS,
 	type SiteAccess,
 	type SiteCategory,
+	type SiteCheck,
 	type SiteCondition,
 } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
@@ -29,6 +31,7 @@ import {
 	SITE_CATEGORY_ICONS,
 	siteAccessLabel,
 	siteCategoryLabel,
+	siteCheckLabel,
 	siteConditionLabel,
 	siteMarker,
 } from '~/lib/sites/labels'
@@ -135,11 +138,17 @@ function MapPage() {
 	})
 
 	const [filtersOpen, setFiltersOpen] = createSignal(false)
-	const filtered = () => !!(search().cat || search().access || search().cond)
+	const filtered = () => !!(search().cat || search().access || search().cond || search().check)
 	const reset = () => {
 		clearTimeout(timer)
 		setText('')
-		void go({ q: undefined, cat: undefined, access: undefined, cond: undefined })
+		void go({
+			q: undefined,
+			cat: undefined,
+			access: undefined,
+			cond: undefined,
+			check: undefined,
+		})
 	}
 
 	// "Nothing found" only once the server has answered, too.
@@ -283,6 +292,15 @@ function MapPage() {
 						values={[...(search().cond ?? [])]}
 						onChange={(v) =>
 							void go({ cond: v.length ? (v as SiteCondition[]) : undefined })
+						}
+					/>
+					<MultiCombobox
+						ariaLabel={m.site_check()}
+						placeholder={m.site_check()}
+						options={SITE_CHECKS.map((c) => ({ value: c, label: siteCheckLabel(c) }))}
+						values={[...(search().check ?? [])]}
+						onChange={(v) =>
+							void go({ check: v.length ? (v as SiteCheck[]) : undefined })
 						}
 					/>
 				</div>

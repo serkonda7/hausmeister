@@ -125,6 +125,29 @@ button.map-marker {
 	color: var(--muted-foreground);
 }
 
+/* The question mark tells it apart without colour. */
+.map-marker.unconfirmed .map-dot {
+	position: relative;
+	border: 2px solid var(--warning);
+	background: #1b1c1f;
+	color: var(--warning);
+
+	&::after {
+		content: "?";
+		position: absolute;
+		top: -0.5rem;
+		right: -0.5rem;
+		width: 1rem;
+		height: 1rem;
+		border-radius: 50%;
+		background: var(--warning);
+		color: #1b1c1f;
+		font-size: 0.75rem;
+		line-height: 1rem;
+		text-align: center;
+	}
+}
+
 .map-cluster .map-dot {
 	border-color: var(--primary);
 	background: var(--card);

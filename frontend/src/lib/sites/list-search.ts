@@ -4,9 +4,11 @@
 import {
 	SITE_ACCESS,
 	SITE_CATEGORIES,
+	SITE_CHECKS,
 	SITE_CONDITIONS,
 	type SiteAccess,
 	type SiteCategory,
+	type SiteCheck,
 	type SiteCondition,
 } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
@@ -16,6 +18,7 @@ export type MapSearch = {
 	cat?: SiteCategory[]
 	access?: SiteAccess[]
 	cond?: SiteCondition[]
+	check?: SiteCheck[]
 	q?: string
 	/** Sorted by name unless given. `updated`: newest first. */
 	sort?: 'distance' | 'updated'
@@ -36,6 +39,7 @@ export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
 		cat: choices(SITE_CATEGORIES, raw.cat),
 		access: choices(SITE_ACCESS, raw.access),
 		cond: choices(SITE_CONDITIONS, raw.cond),
+		check: choices(SITE_CHECKS, raw.check),
 		q: str(raw.q, 100, 1),
 		sort: oneOf(['distance', 'updated'] as const, raw.sort),
 		view: oneOf(['list'] as const, raw.view),
@@ -73,6 +77,8 @@ export function filterSites(
 		if (s.cat && !s.cat.includes(site.category)) return false
 		if (s.access && !(site.access && s.access.includes(site.access))) return false
 		if (s.cond && !(site.condition && s.cond.includes(site.condition))) return false
+		if (s.check && !s.check.includes(site.unconfirmed ? 'unconfirmed' : 'confirmed'))
+			return false
 		if (!words.length || found?.has(site.id)) return true
 		const text = searchText(site).toLocaleLowerCase('de')
 		return words.every((w) => text.includes(w))

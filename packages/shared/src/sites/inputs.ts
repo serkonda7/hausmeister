@@ -88,6 +88,8 @@ export const createSiteInput = type({
 	...newSiteFields,
 	/** Default: household. */
 	'visibility?': visibility,
+	/** Default: false. */
+	'unconfirmed?': 'boolean',
 })
 export type CreateSiteInput = typeof createSiteInput.inferIn
 
@@ -110,6 +112,7 @@ export const updateSiteInput = type({
 	'timeline?': siteFields.timeline,
 	'summary?': siteFields.summary,
 	'article?': siteFields.article,
+	'unconfirmed?': 'boolean',
 })
 export type UpdateSiteInput = typeof updateSiteInput.inferIn
 
@@ -162,6 +165,8 @@ export const importSitesInput = type({
 	sites: importSiteEntry.array().atLeastLength(1).atMostLength(SITE_IMPORT_MAX),
 	/** Of all entries. Default: household. */
 	'visibility?': visibility,
+	/** Of all entries. Default: false. */
+	'unconfirmed?': 'boolean',
 })
 export type ImportSitesInput = typeof importSitesInput.inferIn
 

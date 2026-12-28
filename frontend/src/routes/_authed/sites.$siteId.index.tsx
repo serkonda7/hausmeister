@@ -29,6 +29,7 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
+import { Pill } from '~/components/ui/pill'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { siteSubtitle, siteVisibilityLabel } from '~/lib/sites/labels'
@@ -117,6 +118,10 @@ function SiteView(props: { site: SiteDetail }) {
 				</Show>
 			</PageHeader>
 
+			<Show when={s().unconfirmed}>
+				<Unconfirmed site={s()} canEdit={canEdit()} />
+			</Show>
+
 			<div class="site-layout">
 				<div class="site-main">
 					<div class="site-media">
@@ -172,12 +177,41 @@ function SiteView(props: { site: SiteDetail }) {
 	)
 }
 
+function Unconfirmed(props: { site: SiteDetail; canEdit: boolean }) {
+	const { write, busy } = useSiteWrite()
+	const confirm = () => {
+		const { id, version } = props.site
+		return write(() => rpc.sites.update({ id, version, unconfirmed: false }), {
+			success: m.site_confirm_done(),
+		})
+	}
+	return (
+		<div class="soft-box">
+			<div class="split">
+				<div class="cluster">
+					<Pill tone="warning">{m.site_unconfirmed()}</Pill>
+					<span class="small">{m.site_unconfirmed_hint()}</span>
+				</div>
+				<Show when={props.canEdit}>
+					<Button disabled={busy()} onClick={() => void confirm()}>
+						{m.site_confirm()}
+					</Button>
+				</Show>
+			</div>
+		</div>
+	)
+}
+
 function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 	const { write, qc } = useSiteWrite()
 	const navigate = useNavigate()
 	const [dialog, setDialog] = createSignal<'share' | 'link' | 'delete'>()
 	const close = () => setDialog(undefined)
 
+	const unconfirm = () => {
+		const { id, version } = props.site
+		return write(() => rpc.sites.update({ id, version, unconfirmed: true }))
+	}
 	const remove = () => {
 		const { id, version, name } = props.site
 		return write(() => rpc.sites.delete({ id, version }), {
@@ -204,6 +238,12 @@ function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 						<DropdownMenuItem onSelect={() => setDialog('link')}>
 							<Icon name="link" size={16} />
 							{m.share_link()}
+						</DropdownMenuItem>
+					</Show>
+					<Show when={!props.site.unconfirmed}>
+						<DropdownMenuItem onSelect={() => void unconfirm()}>
+							<Icon name="map-pin" size={16} />
+							{m.site_unconfirm()}
 						</DropdownMenuItem>
 					</Show>
 					<DropdownMenuItem onSelect={() => setDialog('delete')}>

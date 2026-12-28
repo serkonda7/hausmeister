@@ -118,6 +118,9 @@
 	&.gone {
 		color: var(--muted-foreground);
 	}
+	&.unconfirmed {
+		color: var(--warning);
+	}
 }
 
 .mappage-map {

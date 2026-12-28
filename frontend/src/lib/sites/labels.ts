@@ -4,6 +4,7 @@ import { m } from 'shared/src/paraglide/messages'
 import type {
 	SiteAccess,
 	SiteCategory,
+	SiteCheck,
 	SiteCondition,
 	SiteHeritage,
 } from 'shared/src/sites/constants'
@@ -55,6 +56,9 @@ export const siteAccessLabel = (a: SiteAccess): string =>
 		closed: m.site_access_closed,
 	})[a]()
 
+export const siteCheckLabel = (c: SiteCheck): string =>
+	c === 'confirmed' ? m.site_confirmed() : m.site_unconfirmed()
+
 export const siteHeritageLabel = (h: SiteHeritage): string =>
 	({ building: m.site_heritage_building, ground: m.site_heritage_ground })[h]()
 
@@ -76,13 +80,18 @@ export const siteSubtitle = (site: {
 export const siteMarker = (
 	id: string,
 	label: string,
-	site: MapPoint & { category: SiteCategory; condition?: SiteCondition | null },
+	site: MapPoint & {
+		category: SiteCategory
+		condition?: SiteCondition | null
+		unconfirmed?: boolean
+	},
 ): MapMarker => ({
 	id,
 	lat: site.lat,
 	lng: site.lng,
 	label,
 	gone: site.condition === 'gone',
+	unconfirmed: site.unconfirmed,
 	icon: SITE_CATEGORY_ICONS[site.category],
 })
 

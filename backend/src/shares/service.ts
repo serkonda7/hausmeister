@@ -241,6 +241,7 @@ function sharedSite(db: DbOrTx, s: Site): SharedSite {
 		timeline: s.timeline,
 		summary: s.summary,
 		article: s.article,
+		unconfirmed: s.unconfirmed,
 		photos: sitePhotoList(db, s.id).map(photoRow),
 		parts: sitePartList(db, s.id),
 		sources: publicSourceList(db, s.id),

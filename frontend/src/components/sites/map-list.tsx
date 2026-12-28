@@ -43,7 +43,11 @@ export function MapList(props: {
 							onClick={() => props.onSelect(site.id)}
 						>
 							<span
-								class={`mappage-row-icon ${site.condition === 'gone' ? 'gone' : ''}`}
+								class="mappage-row-icon"
+								classList={{
+									gone: site.condition === 'gone',
+									unconfirmed: site.unconfirmed,
+								}}
 							>
 								<Icon name={SITE_CATEGORY_ICONS[site.category]} size={20} />
 							</span>

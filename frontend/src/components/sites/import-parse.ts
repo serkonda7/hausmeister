@@ -17,6 +17,7 @@ export type ImportRow = {
 	entry?: ImportSiteEntry
 	errors: string[]
 }
+export type ImportResult = { rows: ImportRow[] } | { error: string }
 
 /** The list, a list inside an object ({ "sites": […] }), or a single entry. */
 function findList(json: unknown): unknown[] {
@@ -112,7 +113,7 @@ function errorText(entry: Json, path: readonly unknown[]): string {
 	return m.siteimport_field_invalid({ field })
 }
 
-function readRow(raw: unknown, index: number): ImportRow {
+export function readRow(raw: unknown, index: number): ImportRow {
 	const unnamed: string = m.siteimport_unnamed({ number: index + 1 })
 	const row = { id: String(index), name: unnamed }
 	if (!isObject(raw)) return { ...row, errors: [m.siteimport_not_object()] }
@@ -126,7 +127,7 @@ function readRow(raw: unknown, index: number): ImportRow {
 	return { ...row, entry: parsed, errors: [] }
 }
 
-export function parseImport(text: string): { rows: ImportRow[] } | { error: string } {
+export function parseImport(text: string): ImportResult {
 	const json = findJson(text, '[]')
 	if (json === NOTHING) return { error: m.siteimport_error_json() }
 	const list = findList(json)
@@ -142,11 +143,23 @@ type Place = { name: string; lat: number; lng: number }
 
 const SAME_SPOT_METERS = 100
 const SIMILAR_NAME_METERS = 5000
+/** A name this frequent ("Verlassenes Haus") says nothing about being the same place. */
+const GENERIC_NAME_COUNT = 3
 
-function isLikelySame(a: Place, b: Place, meters: number): boolean {
+function genericNames(places: readonly { name: string }[]): ReadonlySet<string> {
+	const counts = new Map<string, number>()
+	for (const { name } of places) {
+		const key = normalizeSearchText(name)
+		counts.set(key, (counts.get(key) ?? 0) + 1)
+	}
+	return new Set([...counts].filter(([, n]) => n >= GENERIC_NAME_COUNT).map(([name]) => name))
+}
+
+function isLikelySame(a: Place, b: Place, meters: number, generic: ReadonlySet<string>): boolean {
 	if (meters <= SAME_SPOT_METERS) return true
 	const x = normalizeSearchText(a.name)
 	const y = normalizeSearchText(b.name)
+	if (generic.has(x) || generic.has(y)) return false
 	if (x === y) return true
 	return meters <= SIMILAR_NAME_METERS && (x.includes(y) || y.includes(x))
 }
@@ -158,11 +171,12 @@ export function findDuplicates(
 ): Map<string, string> {
 	const found = new Map<string, string>()
 	const earlier: Place[] = []
+	const generic = genericNames([...rows.filter((r) => r.entry), ...existing])
 	const closest = (place: Place, others: readonly Place[]) => {
 		let best: { name: string; meters: number } | undefined
 		for (const other of others) {
 			const meters = distanceMeters(place, other)
-			if ((!best || meters < best.meters) && isLikelySame(place, other, meters))
+			if ((!best || meters < best.meters) && isLikelySame(place, other, meters, generic))
 				best = { name: other.name, meters }
 		}
 		return best && { name: best.name, distance: distanceText(best.meters) }

@@ -762,6 +762,8 @@ export const sites = sqliteTable(
 		summary: text('summary'),
 		/** Small Markdown subset; `[^3]` cites the source with number 3. */
 		article: text('article').notNull().default(''),
+		/** Taken over from elsewhere, e.g. a map file, and not checked by anyone yet. */
+		unconfirmed: integer('unconfirmed', { mode: 'boolean' }).notNull().default(false),
 		visibility: text('visibility', { enum: VISIBILITIES }).notNull().default('household'),
 		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),

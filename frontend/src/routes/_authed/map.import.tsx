@@ -4,21 +4,29 @@ import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
+import { SITE_CHECKS, type SiteCheck } from 'shared/src/sites/constants'
 import type { ImportSiteEntry } from 'shared/src/sites/inputs'
 import { createMemo, createSignal, Show } from 'solid-js'
 import { CopyPrompt } from '~/components/ai-import/copy-prompt'
 import { SiteMap } from '~/components/map/site-map'
 import { ImportList, importRowId } from '~/components/sites/import-list'
-import { findDuplicates, type ImportRow, parseImport } from '~/components/sites/import-parse'
+import { readMapFile } from '~/components/sites/import-map-file'
+import {
+	findDuplicates,
+	type ImportResult,
+	type ImportRow,
+	parseImport,
+} from '~/components/sites/import-parse'
 import { importPrompt } from '~/components/sites/import-prompt'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { FormRow } from '~/components/ui/form-row'
+import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { Textarea } from '~/components/ui/textarea'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
-import { siteMarker } from '~/lib/sites/labels'
+import { siteCheckLabel, siteMarker } from '~/lib/sites/labels'
 import { invalidateSites, sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/map/import')({
@@ -40,15 +48,21 @@ function ImportPage() {
 	const sites = useQuery(() => sitesQuery())
 	const [text, setText] = createSignal('')
 	const [error, setError] = createSignal<string>()
+	const [fileError, setFileError] = createSignal<string>()
+	/** Where the rows come from: the name of a map file, or undefined for the JSON. */
+	const [fileName, setFileName] = createSignal<string>()
+	const [reading, setReading] = createSignal(false)
 	/** The checked text; edits drop it, so the preview never shows something else. */
 	const [rows, setRows] = createSignal<ImportRow[]>()
 	const [skipped, setSkipped] = createSignal<ReadonlySet<string>>(new Set<string>())
 	const [focused, setFocused] = createSignal<string>()
 	const [visibility, setVisibility] = createSignal<'household' | 'private'>('household')
+	const [check, setCheck] = createSignal<SiteCheck>('confirmed')
 	const [busy, setBusy] = createSignal(false)
 	const [saved, setSaved] = createSignal(false)
 	let map: HTMLDivElement | undefined
-	useUnsavedChanges(() => !saved() && !!text().trim())
+	let picker!: HTMLInputElement
+	useUnsavedChanges(() => !saved() && (!!text().trim() || !!rows()))
 
 	const valid = createMemo(() => (rows() ?? []).filter((r): r is Taken => !!r.entry))
 	const taken = createMemo(() => valid().filter((r) => !skipped().has(r.id)))
@@ -56,7 +70,9 @@ function ImportPage() {
 	const duplicates = createMemo(() => findDuplicates(rows() ?? [], sites.data ?? []))
 	const duplicateTaken = () => taken().some((r) => duplicates().has(r.id))
 	const markers = createMemo(() =>
-		taken().map(({ id, name, entry }) => siteMarker(id, name, entry)),
+		taken().map(({ id, name, entry }) =>
+			siteMarker(id, name, { ...entry, unconfirmed: check() === 'unconfirmed' }),
+		),
 	)
 
 	function edit(value: string) {
@@ -66,16 +82,33 @@ function ImportPage() {
 	}
 
 	function preview() {
-		const result = parseImport(text())
+		show(parseImport(text()))
+	}
+
+	async function readFile(file: File) {
+		setReading(true)
+		const result = await readMapFile(file)
+		setReading(false)
+		show(result, file.name)
+	}
+
+	function show(result: ImportResult, file?: string) {
 		setSkipped(new Set<string>())
 		setFocused(undefined)
+		setError(undefined)
+		setFileError(undefined)
+		setFileName(file)
 		if ('error' in result) {
 			setRows(undefined)
-			setError(result.error)
-			document.getElementById('siteimport-json')?.focus()
+			if (file === undefined) setError(result.error)
+			else setFileError(result.error)
+			document
+				.getElementById(file === undefined ? 'siteimport-json' : 'siteimport-file')
+				?.focus()
 			return
 		}
-		setError(undefined)
+		// Nobody has looked at the pins of a map yet.
+		setCheck(file === undefined ? 'confirmed' : 'unconfirmed')
 		setRows(result.rows)
 		queueMicrotask(() => document.getElementById('siteimport-result')?.focus())
 	}
@@ -105,6 +138,7 @@ function ImportPage() {
 				rpc.sites.import({
 					sites: taken().map((row) => row.entry),
 					visibility: visibility(),
+					unconfirmed: check() === 'unconfirmed',
 				}),
 			{
 				success: ({ count }) =>
@@ -122,7 +156,47 @@ function ImportPage() {
 		<div class="siteform stack gap-4">
 			<PageHeader title={m.siteimport_title()} />
 
+			<section class="page-section inline-fields" aria-labelledby="siteimport-map-title">
+				<h2 id="siteimport-map-title" class="section-title">
+					{m.siteimport_map_title()}
+				</h2>
+				<FormRow
+					id="siteimport-file"
+					label={m.siteimport_file()}
+					hint={m.siteimport_file_hint()}
+					error={fileError()}
+				>
+					{(a) => (
+						<Button
+							{...a}
+							variant="outline"
+							class="self-start"
+							disabled={busy() || reading()}
+							onClick={() => picker.click()}
+						>
+							<Icon name="upload" size={18} />
+							<span class="break">{fileName() ?? m.siteimport_file_pick()}</span>
+						</Button>
+					)}
+				</FormRow>
+				{/* No `accept`: phones do not know the types and would grey the files out. */}
+				<input
+					ref={picker}
+					type="file"
+					class="sr-only"
+					tabIndex={-1}
+					aria-hidden="true"
+					data-testid="siteimport-file-input"
+					onChange={(e) => {
+						const file = e.currentTarget.files?.[0]
+						e.currentTarget.value = ''
+						if (file) void readFile(file)
+					}}
+				/>
+			</section>
+
 			<div class="stack gap-3">
+				<h2 class="section-title">{m.siteimport_ai_title()}</h2>
 				<p class="hint">{m.siteimport_intro()}</p>
 				<CopyPrompt prompt={importPrompt} />
 			</div>
@@ -169,12 +243,18 @@ function ImportPage() {
 							>
 								{m.siteimport_entries()}
 							</h2>
-							<p class="hint">{m.siteimport_check_hint()}</p>
+							<p class="hint">
+								{fileName()
+									? m.siteimport_check_hint_file()
+									: m.siteimport_check_hint()}
+							</p>
 							<Show when={invalidCount()}>
 								<p class="error-text">
-									{invalidCount() === 1
-										? m.siteimport_invalid_one()
-										: m.siteimport_invalid({ count: invalidCount() })}
+									{fileName()
+										? m.siteimport_invalid_file({ count: invalidCount() })
+										: invalidCount() === 1
+											? m.siteimport_invalid_one()
+											: m.siteimport_invalid({ count: invalidCount() })}
 								</p>
 							</Show>
 						</div>
@@ -218,7 +298,24 @@ function ImportPage() {
 							onToggle={toggle}
 							onFocus={showPin}
 						/>
-						<div class="inline-fields">
+						<div class="inline-fields stack gap-3">
+							<div class="stack">
+								<span id="siteimport-check" class="label-text label">
+									{m.site_check()}
+								</span>
+								<SegmentedControl
+									labelledBy="siteimport-check"
+									class="self-start"
+									disabled={busy()}
+									options={SITE_CHECKS.map((c) => ({
+										value: c,
+										label: siteCheckLabel(c),
+									}))}
+									value={check()}
+									onChange={setCheck}
+								/>
+								<p class="hint">{m.siteimport_check_state_hint()}</p>
+							</div>
 							<div class="stack">
 								<span id="siteimport-visibility" class="label-text label">
 									{m.site_visibility()}

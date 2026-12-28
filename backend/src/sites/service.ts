@@ -63,6 +63,7 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 			lng: sites.lng,
 			condition: sites.condition,
 			access: sites.access,
+			unconfirmed: sites.unconfirmed,
 			summary: sites.summary,
 			updatedAt: sites.updatedAt,
 		})
@@ -210,6 +211,7 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		timeline: s.timeline,
 		summary: s.summary,
 		article: s.article,
+		unconfirmed: s.unconfirmed,
 		visibility: s.visibility,
 		createdAt: s.createdAt,
 		updatedAt: s.updatedAt,
@@ -244,6 +246,7 @@ function insertSite(tx: DbOrTx, ctx: AuthCtx, input: typeof createSiteInput.infe
 			timeline: input.timeline ?? [],
 			summary: input.summary ?? null,
 			article: input.article ?? '',
+			unconfirmed: input.unconfirmed ?? false,
 			visibility: input.visibility ?? 'household',
 			createdBy: ctx.userId,
 		})
@@ -268,7 +271,11 @@ export function importSites(db: AppDb, ctx: AuthCtx, raw: ImportSitesInput): { c
 	if (!canCreateSite(ctx)) throw new ItemsError(403, 'SITE_FORBIDDEN')
 	return db.transaction((tx) => {
 		for (const { sources, parts, ...site } of input.sites) {
-			const siteId = insertSite(tx, ctx, { ...site, visibility: input.visibility })
+			const siteId = insertSite(tx, ctx, {
+				...site,
+				visibility: input.visibility,
+				unconfirmed: input.unconfirmed,
+			})
 			// One by one: their ids keep the order given.
 			for (const { name, note, lat, lng } of parts ?? []) {
 				tx.insert(siteParts)

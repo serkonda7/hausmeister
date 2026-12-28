@@ -47,6 +47,14 @@ function markerElement(interactive: boolean, className: string) {
 	return { el, dot }
 }
 
+const stateClass = (d: MapMarker) =>
+	[d.gone && 'gone', d.unconfirmed && 'unconfirmed'].filter(Boolean).join(' ')
+
+function markerLabel(d: MapMarker) {
+	const label = d.gone ? m.map_marker_gone({ label: d.label }) : d.label
+	return d.unconfirmed ? m.map_marker_unconfirmed({ label }) : label
+}
+
 type Entry = { data: MapMarker; marker: Marker; el: HTMLElement; dot: HTMLElement; off: () => void }
 
 export function createEngine(container: HTMLElement, options: EngineOptions) {
@@ -176,12 +184,15 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		for (const data of markers) {
 			seen.add(data.id)
 			let entry = entries.get(data.id)
-			if (entry && (entry.data.icon !== data.icon || entry.data.gone !== data.gone)) {
+			if (
+				entry &&
+				(entry.data.icon !== data.icon || stateClass(entry.data) !== stateClass(data))
+			) {
 				remove(data.id, entry)
 				entry = undefined
 			}
 			if (!entry) {
-				const { el, dot } = markerElement(interactive, data.gone ? 'gone' : '')
+				const { el, dot } = markerElement(interactive, stateClass(data))
 				const icon = data.icon
 				const off = render(
 					() => (typeof icon === 'string' ? <Icon name={icon} size={16} /> : icon),
@@ -194,10 +205,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			}
 			entry.data = data
 			entry.marker.setLngLat([data.lng, data.lat])
-			entry.el.setAttribute(
-				'aria-label',
-				data.gone ? m.map_marker_gone({ label: data.label }) : data.label,
-			)
+			entry.el.setAttribute('aria-label', markerLabel(data))
 			entry.el.title = data.label
 			paint(entry)
 		}

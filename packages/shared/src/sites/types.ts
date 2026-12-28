@@ -22,6 +22,8 @@ export type SiteListRow = {
 	lng: number
 	condition: SiteCondition | null
 	access: SiteAccess | null
+	/** Not checked by anyone yet. */
+	unconfirmed: boolean
 	summary: string | null
 	coverPhotoId: string | null
 	updatedAt: Date
@@ -87,6 +89,8 @@ export type SiteDetail = {
 	timeline: SiteEvent[]
 	summary: string | null
 	article: string
+	/** Not checked by anyone yet. */
+	unconfirmed: boolean
 	visibility: 'household' | 'private'
 	createdAt: Date
 	updatedAt: Date
