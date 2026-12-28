@@ -23,6 +23,7 @@ import { itemsRpc } from '../items/rpc'
 import { loansRpc } from '../loans/rpc'
 import { locationsRpc } from '../locations/rpc'
 import { maintenanceRpc } from '../maintenance/rpc'
+import { mapPinsRpc } from '../map-pins/rpc'
 import { notificationsRpc } from '../notifications/rpc'
 import { relationsRpc } from '../relations/rpc'
 import { scanRpc } from '../scan/rpc'
@@ -48,6 +49,7 @@ const router = {
 	loans: loansRpc,
 	maintenance: maintenanceRpc,
 	locations: locationsRpc,
+	mapPins: mapPinsRpc,
 	notifications: notificationsRpc,
 	relations: relationsRpc,
 	scan: scanRpc,

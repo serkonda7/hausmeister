@@ -1,4 +1,4 @@
-// The map of all visible sites with a list beside it (phones: map or list).
+// The map of all visible sites and the family's pins with a list beside it (phones: map or list).
 // Filters, search and the selected entry live in the URL (lib/sites/list-search.ts).
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
@@ -15,18 +15,39 @@ import {
 	type SiteCheck,
 	type SiteCondition,
 } from 'shared/src/sites/constants'
-import type { SiteListRow } from 'shared/src/sites/types'
-import { createEffect, createMemo, createSignal, on, onCleanup, Show, untrack } from 'solid-js'
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	type JSX,
+	on,
+	onCleanup,
+	Show,
+	untrack,
+} from 'solid-js'
+import { PinCard } from '~/components/map-pins/pin-card'
+import { PinDialog, type PinDraft } from '~/components/map-pins/pin-dialog'
 import { type MapPoint, SiteMap } from '~/components/map/site-map'
 import { MapCard } from '~/components/sites/map-card'
 import { MapList } from '~/components/sites/map-list'
 import { createDevicePosition } from '~/components/sites/map-position'
-import { siteSearchText } from '~/components/sites/map-text'
+import { isPin, type MapEntry, pinSearchText, siteSearchText } from '~/components/sites/map-text'
+import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { MultiCombobox } from '~/components/ui/combobox'
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { QueryStatus } from '~/components/ui/query-status'
 import { SearchBar } from '~/components/ui/search-bar'
+import { locationsQuery } from '~/lib/items/queries'
+import { pinMarker } from '~/lib/map-pins/labels'
+import { invalidateMapPins, mapPinsQuery } from '~/lib/map-pins/queries'
+import { rpc } from '~/lib/rpc'
 import {
 	SITE_CATEGORY_ICONS,
 	siteAccessLabel,
@@ -39,6 +60,7 @@ import {
 	distanceMeters,
 	filterSites,
 	type MapSearch,
+	matchesWords,
 	parseMapSearch,
 } from '~/lib/sites/list-search'
 import { createSiteSearch, sitesQuery } from '~/lib/sites/queries'
@@ -49,13 +71,24 @@ export const Route = createFileRoute('/_authed/map/')({
 		if (!context.user.canOpenMap) throw notFound()
 	},
 	loader: async ({ context }) => {
-		await context.queryClient.ensureQueryData(sitesQuery())
+		const qc = context.queryClient
+		// For the pin dialog.
+		if (can(context.user, 'map.write')) void qc.prefetchQuery(locationsQuery())
+		await Promise.all([qc.ensureQueryData(sitesQuery()), qc.ensureQueryData(mapPinsQuery())])
 	},
 	head: () => ({ meta: [{ title: `${m.nav_map()} · ${m.app_name()}` }] }),
 	component: MapPage,
 })
 
-const byName = (a: SiteListRow, b: SiteListRow) => a.name.localeCompare(b.name, 'de')
+const NO_FILTERS = {
+	q: undefined,
+	cat: undefined,
+	access: undefined,
+	cond: undefined,
+	check: undefined,
+} satisfies Partial<MapSearch>
+
+const byName = (a: MapEntry, b: MapEntry) => a.name.localeCompare(b.name, 'de')
 
 /** Phones switch between map and list; wider screens show both. */
 function createPhone() {
@@ -72,19 +105,29 @@ function MapPage() {
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/map/' })
 	const sites = useQuery(() => sitesQuery())
+	const pins = useQuery(() => mapPinsQuery())
+	const pinWrite = useSiteWrite(invalidateMapPins)
 	const writer = () => can(ctx().user, 'map.write')
 	const phone = createPhone()
 	const device = createDevicePosition()
 
-	const all = () => sites.data ?? []
+	const all = (): MapEntry[] => [...(sites.data ?? []), ...(pins.data ?? [])]
 	const server = createSiteSearch(() => search().q?.trim() ?? '')
-	const distance = (site: SiteListRow) => {
+	const distance = (entry: MapEntry) => {
 		const at = device.position()
-		return at ? distanceMeters(at, site) : undefined
+		return at ? distanceMeters(at, entry) : undefined
 	}
+	const filtered = () => !!(search().cat || search().access || search().cond || search().check)
 	const shown = createMemo(() => {
 		const at = search().sort === 'distance' ? device.position() : undefined
-		const list = filterSites(all(), search(), siteSearchText, server.found()).sort(byName)
+		// The filters are about sites; pins have none of that.
+		const foundPins = filtered()
+			? []
+			: (pins.data ?? []).filter((p) => matchesWords(search().q, pinSearchText(p)))
+		const list: MapEntry[] = [
+			...filterSites(sites.data ?? [], search(), siteSearchText, server.found()),
+			...foundPins,
+		].sort(byName)
 		// Stable: equal times stay in name order.
 		if (search().sort === 'updated') {
 			return list.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
@@ -92,6 +135,14 @@ function MapPage() {
 		return at ? list.sort((a, b) => distanceMeters(at, a) - distanceMeters(at, b)) : list
 	})
 	const selected = createMemo(() => shown().find((s) => s.id === search().site))
+	const selectedSite = () => {
+		const s = selected()
+		return s && !isPin(s) ? s : undefined
+	}
+	const selectedPin = () => {
+		const s = selected()
+		return s && isPin(s) ? s : undefined
+	}
 	const listShown = () => !phone() || search().view === 'list'
 
 	const go = (patch: Partial<MapSearch>, replace = true) =>
@@ -109,10 +160,14 @@ function MapPage() {
 		const s = all().find((x) => x.id === search().site)
 		return s ? { lat: s.lat, lng: s.lng, zoom: 13 } : ('fit' as const)
 	})
-	const markers = createMemo(() => shown().map((s) => siteMarker(s.id, s.name, s)))
+	const markers = createMemo(() =>
+		shown().map((s) => (isPin(s) ? pinMarker(s) : siteMarker(s.id, s.name, s))),
+	)
 
 	// Right click or long press: a pin to adjust, then "new entry here".
 	const [spot, setSpot] = createSignal<MapPoint>()
+
+	const [pinDraft, setPinDraft] = createSignal<PinDraft>()
 
 	// Search box: the URL follows after a short pause.
 	const [text, setText] = createSignal(untrack(() => search().q) ?? '')
@@ -138,17 +193,10 @@ function MapPage() {
 	})
 
 	const [filtersOpen, setFiltersOpen] = createSignal(false)
-	const filtered = () => !!(search().cat || search().access || search().cond || search().check)
 	const reset = () => {
 		clearTimeout(timer)
 		setText('')
-		void go({
-			q: undefined,
-			cat: undefined,
-			access: undefined,
-			cond: undefined,
-			check: undefined,
-		})
+		void go(NO_FILTERS)
 	}
 
 	// "Nothing found" only once the server has answered, too.
@@ -196,13 +244,9 @@ function MapPage() {
 							<Link to="/map/import" class={buttonVariants({ variant: 'outline' })}>
 								<Icon name="upload" size={18} /> {m.siteimport_open()}
 							</Link>
-							<Link
-								to="/map/new"
-								class={buttonVariants()}
-								aria-label={m.nav_map_add()}
-							>
+							<AddMenu onPin={() => setPinDraft({})}>
 								<Icon name="plus" size={18} /> {m.mappage_new()}
-							</Link>
+							</AddMenu>
 						</div>
 					</Show>
 				</div>
@@ -345,7 +389,7 @@ function MapPage() {
 					fallback={<Show when={listShown()}>{emptyState()}</Show>}
 				>
 					<MapList
-						sites={shown()}
+						entries={shown()}
 						label={m.mappage_entries()}
 						selected={search().site}
 						shown={listShown()}
@@ -373,13 +417,9 @@ function MapPage() {
 					onLocate={device.setPosition}
 				/>
 				<Show when={writer()}>
-					<Link
-						to="/map/new"
-						class={`${buttonVariants()} mappage-fab`}
-						aria-label={m.nav_map_add()}
-					>
+					<AddMenu class="mappage-fab" onPin={() => setPinDraft({})}>
 						<Icon name="plus" size={22} />
-					</Link>
+					</AddMenu>
 				</Show>
 			</div>
 
@@ -396,11 +436,34 @@ function MapPage() {
 						}
 					>
 						{(_id) => (
-							<MapCard
-								site={selected()!}
-								distance={distance(selected()!)}
-								onClose={() => void go({ site: undefined })}
-							/>
+							<>
+								<Show when={selectedSite()}>
+									{(site) => (
+										<MapCard
+											site={site()}
+											distance={distance(site())}
+											onClose={() => void go({ site: undefined })}
+										/>
+									)}
+								</Show>
+								<Show when={selectedPin()}>
+									{(pin) => (
+										<PinCard
+											pin={pin()}
+											distance={distance(pin())}
+											canEdit={writer()}
+											onEdit={() => setPinDraft({ pin: pin() })}
+											onDelete={() => {
+												const { id, version } = pin()
+												return pinWrite.write(() =>
+													rpc.mapPins.delete({ id, version }),
+												)
+											}}
+											onClose={() => void go({ site: undefined })}
+										/>
+									)}
+								</Show>
+							</>
 						)}
 					</Show>
 				}
@@ -419,6 +482,9 @@ function MapPage() {
 							>
 								<Icon name="plus" size={18} /> {m.nav_map_add()}
 							</Link>
+							<Button variant="secondary" onClick={() => setPinDraft({ at: at() })}>
+								<Icon name="map-pin" size={18} /> {m.mappin_add()}
+							</Button>
 							<Button variant="outline" onClick={() => setSpot(undefined)}>
 								{m.common_cancel()}
 							</Button>
@@ -426,6 +492,35 @@ function MapPage() {
 					</div>
 				)}
 			</Show>
+
+			<PinDialog
+				draft={pinDraft()}
+				onClose={() => setPinDraft(undefined)}
+				onCreated={(id) => {
+					setSpot(undefined)
+					void go({ ...NO_FILTERS, view: undefined, site: id })
+				}}
+			/>
 		</div>
+	)
+}
+
+/** "New": an entry about a historic site, or a pin of the family. */
+function AddMenu(props: { class?: string; onPin: () => void; children: JSX.Element }) {
+	const navigate = useNavigate()
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger class={props.class} aria-label={m.mappage_add_menu()}>
+				{props.children}
+			</DropdownMenuTrigger>
+			<DropdownMenuContent aria-label={m.mappage_add_menu()}>
+				<DropdownMenuItem onSelect={() => void navigate({ to: '/map/new' })}>
+					<Icon name="building-castle" size={18} /> {m.nav_map_add()}
+				</DropdownMenuItem>
+				<DropdownMenuItem onSelect={() => props.onPin()}>
+					<Icon name="map-pin" size={18} /> {m.mappin_add()}
+				</DropdownMenuItem>
+			</DropdownMenuContent>
+		</DropdownMenu>
 	)
 }

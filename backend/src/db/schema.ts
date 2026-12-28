@@ -15,6 +15,7 @@ import {
 	uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import { OCR_SCRIPTS } from 'shared/src/bibliography/document'
+import type { MapPinIcon } from 'shared/src/map-pins/constants'
 import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
 import type { SiteEvent, SiteFact } from 'shared/src/sites/constants'
 
@@ -1016,6 +1017,30 @@ export const siteItems = sqliteTable(
 	],
 )
 
+// --- Pins of the family on the map ---------------------------------------------
+/** "Zuhause", "Oma & Opa". Unrelated to `sites`. Access rules: authz/map-pins.ts. */
+export const mapPins = sqliteTable(
+	'map_pins',
+	{
+		id: id(),
+		name: text('name').notNull(),
+		/** The inputs check it; no constraint, so that new icons need no migration. */
+		icon: text('icon').$type<MapPinIcon>().notNull(),
+		/** WGS 84 degrees. */
+		lat: real('lat').notNull(),
+		lng: real('lng').notNull(),
+		locationId: text('location_id').references(() => locations.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+		updatedAt: updatedAt(),
+		/** Optimistic locking, as on items. */
+		version: integer('version').notNull().default(1),
+	},
+	(t) => [
+		index('map_pins_location_idx').on(t.locationId),
+		check('map_pins_position', sql`lat between -90 and 90 and lng between -180 and 180`),
+	],
+)
+
 // --- Public links -------------------------------------------------------------
 /**
  * A link that shows one item or site to anyone who has it, until it expires.
@@ -1047,6 +1072,7 @@ export const shareLinks = sqliteTable(
 
 export type BibliographyDocument = typeof bibliographyDocuments.$inferSelect
 export type BibliographyEntry = typeof bibliography.$inferSelect
+export type MapPin = typeof mapPins.$inferSelect
 export type ShareLink = typeof shareLinks.$inferSelect
 export type Site = typeof sites.$inferSelect
 export type SitePhoto = typeof sitePhotos.$inferSelect

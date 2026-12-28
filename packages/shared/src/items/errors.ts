@@ -70,6 +70,7 @@ const ITEMS_ERROR_CODES = [
 	'SITE_PART_NOT_FOUND',
 	'SITE_PART_LIMIT',
 	'SITE_REVISION_NOT_FOUND',
+	'MAP_PIN_NOT_FOUND',
 	'BIBLIOGRAPHY_NOT_FOUND',
 	'BIBLIOGRAPHY_FORBIDDEN',
 	'BIBLIOGRAPHY_IN_USE',
@@ -241,6 +242,8 @@ export function itemsErrorText(err: unknown): string {
 			return m.sites_error_part_limit({ max: detail || '50' })
 		case 'SITE_REVISION_NOT_FOUND':
 			return m.sites_error_revision_not_found()
+		case 'MAP_PIN_NOT_FOUND':
+			return m.mappin_error_not_found()
 		case 'BIBLIOGRAPHY_NOT_FOUND':
 			return m.bib_error_not_found()
 		case 'BIBLIOGRAPHY_FORBIDDEN':

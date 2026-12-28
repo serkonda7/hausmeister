@@ -1,4 +1,5 @@
 // The one-line descriptions of a site on the map page.
+import type { MapPinRow } from 'shared/src/map-pins/types'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { siteAccessLabel, siteCategoryLabel, siteConditionLabel } from '~/lib/sites/labels'
@@ -11,6 +12,23 @@ export function distanceText(meters: number) {
 		value: km.format(meters < 9950 ? meters / 1000 : Math.round(meters / 1000)),
 	})
 }
+
+/** A row of the map page. */
+export type MapEntry = SiteListRow | MapPinRow
+export const isPin = (entry: MapEntry): entry is MapPinRow => !('category' in entry)
+
+/** What the search box looks in for a pin. */
+export const pinSearchText = (pin: MapPinRow) => `${pin.name} ${pin.location?.name ?? ''}`
+
+/** "Pin · 7,3 km · Keller" */
+export const pinMeta = (pin: MapPinRow, distance?: number) =>
+	[
+		m.mappin_kind(),
+		distance === undefined ? undefined : distanceText(distance),
+		pin.location?.name,
+	]
+		.filter(Boolean)
+		.join(' · ')
 
 /** What the search box looks in: the words shown for a site, not only its name. */
 export const siteSearchText = (site: SiteListRow) =>

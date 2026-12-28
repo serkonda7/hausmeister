@@ -13,6 +13,8 @@ export type MapMarker = MapPoint & {
 	part?: boolean
 	/** Nothing is left there: dashed grey instead of filled green. */
 	gone: boolean
+	/** The family's own pin, not a site: blue. */
+	personal?: boolean
 	/** Not checked yet: an amber question mark on the corner. */
 	unconfirmed?: boolean
 }

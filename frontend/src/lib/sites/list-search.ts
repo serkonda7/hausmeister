@@ -24,7 +24,7 @@ export type MapSearch = {
 	sort?: 'distance' | 'updated'
 	/** Phones show the map or the list. */
 	view?: 'list'
-	/** The selected entry. */
+	/** The selected entry or pin. */
 	site?: string
 }
 
@@ -61,6 +61,13 @@ export function parseNewSiteSearch(raw: Record<string, unknown>): NewSiteSearch 
 	return lat === undefined || lng === undefined ? {} : { lat, lng }
 }
 
+/** Whether `text` has every word of the search box's `q`. */
+export function matchesWords(q: string | undefined, text: string) {
+	const words = q?.toLocaleLowerCase('de').split(/\s+/).filter(Boolean) ?? []
+	const inText = words.length ? text.toLocaleLowerCase('de') : ''
+	return words.every((w) => inText.includes(w))
+}
+
 /**
  * `searchText` is what `q` looks in; the caller builds it, so that the labels
  * stay out of the entry chunk. `found` are the ids the server's search matched
@@ -72,16 +79,13 @@ export function filterSites(
 	searchText: (site: SiteListRow) => string,
 	found?: ReadonlySet<string>,
 ): SiteListRow[] {
-	const words = s.q?.toLocaleLowerCase('de').split(/\s+/).filter(Boolean) ?? []
 	return sites.filter((site) => {
 		if (s.cat && !s.cat.includes(site.category)) return false
 		if (s.access && !(site.access && s.access.includes(site.access))) return false
 		if (s.cond && !(site.condition && s.cond.includes(site.condition))) return false
 		if (s.check && !s.check.includes(site.unconfirmed ? 'unconfirmed' : 'confirmed'))
 			return false
-		if (!words.length || found?.has(site.id)) return true
-		const text = searchText(site).toLocaleLowerCase('de')
-		return words.every((w) => text.includes(w))
+		return !!found?.has(site.id) || matchesWords(s.q, searchText(site))
 	})
 }
 

@@ -52,7 +52,12 @@ function markerElement(interactive: boolean, className: string) {
 }
 
 const stateClass = (d: MapMarker) =>
-	[d.part ? 'map-part' : 'map-pin', d.gone && 'gone', d.unconfirmed && 'unconfirmed']
+	[
+		d.part ? 'map-part' : 'map-pin',
+		d.personal && 'personal',
+		d.gone && 'gone',
+		d.unconfirmed && 'unconfirmed',
+	]
 		.filter(Boolean)
 		.join(' ')
 

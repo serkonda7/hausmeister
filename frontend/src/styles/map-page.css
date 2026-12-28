@@ -121,6 +121,9 @@
 	&.unconfirmed {
 		color: var(--warning);
 	}
+	&.personal {
+		color: var(--map-pin);
+	}
 }
 
 .mappage-map {
@@ -200,6 +203,9 @@
 	place-items: center;
 	background: var(--muted);
 	color: var(--muted-foreground);
+}
+.mappage-cover-pin {
+	color: var(--map-pin);
 }
 .mappage-card-text {
 	grid-area: text;
