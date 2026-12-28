@@ -23,14 +23,7 @@ import {
 	on,
 	Show,
 } from 'solid-js'
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
+import { buttonVariants } from '~/components/ui/button'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { SearchBar } from '~/components/ui/search-bar'
@@ -187,32 +180,18 @@ function InboxLink() {
 	)
 }
 
-function UserMenu(props: { user: SessionUser }) {
-	const navigate = useNavigate()
+/** The signed-in user; opens the account page, which also holds the sign-out button. */
+function AccountLink(props: { user: SessionUser }) {
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
-				variant="ghost"
-				class="user-menu-trigger"
-				title={props.user.username}
-			>
-				<Icon name="user-circle" size={22} class="muted" />
-				<span class="user-menu-name">{props.user.username}</span>
-				<span class="user-menu-sr">{props.user.username}</span>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent class="user-menu">
-				<DropdownMenuLabel>@{props.user.username}</DropdownMenuLabel>
-				<DropdownMenuSeparator />
-				<DropdownMenuItem onSelect={() => navigate({ to: '/account' })}>
-					<Icon name="user" size={18} class="muted" />
-					{m.account_nav()}
-				</DropdownMenuItem>
-				<DropdownMenuItem onSelect={logout}>
-					<Icon name="logout" size={18} class="muted" />
-					{m.nav_logout()}
-				</DropdownMenuItem>
-			</DropdownMenuContent>
-		</DropdownMenu>
+		<Link
+			to="/account"
+			class={cn(buttonVariants({ variant: 'ghost' }), 'account-link')}
+			aria-label={`${m.account_nav()}: ${props.user.username}`}
+			title={m.account_nav()}
+		>
+			<Icon name="user-circle" size={22} class="muted" />
+			<span class="account-link-name">{props.user.username}</span>
+		</Link>
 	)
 }
 
@@ -226,7 +205,7 @@ function TopBar(props: { user: SessionUser }) {
 			<QuickSearch />
 			<div class="topbar-end">
 				<InboxLink />
-				<UserMenu user={props.user} />
+				<AccountLink user={props.user} />
 			</div>
 		</header>
 	)

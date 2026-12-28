@@ -39,7 +39,11 @@ function AccountPage() {
 	}
 	return (
 		<div class="stack gap-4">
-			<PageHeader title={m.account_title()} />
+			<PageHeader title={m.account_title()}>
+				<Button variant="outline" onClick={logout}>
+					{m.nav_logout()}
+				</Button>
+			</PageHeader>
 			<ProfileSection />
 			<Show when={methods.data?.enabled || methods.data?.google}>
 				<section class="page-section">
@@ -76,16 +80,6 @@ function AccountPage() {
 				<PasswordSection />
 			</Show>
 			<PasskeysSection />
-			<section class="page-section">
-				<header class="stack gap-1">
-					<h2 class="section-title">{m.account_signout_title()}</h2>
-				</header>
-				<div>
-					<Button variant="outline" onClick={logout}>
-						{m.nav_logout()}
-					</Button>
-				</div>
-			</section>
 		</div>
 	)
 }

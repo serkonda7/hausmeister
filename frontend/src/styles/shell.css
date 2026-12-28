@@ -188,11 +188,12 @@ body {
 	}
 }
 
-.user-menu-trigger {
+.account-link {
 	min-width: var(--control-height);
 	padding-inline: var(--space-2);
 }
-.user-menu-name {
+/* Phones show only the icon. */
+.account-link-name {
 	display: none;
 	min-width: 0;
 	max-width: 10rem;
@@ -202,21 +203,6 @@ body {
 	@media (min-width: 48rem) {
 		display: block;
 	}
-}
-/* Phones show only the icon; the name is for screen readers. */
-.user-menu-sr {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-	@media (min-width: 48rem) {
-		display: none;
-	}
-}
-.user-menu {
-	min-width: 12rem;
 }
 
 .shell-sidebar {

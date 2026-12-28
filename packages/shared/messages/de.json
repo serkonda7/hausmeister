@@ -368,7 +368,6 @@
   "account_passkey_delete": "Löschen",
   "account_passkey_delete_confirm": "Passkey „{name}“ löschen? Du kannst dich dann nicht mehr damit anmelden.",
   "account_passkey_deleted": "Passkey gelöscht.",
-  "account_signout_title": "Abmelden",
   "admin_nav_title": "Verwaltung",
   "admin_nav_sections": "Bereiche der Verwaltung",
   "admin_nav_users": "Benutzer",
