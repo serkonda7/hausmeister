@@ -35,8 +35,12 @@ const SOUTH_GERMANY = { lat: 48.6, lng: 10.2, zoom: 6.5 }
 const CLUSTER_RADIUS = 36
 /** From this zoom on every marker stands alone. */
 const UNCLUSTERED_ZOOM = 16
+/** From this zoom on markers show their names, where there is room. */
+const NAMES_ZOOM = 14
+/** How far the head of a pin is above its tip (2rem wide, see map.css). */
+const HEAD_OFFSET = 23
 
-/** A marker element: a 44px button (or plain image) around the visible dot. */
+/** A marker element: a 44px button (or plain image) around the visible shape. */
 function markerElement(interactive: boolean, className: string) {
 	const el: HTMLElement = document.createElement(interactive ? 'button' : 'div')
 	if (el instanceof HTMLButtonElement) el.type = 'button'
@@ -48,14 +52,30 @@ function markerElement(interactive: boolean, className: string) {
 }
 
 const stateClass = (d: MapMarker) =>
-	[d.gone && 'gone', d.unconfirmed && 'unconfirmed'].filter(Boolean).join(' ')
+	[d.part ? 'map-part' : 'map-pin', d.gone && 'gone', d.unconfirmed && 'unconfirmed']
+		.filter(Boolean)
+		.join(' ')
 
 function markerLabel(d: MapMarker) {
 	const label = d.gone ? m.map_marker_gone({ label: d.label }) : d.label
 	return d.unconfirmed ? m.map_marker_unconfirmed({ label }) : label
 }
 
-type Entry = { data: MapMarker; marker: Marker; el: HTMLElement; dot: HTMLElement; off: () => void }
+/** A pin points at its place with the tip, a part is centred on it. */
+const createMarker = (el: HTMLElement, d: MapMarker) =>
+	new Marker({ element: el, anchor: d.part ? 'center' : 'bottom' })
+
+const overlaps = (a: DOMRect, b: DOMRect) =>
+	a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+type Entry = {
+	data: MapMarker
+	marker: Marker
+	el: HTMLElement
+	dot: HTMLElement
+	name: HTMLElement
+	off: () => void
+}
 
 export function createEngine(container: HTMLElement, options: EngineOptions) {
 	const { interactive } = options
@@ -133,8 +153,10 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		// The zoom buttons sit on the right: keep pins out from under them.
 		const right = interactive && container.clientWidth > 320 ? padding + 40 : padding
 		const bottom = options.parts ? padding + 28 : padding
+		// Pins stand above their point.
+		const top = padding + HEAD_OFFSET
 		map.fitBounds(bounds, {
-			padding: { top: padding, bottom, left: padding, right },
+			padding: { top, bottom, left: padding, right },
 			maxZoom: options.parts ? UNCLUSTERED_ZOOM : 14,
 			...(animate ? {} : { duration: 0 }),
 		})
@@ -159,18 +181,51 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		for (const group of clustered) {
 			if (group.length < 2) continue
 			const gone = group.every((d) => d.gone)
-			const { el, dot } = markerElement(true, gone ? 'map-cluster gone' : 'map-cluster')
-			dot.textContent = String(group.length)
-			el.setAttribute('aria-label', m.map_cluster({ count: group.length }))
+			const unconfirmed = group.filter((d) => d.unconfirmed).length
+			const state = `${gone ? ' gone' : ''}${unconfirmed ? ' unconfirmed' : ''}`
+			const { el, dot } = markerElement(true, `map-cluster${state}`)
+			const count = group.length
+			dot.textContent = String(count)
+			el.setAttribute(
+				'aria-label',
+				unconfirmed
+					? m.map_cluster_unconfirmed({ count, unconfirmed })
+					: m.map_cluster({ count }),
+			)
 			const bounds = new LngLatBounds()
 			for (const p of group) bounds.extend([p.lng, p.lat])
 			el.addEventListener('click', () => {
 				map.fitBounds(bounds, { padding: 64, maxZoom: UNCLUSTERED_ZOOM })
 			})
-			groups.push(new Marker({ element: el }).setLngLat(bounds.getCenter()).addTo(map))
+			// Level with the heads of the pins, so that the two keep their distance.
+			const marker = new Marker({ element: el, offset: [0, -HEAD_OFFSET] })
+			groups.push(marker.setLngLat(bounds.getCenter()).addTo(map))
 		}
+		layoutNames()
 	}
 	map.on('zoomend', layout)
+
+	/** Shows the selected name, and close up all others that cover nothing. */
+	function layoutNames() {
+		if (!interactive) return
+		const all = map.getZoom() >= NAMES_ZOOM
+		const shown = [...entries.values()].filter((e) => e.el.isConnected)
+		const first = shown.find((e) => e.data.id === selected)
+		// Measure everything before the first change.
+		const candidates = (all ? shown : first ? [first] : [])
+			.map((entry) => ({ entry, rect: entry.name.getBoundingClientRect() }))
+			.sort((a, b) => Number(b.entry === first) - Number(a.entry === first))
+		const taken = candidates.length ? shown.map((e) => e.dot.getBoundingClientRect()) : []
+		const named = new Set<Entry>()
+		for (const { entry, rect } of candidates) {
+			if (entry !== first && taken.some((t) => overlaps(t, rect))) continue
+			named.add(entry)
+			taken.push(rect)
+		}
+		for (const entry of entries.values()) entry.el.classList.toggle('named', named.has(entry))
+	}
+	// Also when a hidden map appears: nothing could be measured before.
+	map.on('resize', layoutNames)
 
 	function paint(entry: Entry) {
 		const { data, el } = entry
@@ -198,15 +253,17 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 					() => (typeof icon === 'string' ? <Icon name={icon} size={16} /> : icon),
 					dot,
 				)
+				const name = el.appendChild(document.createElement('span'))
+				name.className = 'map-name'
 				el.addEventListener('click', () => options.onSelect(data.id))
-				const marker = new Marker({ element: el })
-				entry = { data, marker, el, dot, off }
+				entry = { data, marker: createMarker(el, data), el, dot, name, off }
 				entries.set(data.id, entry)
 			}
 			entry.data = data
 			entry.marker.setLngLat([data.lng, data.lat])
 			entry.el.setAttribute('aria-label', markerLabel(data))
 			entry.el.title = data.label
+			entry.name.textContent = data.label
 			paint(entry)
 		}
 		for (const [id, entry] of entries) if (!seen.has(id)) remove(id, entry)
@@ -244,13 +301,14 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			return
 		}
 		if (!picker) {
-			const { el, dot } = markerElement(true, 'map-picker')
-			render(() => <Icon name="map-pin" size={20} />, dot)
+			const { el, dot } = markerElement(true, 'map-pin map-picker')
+			render(() => <Icon name="arrows-move" size={18} />, dot)
 			el.setAttribute('aria-label', m.map_picker())
-			const marker = new Marker({ element: el, draggable: true }).setLngLat([
-				point.lng,
-				point.lat,
-			])
+			const marker = new Marker({
+				element: el,
+				anchor: 'bottom',
+				draggable: true,
+			}).setLngLat([point.lng, point.lat])
 			const report = () => {
 				const { lat, lng } = marker.getLngLat().wrap()
 				options.onPick({ lat, lng })

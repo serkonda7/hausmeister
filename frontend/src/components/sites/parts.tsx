@@ -27,7 +27,8 @@ export const partMarkers = (parts: readonly SitePartRow[]): MapMarker[] =>
 		lng: p.lng,
 		label: `${i + 1}. ${p.name}`,
 		gone: false,
-		icon: (<span class="map-part">{i + 1}</span>) as HTMLSpanElement,
+		part: true,
+		icon: (<span>{i + 1}</span>) as HTMLSpanElement,
 	}))
 
 /** Also on the public page of a link. */

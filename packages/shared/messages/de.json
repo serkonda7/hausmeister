@@ -1201,6 +1201,7 @@
   "map_marker_gone": "{label}, Verschwunden",
   "map_marker_unconfirmed": "{label}, Unbestätigt",
   "map_cluster": "{count} Einträge, hineinzoomen",
+  "map_cluster_unconfirmed": "{count} Einträge, davon {unconfirmed} unbestätigt, hineinzoomen",
   "map_picker": "Position, ziehen oder mit den Pfeiltasten verschieben",
   "map_position": "Dein Standort",
   "nav_group_explore": "Erkunden",
