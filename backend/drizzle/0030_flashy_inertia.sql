@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `bottom_nav` text DEFAULT 'inventory' NOT NULL;

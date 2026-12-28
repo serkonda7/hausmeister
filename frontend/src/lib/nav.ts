@@ -1,9 +1,10 @@
 // Main navigation (src/components/app-shell.tsx): the sidebar on wide screens
 // and the menu drawer on phones show these groups; the phone's bottom bar
-// shows TAB_BAR. Entries hide without the right they need (pages guard
+// shows tabBarFor. Entries hide without the right they need (pages guard
 // themselves).
 
 import type { SessionUser } from 'backend/src/auth/rpc'
+import type { BottomNav } from 'shared/src/bottom-nav'
 import { m } from 'shared/src/paraglide/messages'
 import { type Action, can } from 'shared/src/roles/rights'
 import type { IconName } from '~/components/ui/icons'
@@ -41,7 +42,22 @@ const LOCATIONS: NavEntry = {
 }
 const SCAN: NavEntry = { to: '/scan', label: m.nav_scan, icon: 'scan' }
 
+const MAP: NavEntry = {
+	to: '/map',
+	label: m.nav_map,
+	icon: 'map',
+	needsMap: true,
+	add: { to: '/map/new', label: m.nav_map_add, needs: 'map.write' },
+}
+const BIBLIOGRAPHY: NavEntry = {
+	to: '/bibliography',
+	label: m.nav_bibliography,
+	icon: 'book',
+	needsMap: true,
+}
+
 const PRIMARY_INVENTORY = [ITEMS, LOCATIONS, SCAN]
+const EXPLORE = [MAP, BIBLIOGRAPHY]
 
 const NAV_GROUPS: readonly NavGroup[] = [
 	{
@@ -64,16 +80,7 @@ const NAV_GROUPS: readonly NavGroup[] = [
 	{
 		id: 'explore',
 		label: m.nav_group_explore,
-		entries: [
-			{
-				to: '/map',
-				label: m.nav_map,
-				icon: 'map',
-				needsMap: true,
-				add: { to: '/map/new', label: m.nav_map_add, needs: 'map.write' },
-			},
-			{ to: '/bibliography', label: m.nav_bibliography, icon: 'book', needsMap: true },
-		],
+		entries: EXPLORE,
 	},
 	{
 		id: 'admin',
@@ -97,9 +104,6 @@ const NAV_GROUPS: readonly NavGroup[] = [
 	},
 ]
 
-/** Bottom bar on phones (the last cell, "Menü", opens the drawer). */
-export const TAB_BAR: readonly NavEntry[] = [NAV_HOME, ...PRIMARY_INVENTORY]
-
 /** The part of the session user the navigation depends on. */
 type NavUser = Pick<SessionUser, 'admin' | 'rights' | 'canOpenMap'>
 
@@ -114,6 +118,18 @@ export function navFor(user: NavUser): NavGroup[] {
 		entries: g.entries.filter((e) => allowed(e, user)),
 	})).filter((g) => g.entries.length > 0)
 }
+
+const TAB_BARS: Record<BottomNav, readonly NavEntry[]> = {
+	inventory: [NAV_HOME, ...PRIMARY_INVENTORY],
+	explore: [NAV_HOME, ...EXPLORE],
+}
+
+/**
+ * Bottom bar on phones (the last cell, "Menü", opens the drawer). Whoever lost
+ * access to the map gets the inventory bar.
+ */
+export const tabBarFor = (user: SessionUser): readonly NavEntry[] =>
+	TAB_BARS[user.canOpenMap ? user.bottomNav : 'inventory']
 
 export const canAdd = (e: NavEntry, user: NavUser) => !!e.add && allowed(e.add, user)
 

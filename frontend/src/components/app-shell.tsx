@@ -29,7 +29,7 @@ import { Modal } from '~/components/ui/modal'
 import { SearchBar } from '~/components/ui/search-bar'
 import { cn } from '~/lib/cn'
 import { useQuickSearch } from '~/lib/items/use-quick-search'
-import { canAdd, isActivePath, NAV_HOME, type NavEntry, navFor, TAB_BAR } from '~/lib/nav'
+import { canAdd, isActivePath, NAV_HOME, type NavEntry, navFor, tabBarFor } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
 import { steadyData } from '~/lib/steady-data'
 
@@ -211,14 +211,19 @@ function TopBar(props: { user: SessionUser }) {
 	)
 }
 
-/** Phones: the most used pages plus "Menü", which opens the drawer. */
-function TabBar(props: { menuOpen: boolean; onMenu: () => void; menuId: string }) {
+/** Phones: the pages of the user's choice (account page) plus "Menü", which opens the drawer. */
+function TabBar(props: {
+	user: SessionUser
+	menuOpen: boolean
+	onMenu: () => void
+	menuId: string
+}) {
 	const location = useLocation()
 
 	return (
 		<nav class="tabbar" aria-label={m.nav_quick()}>
 			<ul>
-				<For each={TAB_BAR}>
+				<For each={tabBarFor(props.user)}>
 					{(entry) => {
 						const active = () => isActivePath(location().pathname, entry.to)
 						return (
@@ -313,7 +318,12 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 					{props.children}
 				</main>
 			</div>
-			<TabBar menuOpen={menuOpen()} onMenu={() => setMenuOpen(true)} menuId={menuId} />
+			<TabBar
+				user={props.user}
+				menuOpen={menuOpen()}
+				onMenu={() => setMenuOpen(true)}
+				menuId={menuId}
+			/>
 			<MenuDrawer
 				id={menuId}
 				user={props.user}

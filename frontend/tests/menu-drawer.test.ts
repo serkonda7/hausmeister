@@ -16,6 +16,7 @@ const user: SessionUser = {
 	admin: true,
 	rights: ADMIN_RIGHTS,
 	canOpenMap: true,
+	bottomNav: 'inventory',
 }
 const answers: Record<string, unknown> = {
 	'auth.session': user,
