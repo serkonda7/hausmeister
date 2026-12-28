@@ -90,10 +90,11 @@
 	}
 }
 
-/* Pins. The element is the 44px touch area. Inside, .map-dot holds the icon and
-   its ::before draws the shape: a drop for a place (the tip is on the spot), a
-   circle for a group, a square for a part. */
+/* Pins. The element is the 44px touch area. Inside, .map-dot is the visible shape
+   with the icon: a disc on a needle for a place (the needle's foot is on the spot),
+   a circle with a halo for a group, a square for a part. --pin is the state's colour. */
 .map-marker {
+	--pin: var(--primary);
 	display: grid;
 	place-items: center;
 	width: 2.75rem;
@@ -102,6 +103,18 @@
 	border: 0;
 	background: none;
 	z-index: 1;
+
+	/* The family's own pins among the sites. */
+	&.personal {
+		--pin: var(--map-pin);
+	}
+	&.unconfirmed {
+		--pin: var(--warning);
+	}
+	/* After unconfirmed: a gone place stays grey and only gets the badge. */
+	&.gone {
+		--pin: var(--muted-foreground);
+	}
 }
 
 button.map-marker {
@@ -110,81 +123,83 @@ button.map-marker {
 
 .map-dot {
 	position: relative;
-	isolation: isolate;
 	display: grid;
 	place-items: center;
-	width: 2rem;
-	height: 2rem;
-	color: #14251a;
+	width: 1.75rem;
+	height: 1.75rem;
+	border: 1.5px solid var(--pin);
+	border-radius: 50%;
+	background: var(--background);
+	box-shadow: 0 2px 6px rgb(0 0 0 / 55%);
+	color: var(--pin);
 	font-size: var(--text-sm);
 	font-weight: 700;
 
-	&::before {
-		content: "";
-		position: absolute;
-		z-index: -1;
-		inset: 0;
-		border: 2px solid #1b1c1f;
-		border-radius: 50%;
-		background: var(--primary);
+	.gone & {
+		border-style: dashed;
 	}
 }
 
-/* The square corner, turned down, reaches 0.207 of the width below the circle. */
+/* The needle and its foot. The head's height is HEAD_OFFSET in engine.tsx. */
 .map-pin {
 	align-items: end;
 
-	& .map-dot {
-		margin-bottom: 0.414rem;
-		transform-origin: 50% 120.7%;
+	&::before,
+	&::after {
+		content: "";
+		position: absolute;
+		left: 50%;
+		translate: -50%;
+		background: var(--pin);
+	}
+	&::before {
+		bottom: 0;
+		width: 2px;
+		height: 0.75rem;
+	}
+	&::after {
+		bottom: -3px;
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		box-shadow: 0 0 0 1.5px var(--background);
+	}
+	&.gone::after {
+		background: var(--background);
+		box-shadow: 0 0 0 1.5px var(--pin);
+	}
 
-		&::before {
-			border-radius: 50% 50% 0;
-			rotate: 45deg;
-		}
+	& .map-dot {
+		margin-bottom: 0.75rem;
+		transform-origin: 50% 100%;
 	}
 }
 
 /* Smaller than the place's pin, so that both show. */
 .map-part .map-dot {
-	width: 1.625rem;
-	height: 1.625rem;
-	font-weight: 600;
-
-	&::before {
-		border-radius: var(--radius-sm);
-	}
+	width: 1.375rem;
+	height: 1.375rem;
+	border-radius: 6px;
+	font-size: var(--text-xs);
 }
 
 .map-cluster .map-dot {
+	width: 1.875rem;
+	height: 1.875rem;
+	background: color-mix(in srgb, var(--pin) 8%, var(--background));
+	box-shadow:
+		0 0 0 4px color-mix(in srgb, var(--pin) 18%, transparent),
+		0 2px 5px 4px rgb(0 0 0 / 25%);
 	color: var(--foreground);
-
-	&::before {
-		border-color: var(--primary);
-		background: var(--card);
-	}
-}
-
-.map-marker.gone .map-dot {
-	color: var(--muted-foreground);
-
-	&::before {
-		border: 2px dashed var(--muted-foreground);
-		background: #1b1c1f;
-	}
-}
-
-/* The family's own pins among the sites. */
-.map-marker.personal .map-dot::before {
-	background: var(--map-pin);
 }
 
 /* Only a badge: it goes with every shape and fill. */
-.map-marker.unconfirmed .map-dot::after {
+.map-marker.unconfirmed .map-dot::after,
+.map-cluster.some-unconfirmed .map-dot::after {
 	content: "?";
 	position: absolute;
-	top: -0.375rem;
-	right: -0.375rem;
+	top: -0.5rem;
+	right: -0.5rem;
 	width: 1rem;
 	height: 1rem;
 	border-radius: 50%;
@@ -200,7 +215,7 @@ button.map-marker {
 /* Always laid out, so that the engine can measure it. */
 .map-name {
 	position: absolute;
-	top: calc(100% + 1px);
+	top: calc(100% + 4px);
 	left: 50%;
 	translate: -50%;
 	visibility: hidden;
@@ -227,36 +242,34 @@ button.map-marker {
 	}
 }
 
-/* Grows from the tip, which stays on the spot. */
+/* The head fills with its colour and grows from the needle, which stays on the spot. */
 .map-marker.selected {
 	z-index: 3;
 
 	& .map-dot {
 		scale: 1.3;
-
-		&::before {
-			box-shadow: 0 0 0 2px #f5f5f5;
-		}
+		border-style: solid;
+		background: var(--pin);
+		color: var(--background);
 	}
 }
 
 .map-picker {
+	--pin: var(--foreground);
 	z-index: 3;
 	cursor: grab;
 
 	& .map-dot {
 		scale: 1.25;
-
-		&::before {
-			background: #f5f5f5;
-		}
+		background: var(--pin);
+		color: var(--background);
 	}
 }
 
 .map-marker:focus-visible {
 	outline: none;
 
-	& .map-dot::before {
+	& .map-dot {
 		outline: 3px solid var(--ring);
 		outline-offset: 3px;
 	}

@@ -37,8 +37,8 @@ const CLUSTER_RADIUS = 36
 const UNCLUSTERED_ZOOM = 16
 /** From this zoom on markers show their names, where there is room. */
 const NAMES_ZOOM = 14
-/** How far the head of a pin is above its tip (2rem wide, see map.css). */
-const HEAD_OFFSET = 23
+/** How far the middle of a pin's head is above its foot (see .map-pin in map.css). */
+const HEAD_OFFSET = 26
 
 /** A marker element: a 44px button (or plain image) around the visible shape. */
 function markerElement(interactive: boolean, className: string) {
@@ -66,7 +66,7 @@ function markerLabel(d: MapMarker) {
 	return d.unconfirmed ? m.map_marker_unconfirmed({ label }) : label
 }
 
-/** A pin points at its place with the tip, a part is centred on it. */
+/** A pin stands on its place with the needle's foot, a part is centred on it. */
 const createMarker = (el: HTMLElement, d: MapMarker) =>
 	new Marker({ element: el, anchor: d.part ? 'center' : 'bottom' })
 
@@ -187,7 +187,9 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			if (group.length < 2) continue
 			const gone = group.every((d) => d.gone)
 			const unconfirmed = group.filter((d) => d.unconfirmed).length
-			const state = `${gone ? ' gone' : ''}${unconfirmed ? ' unconfirmed' : ''}`
+			// Amber only when nothing in it is confirmed; otherwise just the badge.
+			const check = unconfirmed === group.length ? ' unconfirmed' : ' some-unconfirmed'
+			const state = `${gone ? ' gone' : ''}${unconfirmed ? check : ''}`
 			const { el, dot } = markerElement(true, `map-cluster${state}`)
 			const count = group.length
 			dot.textContent = String(count)
@@ -255,7 +257,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 				const { el, dot } = markerElement(interactive, stateClass(data))
 				const icon = data.icon
 				const off = render(
-					() => (typeof icon === 'string' ? <Icon name={icon} size={16} /> : icon),
+					() => (typeof icon === 'string' ? <Icon name={icon} size={15} /> : icon),
 					dot,
 				)
 				const name = el.appendChild(document.createElement('span'))
@@ -307,7 +309,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		}
 		if (!picker) {
 			const { el, dot } = markerElement(true, 'map-pin map-picker')
-			render(() => <Icon name="arrows-move" size={18} />, dot)
+			render(() => <Icon name="arrows-move" size={16} />, dot)
 			el.setAttribute('aria-label', m.map_picker())
 			const marker = new Marker({
 				element: el,
