@@ -55,7 +55,7 @@ export function ScanRows(props: { entries: readonly EntryRow[]; label: string })
 function scanNote(d: DocumentSummary) {
 	const { title, detail } = documentLook(d)
 	if (d.status === 'failed') return `${title} · ${detail}`
-	return allPagesChecked(d) ? m.trespass_scan_finish() : detail
+	return allPagesChecked(d) ? m.spurnase_scan_finish() : detail
 }
 
 function Rows(props: {
@@ -84,7 +84,7 @@ function Row(props: {
 	const byline = () =>
 		[props.entry.author, props.entry.publisher, props.entry.year].filter(Boolean).join(' · ')
 	return (
-		<Link {...props.link} class="nav-row trespass-entry focus-ring">
+		<Link {...props.link} class="nav-row spurnase-entry focus-ring">
 			<Icon name={props.icon} size={20} class={props.tone ?? 'muted'} />
 			<span class="stack gap-0 grow break">
 				<span class="medium">{props.entry.title}</span>

@@ -6,8 +6,8 @@ import { can } from 'shared/src/roles/rights'
 import { createEffect, createMemo, createSignal, on, Show } from 'solid-js'
 import { siteSearchText } from '~/components/sites/map-text'
 import { SiteRows } from '~/components/sites/site-row'
-import { SourceRows } from '~/components/trespass/entry-rows'
-import { Section } from '~/components/trespass/section'
+import { SourceRows } from '~/components/spurnase/entry-rows'
+import { Section } from '~/components/spurnase/section'
 import { Button } from '~/components/ui/button'
 import { PageHeader } from '~/components/ui/page-header'
 import { QueryStatus } from '~/components/ui/query-status'
@@ -19,24 +19,24 @@ import { str } from '~/lib/search-params'
 import { filterSites } from '~/lib/sites/list-search'
 import { createSiteSearch, sitesQuery } from '~/lib/sites/queries'
 import { createSearchText } from '~/lib/sites/search-text'
+import { loadSpurnase } from '~/lib/spurnase/load'
 import { steadyData } from '~/lib/steady-data'
-import { loadTrespass } from '~/lib/trespass/load'
 
 const MAX_ROWS = 10
 
-export const Route = createFileRoute('/_authed/trespass/search')({
+export const Route = createFileRoute('/_authed/spurnase/search')({
 	validateSearch: (raw: Record<string, unknown>): { q?: string } => ({ q: str(raw.q, 100, 1) }),
 	beforeLoad: ({ context }) => {
 		if (!can(context.user, 'map.read')) throw notFound()
 	},
-	loader: ({ context }) => loadTrespass(context.queryClient),
-	head: () => ({ meta: [{ title: `${m.trespass_search_title()} · ${m.area_trespass()}` }] }),
-	component: TrespasSearch,
+	loader: ({ context }) => loadSpurnase(context.queryClient),
+	head: () => ({ meta: [{ title: `${m.spurnase_search_title()} · ${m.area_spurnase()}` }] }),
+	component: SpurnaseSearch,
 })
 
-function TrespasSearch() {
+function SpurnaseSearch() {
 	const search = Route.useSearch()
-	const navigate = useNavigate({ from: '/trespass/search' })
+	const navigate = useNavigate({ from: '/spurnase/search' })
 	const q = () => search().q?.trim() ?? ''
 	const box = createSearchText(
 		() => search().q,
@@ -64,7 +64,7 @@ function TrespasSearch() {
 
 	return (
 		<div class="stack gap-4">
-			<PageHeader title={m.trespass_search_title()} />
+			<PageHeader title={m.spurnase_search_title()} />
 			<form
 				onSubmit={(e) => {
 					e.preventDefault()
@@ -73,16 +73,16 @@ function TrespasSearch() {
 			>
 				<SearchBar
 					class="full-width"
-					ariaLabel={m.trespass_search_label()}
-					placeholder={m.area_search_trespass()}
+					ariaLabel={m.spurnase_search_label()}
+					placeholder={m.area_search_spurnase()}
 					value={box.text()}
 					onInput={box.input}
 				/>
 			</form>
 
-			<Show when={q()} fallback={<p class="hint">{m.trespass_search_hint()}</p>}>
+			<Show when={q()} fallback={<p class="hint">{m.spurnase_search_hint()}</p>}>
 				<Section
-					id="trespass-sites"
+					id="spurnase-sites"
 					title={m.nav_sites()}
 					count={siteCount()}
 					more={
@@ -102,7 +102,7 @@ function TrespasSearch() {
 							sitesQ.isError
 								? actionErrorText(sitesQ.error)
 								: server.failed()
-									? m.trespass_search_incomplete()
+									? m.spurnase_search_incomplete()
 									: undefined
 						}
 						empty={sites().length ? undefined : m.common_no_matches()}
@@ -110,7 +110,7 @@ function TrespasSearch() {
 				</Section>
 
 				<Section
-					id="trespass-sources"
+					id="spurnase-sources"
 					title={m.nav_bibliography()}
 					count={allEntries() ? entries().length : undefined}
 					more={

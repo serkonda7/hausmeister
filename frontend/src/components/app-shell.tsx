@@ -3,7 +3,7 @@
 // it, a grouped sidebar that collapses to an icon rail (remembered per
 // browser), and the page. Phones get a bottom tab bar instead; its "Menü"
 // opens the full navigation as a drawer. Entries come from frontend/src/lib/nav.ts,
-// for the area (Hausmeister or Trespass, frontend/src/lib/area.ts) the page is in.
+// for the area (Hausmeister or Spürnase, frontend/src/lib/area.ts) the page is in.
 import {
 	DropdownMenu,
 	NavSidebar,
@@ -28,11 +28,12 @@ import {
 	onMount,
 	Show,
 } from 'solid-js'
+import { AREA_LOGOS, AreaLogo } from '~/components/area-logo'
 import { buttonVariants } from '~/components/ui/button'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { SearchBar } from '~/components/ui/search-bar'
-import { type Area, areaFor, hasTrespass, markAppRunning, rememberArea } from '~/lib/area'
+import { type Area, areaFor, hasSpurnase, markAppRunning, rememberArea } from '~/lib/area'
 import { cn } from '~/lib/cn'
 import { useQuickSearch } from '~/lib/items/use-quick-search'
 import { AREAS, canAdd, isActiveEntry, type NavEntry, navFor } from '~/lib/nav'
@@ -69,24 +70,6 @@ function setCollapsed(next: boolean) {
 	}
 }
 
-/** Shown in the area switcher and as the browser tab's icon. */
-const AREA_LOGOS: Record<Area, string> = {
-	hausmeister: '/favicon.svg',
-	trespass: '/spurnase.svg',
-}
-
-function AreaLogo(props: { area: Area; size?: number }) {
-	return (
-		<img
-			src={AREA_LOGOS[props.area]}
-			alt=""
-			width={props.size ?? 20}
-			height={props.size ?? 20}
-			class="area-logo"
-		/>
-	)
-}
-
 /** Points the SVG icon link of index.html at the area's logo. */
 function setTabIcon(area: Area) {
 	window.document
@@ -95,7 +78,12 @@ function setTabIcon(area: Area) {
 }
 
 /** The current area's name; opens a menu with both areas, each leading to its start page. */
-function AreaSwitcher(props: { area: Area; iconOnly?: boolean; class?: string }) {
+function AreaSwitcher(props: {
+	area: Area
+	iconOnly?: boolean
+	logoSize?: number
+	class?: string
+}) {
 	const navigate = useNavigate()
 	const current = () => AREAS[props.area]
 	const label = () => m.area_switch({ area: current().label() })
@@ -117,7 +105,7 @@ function AreaSwitcher(props: { area: Area; iconOnly?: boolean; class?: string })
 				onSelect: () => void navigate({ to: AREAS[area].home }),
 			}))}
 		>
-			<AreaLogo area={props.area} size={22} />
+			<AreaLogo area={props.area} size={props.logoSize ?? 22} />
 			<Show when={!props.iconOnly}>
 				<span class="area-switcher-name">{current().label()}</span>
 				<Icon name="chevron-down" size={18} class="muted" />
@@ -130,7 +118,6 @@ function AreaSwitcher(props: { area: Area; iconOnly?: boolean; class?: string })
 function MainNav(props: {
 	user: SessionUser
 	area: Area
-	header?: JSX.Element
 	collapsed?: boolean
 	/** The collapsed rail expands over the page while the mouse rests on it. */
 	expandOnHover?: boolean
@@ -163,7 +150,6 @@ function MainNav(props: {
 			expandOnHover={props.expandOnHover}
 			storageKey={FOLDED_KEY}
 			class={props.class}
-			header={props.header}
 			onNavigate={(event, href) => {
 				// Modified clicks keep the browser's behaviour (new tab, window).
 				if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -186,7 +172,7 @@ function SidebarCorner(props: { user: SessionUser; area: Area }) {
 	return (
 		<div class={cn('sidebar-corner', collapsed() && 'sidebar-corner-collapsed')}>
 			<Show
-				when={hasTrespass(props.user)}
+				when={hasSpurnase(props.user)}
 				fallback={
 					<Show when={!collapsed()}>
 						<Link to="/" class="brand focus-ring">
@@ -210,8 +196,8 @@ function SidebarCorner(props: { user: SessionUser; area: Area }) {
 
 /** Search field of the top bar (wide screens): opens the area's results page with `q`. */
 function QuickSearch(props: { area: Area }) {
-	const trespass = () => props.area === 'trespass'
-	const { q, setQ, onSubmit } = useQuickSearch(() => (trespass() ? '/trespass/search' : '/items'))
+	const spurnase = () => props.area === 'spurnase'
+	const { q, setQ, onSubmit } = useQuickSearch(() => (spurnase() ? '/spurnase/search' : '/items'))
 	createEffect(
 		on(
 			() => props.area,
@@ -226,7 +212,7 @@ function QuickSearch(props: { area: Area }) {
 				value={q()}
 				onInput={setQ}
 				ariaLabel={m.nav_search()}
-				placeholder={trespass() ? m.area_search_trespass() : m.nav_search_placeholder()}
+				placeholder={spurnase() ? m.area_search_spurnase() : m.nav_search_placeholder()}
 				shortcutKey="k"
 			/>
 		</form>
@@ -280,13 +266,22 @@ function TopBar(props: { user: SessionUser; area: Area }) {
 	return (
 		<header class="topbar">
 			<SidebarCorner user={props.user} area={props.area} />
-			<Link
-				to={AREAS[props.area].home as '/'}
-				activeOptions={{ exact: true }}
-				class="brand brand-mobile focus-ring"
+			{/* Phones: the area switcher, or the brand for users with one area. */}
+			<Show
+				when={hasSpurnase(props.user)}
+				fallback={
+					<Link
+						to="/"
+						activeOptions={{ exact: true }}
+						class="brand brand-mobile focus-ring"
+					>
+						<AreaLogo area={props.area} size={28} />
+						{AREAS[props.area].label()}
+					</Link>
+				}
 			>
-				{AREAS[props.area].label()}
-			</Link>
+				<AreaSwitcher area={props.area} logoSize={28} class="area-switcher-mobile" />
+			</Show>
 			<QuickSearch area={props.area} />
 			<div class="topbar-end">
 				<InboxLink />
@@ -356,16 +351,7 @@ function MenuDrawer(props: {
 			open={props.open}
 			onClose={props.onClose}
 		>
-			<MainNav
-				user={props.user}
-				area={props.area}
-				class="drawer-nav"
-				header={
-					<Show when={hasTrespass(props.user)}>
-						<AreaSwitcher area={props.area} class="area-switcher-drawer" />
-					</Show>
-				}
-			/>
+			<MainNav user={props.user} area={props.area} class="drawer-nav" />
 		</Modal>
 	)
 }

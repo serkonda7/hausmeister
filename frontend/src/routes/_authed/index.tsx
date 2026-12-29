@@ -7,6 +7,7 @@ import type { LoanOverview } from 'shared/src/loans/types'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
+import { AreaTitle } from '~/components/area-logo'
 import { ItemResults } from '~/components/items/item-card'
 import { TransferCard } from '~/components/transfers/transfer'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -27,8 +28,8 @@ export const Route = createFileRoute('/_authed/')({
 	// Opening the app here (installed app, bookmark, after login) leads to the area
 	// last used. Preloads (hovering a link) don't count as opening it.
 	beforeLoad: ({ context, preload }) => {
-		if (!preload && isAppStart() && areaFor(context.user) === 'trespass')
-			throw redirect({ to: '/trespass', replace: true })
+		if (!preload && isAppStart() && areaFor(context.user) === 'spurnase')
+			throw redirect({ to: '/spurnase', replace: true })
 	},
 	// Loader warms the Query cache; the component reads via useQuery.
 	loader: ({ context }) => {
@@ -136,6 +137,7 @@ function Home() {
 	return (
 		<div class="stack gap-4">
 			<header class="page-header stack gap-4">
+				<AreaTitle area="hausmeister" />
 				<form class="stack" onSubmit={onSubmit}>
 					<div class="row">
 						<SearchBar

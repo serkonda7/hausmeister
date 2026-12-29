@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from '@tanstack/solid-router'
 import { loginRedirect } from 'shared/src/login-redirect'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, Show } from 'solid-js'
+import { AreaLogo } from '~/components/area-logo'
 import { GoogleButton } from '~/components/google-button'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
@@ -68,6 +69,7 @@ function LoginPage() {
 
 	return (
 		<main class="auth-page">
+			<AreaLogo area="hausmeister" size={96} />
 			<h1 class="page-title">{m.app_name()}</h1>
 			<Card>
 				<CardHeader>

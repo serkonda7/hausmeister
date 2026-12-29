@@ -111,6 +111,7 @@ body {
 .brand-mobile {
 	display: flex;
 	align-items: center;
+	gap: var(--space-2);
 	height: var(--control-height);
 	@media (min-width: 48rem) {
 		display: none;
@@ -130,6 +131,23 @@ body {
 .area-logo {
 	flex-shrink: 0;
 }
+/* Heading of an area's start page: the large logo with the name beside it.
+   On phones the top bar already shows both, so only screen readers get it. */
+.area-title {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	font-size: var(--text-2xl);
+	line-height: var(--leading-2xl);
+	font-weight: 700;
+	@media (width < 48rem) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
 .area-switcher-name {
 	flex: 1;
 	min-width: 0;
@@ -144,8 +162,14 @@ body {
 	height: 2.25rem;
 	padding: 0;
 }
-.area-switcher-drawer {
-	width: 100%;
+/* In the phone top bar, as wide as its content; the logo lines up with the page below. */
+.area-switcher-mobile {
+	flex: 0 1 auto;
+	margin-left: calc(-1 * var(--space-2));
+	padding-inline: var(--space-2);
+	@media (min-width: 48rem) {
+		display: none;
+	}
 }
 
 /* Top-left corner, as wide as the sidebar below it. */
@@ -342,6 +366,10 @@ body {
 
 /* Pages outside the shell (login, invite). */
 .auth-page {
+	& > .area-logo {
+		align-self: center;
+		margin-bottom: var(--space-3);
+	}
 	& > .page-title {
 		text-align: center;
 		margin-bottom: var(--space-4);

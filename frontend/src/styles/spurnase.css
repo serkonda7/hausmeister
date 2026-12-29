@@ -1,6 +1,6 @@
-/* Start and search page of the history area (components/trespass). */
+/* Start and search page of the history area (components/spurnase). */
 
-.trespass-entry {
+.spurnase-entry {
 	align-items: flex-start;
 	gap: var(--space-3);
 	padding-block: var(--space-3);

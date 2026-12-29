@@ -55,7 +55,7 @@ export const Route = createFileRoute('/_authed/map/')({
 		if (can(context.user, 'map.write')) void qc.prefetchQuery(locationsQuery())
 		await Promise.all([qc.ensureQueryData(sitesQuery()), qc.ensureQueryData(mapPinsQuery())])
 	},
-	head: () => ({ meta: [{ title: `${m.nav_map()} · ${m.area_trespass()}` }] }),
+	head: () => ({ meta: [{ title: `${m.nav_map()} · ${m.area_spurnase()}` }] }),
 	component: MapPage,
 })
 

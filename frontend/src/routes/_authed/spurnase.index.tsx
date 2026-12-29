@@ -4,9 +4,10 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-ro
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createMemo, createSignal, Show } from 'solid-js'
+import { AreaTitle } from '~/components/area-logo'
 import { SiteRows } from '~/components/sites/site-row'
-import { ScanRows } from '~/components/trespass/entry-rows'
-import { Section } from '~/components/trespass/section'
+import { ScanRows } from '~/components/spurnase/entry-rows'
+import { Section } from '~/components/spurnase/section'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { QueryStatus } from '~/components/ui/query-status'
@@ -15,21 +16,21 @@ import { needsReview, sortEntries } from '~/lib/bibliography/entry-list'
 import { bibliographyQuery } from '~/lib/bibliography/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { sitesQuery } from '~/lib/sites/queries'
+import { loadSpurnase } from '~/lib/spurnase/load'
 import { steadyData } from '~/lib/steady-data'
-import { loadTrespass } from '~/lib/trespass/load'
 
 const MAX_ROWS = 6
 
-export const Route = createFileRoute('/_authed/trespass/')({
+export const Route = createFileRoute('/_authed/spurnase/')({
 	beforeLoad: ({ context }) => {
 		if (!can(context.user, 'map.read')) throw notFound()
 	},
-	loader: ({ context }) => loadTrespass(context.queryClient),
-	head: () => ({ meta: [{ title: `${m.nav_home()} · ${m.area_trespass()}` }] }),
-	component: TrespassHome,
+	loader: ({ context }) => loadSpurnase(context.queryClient),
+	head: () => ({ meta: [{ title: `${m.nav_home()} · ${m.area_spurnase()}` }] }),
+	component: SpurnaseHome,
 })
 
-function TrespassHome() {
+function SpurnaseHome() {
 	const ctx = Route.useRouteContext()
 	const navigate = useNavigate()
 	const sitesQ = useQuery(() => sitesQuery())
@@ -51,17 +52,18 @@ function TrespassHome() {
 	const [text, setText] = createSignal('')
 	const search = (e: SubmitEvent) => {
 		e.preventDefault()
-		void navigate({ to: '/trespass/search', search: { q: text().trim() || undefined } })
+		void navigate({ to: '/spurnase/search', search: { q: text().trim() || undefined } })
 	}
 
 	return (
 		<div class="stack gap-4">
 			<header class="page-header stack gap-4">
+				<AreaTitle area="spurnase" />
 				<form class="row" onSubmit={search}>
 					<SearchBar
 						class="grow"
-						ariaLabel={m.trespass_search_label()}
-						placeholder={m.area_search_trespass()}
+						ariaLabel={m.spurnase_search_label()}
+						placeholder={m.area_search_spurnase()}
 						value={text()}
 						onInput={setText}
 					/>
@@ -82,7 +84,7 @@ function TrespassHome() {
 			</header>
 
 			<Section
-				id="trespass-recent"
+				id="spurnase-recent"
 				title={m.home_recent()}
 				more={
 					<Show when={newest().length}>
@@ -110,8 +112,8 @@ function TrespassHome() {
 
 			<Show when={unconfirmed().length}>
 				<Section
-					id="trespass-unconfirmed"
-					title={m.trespass_unconfirmed()}
+					id="spurnase-unconfirmed"
+					title={m.spurnase_unconfirmed()}
 					count={unconfirmed().length}
 					more={
 						<Link to="/sites" search={{ check: ['unconfirmed'] }} class="link small">
@@ -121,7 +123,7 @@ function TrespassHome() {
 				>
 					<SiteRows
 						sites={unconfirmed().slice(0, MAX_ROWS)}
-						label={m.trespass_unconfirmed()}
+						label={m.spurnase_unconfirmed()}
 					/>
 				</Section>
 			</Show>
@@ -131,8 +133,8 @@ function TrespassHome() {
 			</Show>
 			<Show when={scans().length}>
 				<Section
-					id="trespass-scans"
-					title={m.trespass_scans()}
+					id="spurnase-scans"
+					title={m.spurnase_scans()}
 					count={scans().length}
 					more={
 						<Show when={scans().length > MAX_ROWS && !allScans()}>
@@ -148,7 +150,7 @@ function TrespassHome() {
 				>
 					<ScanRows
 						entries={allScans() ? scans() : scans().slice(0, MAX_ROWS)}
-						label={m.trespass_scans()}
+						label={m.spurnase_scans()}
 					/>
 				</Section>
 			</Show>

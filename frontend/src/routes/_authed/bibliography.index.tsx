@@ -53,7 +53,7 @@ export const Route = createFileRoute('/_authed/bibliography/')({
 		void context.queryClient.prefetchQuery(savedFiltersQuery('bibliography'))
 		await context.queryClient.ensureQueryData(bibliographyQuery())
 	},
-	head: () => ({ meta: [{ title: `${m.bib_title()} · ${m.area_trespass()}` }] }),
+	head: () => ({ meta: [{ title: `${m.bib_title()} · ${m.area_spurnase()}` }] }),
 	component: BibliographyPage,
 })
 

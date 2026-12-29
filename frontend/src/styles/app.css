@@ -19,11 +19,11 @@
 @import "./map-page.css" layer(app);
 @import "./sites.css" layer(app);
 @import "./bibliography.css" layer(app);
-@import "./trespass.css" layer(app);
+@import "./spurnase.css" layer(app);
 @import "./utilities.css" layer(utilities);
 
 /* Design tokens (shadcn-style names, conex palette: neutral dark surfaces
-   with a faint blue-slate tint, green accent, rust in Trespass). Dark only; WCAG AA contrast.
+   with a faint blue-slate tint, green accent, rust in Spürnase). Dark only; WCAG AA contrast.
    `primary` is the readable accent for text, borders and rings;
    `primary-solid` fills buttons and chips (dark text on it). */
 :root {
@@ -123,9 +123,9 @@
 	--segmented-control-selected-bg: var(--primary-solid);
 }
 
-/* The Trespass area (`data-area`, set by src/components/app-shell.tsx) has a rust
+/* The Spürnase area (`data-area`, set by src/components/app-shell.tsx) has a rust
    accent. `:where` keeps the specificity of `:root`, so the print rules below win. */
-:root:where([data-area="trespass"]) {
+:root:where([data-area="spurnase"]) {
 	--primary: #ec7f35;
 	--primary-solid: #db7029;
 	--primary-solid-hover: #ec8540;

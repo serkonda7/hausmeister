@@ -1,12 +1,12 @@
-// The app's two areas: the household ("Hausmeister") and history and urbex ("Spürnase", `trespass` in code and URLs).
+// The app's two areas: the household ("Hausmeister") and history and urbex ("Spürnase", `spurnase` in code and URLs).
 // The URL decides the area; pages both share keep the one the user came from.
 // The beforeLoad of "/" imports this file, so it is in the initial bundle: keep it small.
 import { type Caller, can } from 'shared/src/roles/rights'
 import { createSignal } from 'solid-js'
 
-export type Area = 'hausmeister' | 'trespass'
+export type Area = 'hausmeister' | 'spurnase'
 
-const TRESPASS_PATHS = ['/trespass', '/map', '/sites', '/bibliography']
+const SPURNASE_PATHS = ['/spurnase', '/map', '/sites', '/bibliography']
 const NEUTRAL_PATHS = ['/account', '/notifications', '/admin']
 
 /** Whether `pathname` is the page `to` or below it ("/" only matches itself). */
@@ -18,7 +18,7 @@ export function isActivePath(pathname: string, to: string): boolean {
 /** The area a page belongs to; undefined for the pages both share. */
 function areaOfPath(pathname: string): Area | undefined {
 	const within = (paths: readonly string[]) => paths.some((p) => isActivePath(pathname, p))
-	if (within(TRESPASS_PATHS)) return 'trespass'
+	if (within(SPURNASE_PATHS)) return 'spurnase'
 	return within(NEUTRAL_PATHS) ? undefined : 'hausmeister'
 }
 
@@ -32,7 +32,7 @@ function readArea(): Area | undefined {
 	for (const store of STORES) {
 		try {
 			const stored = window[store].getItem(AREA_KEY)
-			if (stored === 'hausmeister' || stored === 'trespass') return stored
+			if (stored === 'hausmeister' || stored === 'spurnase') return stored
 		} catch {
 			// Storage blocked: start with the default.
 		}
@@ -54,15 +54,15 @@ export function rememberArea(area: Area) {
 }
 
 /** Whether the user may switch areas; without the map there is only the household. */
-export const hasTrespass = (user: Caller) => can(user, 'map.read')
+export const hasSpurnase = (user: Caller) => can(user, 'map.read')
 
 /** The area `pathname` is shown in; without a path, the one last used. */
 export function areaFor(user: Caller, pathname?: string): Area {
-	if (!hasTrespass(user)) return 'hausmeister'
+	if (!hasSpurnase(user)) return 'hausmeister'
 	return (
 		(pathname === undefined ? undefined : areaOfPath(pathname)) ??
 		lastArea() ??
-		(can(user, 'items.read') ? 'hausmeister' : 'trespass')
+		(can(user, 'items.read') ? 'hausmeister' : 'spurnase')
 	)
 }
 

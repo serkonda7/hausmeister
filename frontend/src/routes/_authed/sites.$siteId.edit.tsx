@@ -49,7 +49,7 @@ export const Route = createFileRoute('/_authed/sites/$siteId/edit')({
 	head: ({ loaderData }) => ({
 		meta: [
 			{
-				title: `${m.siteform_edit_title({ name: loaderData?.name ?? '' })} · ${m.area_trespass()}`,
+				title: `${m.siteform_edit_title({ name: loaderData?.name ?? '' })} · ${m.area_spurnase()}`,
 			},
 		],
 	}),

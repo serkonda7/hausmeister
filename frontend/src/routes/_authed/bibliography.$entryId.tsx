@@ -46,7 +46,7 @@ export const Route = createFileRoute('/_authed/bibliography/$entryId')({
 		}
 	},
 	head: ({ loaderData }) => ({
-		meta: [{ title: `${loaderData?.title ?? m.bib_title()} · ${m.area_trespass()}` }],
+		meta: [{ title: `${loaderData?.title ?? m.bib_title()} · ${m.area_spurnase()}` }],
 	}),
 	component: DocumentRoute,
 })

@@ -28,7 +28,7 @@ export type NavEntry = Allowed & {
 export type NavGroup = { id: string; label?: () => string; entries: readonly NavEntry[] }
 
 const HOME: NavEntry = { to: '/', label: m.nav_home, icon: 'home' }
-const TRESPASS_HOME: NavEntry = { to: '/trespass', label: m.nav_home, icon: 'home', exact: true }
+const SPURNASE_HOME: NavEntry = { to: '/spurnase', label: m.nav_home, icon: 'home', exact: true }
 
 const ITEMS: NavEntry = {
 	to: '/items',
@@ -60,7 +60,7 @@ const BIBLIOGRAPHY: NavEntry = {
 }
 
 const HAUSMEISTER_TABS = [HOME, ITEMS, LOCATIONS, SCAN]
-const TRESPASS_TABS = [TRESPASS_HOME, MAP, SITES, BIBLIOGRAPHY]
+const SPURNASE_TABS = [SPURNASE_HOME, MAP, SITES, BIBLIOGRAPHY]
 
 const ADMIN: NavGroup = {
 	id: 'admin',
@@ -131,11 +131,11 @@ export const AREAS: Record<Area, AreaNav> = {
 		],
 		tabs: HAUSMEISTER_TABS,
 	},
-	trespass: {
-		label: m.area_trespass,
-		home: TRESPASS_HOME.to,
-		groups: [{ id: 'home', entries: TRESPASS_TABS }, ADMIN],
-		tabs: TRESPASS_TABS,
+	spurnase: {
+		label: m.area_spurnase,
+		home: SPURNASE_HOME.to,
+		groups: [{ id: 'home', entries: SPURNASE_TABS }, ADMIN],
+		tabs: SPURNASE_TABS,
 	},
 }
 

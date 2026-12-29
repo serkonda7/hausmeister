@@ -36,7 +36,7 @@ export const Route = createFileRoute('/_authed/sites/')({
 	loader: async ({ context }) => {
 		await context.queryClient.ensureQueryData(sitesQuery())
 	},
-	head: () => ({ meta: [{ title: `${m.nav_sites()} · ${m.area_trespass()}` }] }),
+	head: () => ({ meta: [{ title: `${m.nav_sites()} · ${m.area_spurnase()}` }] }),
 	component: SitesPage,
 })
 

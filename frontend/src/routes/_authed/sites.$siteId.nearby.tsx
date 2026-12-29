@@ -47,7 +47,7 @@ export const Route = createFileRoute('/_authed/sites/$siteId/nearby')({
 	head: ({ loaderData }) => ({
 		meta: [
 			{
-				title: `${m.sitenearby_page_title({ name: loaderData?.name ?? '' })} · ${m.area_trespass()}`,
+				title: `${m.sitenearby_page_title({ name: loaderData?.name ?? '' })} · ${m.area_spurnase()}`,
 			},
 		],
 	}),
