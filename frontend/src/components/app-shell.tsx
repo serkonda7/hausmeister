@@ -72,7 +72,7 @@ function setCollapsed(next: boolean) {
 /** Shown in the area switcher and as the browser tab's icon. */
 const AREA_LOGOS: Record<Area, string> = {
 	hausmeister: '/favicon.svg',
-	trespass: '/trespass.svg',
+	trespass: '/spurnase.svg',
 }
 
 function AreaLogo(props: { area: Area; size?: number }) {

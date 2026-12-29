@@ -27,7 +27,7 @@ test('"/" opens the area last used, and is the start page of Hausmeister afterwa
 	expect(await view.evaluate(`document.querySelector('${SWITCHER}').textContent`)).toBe(
 		messages.area_trespass,
 	)
-	expect(await view.evaluate(TAB_ICON)).toBe('/trespass.svg')
+	expect(await view.evaluate(TAB_ICON)).toBe('/spurnase.svg')
 
 	await view.click(SWITCHER)
 	await until(view, `!!document.querySelector('.dropdown-menu:popover-open')`)

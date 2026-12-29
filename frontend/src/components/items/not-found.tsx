@@ -3,7 +3,6 @@
 import { Link, useLocation, useRouteContext } from '@tanstack/solid-router'
 import { splitErrorCode } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
-import { Show } from 'solid-js'
 import { buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
 import { areaFor } from '~/lib/area'
@@ -38,10 +37,6 @@ export function NotFoundCard(props: { kind: keyof typeof TEXTS }) {
 	return (
 		<Card>
 			<CardHeader>
-				{/* Easter egg: whoever looks for a site that is not there stands at the fence. */}
-				<Show when={props.kind === 'site'}>
-					<img src="/trespass-fence.svg" alt="" width={96} height={96} />
-				</Show>
 				<CardTitle>
 					<h1>{text().title()}</h1>
 				</CardTitle>

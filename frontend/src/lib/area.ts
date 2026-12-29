@@ -1,4 +1,4 @@
-// The app's two areas: the household ("Hausmeister") and history and urbex ("Trespass").
+// The app's two areas: the household ("Hausmeister") and history and urbex ("Spürnase", `trespass` in code and URLs).
 // The URL decides the area; pages both share keep the one the user came from.
 // The beforeLoad of "/" imports this file, so it is in the initial bundle: keep it small.
 import { type Caller, can } from 'shared/src/roles/rights'

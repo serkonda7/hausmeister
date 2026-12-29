@@ -15,7 +15,7 @@
   "dev_ui_name_hint": "Gib einen Namen ein, um den Fehler auszublenden.",
   "dev_ui_failure": "Die Liste konnte nicht geladen werden.",
   "area_hausmeister": "Hausmeister",
-  "area_trespass": "Trespass",
+  "area_trespass": "Spürnase",
   "area_switch": "Bereich wechseln (aktuell {area})",
   "area_search_trespass": "Einträge und Quellen suchen …",
   "nav_home": "Start",

@@ -23,7 +23,7 @@
 @import "./utilities.css" layer(utilities);
 
 /* Design tokens (shadcn-style names, conex palette: neutral dark surfaces
-   with a faint blue-slate tint, green accent, violet in Trespass). Dark only; WCAG AA contrast.
+   with a faint blue-slate tint, green accent, rust in Trespass). Dark only; WCAG AA contrast.
    `primary` is the readable accent for text, borders and rings;
    `primary-solid` fills buttons and chips (dark text on it). */
 :root {
@@ -47,7 +47,7 @@
 	--secondary-foreground: var(--foreground);
 	--accent: #33363b;
 	--accent-foreground: var(--foreground);
-	--destructive: #ff9985;
+	--destructive: #ff8fa3;
 	--destructive-foreground: #1b1c1f;
 	--warning: #ffcb66;
 	--success: #5be584;
@@ -123,14 +123,14 @@
 	--segmented-control-selected-bg: var(--primary-solid);
 }
 
-/* The Trespass area (`data-area`, set by src/components/app-shell.tsx) has a violet
+/* The Trespass area (`data-area`, set by src/components/app-shell.tsx) has a rust
    accent. `:where` keeps the specificity of `:root`, so the print rules below win. */
 :root:where([data-area="trespass"]) {
-	--primary: #b9a2ff;
-	--primary-solid: #9a7df0;
-	--primary-solid-hover: #ad94f8;
-	--primary-tint: #2e2748;
-	/* White on this violet has too little contrast. */
+	--primary: #ec7f35;
+	--primary-solid: #db7029;
+	--primary-solid-hover: #ec8540;
+	--primary-tint: #3c2115;
+	/* White on this rust has too little contrast. */
 	--segmented-control-selected-color: var(--primary-solid-foreground);
 }
 
