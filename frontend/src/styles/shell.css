@@ -117,6 +117,41 @@ body {
 	}
 }
 
+/* The area's name with a chevron, outlined so that it reads as a control. */
+.area-switcher {
+	flex: 1;
+	min-width: 0;
+	justify-content: flex-start;
+	border: 1px solid var(--border);
+	padding-inline: var(--space-3);
+	font-size: var(--text-base);
+	font-weight: 700;
+}
+.area-logo {
+	flex-shrink: 0;
+}
+.area-switcher-glyph {
+	flex-shrink: 0;
+	color: var(--primary);
+}
+.area-switcher-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-align: start;
+}
+.area-switcher-icon {
+	flex: none;
+	justify-content: center;
+	width: 2.25rem;
+	height: 2.25rem;
+	padding: 0;
+}
+.area-switcher-drawer {
+	width: 100%;
+}
+
 /* Top-left corner, as wide as the sidebar below it. */
 .sidebar-corner {
 	position: relative;
@@ -126,13 +161,18 @@ body {
 	align-self: stretch;
 	width: var(--sidebar-width);
 	border-right: 1px solid var(--border);
-	padding: 0 var(--space-6) 0 var(--space-4);
+	padding: 0 var(--space-6) 0 var(--space-3);
+	&:has(> .brand) {
+		padding-left: var(--space-4);
+	}
 	@media (min-width: 48rem) {
 		display: flex;
 	}
 }
 .sidebar-corner-collapsed {
+	justify-content: center;
 	width: var(--sidebar-rail-width);
+	padding: 0;
 }
 .sidebar-corner-toggle {
 	position: absolute;

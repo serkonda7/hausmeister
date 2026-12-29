@@ -19,11 +19,12 @@
 @import "./map-page.css" layer(app);
 @import "./sites.css" layer(app);
 @import "./bibliography.css" layer(app);
+@import "./trespass.css" layer(app);
 @import "./utilities.css" layer(utilities);
 
 /* Design tokens (shadcn-style names, conex palette: neutral dark surfaces
-   with a faint blue-slate tint, green accent). Dark only; WCAG AA contrast.
-   `primary` is the readable green for text, borders and rings;
+   with a faint blue-slate tint, green accent, violet in Trespass). Dark only; WCAG AA contrast.
+   `primary` is the readable accent for text, borders and rings;
    `primary-solid` fills buttons and chips (dark text on it). */
 :root {
 	color-scheme: dark;
@@ -51,7 +52,7 @@
 	--warning: #ffcb66;
 	--success: #5be584;
 	/* The family's own pins on the map. */
-	--map-pin: #7cb7ff;
+	--map-pin: #45d6c6;
 	--border: #3b3e44;
 	--input: #787d84;
 	--input-bg: #2c2e34;
@@ -120,6 +121,17 @@
 	--segmented-control-muted: #b7b9bd;
 	--segmented-control-selected-color: #fff;
 	--segmented-control-selected-bg: var(--primary-solid);
+}
+
+/* The Trespass area (`data-area`, set by src/components/app-shell.tsx) has a violet
+   accent. `:where` keeps the specificity of `:root`, so the print rules below win. */
+:root:where([data-area="trespass"]) {
+	--primary: #b9a2ff;
+	--primary-solid: #9a7df0;
+	--primary-solid-hover: #ad94f8;
+	--primary-tint: #2e2748;
+	/* White on this violet has too little contrast. */
+	--segmented-control-selected-color: var(--primary-solid-foreground);
 }
 
 @media (width < 48rem) {

@@ -24,6 +24,10 @@ const isEntryToCheck = (e: EntryRow) => {
 	return status === 'ready' || status === 'failed'
 }
 
+/** The caller can go on with its scanned copy: start the text recognition again, check pages or finish the review. */
+export const needsReview = ({ document: d }: EntryRow) =>
+	!!d?.canEdit && (d.status === 'failed' || d.status === 'ready')
+
 /** Most urgent first. */
 const DOCUMENT_ORDER: Record<DocumentStatus, number> = {
 	failed: 0,

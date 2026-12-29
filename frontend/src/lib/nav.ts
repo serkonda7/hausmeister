@@ -1,14 +1,14 @@
 // Main navigation (src/components/app-shell.tsx): the sidebar on wide screens
-// and the menu drawer on phones show these groups; the phone's bottom bar
-// shows tabBarFor. Entries hide without the right they need (pages guard
-// themselves).
+// and the menu drawer on phones show the groups of the current area
+// (frontend/src/lib/area.ts); the phone's bottom bar shows its `tabs`. Entries
+// hide without the right they need (pages guard themselves).
 
 import type { SessionUser } from 'backend/src/auth/rpc'
-import type { BottomNav } from 'shared/src/bottom-nav'
 import { m } from 'shared/src/paraglide/messages'
 import { type Action, can } from 'shared/src/roles/rights'
 import type { IconName } from '~/components/ui/icons'
 import { ADMIN_SECTIONS } from './admin-sections'
+import { type Area, isActivePath } from './area'
 
 type Allowed = {
 	needs?: Action
@@ -18,13 +18,17 @@ export type NavEntry = Allowed & {
 	to: string
 	label: () => string
 	icon: IconName
+	/** Only active on its own page, not on those below it. */
+	exact?: boolean
 	/** Quick-add shortcut shown next to the entry. */
 	add?: Allowed & { to: string; label: () => string }
 }
 
-export type NavGroup = { id: string; label: () => string; entries: readonly NavEntry[] }
+/** Without a label the entries always show; a group with one folds. */
+export type NavGroup = { id: string; label?: () => string; entries: readonly NavEntry[] }
 
-export const NAV_HOME: NavEntry = { to: '/', label: m.nav_home, icon: 'home' }
+const HOME: NavEntry = { to: '/', label: m.nav_home, icon: 'home' }
+const TRESPASS_HOME: NavEntry = { to: '/trespass', label: m.nav_home, icon: 'home', exact: true }
 
 const ITEMS: NavEntry = {
 	to: '/items',
@@ -55,53 +59,85 @@ const BIBLIOGRAPHY: NavEntry = {
 	needs: 'map.read',
 }
 
-const PRIMARY_INVENTORY = [ITEMS, LOCATIONS, SCAN]
-const EXPLORE = [MAP, SITES, BIBLIOGRAPHY]
+const HAUSMEISTER_TABS = [HOME, ITEMS, LOCATIONS, SCAN]
+const TRESPASS_TABS = [TRESPASS_HOME, MAP, SITES, BIBLIOGRAPHY]
 
-const NAV_GROUPS: readonly NavGroup[] = [
-	{
-		id: 'inventory',
-		label: m.nav_group_inventory,
-		entries: [
-			...PRIMARY_INVENTORY,
-			{ to: '/maintenance', label: m.maintenance_title, icon: 'tool', needs: 'items.write' },
-			{ to: '/labels', label: m.nav_labels, icon: 'qrcode', needs: 'items.write' },
+const ADMIN: NavGroup = {
+	id: 'admin',
+	label: m.admin_nav_title,
+	entries: [...ADMIN_SECTIONS]
+		.sort((a, b) => Number(a.to === '/admin/users') - Number(b.to === '/admin/users'))
+		.map((s) => ({
+			to: s.to,
+			label: s.label,
+			icon: s.icon,
+			needs: s.needs,
+			add:
+				s.to === '/admin/types'
+					? {
+							to: '/admin/types/new',
+							label: m.types_create,
+							needs: 'types.create' as const,
+						}
+					: undefined,
+		})),
+}
+
+type AreaNav = {
+	label: () => string
+	/** Its start page. */
+	home: string
+	groups: readonly NavGroup[]
+	/** Bottom bar on phones (the last cell, "Menü", opens the drawer). */
+	tabs: readonly NavEntry[]
+}
+
+export const AREAS: Record<Area, AreaNav> = {
+	hausmeister: {
+		label: m.area_hausmeister,
+		home: HOME.to,
+		groups: [
+			{ id: 'home', entries: [HOME] },
+			{
+				id: 'inventory',
+				label: m.nav_group_inventory,
+				entries: [
+					ITEMS,
+					LOCATIONS,
+					SCAN,
+					{
+						to: '/maintenance',
+						label: m.maintenance_title,
+						icon: 'tool',
+						needs: 'items.write',
+					},
+					{ to: '/labels', label: m.nav_labels, icon: 'qrcode', needs: 'items.write' },
+				],
+			},
+			{
+				id: 'lending',
+				label: m.nav_group_lending,
+				entries: [
+					{ to: '/loans', label: m.nav_loans, icon: 'arrows-exchange' },
+					{
+						to: '/contacts',
+						label: m.contacts_title,
+						icon: 'address-book',
+						needs: 'lending',
+					},
+				],
+			},
+			ADMIN,
 		],
+		tabs: HAUSMEISTER_TABS,
 	},
-	{
-		id: 'lending',
-		label: m.nav_group_lending,
-		entries: [
-			{ to: '/loans', label: m.nav_loans, icon: 'arrows-exchange' },
-			{ to: '/contacts', label: m.contacts_title, icon: 'address-book', needs: 'lending' },
-		],
+	trespass: {
+		label: m.area_trespass,
+		home: TRESPASS_HOME.to,
+		groups: [{ id: 'home', entries: TRESPASS_TABS }, ADMIN],
+		tabs: TRESPASS_TABS,
 	},
-	{
-		id: 'explore',
-		label: m.nav_group_explore,
-		entries: EXPLORE,
-	},
-	{
-		id: 'admin',
-		label: m.admin_nav_title,
-		entries: [...ADMIN_SECTIONS]
-			.sort((a, b) => Number(a.to === '/admin/users') - Number(b.to === '/admin/users'))
-			.map((s) => ({
-				to: s.to,
-				label: s.label,
-				icon: s.icon,
-				needs: s.needs,
-				add:
-					s.to === '/admin/types'
-						? {
-								to: '/admin/types/new',
-								label: m.types_create,
-								needs: 'types.create' as const,
-							}
-						: undefined,
-			})),
-	},
-]
+}
 
 /** The part of the session user the navigation depends on. */
 type NavUser = Pick<SessionUser, 'admin' | 'rights'>
@@ -110,30 +146,17 @@ function allowed(e: Allowed, user: NavUser): boolean {
 	return !e.needs || can(user, e.needs)
 }
 
-/** The groups and entries `user` may open; empty groups are dropped. */
-export function navFor(user: NavUser): NavGroup[] {
-	return NAV_GROUPS.map((g) => ({
-		...g,
-		entries: g.entries.filter((e) => allowed(e, user)),
-	})).filter((g) => g.entries.length > 0)
+/** The area's groups and entries `user` may open; empty groups are dropped. */
+export function navFor(user: NavUser, area: Area): NavGroup[] {
+	return AREAS[area].groups
+		.map((g) => ({
+			...g,
+			entries: g.entries.filter((e) => allowed(e, user)),
+		}))
+		.filter((g) => g.entries.length > 0)
 }
-
-const TAB_BARS: Record<BottomNav, readonly NavEntry[]> = {
-	inventory: [NAV_HOME, ...PRIMARY_INVENTORY],
-	explore: [NAV_HOME, ...EXPLORE],
-}
-
-/**
- * Bottom bar on phones (the last cell, "Menü", opens the drawer). Whoever lost
- * access to the map gets the inventory bar.
- */
-export const tabBarFor = (user: SessionUser): readonly NavEntry[] =>
-	TAB_BARS[can(user, 'map.read') ? user.bottomNav : 'inventory']
 
 export const canAdd = (e: NavEntry, user: NavUser) => !!e.add && allowed(e.add, user)
 
-/** Whether `pathname` is the entry's page or below it ("/" only matches itself). */
-export function isActivePath(pathname: string, to: string): boolean {
-	if (to === '/') return pathname === '/'
-	return pathname === to || pathname.startsWith(`${to}/`)
-}
+export const isActiveEntry = (pathname: string, e: NavEntry) =>
+	e.exact ? pathname === e.to : isActivePath(pathname, e.to)

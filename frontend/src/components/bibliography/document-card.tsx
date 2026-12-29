@@ -18,7 +18,8 @@ type RowDocument = NonNullable<EntryRow['document']>
 
 type Look = { icon: IconName; tone?: string; title: string; detail: string }
 
-function look(d: DocumentSummary): Look {
+/** How the state of a document is shown. */
+export function documentLook(d: DocumentSummary): Look {
 	const pages = m.bib_doc_page_count({ count: d.pageCount })
 	const checked = allPagesChecked(d)
 		? m.bib_doc_pages_reviewed({ count: d.pageCount })
@@ -188,7 +189,7 @@ export function StatusCard(props: {
 	children?: JSX.Element
 }) {
 	const d = () => props.document
-	const state = () => look(d())
+	const state = () => documentLook(d())
 	return (
 		<section class="entry-doc" aria-label={m.bib_document()}>
 			<Icon name={state().icon} class={state().tone ?? 'muted'} />

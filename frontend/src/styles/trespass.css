@@ -1,0 +1,11 @@
+/* Start and search page of the history area (components/trespass). */
+
+.trespass-entry {
+	align-items: flex-start;
+	gap: var(--space-3);
+	padding-block: var(--space-3);
+	> svg {
+		flex: none;
+		margin-top: 0.125rem;
+	}
+}

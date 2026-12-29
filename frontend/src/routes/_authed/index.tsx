@@ -1,6 +1,6 @@
 // Home: search, quick add, loan summary, low stock, warranties ending soon (each only when not empty), my items, recently changed.
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, Link } from '@tanstack/solid-router'
+import { createFileRoute, Link, redirect } from '@tanstack/solid-router'
 import { formatIsoDay } from 'shared/src/format'
 import type { SearchItemsInput } from 'shared/src/items/inputs'
 import type { LoanOverview } from 'shared/src/loans/types'
@@ -12,6 +12,7 @@ import { TransferCard } from '~/components/transfers/transfer'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { SearchBar } from '~/components/ui/search-bar'
+import { areaFor, isAppStart } from '~/lib/area'
 import { itemListQuery } from '~/lib/items/queries'
 import { useQuickSearch } from '~/lib/items/use-quick-search'
 import { loanOverviewQuery } from '~/lib/loans/queries'
@@ -23,6 +24,12 @@ const LOW: SearchItemsInput = { lowStock: true, sort: 'name_asc', limit: 6 }
 const UPCOMING_DATES: SearchItemsInput = { upcomingDates: true, sort: 'name_asc', limit: 6 }
 
 export const Route = createFileRoute('/_authed/')({
+	// Opening the app here (installed app, bookmark, after login) leads to the area
+	// last used. Preloads (hovering a link) don't count as opening it.
+	beforeLoad: ({ context, preload }) => {
+		if (!preload && isAppStart() && areaFor(context.user) === 'trespass')
+			throw redirect({ to: '/trespass', replace: true })
+	},
 	// Loader warms the Query cache; the component reads via useQuery.
 	loader: ({ context }) => {
 		const qc = context.queryClient

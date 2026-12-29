@@ -2,7 +2,6 @@
 // These never go through Better Auth's HTTP endpoints (public sign-up is off).
 import { hashPassword } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
-import type { BottomNav } from 'shared/src/bottom-nav'
 import type { Rights } from 'shared/src/roles/rights'
 import { type AuthCtx, callerOf } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
@@ -164,11 +163,6 @@ export function updateDisplayName(db: AppDb, userId: string, raw: string): strin
 		reindexItemsReferencingUser(tx, userId)
 	})
 	return displayName
-}
-
-export function updateBottomNav(db: AppDb, userId: string, bottomNav: BottomNav): BottomNav {
-	db.update(users).set({ bottomNav }).where(eq(users.id, userId)).run()
-	return bottomNav
 }
 
 type Flag = 'lending' | 'tags' | 'links'

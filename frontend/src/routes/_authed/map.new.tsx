@@ -39,7 +39,7 @@ export const Route = createFileRoute('/_authed/map/new')({
 	beforeLoad: ({ context }) => {
 		if (!can(context.user, 'map.write')) throw notFound()
 	},
-	head: () => ({ meta: [{ title: `${m.nav_map_add()} · ${m.app_name()}` }] }),
+	head: () => ({ meta: [{ title: `${m.nav_map_add()} · ${m.area_trespass()}` }] }),
 	component: NewSitePage,
 })
 

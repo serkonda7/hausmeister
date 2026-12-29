@@ -1,0 +1,84 @@
+// The browser tests' app: built once per run (preloaded by bunfig.toml), served with a stubbed session.
+// Chrome or Chromium must be installed; BUN_CHROME_PATH overrides the detected one.
+import { afterAll, beforeAll } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { SessionUser } from 'backend/src/auth/rpc'
+import { ADMIN_RIGHTS } from 'shared/src/roles/rights'
+import { encodeRpc, RPC_PATH } from 'shared/src/rpc'
+
+const dist = mkdtempSync(join(tmpdir(), 'hausmeister-test-'))
+
+beforeAll(async () => {
+	await Bun.$`bun run build --outDir ${dist} --emptyOutDir`
+		.cwd(join(import.meta.dir, '..'))
+		.quiet()
+}, 120_000)
+
+afterAll(() => rmSync(dist, { recursive: true, force: true }))
+
+export const ADMIN: SessionUser = {
+	id: 'test',
+	username: 'test',
+	displayName: 'Test',
+	admin: true,
+	rights: ADMIN_RIGHTS,
+}
+
+/** Serves the app to `user`. Procedures without an answer here fail with 404. */
+export function serveApp(user: SessionUser) {
+	const answers: Record<string, unknown> = {
+		'auth.session': user,
+		'notifications.unread': { unread: 0 },
+		'loans.overview': { mine: [], requests: [], lentOut: [] },
+		'transfers.overview': { incoming: [], outgoing: [] },
+		'search.items': { items: [], total: 0, nextCursor: null },
+		'sites.list': [],
+		'bibliography.list': [],
+	}
+	const server = Bun.serve({
+		hostname: '127.0.0.1',
+		port: 0,
+		async fetch(req) {
+			const { pathname } = new URL(req.url)
+			if (pathname.startsWith(`${RPC_PATH}/`)) {
+				const name = pathname.slice(RPC_PATH.length + 1)
+				if (!(name in answers))
+					return Response.json({ error: 'NOT_STUBBED' }, { status: 404 })
+				return new Response(encodeRpc(answers[name]), {
+					headers: { 'content-type': 'application/json' },
+				})
+			}
+			const file = Bun.file(join(dist, pathname))
+			return new Response((await file.exists()) ? file : Bun.file(join(dist, 'index.html')))
+		},
+	})
+	return {
+		url: (path: string) => new URL(path, server.url).href,
+		[Symbol.asyncDispose]: () => server.stop(true),
+	}
+}
+
+export async function openView(size: { width: number; height: number; phone?: boolean }) {
+	const { width, height, phone = false } = size
+	const view = new Bun.WebView({ backend: { type: 'chrome', url: false }, width, height })
+	await view.navigate('about:blank')
+	await view.cdp('Emulation.setDeviceMetricsOverride', {
+		width,
+		height,
+		deviceScaleFactor: 1,
+		mobile: phone,
+	})
+	if (phone) await view.cdp('Emulation.setTouchEmulationEnabled', { enabled: true })
+	return view
+}
+
+/** Waits until `expression` is truthy in the page. */
+export async function until(view: Bun.WebView, expression: string) {
+	const end = Date.now() + 10_000
+	while (!(await view.evaluate(expression))) {
+		if (Date.now() > end) throw new Error(`Timed out waiting for: ${expression}`)
+		await Bun.sleep(50)
+	}
+}

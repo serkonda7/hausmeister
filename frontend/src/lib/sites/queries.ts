@@ -17,7 +17,7 @@ export const siteSearchQuery = (q: string) =>
 
 /**
  * The server's matches for `q` ('' asks nothing). Never suspends, and never
- * answers with the matches of another `q`; a failed search just has none.
+ * answers with the matches of another `q`; a failed search just has none, and says so in `failed`.
  */
 export function createSiteSearch(q: () => string) {
 	const query = useQuery(() => ({ ...siteSearchQuery(q()), enabled: !!q() }))
@@ -26,7 +26,11 @@ export function createSiteSearch(q: () => string) {
 		const a = answer()
 		return a?.q === q() ? a.ids : undefined
 	}
-	return { found, pending: () => !!q() && !found() && !query.isError }
+	return {
+		found,
+		pending: () => !!q() && !found() && !query.isError,
+		failed: () => !!q() && !found() && query.isError,
+	}
 }
 
 export const siteQuery = (siteId: string) =>

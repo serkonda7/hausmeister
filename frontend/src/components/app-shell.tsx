@@ -2,8 +2,10 @@
 // corner (brand + round collapse knob) is exactly as wide as the sidebar below
 // it, a grouped sidebar that collapses to an icon rail (remembered per
 // browser), and the page. Phones get a bottom tab bar instead; its "Menü"
-// opens the full navigation as a drawer. Entries come from frontend/src/lib/nav.ts.
+// opens the full navigation as a drawer. Entries come from frontend/src/lib/nav.ts,
+// for the area (Hausmeister or Trespass, frontend/src/lib/area.ts) the page is in.
 import {
+	DropdownMenu,
 	NavSidebar,
 	type NavSidebarGroup,
 	type NavSidebarItem,
@@ -16,20 +18,25 @@ import { m } from 'shared/src/paraglide/messages'
 import {
 	createEffect,
 	createMemo,
+	createRenderEffect,
 	createSignal,
 	createUniqueId,
 	For,
 	type JSX,
 	on,
+	onCleanup,
+	onMount,
 	Show,
 } from 'solid-js'
+import { Dynamic } from 'solid-js/web'
 import { buttonVariants } from '~/components/ui/button'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { SearchBar } from '~/components/ui/search-bar'
+import { type Area, areaFor, hasTrespass, markAppRunning, rememberArea } from '~/lib/area'
 import { cn } from '~/lib/cn'
 import { useQuickSearch } from '~/lib/items/use-quick-search'
-import { canAdd, isActivePath, NAV_HOME, type NavEntry, navFor, tabBarFor } from '~/lib/nav'
+import { AREAS, canAdd, isActiveEntry, type NavEntry, navFor } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
 import { steadyData } from '~/lib/steady-data'
 
@@ -63,9 +70,59 @@ function setCollapsed(next: boolean) {
 	}
 }
 
+/** Hausmeister has the app's own icon. */
+const AREA_ICONS: Record<Area, (props: { size?: number }) => JSX.Element> = {
+	hausmeister: (props) => (
+		<img
+			src="/favicon.svg"
+			alt=""
+			width={props.size ?? 20}
+			height={props.size ?? 20}
+			class="area-logo"
+		/>
+	),
+	trespass: (props) => (
+		<Icon name="building-castle" size={props.size} class="area-switcher-glyph" />
+	),
+}
+
+/** The current area's name; opens a menu with both areas, each leading to its start page. */
+function AreaSwitcher(props: { area: Area; iconOnly?: boolean; class?: string }) {
+	const navigate = useNavigate()
+	const current = () => AREAS[props.area]
+	const label = () => m.area_switch({ area: current().label() })
+	return (
+		<DropdownMenu
+			class={cn(
+				buttonVariants({ variant: 'ghost' }),
+				'area-switcher',
+				props.iconOnly && 'area-switcher-icon',
+				props.class,
+			)}
+			ariaLabel={label()}
+			title={label()}
+			align="start"
+			items={(Object.keys(AREAS) as Area[]).map((area) => ({
+				label: AREAS[area].label(),
+				icon: AREA_ICONS[area],
+				detail: area === props.area ? <Icon name="check" size={18} /> : undefined,
+				onSelect: () => void navigate({ to: AREAS[area].home }),
+			}))}
+		>
+			<Dynamic component={AREA_ICONS[props.area]} size={22} />
+			<Show when={!props.iconOnly}>
+				<span class="area-switcher-name">{current().label()}</span>
+				<Icon name="chevron-down" size={18} class="muted" />
+			</Show>
+		</DropdownMenu>
+	)
+}
+
 /** The grouped main navigation (sidebar and drawer), with quick-add actions. */
 function MainNav(props: {
 	user: SessionUser
+	area: Area
+	header?: JSX.Element
 	collapsed?: boolean
 	/** The collapsed rail expands over the page while the mouse rests on it. */
 	expandOnHover?: boolean
@@ -77,20 +134,19 @@ function MainNav(props: {
 		href: entry.to,
 		label: entry.label(),
 		icon: iconOf(entry.icon),
-		active: isActivePath(location().pathname, entry.to),
+		active: isActiveEntry(location().pathname, entry),
 		actions:
 			entry.add && canAdd(entry, props.user)
 				? [{ label: entry.add.label(), icon: iconOf('plus'), href: entry.add.to }]
 				: undefined,
 	})
-	const groups = createMemo((): NavSidebarGroup[] => [
-		{ id: 'home', items: [item(NAV_HOME)] },
-		...navFor(props.user).map((group) => ({
+	const groups = createMemo((): NavSidebarGroup[] =>
+		navFor(props.user, props.area).map((group) => ({
 			id: group.id,
-			label: group.label(),
+			label: group.label?.(),
 			items: group.entries.map(item),
 		})),
-	])
+	)
 	return (
 		<NavSidebar
 			ariaLabel={m.nav_main()}
@@ -99,6 +155,7 @@ function MainNav(props: {
 			expandOnHover={props.expandOnHover}
 			storageKey={FOLDED_KEY}
 			class={props.class}
+			header={props.header}
 			onNavigate={(event, href) => {
 				// Modified clicks keep the browser's behaviour (new tab, window).
 				if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
@@ -113,16 +170,24 @@ function MainNav(props: {
 }
 
 /**
- * Top-left corner of the top bar, as wide as the sidebar: the brand and the
- * round toggle sitting on the sidebar's edge line. Collapsed, only the toggle remains.
+ * Top-left corner of the top bar, as wide as the sidebar: the area switcher (the
+ * brand for users with one area) and the round toggle sitting on the sidebar's
+ * edge line. Collapsed, the switcher shrinks to its icon and the brand goes.
  */
-function SidebarCorner() {
+function SidebarCorner(props: { user: SessionUser; area: Area }) {
 	return (
 		<div class={cn('sidebar-corner', collapsed() && 'sidebar-corner-collapsed')}>
-			<Show when={!collapsed()}>
-				<Link to="/" class="brand focus-ring">
-					{m.app_name()}
-				</Link>
+			<Show
+				when={hasTrespass(props.user)}
+				fallback={
+					<Show when={!collapsed()}>
+						<Link to="/" class="brand focus-ring">
+							{m.app_name()}
+						</Link>
+					</Show>
+				}
+			>
+				<AreaSwitcher area={props.area} iconOnly={collapsed()} />
 			</Show>
 			<NavSidebarToggle
 				class="sidebar-corner-toggle"
@@ -135,9 +200,17 @@ function SidebarCorner() {
 	)
 }
 
-/** Search field of the top bar (wide screens): opens the item list with `q`. */
-function QuickSearch() {
-	const { q, setQ, onSubmit } = useQuickSearch()
+/** Search field of the top bar (wide screens): opens the area's results page with `q`. */
+function QuickSearch(props: { area: Area }) {
+	const trespass = () => props.area === 'trespass'
+	const { q, setQ, onSubmit } = useQuickSearch(() => (trespass() ? '/trespass/search' : '/items'))
+	createEffect(
+		on(
+			() => props.area,
+			() => setQ(''),
+			{ defer: true },
+		),
+	)
 	return (
 		<form class="quick-search" onSubmit={onSubmit}>
 			<SearchBar
@@ -145,7 +218,7 @@ function QuickSearch() {
 				value={q()}
 				onInput={setQ}
 				ariaLabel={m.nav_search()}
-				placeholder={m.nav_search_placeholder()}
+				placeholder={trespass() ? m.area_search_trespass() : m.nav_search_placeholder()}
 				shortcutKey="k"
 			/>
 		</form>
@@ -195,14 +268,18 @@ function AccountLink(props: { user: SessionUser }) {
 	)
 }
 
-function TopBar(props: { user: SessionUser }) {
+function TopBar(props: { user: SessionUser; area: Area }) {
 	return (
 		<header class="topbar">
-			<SidebarCorner />
-			<Link to="/" class="brand brand-mobile focus-ring">
-				{m.app_name()}
+			<SidebarCorner user={props.user} area={props.area} />
+			<Link
+				to={AREAS[props.area].home as '/'}
+				activeOptions={{ exact: true }}
+				class="brand brand-mobile focus-ring"
+			>
+				{AREAS[props.area].label()}
 			</Link>
-			<QuickSearch />
+			<QuickSearch area={props.area} />
 			<div class="topbar-end">
 				<InboxLink />
 				<AccountLink user={props.user} />
@@ -211,25 +288,21 @@ function TopBar(props: { user: SessionUser }) {
 	)
 }
 
-/** Phones: the pages of the user's choice (account page) plus "Menü", which opens the drawer. */
-function TabBar(props: {
-	user: SessionUser
-	menuOpen: boolean
-	onMenu: () => void
-	menuId: string
-}) {
+/** Phones: the area's main pages plus "Menü", which opens the drawer. */
+function TabBar(props: { area: Area; menuOpen: boolean; onMenu: () => void; menuId: string }) {
 	const location = useLocation()
 
 	return (
 		<nav class="tabbar" aria-label={m.nav_quick()}>
 			<ul>
-				<For each={tabBarFor(props.user)}>
+				<For each={AREAS[props.area].tabs}>
 					{(entry) => {
-						const active = () => isActivePath(location().pathname, entry.to)
+						const active = () => isActiveEntry(location().pathname, entry)
 						return (
 							<li>
 								<Link
 									to={entry.to as '/'}
+									activeOptions={{ exact: entry.exact }}
 									class="tabbar-cell"
 									aria-current={active() ? 'page' : undefined}
 								>
@@ -259,7 +332,13 @@ function TabBar(props: {
 }
 
 /** Phones: the full navigation as a drawer from the left. */
-function MenuDrawer(props: { id: string; user: SessionUser; open: boolean; onClose: () => void }) {
+function MenuDrawer(props: {
+	id: string
+	user: SessionUser
+	area: Area
+	open: boolean
+	onClose: () => void
+}) {
 	return (
 		<Modal
 			id={props.id}
@@ -269,7 +348,16 @@ function MenuDrawer(props: { id: string; user: SessionUser; open: boolean; onClo
 			open={props.open}
 			onClose={props.onClose}
 		>
-			<MainNav user={props.user} class="drawer-nav" />
+			<MainNav
+				user={props.user}
+				area={props.area}
+				class="drawer-nav"
+				header={
+					<Show when={hasTrespass(props.user)}>
+						<AreaSwitcher area={props.area} class="area-switcher-drawer" />
+					</Show>
+				}
+			/>
 		</Modal>
 	)
 }
@@ -282,6 +370,15 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	const document = useMatch({ from: '/_authed/bibliography/$entryId', shouldThrow: false })
 	// The map uses all the room beside the sidebar and does not scroll the page.
 	const map = useMatch({ from: '/_authed/map/', shouldThrow: false })
+	const area = createMemo(() => areaFor(props.user, location().pathname))
+	createEffect(() => rememberArea(area()))
+	onMount(markAppRunning)
+	// The area's colours (app.css) are set on <html>: dialogs and menus render outside the shell.
+	const root = window.document.documentElement
+	createRenderEffect(() => {
+		root.dataset.area = area()
+	})
+	onCleanup(() => delete root.dataset.area)
 	const menuId = createUniqueId()
 	const [menuOpen, setMenuOpen] = createSignal(false)
 	// A tap on an entry navigates; the drawer then gets out of the way.
@@ -298,10 +395,11 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 			<a href="#main" class="skip-link">
 				{m.nav_skip()}
 			</a>
-			<TopBar user={props.user} />
+			<TopBar user={props.user} area={area()} />
 			<div class="shell-body">
 				<MainNav
 					user={props.user}
+					area={area()}
 					collapsed={collapsed()}
 					expandOnHover
 					class="shell-sidebar"
@@ -319,7 +417,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 				</main>
 			</div>
 			<TabBar
-				user={props.user}
+				area={area()}
 				menuOpen={menuOpen()}
 				onMenu={() => setMenuOpen(true)}
 				menuId={menuId}
@@ -327,6 +425,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 			<MenuDrawer
 				id={menuId}
 				user={props.user}
+				area={area()}
 				open={menuOpen()}
 				onClose={() => setMenuOpen(false)}
 			/>

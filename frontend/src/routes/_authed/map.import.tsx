@@ -29,7 +29,7 @@ export const Route = createFileRoute('/_authed/map/import')({
 	loader: async ({ context }) => {
 		await context.queryClient.ensureQueryData(sitesQuery())
 	},
-	head: () => ({ meta: [{ title: `${m.siteimport_title()} · ${m.app_name()}` }] }),
+	head: () => ({ meta: [{ title: `${m.siteimport_title()} · ${m.area_trespass()}` }] }),
 	component: ImportPage,
 })
 

@@ -15,7 +15,6 @@ import {
 	uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import { OCR_SCRIPTS } from 'shared/src/bibliography/document'
-import { BOTTOM_NAVS } from 'shared/src/bottom-nav'
 import type { MapPinIcon } from 'shared/src/map-pins/constants'
 import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
 import { SAVED_FILTER_TABLES, type SavedFilterValues } from 'shared/src/saved-filters'
@@ -146,8 +145,6 @@ export const users = sqliteTable(
 			.notNull()
 			.references(() => roles.id),
 		locale: text('locale').notNull().default('de-DE'),
-		/** The user's choice for the phone's bottom bar. */
-		bottomNav: text('bottom_nav', { enum: BOTTOM_NAVS }).notNull().default('inventory'),
 		createdAt: createdAt(),
 		updatedAt: updatedAt(),
 		disabledAt: integer('disabled_at', { mode: 'timestamp_ms' }),

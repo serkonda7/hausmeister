@@ -2,19 +2,17 @@
 import 'shared/src/arktype.config'
 import { type } from 'arktype'
 import { desc, eq } from 'drizzle-orm'
-import { BOTTOM_NAVS, type BottomNav } from 'shared/src/bottom-nav'
 import type { Caller } from 'shared/src/roles/rights'
 import { getDb } from '../db/client'
 import { passkeys, users } from '../db/schema'
 import { procedure } from '../rpc/procedure'
 import { googleRpc } from './google-rpc'
-import { updateBottomNav, updateDisplayName } from './users'
+import { updateDisplayName } from './users'
 
 export type SessionUser = Caller & {
 	id: string
 	username: string
 	displayName: string
-	bottomNav: BottomNav
 }
 
 export const authRpc = {
@@ -27,7 +25,6 @@ export const authRpc = {
 				id: users.id,
 				username: users.username,
 				displayName: users.displayName,
-				bottomNav: users.bottomNav,
 			})
 			.from(users)
 			.where(eq(users.id, ctx.userId))
@@ -46,14 +43,6 @@ export const authRpc = {
 		{ input: type({ displayName: 'string <= 200' }) },
 		({ ctx, data }) => ({
 			displayName: updateDisplayName(getDb(), ctx.userId, data.displayName),
-		}),
-	),
-
-	/** Account page: what the caller's phone shows in the bottom bar. */
-	updateBottomNav: procedure(
-		{ input: type({ bottomNav: type.enumerated(...BOTTOM_NAVS) }) },
-		({ ctx, data }) => ({
-			bottomNav: updateBottomNav(getDb(), ctx.userId, data.bottomNav),
 		}),
 	),
 

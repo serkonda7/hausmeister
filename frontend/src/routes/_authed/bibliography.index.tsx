@@ -10,7 +10,7 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-ro
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
-import { createMemo, createSignal, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, Show } from 'solid-js'
 import { AuthorLinks } from '~/components/bibliography/author-links'
 import { DocumentLink } from '~/components/bibliography/document-link'
 import { EntryDialog } from '~/components/bibliography/entry-dialog'
@@ -31,16 +31,20 @@ import {
 import { bibliographyQuery } from '~/lib/bibliography/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { savedFiltersQuery, useSavedFilters } from '~/lib/saved-filters'
-import { listOf, str } from '~/lib/search-params'
+import { id, listOf, str } from '~/lib/search-params'
 import { steadyData } from '~/lib/steady-data'
 
 /** The author filter is in the URL, so that an author's name can link to their works. */
-type BibliographySearch = { author?: string[] }
+type BibliographySearch = {
+	author?: string[]
+	/** Opens the drawer with this entry; the page then takes it out of the URL. */
+	entry?: string
+}
 
 export const Route = createFileRoute('/_authed/bibliography/')({
 	validateSearch: (raw: Record<string, unknown>): BibliographySearch => {
 		const author = listOf(raw.author, 100, (v) => str(v, 300, 1))
-		return { author: author.length ? author : undefined }
+		return { author: author.length ? author : undefined, entry: id(raw.entry) }
 	},
 	beforeLoad: ({ context }) => {
 		if (!can(context.user, 'map.read')) throw notFound()
@@ -49,7 +53,7 @@ export const Route = createFileRoute('/_authed/bibliography/')({
 		void context.queryClient.prefetchQuery(savedFiltersQuery('bibliography'))
 		await context.queryClient.ensureQueryData(bibliographyQuery())
 	},
-	head: () => ({ meta: [{ title: `${m.bib_title()} · ${m.app_name()}` }] }),
+	head: () => ({ meta: [{ title: `${m.bib_title()} · ${m.area_trespass()}` }] }),
 	component: BibliographyPage,
 })
 
@@ -59,6 +63,12 @@ function BibliographyPage() {
 	const navigate = useNavigate({ from: '/bibliography/' })
 	/** The id of the entry in the drawer. */
 	const [viewing, setViewing] = createSignal<string>()
+	createEffect(() => {
+		const { entry, author } = search()
+		if (!entry) return
+		setViewing(entry)
+		void navigate({ search: { author }, replace: true })
+	})
 	/** The drawer is uploading a PDF, which going to another entry would cancel. */
 	const [uploading, setUploading] = createSignal(false)
 	const q = useQuery(() => ({

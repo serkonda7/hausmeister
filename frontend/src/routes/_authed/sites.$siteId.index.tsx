@@ -42,7 +42,7 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 		}
 	},
 	head: ({ loaderData }) => ({
-		meta: [{ title: `${loaderData?.name ?? m.site_not_found_title()} · ${m.app_name()}` }],
+		meta: [{ title: `${loaderData?.name ?? m.site_not_found_title()} · ${m.area_trespass()}` }],
 	}),
 	notFoundComponent: () => <NotFoundCard kind="site" />,
 	component: SitePage,

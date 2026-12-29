@@ -1,10 +1,7 @@
-import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, useRouter } from '@tanstack/solid-router'
-import type { BottomNav } from 'shared/src/bottom-nav'
 import { formatDate } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
-import { can } from 'shared/src/roles/rights'
 import { createSignal, For, Show } from 'solid-js'
 import { logout } from '~/components/app-shell'
 import { ConfirmButton } from '~/components/confirm-dialog'
@@ -33,7 +30,6 @@ export const Route = createFileRoute('/_authed/account')({
 })
 
 function AccountPage() {
-	const ctx = Route.useRouteContext()
 	const methods = useQuery(loginMethodsQuery)
 	const search = Route.useSearch()
 	const qc = useQueryClient()
@@ -49,9 +45,6 @@ function AccountPage() {
 				</Button>
 			</PageHeader>
 			<ProfileSection />
-			<Show when={can(ctx().user, 'map.read')}>
-				<SmartphoneSection />
-			</Show>
 			<Show when={methods.data?.enabled || methods.data?.google}>
 				<section class="page-section">
 					<header class="stack gap-1">
@@ -140,59 +133,6 @@ function ProfileSection() {
 						{m.common_save()}
 					</Button>
 				</form>
-			</div>
-		</section>
-	)
-}
-
-/** The phone's bottom bar. Only offered with access to the map: without it there is one layout. */
-function SmartphoneSection() {
-	const ctx = Route.useRouteContext()
-	const router = useRouter()
-	const qc = useQueryClient()
-	const [choice, setChoice] = createSignal<BottomNav>(ctx().user.bottomNav)
-	const [pending, setPending] = createSignal(false)
-
-	async function choose(bottomNav: BottomNav) {
-		setChoice(bottomNav)
-		setPending(true)
-		const ok = await runAction(() => rpc.auth.updateBottomNav({ bottomNav }), {
-			success: m.account_bottom_nav_saved(),
-		})
-		if (ok) {
-			await qc.invalidateQueries({ queryKey: sessionQuery().queryKey })
-			await router.invalidate()
-		} else setChoice(ctx().user.bottomNav)
-		setPending(false)
-	}
-
-	return (
-		<section class="page-section">
-			<header>
-				<h2 class="section-title">{m.account_smartphone()}</h2>
-			</header>
-			<div class="inline-fields">
-				<div class="stack">
-					<span class="label-text" id="bottom-nav-label">
-						{m.account_bottom_nav()}
-					</span>
-					<SegmentedControl<BottomNav>
-						labelledBy="bottom-nav-label"
-						class="self-start"
-						options={[
-							{ value: 'inventory', label: m.nav_group_inventory() },
-							{ value: 'explore', label: m.nav_group_explore() },
-						]}
-						value={choice()}
-						onChange={(v) => void choose(v)}
-						disabled={pending()}
-					/>
-					<p class="hint">
-						{choice() === 'explore'
-							? m.account_bottom_nav_hint_explore()
-							: m.account_bottom_nav_hint_inventory()}
-					</p>
-				</div>
 			</div>
 		</section>
 	)

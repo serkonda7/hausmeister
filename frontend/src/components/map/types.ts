@@ -11,9 +11,9 @@ export type MapMarker = MapPoint & {
 	icon: IconName | Exclude<JSX.Element, string>
 	/** A numbered part of a place: a small square instead of a pin. */
 	part?: boolean
-	/** Nothing is left there: dashed grey instead of green. */
+	/** Nothing is left there: dashed grey instead of the accent. */
 	gone: boolean
-	/** The family's own pin, not a site: blue. */
+	/** The family's own pin, not a site: teal. */
 	personal?: boolean
 	/** Not checked yet: amber, with a question mark on the corner. */
 	unconfirmed?: boolean

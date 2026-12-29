@@ -1,10 +1,12 @@
 // The friendly page for an item, location or site that does not exist or that the
 // caller may not see; both look exactly the same.
-import { Link } from '@tanstack/solid-router'
+import { Link, useLocation, useRouteContext } from '@tanstack/solid-router'
 import { splitErrorCode } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
 import { buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
+import { areaFor } from '~/lib/area'
+import { AREAS } from '~/lib/nav'
 
 const TEXTS = {
 	item: {
@@ -29,6 +31,9 @@ const TEXTS = {
 
 export function NotFoundCard(props: { kind: keyof typeof TEXTS }) {
 	const text = () => TEXTS[props.kind]
+	const ctx = useRouteContext({ from: '/_authed' })
+	const location = useLocation()
+	const home = () => AREAS[areaFor(ctx().user, location().pathname)].home
 	return (
 		<Card>
 			<CardHeader>
@@ -41,7 +46,7 @@ export function NotFoundCard(props: { kind: keyof typeof TEXTS }) {
 				<Link to={text().to} class={buttonVariants({ variant: 'default' })}>
 					{text().back()}
 				</Link>
-				<Link to="/" class={buttonVariants({ variant: 'outline' })}>
+				<Link to={home() as '/'} class={buttonVariants({ variant: 'outline' })}>
 					{m.nav_home()}
 				</Link>
 			</CardContent>
