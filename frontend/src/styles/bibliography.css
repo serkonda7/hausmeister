@@ -28,6 +28,9 @@
 	.entry-year {
 		font-variant-numeric: tabular-nums;
 	}
+	.entry-author a {
+		color: var(--foreground);
+	}
 	.entry-card-year,
 	.entry-sites-count,
 	.entry-sites-label {

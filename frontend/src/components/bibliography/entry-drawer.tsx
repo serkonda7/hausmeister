@@ -13,6 +13,7 @@ import { useChangeScope } from '~/components/unsaved-changes'
 import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
 import { SITE_CATEGORY_ICONS, siteCategoryLabel } from '~/lib/sites/labels'
+import { EntryByline } from './author-links'
 import { DocumentCard } from './document-card'
 import { DrawerResize } from './drawer-resize'
 
@@ -25,6 +26,8 @@ export function EntryDrawer(props: {
 	onClose: () => void
 	onEdit: () => void
 	onUploading: (uploading: boolean) => void
+	/** Shows the works of an author in the table. */
+	onAuthor: (author: string) => void
 }) {
 	const { Scope, discard } = useChangeScope()
 	const close = () => discard(props.onClose)
@@ -56,7 +59,16 @@ export function EntryDrawer(props: {
 						onClose={close}
 					/>
 					<Scope>
-						<EntryDetails entry={entry()} onUploading={props.onUploading} />
+						<EntryDetails
+							entry={entry()}
+							onUploading={props.onUploading}
+							onAuthor={(author) =>
+								discard(() => {
+									props.onClose()
+									props.onAuthor(author)
+								})
+							}
+						/>
 					</Scope>
 					<DrawerResize />
 				</Modal>
@@ -168,7 +180,11 @@ function EntryActions(props: { entry: EntryRow; onEdit: () => void; onDeleted: (
 	)
 }
 
-function EntryDetails(props: { entry: EntryRow; onUploading: (uploading: boolean) => void }) {
+function EntryDetails(props: {
+	entry: EntryRow
+	onUploading: (uploading: boolean) => void
+	onAuthor: (author: string) => void
+}) {
 	const e = () => props.entry
 	const citation = () => citationText(e())
 	const copy = () =>
@@ -176,7 +192,6 @@ function EntryDetails(props: { entry: EntryRow; onUploading: (uploading: boolean
 			copied: m.bib_citation_copied(),
 			failed: m.bib_citation_copy_failed(),
 		})
-	const byline = () => [e().author, e().year].filter(Boolean).join(' · ')
 	return (
 		<>
 			<header class="entry-head">
@@ -184,8 +199,14 @@ function EntryDetails(props: { entry: EntryRow; onUploading: (uploading: boolean
 				<Show when={e().subtitle}>
 					<p class="muted break">{e().subtitle}</p>
 				</Show>
-				<Show when={byline()}>
-					<p class="entry-byline break">{byline()}</p>
+				<Show when={e().author || e().year}>
+					<p class="entry-byline break">
+						<EntryByline
+							author={e().author}
+							details={[e().year]}
+							onFollow={props.onAuthor}
+						/>
+					</p>
 				</Show>
 			</header>
 			<DocumentCard entry={e()} onUploading={props.onUploading} />

@@ -6,11 +6,12 @@ import type {
 	FilterTableValues,
 } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
+import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createMemo, createSignal, Show } from 'solid-js'
+import { AuthorLinks } from '~/components/bibliography/author-links'
 import { DocumentLink } from '~/components/bibliography/document-link'
 import { EntryDialog } from '~/components/bibliography/entry-dialog'
 import { EntryDrawer } from '~/components/bibliography/entry-drawer'
@@ -30,9 +31,17 @@ import {
 import { bibliographyQuery } from '~/lib/bibliography/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { savedFiltersQuery, useSavedFilters } from '~/lib/saved-filters'
+import { listOf, str } from '~/lib/search-params'
 import { steadyData } from '~/lib/steady-data'
 
+/** The author filter is in the URL, so that an author's name can link to their works. */
+type BibliographySearch = { author?: string[] }
+
 export const Route = createFileRoute('/_authed/bibliography/')({
+	validateSearch: (raw: Record<string, unknown>): BibliographySearch => {
+		const author = listOf(raw.author, 100, (v) => str(v, 300, 1))
+		return { author: author.length ? author : undefined }
+	},
 	beforeLoad: ({ context }) => {
 		if (!context.user.canOpenMap) throw notFound()
 	},
@@ -46,6 +55,8 @@ export const Route = createFileRoute('/_authed/bibliography/')({
 
 function BibliographyPage() {
 	const ctx = Route.useRouteContext()
+	const search = Route.useSearch()
+	const navigate = useNavigate({ from: '/bibliography/' })
 	/** The id of the entry in the drawer. */
 	const [viewing, setViewing] = createSignal<string>()
 	/** The drawer is uploading a PDF, which going to another entry would cancel. */
@@ -60,7 +71,18 @@ function BibliographyPage() {
 	}))
 	const all = steadyData(q)
 	const writer = () => can(ctx().user, 'map.write')
-	const [filterValues, setFilterValues] = createSignal<FilterTableValues>({})
+	/** All filters but the author. */
+	const [otherFilters, setOtherFilters] = createSignal<FilterTableValues>({})
+	const filterValues = createMemo((): FilterTableValues => {
+		const { author } = search()
+		return author ? { ...otherFilters(), author: [...author] } : otherFilters()
+	})
+	function setFilterValues({ author, ...others }: FilterTableValues) {
+		setOtherFilters(others)
+		const next = author?.length ? [author].flat() : undefined
+		if (next?.join(';') === search().author?.join(';')) return
+		void navigate({ search: { author: next }, replace: true, resetScroll: false })
+	}
 	const savedFilters = useSavedFilters('bibliography')
 	const [sort, setSort] = createSignal<DataTableSort>(DEFAULT_ENTRY_SORT)
 	/** The id of the entry being edited, or 'new'. */
@@ -138,7 +160,9 @@ function BibliographyPage() {
 			class: 'entry-author',
 			getValue: (e) => (
 				<>
-					{e.author ?? <None />}
+					<Show when={e.author} fallback={<None />}>
+						<AuthorLinks author={e.author} plain />
+					</Show>
 					<span class="entry-card-year">
 						{e.author && e.year ? ' · ' : ''}
 						{e.year}
@@ -242,6 +266,7 @@ function BibliographyPage() {
 				onClose={() => setViewing(undefined)}
 				onEdit={() => setEditing(viewing())}
 				onUploading={setUploading}
+				onAuthor={(author) => void navigate({ search: { author: [author] } })}
 			/>
 			<EntryDialog
 				open={!!editing()}

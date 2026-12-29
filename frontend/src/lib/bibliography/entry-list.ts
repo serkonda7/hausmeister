@@ -83,14 +83,14 @@ export function sortEntries(entries: readonly EntryRow[], sort: DataTableSort): 
 const NONE = '__none__'
 
 /** Several authors are separated by semicolons: "Roth, Karl; Lindner, Eva". */
-const authorsOf = (e: EntryRow) =>
-	(e.author ?? '')
+export const authorsOf = (author: string | null) =>
+	(author ?? '')
 		.split(';')
 		.map((name) => name.trim())
 		.filter(Boolean)
 
 export function authorOptions(entries: readonly EntryRow[]): ComboboxOption[] {
-	const names = [...new Set(entries.flatMap(authorsOf))].sort(collator.compare)
+	const names = [...new Set(entries.flatMap((e) => authorsOf(e.author)))].sort(collator.compare)
 	return [
 		{ value: NONE, label: m.bib_filter_no_author() },
 		...names.map((name) => ({ value: name, label: name })),
@@ -115,7 +115,7 @@ const matchesAny = (own: readonly string[], picked: FilterTableValue) =>
 function matchesFilter(e: EntryRow, key: string, value: FilterTableValue): boolean {
 	switch (key) {
 		case 'author':
-			return matchesAny(authorsOf(e), value)
+			return matchesAny(authorsOf(e.author), value)
 		case 'sites':
 			return matchesAny(
 				e.sites.map((s) => s.id),

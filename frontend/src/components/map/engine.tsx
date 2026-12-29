@@ -202,7 +202,14 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			const bounds = new LngLatBounds()
 			for (const p of group) bounds.extend([p.lng, p.lat])
 			el.addEventListener('click', () => {
-				map.fitBounds(bounds, { padding: 64, maxZoom: UNCLUSTERED_ZOOM })
+				map.fitBounds(bounds, {
+					padding: 64,
+					maxZoom: UNCLUSTERED_ZOOM,
+					// A short direct zoom: the default flight takes seconds and crawls at the end.
+					linear: true,
+					duration: 400,
+					easing: (t) => 1 - (1 - t) ** 1.5,
+				})
 			})
 			// Level with the heads of the pins, so that the two keep their distance.
 			const marker = new Marker({ element: el, offset: [0, -HEAD_OFFSET] })

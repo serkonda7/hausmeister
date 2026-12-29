@@ -5,7 +5,7 @@ export function PageHeader(props: {
 	title: JSX.Element
 	description?: string
 	/** Who made it and when, under the description. */
-	byline?: string
+	byline?: JSX.Element
 	/** A quieter line under the description. */
 	note?: string
 	children?: JSX.Element

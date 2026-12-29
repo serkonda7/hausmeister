@@ -10,6 +10,7 @@ import {
 } from 'shared/src/bibliography/document'
 import { m } from 'shared/src/paraglide/messages'
 import { For, Match, Show, Switch } from 'solid-js'
+import { EntryByline } from '~/components/bibliography/author-links'
 import { StatusCard } from '~/components/bibliography/document-card'
 import { DocumentNav } from '~/components/bibliography/document-nav'
 import { DocumentPage } from '~/components/bibliography/document-page'
@@ -70,8 +71,6 @@ function DocumentView(props: { data: EntryDocument }) {
 	const { write, busy } = useSiteWrite()
 	const entry = () => props.data.entry
 	const document = () => props.data.document
-	const byline = () =>
-		[entry().author, entry().publisher, entry().year].filter(Boolean).join(' · ')
 	return (
 		<div class="stack gap-4">
 			<Breadcrumbs>
@@ -85,7 +84,14 @@ function DocumentView(props: { data: EntryDocument }) {
 			<PageHeader
 				title={entry().title}
 				description={entry().subtitle ?? undefined}
-				byline={byline()}
+				byline={
+					(entry().author || entry().publisher || entry().year) && (
+						<EntryByline
+							author={entry().author}
+							details={[entry().publisher, entry().year]}
+						/>
+					)
+				}
 			>
 				<Show when={document()}>
 					{(d) => (
