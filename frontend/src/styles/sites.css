@@ -299,59 +299,73 @@
 	}
 }
 
-.sources {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--space-3);
-}
 .source {
 	display: grid;
 	grid-template-columns: 1.75rem minmax(0, 1fr);
-	border-radius: var(--radius-sm);
+	border-top: 1px solid var(--border);
+	padding-block: var(--space-1);
 	scroll-margin-block: 6rem;
 	&:focus {
 		outline: 2px solid var(--ring);
-		outline-offset: 4px;
 	}
 }
-/* The buttons beside the text where there is room. */
 .source-entry {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--space-1);
-	@media (min-width: 40rem) {
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: start;
-	}
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: start;
+	column-gap: var(--space-3);
+}
+.source-actions {
+	display: flex;
+}
+/* The first line of the text is level with the buttons beside it. */
+.source-number,
+.source > .stack,
+.source-text {
+	padding-block: calc((var(--control-height) - var(--leading-base)) / 2);
 }
 .source-number {
 	color: var(--muted-foreground);
 }
+/* Where to read the source, also below the buttons: on one line where it fits. */
+.source-links {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--space-6);
+	margin-block: -0.75rem -0.25rem;
+}
 
-.parts {
+.part {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: var(--space-3);
+	grid-auto-columns: auto;
+	grid-auto-flow: column;
+	align-items: center;
+	border-top: 1px solid var(--border);
+	padding-block: var(--space-1);
+	scroll-margin-block: 6rem;
+	&[aria-current] {
+		background: var(--primary-tint);
+	}
 }
-.part {
+/* Everything but the actions selects the part. */
+.part-select {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr);
 	align-items: start;
-	gap: var(--space-2);
-	border-radius: var(--radius-sm);
-	scroll-margin-block: 6rem;
-	&[aria-current] {
-		outline: 2px solid var(--ring);
-		outline-offset: 4px;
-	}
-}
-.part-name {
-	min-height: 1.5rem;
+	gap: var(--space-3);
+	min-height: var(--control-height);
+	padding: var(--space-2);
 	text-align: start;
 	cursor: pointer;
-	&:hover {
+	&:hover .part-name {
 		color: var(--primary);
 	}
+}
+.part-text {
+	display: grid;
+	gap: 0.125rem;
 }
 /* Looks like its pin on the map. */
 .part-number {
@@ -362,6 +376,11 @@
 	border: 1px solid var(--primary);
 	border-radius: var(--radius-sm);
 	font-size: var(--text-sm);
+	[aria-current] & {
+		border-color: var(--primary-solid);
+		background: var(--primary-solid);
+		color: var(--primary-solid-foreground);
+	}
 }
 
 /* Links that stand on their own line are as tall as a control. */

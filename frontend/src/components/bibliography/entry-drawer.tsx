@@ -12,6 +12,7 @@ import { Modal } from '~/components/ui/modal'
 import { useChangeScope } from '~/components/unsaved-changes'
 import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
+import { siteName } from '~/lib/site-name'
 import { SITE_CATEGORY_ICONS, siteCategoryLabel } from '~/lib/sites/labels'
 import { EntryByline } from './author-links'
 import { DocumentCard } from './document-card'
@@ -296,10 +297,6 @@ function EntryDetails(props: {
 		</>
 	)
 }
-
-/** The website of a link: "archiv.example.org". */
-const siteName = (url: string) =>
-	URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') || url : url
 
 function Fact(props: { label: string; value: JSX.Element }) {
 	return (

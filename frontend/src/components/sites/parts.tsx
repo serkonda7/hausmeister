@@ -1,14 +1,15 @@
 // The parts of a place with their own position: a numbered list, edited in a
 // dialog. The numbers match the pins on the maps and follow from the order.
+import { DropdownMenu } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
 import { SITE_PART_NAME_MAX, SITE_PART_NOTE_MAX, SITE_PARTS_MAX } from 'shared/src/sites/constants'
 import type { SiteDetail, SitePartRow } from 'shared/src/sites/types'
 import { createSignal, For, type JSX, Show, untrack } from 'solid-js'
-import { ConfirmButton } from '~/components/confirm-dialog'
+import { ConfirmDialog } from '~/components/confirm-dialog'
 import type { MapMarker } from '~/components/map/site-map'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { FormRow } from '~/components/ui/form-row'
-import { Icon } from '~/components/ui/icons'
+import { Icon, iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import { rpc } from '~/lib/rpc'
@@ -40,7 +41,7 @@ export function SitePartList(props: {
 	actions?: (part: SitePartRow) => JSX.Element
 }) {
 	return (
-		<ol class="parts">
+		<ol>
 			<For each={props.parts}>
 				{(p, i) => (
 					<li
@@ -48,34 +49,32 @@ export function SitePartList(props: {
 						class="part"
 						aria-current={props.selected === p.id ? 'true' : undefined}
 					>
-						<span class="part-number">{i() + 1}</span>
-						<div class="stack gap-1">
-							<button
-								type="button"
-								class="part-name medium break focus-ring"
-								aria-pressed={props.selected === p.id}
-								onClick={() => props.onSelect(p.id)}
-							>
-								{p.name}
-							</button>
-							<Show when={p.note}>
-								<p class="small break pre-line">{p.note}</p>
-							</Show>
-							<p class="fine-print">{formatCoordinates(p)}</p>
-							<div class="cluster gap-1">
-								<a
-									href={routeUrl(p)}
-									class={buttonVariants({ variant: 'outline', size: 'sm' })}
-									target="_blank"
-									rel="noopener noreferrer"
-									aria-label={m.site_part_route_label({ name: p.name })}
-								>
-									<Icon name="route" size={16} />
-									{m.site_route()}
-								</a>
-								{props.actions?.(p)}
-							</div>
-						</div>
+						<button
+							type="button"
+							class="part-select focus-ring"
+							aria-pressed={props.selected === p.id}
+							onClick={() => props.onSelect(p.id)}
+						>
+							<span class="part-number">{i() + 1}</span>
+							<span class="part-text">
+								<span class="part-name medium break">{p.name}</span>
+								<Show when={p.note}>
+									<span class="small break pre-line">{p.note}</span>
+								</Show>
+								<span class="fine-print">{formatCoordinates(p)}</span>
+							</span>
+						</button>
+						<a
+							href={routeUrl(p)}
+							class={buttonVariants({ variant: 'ghost', size: 'icon' })}
+							target="_blank"
+							rel="noopener noreferrer"
+							aria-label={m.site_part_route_label({ name: p.name })}
+							title={m.site_route()}
+						>
+							<Icon name="route" size={16} />
+						</a>
+						{props.actions?.(p)}
 					</li>
 				)}
 			</For>
@@ -92,6 +91,7 @@ export function SiteParts(props: {
 	const canEdit = () => props.site.level !== 'view'
 	/** The part being edited, as it was when its dialog opened, or 'new'. */
 	const [editing, setEditing] = createSignal<SitePartRow | 'new'>()
+	const [deleting, setDeleting] = createSignal<SitePartRow>()
 	const part = () => {
 		const e = editing()
 		return e === 'new' ? undefined : e
@@ -116,9 +116,23 @@ export function SiteParts(props: {
 	return (
 		<Show when={props.site.parts.length || canEdit()}>
 			<section class="page-section" aria-labelledby="site-parts">
-				<h2 id="site-parts" class="section-title">
-					{m.site_parts()}
-				</h2>
+				<div class="split">
+					<h2 id="site-parts" class="section-title">
+						{m.site_parts()}
+					</h2>
+					<Show when={canEdit()}>
+						<Button
+							variant="outline"
+							size="sm"
+							aria-label={m.site_part_add()}
+							disabled={props.site.parts.length >= SITE_PARTS_MAX}
+							onClick={() => setEditing('new')}
+						>
+							<Icon name="plus" size={16} />
+							{m.common_add()}
+						</Button>
+					</Show>
+				</div>
 				<Show when={props.site.parts.length}>
 					<SitePartList
 						parts={props.site.parts}
@@ -126,42 +140,30 @@ export function SiteParts(props: {
 						onSelect={props.onSelect}
 						actions={(p) => (
 							<Show when={canEdit()}>
-								<Button
-									variant="ghost"
-									size="icon"
-									aria-label={m.site_part_edit_label({ name: p.name })}
-									onClick={() => setEditing(p)}
+								<DropdownMenu
+									class={buttonVariants({ variant: 'ghost', size: 'icon' })}
+									ariaLabel={m.site_part_actions({ name: p.name })}
+									items={[
+										{
+											label: m.item_action_edit(),
+											icon: iconOf('pencil'),
+											onSelect: () => setEditing(p),
+										},
+										{
+											label: m.site_part_delete(),
+											icon: iconOf('trash'),
+											danger: true,
+											onSelect: () => setDeleting(p),
+										},
+									]}
 								>
-									<Icon name="pencil" size={16} />
-								</Button>
-								<ConfirmButton
-									label={m.site_part_delete()}
-									ariaLabel={m.site_part_delete_label({ name: p.name })}
-									question={m.site_part_delete_question({ name: p.name })}
-									confirmLabel={m.site_part_delete()}
-									variant="ghost"
-									size="icon"
-									destructive
-									onConfirm={() =>
-										write(() => rpc.sites.deletePart({ id: p.id }))
-									}
-								>
-									<Icon name="trash" size={16} />
-								</ConfirmButton>
+									<Icon name="dots-vertical" size={16} />
+								</DropdownMenu>
 							</Show>
 						)}
 					/>
 				</Show>
 				<Show when={canEdit()}>
-					<Button
-						variant="outline"
-						class="self-start"
-						disabled={props.site.parts.length >= SITE_PARTS_MAX}
-						onClick={() => setEditing('new')}
-					>
-						<Icon name="plus" size={16} />
-						{m.site_part_add()}
-					</Button>
 					<FormDialog
 						open={!!editing()}
 						onClose={() => setEditing(undefined)}
@@ -172,6 +174,17 @@ export function SiteParts(props: {
 					>
 						<PartFields part={part()} start={props.site} />
 					</FormDialog>
+					<ConfirmDialog
+						label={m.site_part_delete()}
+						question={m.site_part_delete_question({ name: deleting()?.name ?? '' })}
+						destructive
+						open={!!deleting()}
+						onClose={() => setDeleting(undefined)}
+						onConfirm={() => {
+							const { id } = deleting()!
+							return write(() => rpc.sites.deletePart({ id }))
+						}}
+					/>
 				</Show>
 			</section>
 		</Show>

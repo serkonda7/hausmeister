@@ -57,7 +57,7 @@ export function SharedSiteView(props: { token: string; site: SharedSite }) {
 								<h2 id="site-sources" class="section-title">
 									{m.site_sources()}
 								</h2>
-								<ol class="sources">
+								<ol>
 									<For each={s().sources}>
 										{(q) => (
 											<li

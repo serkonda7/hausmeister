@@ -1,14 +1,15 @@
-// The numbered sources of an article, edited in place. Editors see which [^n] cites each.
+// The numbered sources of an article, edited in place.
+import { DropdownMenu } from '@serkonda7/solid-components'
 import { Link } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail, SiteSourceRow } from 'shared/src/sites/types'
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
-import { ConfirmButton } from '~/components/confirm-dialog'
-import { Button } from '~/components/ui/button'
-import { Icon } from '~/components/ui/icons'
+import { ConfirmDialog } from '~/components/confirm-dialog'
+import { Button, buttonVariants } from '~/components/ui/button'
+import { Icon, iconOf } from '~/components/ui/icons'
 import { useChangeScope } from '~/components/unsaved-changes'
-import { copyText } from '~/lib/copy-text'
 import { rpc } from '~/lib/rpc'
+import { siteName } from '~/lib/site-name'
 import { citeAnchor, jumpTo, sourceAnchor } from './article'
 import { SourceForm } from './source-form'
 import { useSiteWrite } from './use-site-write'
@@ -24,6 +25,7 @@ export function SiteSources(props: {
 	const [editing, setEditing] = createSignal<string | undefined>(
 		untrack(() => (props.startAdding ? 'new' : undefined)),
 	)
+	const [deleting, setDeleting] = createSignal<SiteSourceRow>()
 	const { Scope, discard } = useChangeScope()
 	const edit = (id: string | undefined) => discard(() => setEditing(id))
 	/** By id: every reload brings new rows, and a new row would lose the form open in it. */
@@ -33,25 +35,36 @@ export function SiteSources(props: {
 			text.includes(`[^${n}]`),
 		)
 
-	function copy(n: number) {
-		const marker = `[^${n}]`
-		return copyText(marker, {
-			copied: m.site_source_copied({ marker }),
-			failed: m.site_source_copy_failed({ marker }),
-		})
-	}
-
 	return (
 		<Show when={props.site.sources.length || canEdit()}>
 			<section class="page-section" aria-labelledby="site-sources">
-				<h2 id="site-sources" class="section-title">
-					{m.site_sources()}
-				</h2>
-				<Show when={canEdit() && props.site.sources.length}>
-					<p class="hint">{m.site_sources_hint()}</p>
+				<div class="split">
+					<h2 id="site-sources" class="section-title">
+						{m.site_sources()}
+					</h2>
+					<Show when={canEdit() && editing() !== 'new'}>
+						<Button
+							variant="outline"
+							size="sm"
+							aria-label={m.site_source_add()}
+							onClick={() => edit('new')}
+						>
+							<Icon name="plus" size={16} />
+							{m.common_add()}
+						</Button>
+					</Show>
+				</div>
+				<Show when={canEdit() && editing() === 'new'}>
+					<Scope>
+						<SourceForm
+							siteId={props.site.id}
+							onClose={() => setEditing(undefined)}
+							onCancel={() => edit(undefined)}
+						/>
+					</Scope>
 				</Show>
 				<Show when={props.site.sources.length}>
-					<ol class="sources">
+					<ol>
 						<For each={ids()}>
 							{(id) => {
 								const s = createMemo<SiteSourceRow>(
@@ -75,44 +88,8 @@ export function SiteSources(props: {
 											}
 										>
 											<div class="source-entry">
-												<div class="stack gap-1">
-													<p class="break">{s().text}</p>
-													<Show when={s().url}>
-														{(url) => (
-															<a
-																href={url()}
-																class="link small break-all touch-line"
-																target="_blank"
-																rel="noopener noreferrer"
-															>
-																{url()}
-															</a>
-														)}
-													</Show>
-													<Show when={s().item}>
-														{(item) => (
-															<Link
-																to="/items/$itemId"
-																params={{ itemId: item().id }}
-																class="link small touch-line"
-															>
-																{m.bib_item({ name: item().name })}
-															</Link>
-														)}
-													</Show>
-													<Show when={s().hasDocument && s().entryId}>
-														{(entryId) => (
-															<Link
-																to="/bibliography/$entryId"
-																params={{ entryId: entryId() }}
-																class="link small touch-line"
-															>
-																{m.bib_doc_read()}
-															</Link>
-														)}
-													</Show>
-												</div>
-												<div class="cluster gap-1">
+												<p class="source-text break">{s().text}</p>
+												<div class="source-actions">
 													<Show when={cited(s().number)}>
 														<Button
 															variant="ghost"
@@ -129,54 +106,92 @@ export function SiteSources(props: {
 														</Button>
 													</Show>
 													<Show when={canEdit()}>
-														<Button
-															variant="outline"
-															size="sm"
-															class="mono"
-															aria-label={m.site_source_copy_label({
-																marker: `[^${s().number}]`,
+														<DropdownMenu
+															class={buttonVariants({
+																variant: 'ghost',
+																size: 'icon',
 															})}
-															onClick={() => void copy(s().number)}
-														>
-															<Icon name="copy" size={16} />
-															{`[^${s().number}]`}
-														</Button>
-														<Button
-															variant="ghost"
-															size="icon"
-															aria-label={m.site_source_edit_label({
+															ariaLabel={m.site_source_actions({
 																number: s().number,
 															})}
-															onClick={() => edit(s().id)}
-														>
-															<Icon name="pencil" size={16} />
-														</Button>
-														<ConfirmButton
-															label={m.site_source_delete()}
-															ariaLabel={m.site_source_delete_label({
-																number: s().number,
-															})}
-															question={m.site_source_delete_question(
+															items={[
 																{
-																	number: s().number,
+																	label: m.item_action_edit(),
+																	icon: iconOf('pencil'),
+																	onSelect: () => edit(s().id),
 																},
-															)}
-															confirmLabel={m.site_source_delete()}
-															variant="ghost"
-															size="icon"
-															destructive
-															onConfirm={() =>
-																write(() =>
-																	rpc.sites.deleteSource({
-																		id: s().id,
-																	}),
-																)
-															}
+																{
+																	label: m.site_source_delete(),
+																	icon: iconOf('trash'),
+																	danger: true,
+																	onSelect: () =>
+																		setDeleting(s()),
+																},
+															]}
 														>
-															<Icon name="trash" size={16} />
-														</ConfirmButton>
+															<Icon name="dots-vertical" size={16} />
+														</DropdownMenu>
 													</Show>
 												</div>
+												<Show
+													when={
+														s().url ||
+														s().item ||
+														(s().hasDocument && s().entryId)
+													}
+												>
+													<div class="source-links">
+														<Show when={s().hasDocument && s().entryId}>
+															{(entryId) => (
+																<Link
+																	to="/bibliography/$entryId"
+																	params={{
+																		entryId: entryId(),
+																	}}
+																	class="link small touch-line"
+																>
+																	<Icon name="book" size={16} />
+																	{m.bib_doc_read()}
+																</Link>
+															)}
+														</Show>
+														<Show when={s().item}>
+															{(item) => (
+																<Link
+																	to="/items/$itemId"
+																	params={{
+																		itemId: item().id,
+																	}}
+																	class="link small touch-line"
+																	title={item().name}
+																	aria-label={m.bib_item({
+																		name: item().name,
+																	})}
+																>
+																	<Icon name="box" size={16} />
+																	{m.bib_field_item()}
+																</Link>
+															)}
+														</Show>
+														<Show when={s().url}>
+															{(url) => (
+																<a
+																	href={url()}
+																	class="link small break-all touch-line"
+																	title={url()}
+																	target="_blank"
+																	rel="noopener noreferrer"
+																>
+																	<Icon
+																		name="external-link"
+																		size={16}
+																	/>
+																	{siteName(url())}
+																</a>
+															)}
+														</Show>
+													</div>
+												</Show>
 											</div>
 										</Show>
 									</li>
@@ -185,29 +200,17 @@ export function SiteSources(props: {
 						</For>
 					</ol>
 				</Show>
-				<Show when={canEdit()}>
-					<Show
-						when={editing() === 'new'}
-						fallback={
-							<Button
-								variant="outline"
-								class="self-start"
-								onClick={() => edit('new')}
-							>
-								<Icon name="plus" size={16} />
-								{m.site_source_add()}
-							</Button>
-						}
-					>
-						<Scope>
-							<SourceForm
-								siteId={props.site.id}
-								onClose={() => setEditing(undefined)}
-								onCancel={() => edit(undefined)}
-							/>
-						</Scope>
-					</Show>
-				</Show>
+				<ConfirmDialog
+					label={m.site_source_delete()}
+					question={m.site_source_delete_question({ number: deleting()?.number ?? '' })}
+					destructive
+					open={!!deleting()}
+					onClose={() => setDeleting(undefined)}
+					onConfirm={() => {
+						const { id } = deleting()!
+						return write(() => rpc.sites.deleteSource({ id }))
+					}}
+				/>
 			</section>
 		</Show>
 	)
