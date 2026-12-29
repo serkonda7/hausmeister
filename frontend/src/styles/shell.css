@@ -349,16 +349,27 @@ body {
 	}
 }
 
-/* Phone menu drawer: the navigation fills it, with full-height touch rows. */
+/* Phone menu drawer: the navigation fills it on the drawer's own background,
+   with full-height touch rows. Icons and labels line up with the title. */
+.menu-drawer .modal-body {
+	padding-inline: var(--space-2);
+	padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+}
 .drawer-nav {
 	width: 100%;
 	border: 0;
 	padding: 0;
+	background: none;
 }
 /* The drawer body scrolls. As a scroll container of its own, the list would
    swallow swipes (`overscroll-behavior: contain`) without having room to scroll. */
 .drawer-nav .nav-sidebar-nav {
 	overflow: visible;
+	padding-right: 0;
+}
+.drawer-nav .nav-sidebar-footer {
+	margin-right: 0;
+	padding-inline: var(--space-2);
 }
 .menu-drawer .nav-sidebar-link {
 	min-height: var(--control-height);
