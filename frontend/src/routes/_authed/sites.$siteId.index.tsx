@@ -13,7 +13,7 @@ import { ConfirmDialog } from '~/components/confirm-dialog'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { ShareLinksDialog } from '~/components/share/share-links'
 import { Article } from '~/components/sites/article'
-import { SiteAccessNote, SiteFacts } from '~/components/sites/facts'
+import { SiteFacts } from '~/components/sites/facts'
 import { HistoryDialog } from '~/components/sites/history'
 import { SiteLinkedItems } from '~/components/sites/linked-items'
 import { SitePhotos } from '~/components/sites/photos'
@@ -124,7 +124,6 @@ function SiteView(props: { site: SiteDetail }) {
 				<Unconfirmed site={s()} canEdit={canEdit()} />
 			</Show>
 
-			<SiteAccessNote site={s()} />
 			<Show when={s().summary}>
 				<p class="site-summary break">{s().summary}</p>
 			</Show>

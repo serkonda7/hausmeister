@@ -3,17 +3,17 @@ import { Link } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
-import { SiteMap, SiteMapPreview } from '~/components/map/site-map'
+import { SiteMapPreview } from '~/components/map/site-map'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { copyText } from '~/lib/copy-text'
 import { siteAccessLabel, siteMarker } from '~/lib/sites/labels'
-import { partAnchor, partMarkers, SiteParts } from './parts'
+import { partMarkers, SiteParts } from './parts'
 import { formatCoordinates, geoportalUrl, routeUrl } from './position-parse'
 
 type Facts = Pick<SiteDetail, 'lat' | 'lng' | 'built' | 'usedUntil' | 'facts'>
 
-/** Whether and how one may go there, at the top of the page; also on the public page of a link. */
+/** Whether and how one may go there, above the map; also on the public page of a link. */
 export function SiteAccessNote(props: { site: Pick<SiteDetail, 'access' | 'accessNote'> }) {
 	const restricted = () => !!props.site.access && props.site.access !== 'free'
 	return (
@@ -48,54 +48,29 @@ export function SiteFacts(props: {
 	const s = () => props.site
 	/** The part marked on the map and in the list. */
 	const [selected, setSelected] = createSignal<string>()
-	const markers = createMemo(() => [siteMarker('site', s().name, s()), ...partMarkers(s().parts)])
+	const parts = createMemo(() => partMarkers(s().parts))
 	let map!: HTMLDivElement
-	function selectPin(id: string) {
-		if (id === 'site') return
-		setSelected(id)
-		document.getElementById(partAnchor(id))?.scrollIntoView({ block: 'nearest' })
-	}
 	function selectRow(id: string) {
 		setSelected(id)
 		map.scrollIntoView({ block: 'nearest' })
 	}
 	return (
 		<section class="page-section" aria-label={m.site_facts()}>
+			<SiteAccessNote site={s()} />
 			<div ref={map} class="site-mini-map">
 				{/* The view is set when the map is made: a new one when the parts move. */}
 				<Show when={JSON.stringify([s(), ...s().parts].map((p) => [p.lat, p.lng]))} keyed>
 					{(_positions) => (
-						<Show
-							when={s().parts.length}
-							fallback={<SiteMapPreview site={siteMarker('site', s().name, s())} />}
-						>
-							<SiteMap
-								parts
-								embedded
-								view="fit"
-								markers={markers()}
-								selectedId={selected()}
-								onSelect={selectPin}
-							/>
-						</Show>
+						<SiteMapPreview
+							site={siteMarker('site', s().name, s())}
+							parts={parts()}
+							selectedId={selected()}
+						/>
 					)}
 				</Show>
-				<Show
-					when={s().parts.length}
-					fallback={
-						<Link
-							to="/map"
-							search={{ site: s().id }}
-							class="site-mini-map-link focus-ring"
-						>
-							<span class="sr-only">{m.site_on_map()}</span>
-						</Link>
-					}
-				>
-					<Link to="/map" search={{ site: s().id }} class="site-big-map-link focus-ring">
-						{m.site_big_map()}
-					</Link>
-				</Show>
+				<Link to="/map" search={{ site: s().id }} class="site-mini-map-link focus-ring">
+					<span class="sr-only">{m.site_on_map()}</span>
+				</Link>
 			</div>
 			<SiteFactList
 				site={s()}

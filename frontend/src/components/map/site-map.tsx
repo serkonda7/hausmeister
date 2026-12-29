@@ -1,6 +1,6 @@
 // The base map with site markers. Tiles and label fonts come from OpenFreeMap (shared/src/maps.ts); MapLibre loads with the first map.
 import { m } from 'shared/src/paraglide/messages'
-import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js'
+import { createEffect, createSignal, on, onCleanup, onMount, Show, untrack } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import type { Engine, View } from './engine'
 import type { MapMarker, MapPoint } from './types'
@@ -89,10 +89,11 @@ export function SiteMap(props: SiteMapProps) {
 	createEffect(() => {
 		if (props.focus) engine()?.focus(props.focus)
 	})
-	// The first selection keeps a `view` the caller asked for; later ones move the map.
+	// The first selection keeps a `view` the caller asked for; later ones move the map,
+	// except a still one: nobody could move it back.
 	createEffect(
 		on([engine, () => props.selectedId], ([map, id], previous) => {
-			map?.select(id, !!previous?.[0] || !props.view)
+			map?.select(id, interactive() && (!!previous?.[0] || !props.view))
 		}),
 	)
 
@@ -176,14 +177,22 @@ export function SiteMap(props: SiteMapProps) {
 	)
 }
 
-/** A small still map of a site without parts, for its page. */
-export function SiteMapPreview(props: { site: MapMarker }) {
+/** A small still map of a site and its parts, for its page. */
+export function SiteMapPreview(props: {
+	site: MapMarker
+	/** Whether there are any is read once. */
+	parts: MapMarker[]
+	selectedId?: string
+}) {
+	const hasParts = untrack(() => props.parts.length > 0)
 	return (
 		<SiteMap
 			interactive={false}
-			class="site-map-preview"
-			view={{ lat: props.site.lat, lng: props.site.lng, zoom: 13 }}
-			markers={[props.site]}
+			class={hasParts ? undefined : 'site-map-preview'}
+			parts={hasParts}
+			view={hasParts ? 'fit' : { lat: props.site.lat, lng: props.site.lng, zoom: 13 }}
+			markers={[props.site, ...props.parts]}
+			selectedId={props.selectedId}
 		/>
 	)
 }

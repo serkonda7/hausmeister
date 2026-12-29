@@ -49,7 +49,7 @@
 }
 @media (min-width: 64rem) {
 	.site-layout {
-		grid-template-columns: minmax(0, 1fr) 19rem;
+		grid-template-columns: minmax(0, 1fr) 22rem;
 		gap: var(--space-6);
 	}
 	.site-main,
@@ -75,7 +75,7 @@
 	max-width: 70ch;
 }
 
-/* Whether one may go there: read before anything else on the way. */
+/* Whether one may go there: above the map that leads there. */
 .site-access {
 	display: flex;
 	gap: var(--space-3);
@@ -399,20 +399,6 @@
 	border-radius: var(--radius-lg);
 }
 /* The whole still map leads to the big one; the attribution below stays clickable. */
-.site-big-map-link {
-	position: absolute;
-	z-index: 5;
-	left: var(--space-2);
-	bottom: 2rem;
-	display: grid;
-	place-items: center;
-	min-height: var(--control-height-sm);
-	padding-inline: var(--space-3);
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-	background: var(--card);
-	font-size: var(--text-sm);
-}
 .site-mini-map-link {
 	position: absolute;
 	z-index: 5;
