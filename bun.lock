@@ -6,7 +6,7 @@
       "name": "hausmeister",
       "devDependencies": {
         "@types/bun": "1.5.0",
-        "turbo": "2.11.17",
+        "turbo": "2.11.18",
       },
     },
     "backend": {
@@ -17,7 +17,7 @@
         "better-auth": "catalog:",
         "drizzle-orm": "0.45.4",
         "entities": "9.0.0",
-        "hono": "5.0.5",
+        "hono": "5.0.6",
         "shared": "workspace:*",
         "sharp": "0.35.6",
       },
@@ -30,10 +30,10 @@
       "name": "frontend",
       "dependencies": {
         "@better-auth/passkey": "catalog:",
-        "@serkonda7/solid-components": "0.13.1",
-        "@tabler/icons-solidjs": "3.61.0",
+        "@serkonda7/solid-components": "0.14.0",
+        "@tabler/icons-solidjs": "3.64.0",
         "@tanstack/solid-form": "1.33.6",
-        "@tanstack/solid-query": "5.108.9",
+        "@tanstack/solid-query": "5.109.0",
         "@tanstack/solid-router": "1.171.1",
         "arktype": "catalog:",
         "better-auth": "catalog:",
@@ -505,7 +505,7 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.0", "", {}, "sha512-K+NU2HDCEem4sClgHH4ZZXwdJeNFkJo+hRk479DIwdIviAPN2hFJH1KHHwg8CxHQXvi0M5XY4deTXINfIiSG6w=="],
 
-    "@serkonda7/solid-components": ["@serkonda7/solid-components@0.13.1", "", { "dependencies": { "@tanstack/solid-table": "~9.3.1" }, "peerDependencies": { "solid-js": "^1.9.0", "vite": "^8.0.0" }, "optionalPeers": ["vite"] }, "sha512-r971Qr/HFCPr75yc+WSs9sgVB+w/cOR2jsXWGHCgogDqKZsKDrUXju4O55BdcVJnXGkLHXw/cBVW4TOTLQ4p8w=="],
+    "@serkonda7/solid-components": ["@serkonda7/solid-components@0.14.0", "", { "dependencies": { "@tanstack/solid-table": "~9.3.3" }, "peerDependencies": { "solid-js": "^1.9.0", "vite": "^8.0.0" }, "optionalPeers": ["vite"] }, "sha512-Otbb7kWw4gbLxHrIoJ2TraaHnMT5qI0HNQgj4wfx1lCRpNQcMFuredy5otOn5F7nHtn/8Cy1KPeYaI+kHWTdqg=="],
 
     "@simplewebauthn/browser": ["@simplewebauthn/browser@13.3.0", "", {}, "sha512-BE/UWv6FOToAdVk0EokzkqQQDOWtNydYlY6+OrmiZ5SCNmb41VehttboTetUM3T/fr6EAFYVXjz4My2wg230rQ=="],
 
@@ -521,9 +521,9 @@
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
-    "@tabler/icons": ["@tabler/icons@3.61.0", "", {}, "sha512-WDY6TLfaGrMV4KP9w7YrHWupMK2pwVRYlQxinosm9v8LYGnpIvRh8rqg1CalUWfHZJUVbax23gFb/ndDjynyWg=="],
+    "@tabler/icons": ["@tabler/icons@3.64.0", "", {}, "sha512-m+HyW4yDcWhYY1nwFvSvgwx4rjKiGmPKLXsjfW3+WqMNfmOVybBRRwamQ7f6V1Da4DaLWN72To6KOgD/3G/huA=="],
 
-    "@tabler/icons-solidjs": ["@tabler/icons-solidjs@3.61.0", "", { "dependencies": { "@tabler/icons": "3.61.0" }, "peerDependencies": { "solid-js": "^1.4.7" } }, "sha512-zyHTvaWpCd1yv5jnseSi2aqQNCWzRW7EPqujXS5ujxhNM5sWVWnx3iq/ERF1/e5z9rysKqfLIYTM9PHj2mGurg=="],
+    "@tabler/icons-solidjs": ["@tabler/icons-solidjs@3.64.0", "", { "dependencies": { "@tabler/icons": "3.64.0" }, "peerDependencies": { "solid-js": "^1.4.7" } }, "sha512-KDFu68YM3iqoZjQE4v8RCAQsoy7QSnZDU/YIGXm+IwW7WaOiicLEGk3IA/mmW66PMyd6C9/csbvSgtORw5IwsQ=="],
 
     "@tanstack/devtools-event-client": ["@tanstack/devtools-event-client@0.5.1", "", {}, "sha512-MiBx6Ybr65MFatCnk8IJzhGxd4hvsvEap4aT0gXOC274rV4hm0UPNHxznB5KGYtu84aXrIAsJEBElqzdPe+eeg=="],
 
@@ -533,7 +533,7 @@
 
     "@tanstack/pacer-lite": ["@tanstack/pacer-lite@0.1.1", "", {}, "sha512-y/xtNPNt/YeyoVxE/JCx+T7yjEzpezmbb+toK8DDD1P4m7Kzs5YR956+7OKexG3f8aXgC3rLZl7b1V+yNUSy5w=="],
 
-    "@tanstack/query-core": ["@tanstack/query-core@5.108.9", "", {}, "sha512-ymbA7PTXmWQPAxCnw6FyOzsQuUQih6RbA0SE3hUIVitjIbgR0uni2RBg/hmCs5TiPJlQTidtDfwK6DRUrb7zRw=="],
+    "@tanstack/query-core": ["@tanstack/query-core@5.109.0", "", {}, "sha512-D4HU6uqb2+PQfew0sr2nPJNrN3r10DNohrrlRoqaPXu8UznIt0VlIpfVRAlihfnmt3J0clIc/inD5qja5c2Weg=="],
 
     "@tanstack/router-core": ["@tanstack/router-core@1.173.1", "", { "dependencies": { "@tanstack/history": "1.162.6", "cookie-es": "^3.0.0", "isbot": "^5.1.22", "seroval": "^1.8.3", "seroval-plugins": "^1.8.0" } }, "sha512-uJQOdhqgIXGNFr2Z3f6GrW4vOPIqjiPKokn8oHXN3rERsedCHUxUDUkKYC26T73yC6+ZN3MAgUgZBGvMIF0jng=="],
 
@@ -545,31 +545,31 @@
 
     "@tanstack/solid-form": ["@tanstack/solid-form@1.33.6", "", { "dependencies": { "@tanstack/form-core": "1.33.6", "@tanstack/solid-store": "^0.11.0" }, "peerDependencies": { "solid-js": "^1.9.9" } }, "sha512-jfCMSFaiaNaAJRvYs8Tz89OKfVVqfM6DyV8DRsBAooY7eAuYtEW3AdW0Wa+ufq3xNVfizKXb9LOK+qwhDP9diA=="],
 
-    "@tanstack/solid-query": ["@tanstack/solid-query@5.108.9", "", { "dependencies": { "@tanstack/query-core": "5.108.9" }, "peerDependencies": { "solid-js": "^1.6.0" } }, "sha512-2CeGgO4vefrYhsvOAbtmCi29rQrA8GpUwuIkddNw9mLXGciO3Eq/6ojPn+nqGHL8nVxkYN0fDmbikQTJPiI1aQ=="],
+    "@tanstack/solid-query": ["@tanstack/solid-query@5.109.0", "", { "dependencies": { "@tanstack/query-core": "5.109.0" }, "peerDependencies": { "solid-js": "^1.6.0" } }, "sha512-C4UUMEJOiRgmYcXV+gj/sTf/4CZtEVqpUvKPi1lie2bl4vLnAowiEMq3lUqauQ4P30UMoFIKst2xC6ashKSzlA=="],
 
     "@tanstack/solid-router": ["@tanstack/solid-router@1.171.1", "", { "dependencies": { "@solid-primitives/refs": "^1.0.8", "@solidjs/meta": "^0.29.4", "@tanstack/history": "1.162.6", "@tanstack/router-core": "1.173.1" }, "peerDependencies": { "solid-js": "^1.9.10" } }, "sha512-WtuxSExM9NQadeQQb2/VuJ7Bd1FaJD+5XqGj23P604AeUZodDI61ropEDF9wVANs2kYFUvr/cwYNXd2+Is2Uow=="],
 
     "@tanstack/solid-store": ["@tanstack/solid-store@0.11.2", "", { "dependencies": { "@tanstack/store": "0.11.2" }, "peerDependencies": { "solid-js": "^1.6.0" } }, "sha512-lscar3xeRKfs/RQBcZjR9NG55sfMP5Pb8S/URohUqcnSB8Yu19JLE/hPjfSd7pKmCpjYq1ZbjqtpIc5bDE1lAQ=="],
 
-    "@tanstack/solid-table": ["@tanstack/solid-table@9.3.1", "", { "dependencies": { "@tanstack/store": "^0.11.2", "@tanstack/table-core": "9.3.1" }, "peerDependencies": { "solid-js": ">=1.3" } }, "sha512-Y1qyK2R4Y65dUNS/flC9TpAcXx8EuN9eImi+QSmx7AyhyRv1xm7051FkmetCkKcpdK3aKOPxG+P1o4CpWsxoWw=="],
+    "@tanstack/solid-table": ["@tanstack/solid-table@9.3.8", "", { "dependencies": { "@tanstack/store": "^0.11.3", "@tanstack/table-core": "9.3.8" }, "peerDependencies": { "solid-js": ">=1.3" } }, "sha512-42Xa2H3q3mbpfrUkAlrQKYKcn7DcqES21Fcr49SxOczunB7T47cX3mv87G0AOEpvbyiebdKmSVTIfwwZsS23Tg=="],
 
-    "@tanstack/store": ["@tanstack/store@0.11.2", "", {}, "sha512-sJ4mjol8uQsHV0gOJzzjwXfh2Fwm+Sz0+8deqiTm4jGbMdjzNSW+xZCFm0kUa870uhd8yi+DpKnZb5Kc4apa0Q=="],
+    "@tanstack/store": ["@tanstack/store@0.11.3", "", {}, "sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w=="],
 
-    "@tanstack/table-core": ["@tanstack/table-core@9.3.1", "", { "dependencies": { "@tanstack/store": "^0.11.2" } }, "sha512-zQvlxSNi2qGM3L4jh85Z6hqMfdIR5qOfD9KHOU32nuKFJGN0RlJ7UvV1lsPb1fPVhpFYI0VP3jJGxLdLDpTKjQ=="],
+    "@tanstack/table-core": ["@tanstack/table-core@9.3.8", "", { "dependencies": { "@tanstack/store": "^0.11.3" } }, "sha512-+6gvQJKRrKdoxXqwCxM1SLsLtH+BnwhcyqrPWlsIxnoqufhPPTgN2TwDm3acYBhZbSNv6zs8eM+5PfAXNVMplA=="],
 
     "@tanstack/virtual-file-routes": ["@tanstack/virtual-file-routes@1.162.1", "", {}, "sha512-Hg01RhU1g50m5mYV73M5lBOjrbo2qh5Pofg5BZv40q3ibIPjWeKDXO3rFqFkPLJ455PTS547K6w9q6ci967R9g=="],
 
-    "@turbo/darwin-64": ["@turbo/darwin-64@2.11.17", "", { "os": "darwin", "cpu": "x64" }, "sha512-MpAFeWLH3DSXtT/N47Ix8LceqMuFXiPc9PBkRSu7vcx+0rUcQwzWP0SOfhxeceKxcoyT15H4LTxKb8JCwtrE8Q=="],
+    "@turbo/darwin-64": ["@turbo/darwin-64@2.11.18", "", { "os": "darwin", "cpu": "x64" }, "sha512-BiZA5zR5CTvaRsRb0KsIVNKrAyGffCv6x041VPmv3daolZ0sSfndlm6L2Mcp/nvsmum+JxXjog7C77w+6n18Gw=="],
 
-    "@turbo/darwin-arm64": ["@turbo/darwin-arm64@2.11.17", "", { "os": "darwin", "cpu": "arm64" }, "sha512-vlLEfRblrxKhhe+V2GjogzaLK0r1KmHljcnll+ZPtfJ8Ywt9RANhey1i7P6wFgxU30My0MBW2Ud+aYiyXe0Gig=="],
+    "@turbo/darwin-arm64": ["@turbo/darwin-arm64@2.11.18", "", { "os": "darwin", "cpu": "arm64" }, "sha512-Q/SFpoQmTu2RCuGUZPcmm/5iH58U/0yypf6/vHfKsDsuremwI4PaQCBxjZVqZ7rLt+U3mEg5PG1HkYuxWDBT7A=="],
 
-    "@turbo/linux-64": ["@turbo/linux-64@2.11.17", "", { "os": [ "linux", "android", ], "cpu": "x64" }, "sha512-5mMPoTqd0t/ysG/C8MwVzGtYvEd6D5X7TfUfLho7sgHwVkpo4qZCuK2xvkpA03dr54yVSDS0PDqdiR8eDylEaA=="],
+    "@turbo/linux-64": ["@turbo/linux-64@2.11.18", "", { "os": [ "linux", "android", ], "cpu": "x64" }, "sha512-/YdwQgGjJSLXFGxVPfk74sf1U/lClmDv3xuNIZHDkXFhcZqkYLjTgxvr8zKERRw/cPInoCm5w5Dx7Ec4ap+5lA=="],
 
-    "@turbo/linux-arm64": ["@turbo/linux-arm64@2.11.17", "", { "os": [ "linux", "android", ], "cpu": "arm64" }, "sha512-Zn6KWvQHJXdhionK/dshA7AQSdu6x/vwpG2COXWJo6za3b93bHVYJnHilKbGtTuom+X1qMtmyySC2iLnKtW/Lw=="],
+    "@turbo/linux-arm64": ["@turbo/linux-arm64@2.11.18", "", { "os": [ "linux", "android", ], "cpu": "arm64" }, "sha512-c55CKNoKiQ++gsQvO6Dh2MjJ9mCR5DK2bI3QLlkfoiygndlbFYQn0Q6w3cQ8zpqCxcMFPDXKFdYOSHHA4D1ZHg=="],
 
-    "@turbo/windows-64": ["@turbo/windows-64@2.11.17", "", { "os": "win32", "cpu": "x64" }, "sha512-KMDGd+pWezbzjY8u7ThpDTUdAjMq0joj+SlfjgFCiMTf0vuQgvFE1YEd4vQydeHWYao7MZrvYIf2fJMrkA9IUw=="],
+    "@turbo/windows-64": ["@turbo/windows-64@2.11.18", "", { "os": "win32", "cpu": "x64" }, "sha512-S+hbYjCEpziPeUnavfa7qejpa9FUBErrk1KIPhH1oTN8v72aCJlPToHGXNpiJhD3zcaPpeGjxIQGBR27R/wcDw=="],
 
-    "@turbo/windows-arm64": ["@turbo/windows-arm64@2.11.17", "", { "os": "win32", "cpu": "arm64" }, "sha512-5/uqWt1QcGV9uMcIhAwVmr3iN4KiQNV6a16+MgXjl77Qqcg+guwerDfwvWoJ6vqEIz3oY6srD+NLbUWSNcGScQ=="],
+    "@turbo/windows-arm64": ["@turbo/windows-arm64@2.11.18", "", { "os": "win32", "cpu": "arm64" }, "sha512-p5/EvTfwxpdcD3ot0/cAK7DFFiopUFoUH6QcZm8JqsFuJ6oB1xNTSM84apljK0A2LrdimvjS3SCb7AHGy1R4IA=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 
@@ -701,7 +701,7 @@
 
     "gl-matrix": ["gl-matrix@3.4.4", "", {}, "sha512-latSnyDNt/8zYUB6VIJ6PCh2jBjJX6gnDsoCZ7LyW7GkqrD51EWwa9qCoGixj8YqBtETQK/xY7OmpTF8xz1DdQ=="],
 
-    "hono": ["hono@5.0.5", "", {}, "sha512-mvf36xYOsOlniL5LK7y1wyFKoF3YjoMDn82/IXNgTsYy9XXkpgr3/sfasrgo+ezNMwFjdS9uTOIjiHvtSztumw=="],
+    "hono": ["hono@5.0.6", "", {}, "sha512-1mYlei4WmYX7vg/+hN1Ok4MLmC2U6quQBOG4xBfwVIuAzmfWMckdF8N7oNqRNZrsGLF7iuhMvvxt660gf/C5SQ=="],
 
     "html-entities": ["html-entities@2.3.3", "", {}, "sha512-DV5Ln36z34NNTDgnz0EWGBLZENelNAtkiFA4kyNOG2tDI6Mz1uSWiq1wAKdyjnJwyDiDO7Fa2SO1CTxPXL8VxA=="],
 
@@ -873,7 +873,7 @@
 
     "tsyringe": ["tsyringe@4.10.0", "", { "dependencies": { "tslib": "^1.9.3" } }, "sha512-axr3IdNuVIxnaK5XGEUFTu3YmAQ6lllgrvqfEoR16g/HGnYY/6We4oWENtAnzK6/LpJ2ur9PAb80RBt7/U4ugw=="],
 
-    "turbo": ["turbo@2.11.17", "", { "optionalDependencies": { "@turbo/darwin-64": "2.11.17", "@turbo/darwin-arm64": "2.11.17", "@turbo/linux-64": "2.11.17", "@turbo/linux-arm64": "2.11.17", "@turbo/windows-64": "2.11.17", "@turbo/windows-arm64": "2.11.17" }, "bin": { "turbo": "bin/turbo" } }, "sha512-ISA2d/v3zKaj1OCzV+KX6kAzjU44x0+1p6YrP+NYWzxm7L4CoXwxFAJhzpWEsMmTwOs8bFiV8ms8olpu8QTY0w=="],
+    "turbo": ["turbo@2.11.18", "", { "optionalDependencies": { "@turbo/darwin-64": "2.11.18", "@turbo/darwin-arm64": "2.11.18", "@turbo/linux-64": "2.11.18", "@turbo/linux-arm64": "2.11.18", "@turbo/windows-64": "2.11.18", "@turbo/windows-arm64": "2.11.18" }, "bin": { "turbo": "bin/turbo" } }, "sha512-5TQbihhOQGZQDBHqXR082w27+IwgoNSnC2Xg0+FMIS7vIoMVbLSbw1idmBh4jyquCXh1c027yBfUNwNsEocBVA=="],
 
     "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
 
@@ -937,11 +937,15 @@
 
     "@rolldown/binding-wasm32-wasi/@oxc-project/types": ["@oxc-project/types@0.164.0", "", {}, "sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g=="],
 
+    "@tanstack/form-core/@tanstack/store": ["@tanstack/store@0.11.2", "", {}, "sha512-sJ4mjol8uQsHV0gOJzzjwXfh2Fwm+Sz0+8deqiTm4jGbMdjzNSW+xZCFm0kUa870uhd8yi+DpKnZb5Kc4apa0Q=="],
+
     "@tanstack/router-core/seroval": ["seroval@1.9.5", "", {}, "sha512-oNr6ehlrUNc3AaxwYEiqWxolMnAXj4GZmQ6IlNrgfUmkMzJ6Bg2+RWcIPIfldhpYVOwkI61TJBujemAPfMsc7A=="],
 
     "@tanstack/router-core/seroval-plugins": ["seroval-plugins@1.9.1", "", { "peerDependencies": { "seroval": "^1.8.0" } }, "sha512-tu5L02e0+ebhJpw7ODw10mUvGiRiAJxswfW8qqNEyCA+FjXGOutG48e3sp/kkMY9Fs9xrBVs+JI94SNstRTpDw=="],
 
     "@tanstack/router-generator/magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
+
+    "@tanstack/solid-store/@tanstack/store": ["@tanstack/store@0.11.2", "", {}, "sha512-sJ4mjol8uQsHV0gOJzzjwXfh2Fwm+Sz0+8deqiTm4jGbMdjzNSW+xZCFm0kUa870uhd8yi+DpKnZb5Kc4apa0Q=="],
 
     "babel-plugin-jsx-dom-expressions/@babel/helper-module-imports": ["@babel/helper-module-imports@7.18.6", "", { "dependencies": { "@babel/types": "^7.18.6" } }, "sha512-0NFvs3VkuSYbFi1x2Vd6tKrywq+z/cLeYC/RJNFrIX/30Bf5aiGYbtvGXolEktzJH8o5E5KJ3tT+nkxuuZFVlA=="],
 

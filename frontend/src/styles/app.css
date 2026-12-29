@@ -100,10 +100,12 @@
 	--surface: var(--background);
 	--surface-hover: var(--accent);
 	--text-secondary: var(--muted-foreground);
+	--danger: var(--destructive);
 	--combobox-bg: var(--input-bg);
 	--color-input-bg: var(--input-bg);
 	--combobox-border: var(--input);
 	--combobox-panel-bg: var(--popover);
+	--dropdown-menu-bg: var(--popover);
 	--search-bar-border: var(--input);
 	--color-input-border: var(--input);
 	--modal-backdrop: rgb(0 0 0 / 70%);

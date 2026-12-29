@@ -1,5 +1,5 @@
 // The user's saved filters of a FilterTable, stored on the server.
-import type { FilterTableSavedFilter, FilterTableValues } from '@serkonda7/solid-components'
+import type { FilterTableSavedFilter } from '@serkonda7/solid-components'
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/solid-query'
 import type { SavedFilterTable } from 'shared/src/saved-filters'
 import { createMemo } from 'solid-js'
@@ -46,13 +46,3 @@ export function useSavedFilters(table: SavedFilterTable) {
 	}
 	return { savedFilters, onSavedFiltersChange }
 }
-
-const same = (a: FilterTableValues[string], b: FilterTableValues[string] | undefined) =>
-	Array.isArray(a) && Array.isArray(b)
-		? a.length === b.length && a.every((value) => b.includes(value))
-		: a === b
-
-/** Whether the saved filter is the one applied, whatever the order of its values. */
-export const isApplied = (filter: FilterTableSavedFilter, values: FilterTableValues) =>
-	Object.keys(filter.values).length === Object.keys(values).length &&
-	Object.entries(filter.values).every(([key, value]) => same(value, values[key]))

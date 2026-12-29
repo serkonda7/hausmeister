@@ -63,6 +63,7 @@ export function ConfirmDialog(props: ConfirmProps & { open: boolean; onClose: ()
 	}
 	return (
 		<Modal
+			role="alertdialog"
 			open={props.open}
 			onClose={props.onClose}
 			title={props.label}

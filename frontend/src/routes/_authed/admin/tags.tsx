@@ -1,4 +1,4 @@
-import { DataTable, type DataTableColumn } from '@serkonda7/solid-components'
+import { DataTable, type DataTableColumn, DropdownMenu } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link } from '@tanstack/solid-router'
 import { TAG_NAME_MAX } from 'shared/src/items/constants'
@@ -6,18 +6,11 @@ import type { TagSummary } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, Show } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import { ColorInput } from '~/components/ui/color-input'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
 import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -160,30 +153,26 @@ function TagActions(props: {
 }) {
 	const tag = props.tag
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger
-				variant="ghost"
-				size="icon"
-				aria-label={m.admin_tags_actions({ name: tag.name })}
-				title={m.item_actions()}
-			>
-				<Icon name="dots-vertical" />
-			</DropdownMenuTrigger>
-			<DropdownMenuContent>
-				<DropdownMenuItem onSelect={() => props.onAction('edit')}>
-					{m.admin_tags_edit()}
-				</DropdownMenuItem>
-				<DropdownMenuItem
-					disabled={!props.canMerge}
-					onSelect={() => props.onAction('merge')}
-				>
-					{m.admin_tags_merge()}
-				</DropdownMenuItem>
-				<DropdownMenuSeparator />
-				<DropdownMenuItem class="danger" onSelect={() => props.onAction('delete')}>
-					{m.admin_tags_delete()}
-				</DropdownMenuItem>
-			</DropdownMenuContent>
+		<DropdownMenu
+			class={buttonVariants({ variant: 'ghost', size: 'icon' })}
+			ariaLabel={m.admin_tags_actions({ name: tag.name })}
+			title={m.item_actions()}
+			items={[
+				{ label: m.admin_tags_edit(), onSelect: () => props.onAction('edit') },
+				{
+					label: m.admin_tags_merge(),
+					disabled: !props.canMerge,
+					onSelect: () => props.onAction('merge'),
+				},
+				'separator',
+				{
+					label: m.admin_tags_delete(),
+					danger: true,
+					onSelect: () => props.onAction('delete'),
+				},
+			]}
+		>
+			<Icon name="dots-vertical" />
 		</DropdownMenu>
 	)
 }
@@ -284,13 +273,15 @@ function TagDialog(props: {
 						/>
 					</div>
 					<div class="stack">
-						<span class="label-text">{m.admin_tags_color()}</span>
+						<Label class="label-text" for="tag-color">
+							{m.admin_tags_color()}
+						</Label>
 						<div class="cluster">
 							<ColorInput
+								id="tag-color"
 								value={color()}
 								onInput={setColor}
 								disabled={saving() || noColor()}
-								ariaLabel={m.admin_tags_color()}
 							/>
 							<Checkbox
 								label={m.admin_tags_color_none()}

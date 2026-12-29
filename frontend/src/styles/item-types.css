@@ -154,11 +154,6 @@
 	}
 }
 
-.type-menu-danger,
-.type-menu-danger:hover,
-.type-menu-danger:focus {
-	color: var(--destructive);
-}
 .field-toggle {
 	min-height: var(--control-height);
 	& > svg {

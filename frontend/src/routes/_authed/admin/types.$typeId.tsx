@@ -1,3 +1,4 @@
+import { DropdownMenu } from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
@@ -7,13 +8,7 @@ import { ConfirmDialog } from '~/components/confirm-dialog'
 import { TypeEditor } from '~/components/item-types/type-editor'
 import { TypeIcon } from '~/components/item-types/type-icon'
 import { buttonVariants } from '~/components/ui/button'
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
-import { Icon } from '~/components/ui/icons'
+import { Icon, iconOf } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { showToast } from '~/components/ui/toast'
 import { guardSection } from '~/lib/admin-sections'
@@ -102,37 +97,29 @@ function EditTypePage() {
 									</Link>
 								</Show>
 								<Show when={t().canEdit}>
-									<DropdownMenu>
-										<DropdownMenuTrigger
-											variant="ghost"
-											size="icon"
-											aria-label={m.types_manage()}
-											title={m.types_manage()}
-										>
-											<Icon name="dots-vertical" />
-										</DropdownMenuTrigger>
-										<DropdownMenuContent>
-											<DropdownMenuItem
-												onSelect={() => setConfirming('archive')}
-											>
-												<Icon
-													name={
-														t().archivedAt ? 'archive-off' : 'archive'
-													}
-													size={16}
-												/>
-												{t().archivedAt
+									<DropdownMenu
+										class={buttonVariants({ variant: 'ghost', size: 'icon' })}
+										ariaLabel={m.types_manage()}
+										title={m.types_manage()}
+										items={[
+											{
+												label: t().archivedAt
 													? m.types_unarchive()
-													: m.types_archive()}
-											</DropdownMenuItem>
-											<DropdownMenuItem
-												class="type-menu-danger"
-												onSelect={() => setConfirming('delete')}
-											>
-												<Icon name="trash" size={16} />
-												{m.types_delete()}
-											</DropdownMenuItem>
-										</DropdownMenuContent>
+													: m.types_archive(),
+												icon: iconOf(
+													t().archivedAt ? 'archive-off' : 'archive',
+												),
+												onSelect: () => setConfirming('archive'),
+											},
+											{
+												label: m.types_delete(),
+												icon: iconOf('trash'),
+												danger: true,
+												onSelect: () => setConfirming('delete'),
+											},
+										]}
+									>
+										<Icon name="dots-vertical" />
 									</DropdownMenu>
 								</Show>
 							</div>

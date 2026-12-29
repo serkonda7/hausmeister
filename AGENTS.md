@@ -44,7 +44,7 @@ Self-hosted family asset manager. Bun workspaces, Solid SPA, Hono RPC, Drizzle o
 - `validateSearch`, `beforeLoad` and their imports enter the initial bundle. Use `~/lib/search-params.ts`. Exclude ArkType, shared `inputs.ts` and `item-types/fields.ts`.
 - Define queries in `~/lib/<feature>/queries.ts`. Start all page queries together in loaders with `ensureQueryData` or `void prefetchQuery`. `unwrap` Solid Query data before copying.
 - Put all UI text in `packages/shared/messages/de.json` and use `m.key()` from `shared/src/paraglide/messages`.
-- Use local `~/components/ui/` wrappers for modal, combobox, pill, search-bar and color-input. Import `SegmentedControl` and `NavSidebar` from `@serkonda7/solid-components`. Register Tabler icons in `ui/icons.tsx` and use `iconOf(name)`.
+- Use local `~/components/ui/` wrappers for modal, combobox, pill, search-bar and color-input. Import `SegmentedControl`, `NavSidebar`, `DataTable` and `DropdownMenu` (trigger class: `buttonVariants`) from `@serkonda7/solid-components`. Register Tabler icons in `ui/icons.tsx` and use `iconOf(name)`.
 - Choices: `Combobox` for many options (`name` + `defaultValue` in plain forms), `MultiCombobox` for several, prefer `SegmentedControl` for a few; no native `<select>`.
 - Overlays above `Modal` also need the browser top layer.
 - Use `app.css` tokens, `layout.css` primitives and `utilities.css` roles. Inline styles only for dynamic colours. Breakpoints are 40rem, 48rem and 64rem.

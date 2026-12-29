@@ -1,4 +1,9 @@
-import { DataTable, type DataTableColumn, SegmentedControl } from '@serkonda7/solid-components'
+import {
+	DataTable,
+	type DataTableColumn,
+	DropdownMenu,
+	SegmentedControl,
+} from '@serkonda7/solid-components'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute } from '@tanstack/solid-router'
 import type { AdminUserRow } from 'backend/src/admin/users'
@@ -7,20 +12,13 @@ import { formatDate } from 'shared/src/format'
 import { itemsErrorText } from 'shared/src/items/errors'
 import type { ReassignItemsInput } from 'shared/src/items/inputs'
 import { m } from 'shared/src/paraglide/messages'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, Show } from 'solid-js'
 import { InviteButton, PendingInvites } from '~/components/admin/invites'
 import { UserTabs } from '~/components/admin/user-tabs'
 import { ConfirmButton } from '~/components/confirm-dialog'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
 import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -177,28 +175,20 @@ function UsersPage() {
 					actionsLabel={m.item_actions()}
 					rowActions={(u) => (
 						<div class="row gap-1">
-							<DropdownMenu>
-								<DropdownMenuTrigger
-									variant="ghost"
-									size="icon"
-									title={m.admin_users_change_role()}
-									aria-label={m.admin_users_role_label({ name: u.displayName })}
-								>
-									<RoleIcon />
-								</DropdownMenuTrigger>
-								<DropdownMenuContent>
-									<DropdownMenuLabel>{m.invite_role()}</DropdownMenuLabel>
-									<For each={roles.data}>
-										{(role) => (
-											<DropdownMenuItem
-												disabled={role.id === u.role}
-												onSelect={() => changeRole(u, role.id)}
-											>
-												{role.name}
-											</DropdownMenuItem>
-										)}
-									</For>
-								</DropdownMenuContent>
+							<DropdownMenu
+								class={buttonVariants({ variant: 'ghost', size: 'icon' })}
+								title={m.admin_users_change_role()}
+								ariaLabel={m.admin_users_role_label({ name: u.displayName })}
+								items={[
+									{ heading: m.invite_role() },
+									...(roles.data ?? []).map((role) => ({
+										label: role.name,
+										disabled: role.id === u.role,
+										onSelect: () => void changeRole(u, role.id),
+									})),
+								]}
+							>
+								<RoleIcon />
 							</DropdownMenu>
 							<Button
 								variant="ghost"

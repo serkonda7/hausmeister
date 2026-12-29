@@ -6,8 +6,7 @@ import {
 	type MultiComboboxProps,
 } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, type JSX, onMount, Show, splitProps } from 'solid-js'
-import { cn } from '~/lib/cn'
+import { createSignal, type JSX, onMount, splitProps } from 'solid-js'
 
 export type { ComboboxOption }
 
@@ -18,8 +17,6 @@ const labels = () => ({
 })
 
 type Extra = {
-	/** Red border, like `aria-invalid` inputs. */
-	invalid?: boolean
 	/** Focus left the whole control (for "touched" validation). */
 	onBlur?: () => void
 }
@@ -50,8 +47,6 @@ type Props = Omit<ComboboxProps, 'value'> &
 		/** Controlled value; omit and use `defaultValue` to let the combobox keep it. */
 		value?: string
 		defaultValue?: string
-		/** Submits the value with the enclosing form (as a hidden input). */
-		name?: string
 		/** Limit of the typed text, for `freeText`. */
 		maxLength?: number
 	}
@@ -64,11 +59,8 @@ export function Combobox(props: Props) {
 	const [local, others] = splitProps(props, [
 		'value',
 		'defaultValue',
-		'name',
 		'onChange',
-		'invalid',
 		'onBlur',
-		'class',
 		'maxLength',
 	])
 	const [own, setOwn] = createSignal(local.defaultValue ?? '')
@@ -78,30 +70,25 @@ export function Combobox(props: Props) {
 			<BaseCombobox
 				{...labels()}
 				{...others}
-				class={cn(local.invalid && 'combobox-invalid', local.class)}
 				value={value()}
 				onChange={(next) => {
 					setOwn(next)
 					local.onChange?.(next)
 				}}
 			/>
-			<Show when={local.name}>
-				<input type="hidden" name={local.name} value={value()} />
-			</Show>
 		</FocusScope>
 	)
 }
 
 /** `MultiCombobox` from solid-components with German texts. */
 export function MultiCombobox(props: MultiComboboxProps & Extra) {
-	const [local, others] = splitProps(props, ['invalid', 'onBlur', 'class'])
+	const [local, others] = splitProps(props, ['onBlur'])
 	return (
 		<FocusScope onBlur={local.onBlur}>
 			<BaseMultiCombobox
 				{...labels()}
 				removeLabel={(label) => m.common_remove_named({ label })}
 				{...others}
-				class={cn(local.invalid && 'combobox-invalid', local.class)}
 			/>
 		</FocusScope>
 	)

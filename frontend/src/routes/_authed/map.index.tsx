@@ -1,6 +1,6 @@
 // The map of all visible sites and the family's pins with a list beside it (phones: map or list).
 // Filters, search and the selected entry live in the URL (lib/sites/list-search.ts).
-import { SegmentedControl } from '@serkonda7/solid-components'
+import { DropdownMenu, SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
@@ -25,15 +25,10 @@ import { isPin, type MapEntry, pinSearchText, siteSearchText } from '~/component
 import { SiteFilters } from '~/components/sites/site-filters'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { QueryStatus } from '~/components/ui/query-status'
 import { SearchBar } from '~/components/ui/search-bar'
+import { cn } from '~/lib/cn'
 import { locationsQuery } from '~/lib/items/queries'
 import { pinMarker } from '~/lib/map-pins/labels'
 import { invalidateMapPins, mapPinsQuery } from '~/lib/map-pins/queries'
@@ -425,18 +420,19 @@ function MapPage() {
 function AddMenu(props: { class?: string; onPin: () => void; children: JSX.Element }) {
 	const navigate = useNavigate()
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger class={props.class} aria-label={m.mappage_add_menu()}>
-				{props.children}
-			</DropdownMenuTrigger>
-			<DropdownMenuContent aria-label={m.mappage_add_menu()}>
-				<DropdownMenuItem onSelect={() => void navigate({ to: '/map/new' })}>
-					<Icon name="building-castle" size={18} /> {m.nav_map_add()}
-				</DropdownMenuItem>
-				<DropdownMenuItem onSelect={() => props.onPin()}>
-					<Icon name="map-pin" size={18} /> {m.mappin_add()}
-				</DropdownMenuItem>
-			</DropdownMenuContent>
+		<DropdownMenu
+			class={cn(buttonVariants(), props.class)}
+			ariaLabel={m.mappage_add_menu()}
+			items={[
+				{
+					label: m.nav_map_add(),
+					icon: iconOf('building-castle'),
+					onSelect: () => void navigate({ to: '/map/new' }),
+				},
+				{ label: m.mappin_add(), icon: iconOf('map-pin'), onSelect: () => props.onPin() },
+			]}
+		>
+			{props.children}
 		</DropdownMenu>
 	)
 }

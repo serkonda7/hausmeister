@@ -2,7 +2,7 @@
 // (ItemDetail.permissions): move and status (use), change type (edit), owner,
 // visibility and delete (manage), duplicate (may create items). Every write sends the version it read; on
 // VERSION_CONFLICT the item is reloaded and the user told.
-import { SegmentedControl } from '@serkonda7/solid-components'
+import { DropdownMenu, SegmentedControl } from '@serkonda7/solid-components'
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { useNavigate } from '@tanstack/solid-router'
@@ -19,16 +19,9 @@ import { AttributeFields } from '~/components/item-types/attribute-fields'
 import { typeOptions } from '~/components/item-types/type-options'
 import { ShareLinks } from '~/components/share/share-links'
 import { TransferForm } from '~/components/transfers/transfer'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
 import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { useChangeScope, useUnsavedChanges } from '~/components/unsaved-changes'
@@ -60,53 +53,45 @@ export function ItemActionMenu(props: DetailProps) {
 		perms().canChangeOwner ? m.item_action_owner() : m.transfers_action_start()
 	return (
 		<>
-			<DropdownMenu>
-				<DropdownMenuTrigger
-					variant="ghost"
-					size="icon"
-					aria-label={m.item_actions()}
-					title={m.item_actions()}
-				>
-					<Icon name="dots-vertical" />
-				</DropdownMenuTrigger>
-				<DropdownMenuContent>
-					<Show when={perms().canUse && !perms().canEdit}>
-						<DropdownMenuItem onSelect={() => select('status')}>
-							{m.item_action_status()}
-						</DropdownMenuItem>
-					</Show>
-					<Show when={perms().canEdit}>
-						<DropdownMenuItem onSelect={() => select('type')}>
-							{m.item_action_type()}
-						</DropdownMenuItem>
-					</Show>
-					<Show when={can(props.user, 'items.write')}>
-						<DropdownMenuItem
-							onSelect={() =>
-								void navigate({
-									to: '/items/new',
-									search: { from: props.detail.item.id },
-								})
-							}
-						>
-							{m.item_action_duplicate()}
-						</DropdownMenuItem>
-					</Show>
-					<Show when={perms().canChangeOwner || canOffer()}>
-						<DropdownMenuItem onSelect={() => select('owner')}>
-							{ownerLabel()}
-						</DropdownMenuItem>
-					</Show>
-					<Show when={perms().canManage}>
-						<DropdownMenuItem onSelect={() => select('access')}>
-							{m.item_action_access()}
-						</DropdownMenuItem>
-						<DropdownMenuSeparator />
-						<DropdownMenuItem class="danger" onSelect={() => select('delete')}>
-							{m.item_action_delete()}
-						</DropdownMenuItem>
-					</Show>
-				</DropdownMenuContent>
+			<DropdownMenu
+				class={buttonVariants({ variant: 'ghost', size: 'icon' })}
+				ariaLabel={m.item_actions()}
+				title={m.item_actions()}
+				items={[
+					perms().canUse &&
+						!perms().canEdit && {
+							label: m.item_action_status(),
+							onSelect: () => select('status'),
+						},
+					perms().canEdit && {
+						label: m.item_action_type(),
+						onSelect: () => select('type'),
+					},
+					can(props.user, 'items.write') && {
+						label: m.item_action_duplicate(),
+						onSelect: () =>
+							void navigate({
+								to: '/items/new',
+								search: { from: props.detail.item.id },
+							}),
+					},
+					(perms().canChangeOwner || canOffer()) && {
+						label: ownerLabel(),
+						onSelect: () => select('owner'),
+					},
+					perms().canManage && {
+						label: m.item_action_access(),
+						onSelect: () => select('access'),
+					},
+					'separator',
+					perms().canManage && {
+						label: m.item_action_delete(),
+						danger: true,
+						onSelect: () => select('delete'),
+					},
+				]}
+			>
+				<Icon name="dots-vertical" />
 			</DropdownMenu>
 			{/* Keep native dialogs in the top layer when a form query suspends the route. */}
 			<Portal>

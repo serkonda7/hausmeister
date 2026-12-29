@@ -101,7 +101,7 @@ function MainNav(props: {
 			class={props.class}
 			onNavigate={(event, href) => {
 				// Modified clicks keep the browser's behaviour (new tab, window).
-				if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return
+				if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
 				event.preventDefault()
 				void navigate({ href })
 			}}

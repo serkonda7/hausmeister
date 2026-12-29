@@ -1,5 +1,6 @@
 // A site's page: pictures, article with sources, facts, linked items.
 
+import { DropdownMenu } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import type { SessionUser } from 'backend/src/auth/rpc'
@@ -21,13 +22,7 @@ import { SiteSources } from '~/components/sites/sources'
 import { SiteTimeline } from '~/components/sites/timeline'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from '~/components/ui/dropdown-menu'
-import { Icon } from '~/components/ui/icons'
+import { Icon, iconOf } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { Pill } from '~/components/ui/pill'
 import { principalsQuery } from '~/lib/items/queries'
@@ -225,32 +220,33 @@ function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 
 	return (
 		<>
-			<DropdownMenu>
-				<DropdownMenuTrigger variant="outline" size="icon" aria-label={m.site_more()}>
-					<Icon name="dots-vertical" size={16} />
-				</DropdownMenuTrigger>
-				<DropdownMenuContent>
-					<DropdownMenuItem onSelect={() => setDialog('share')}>
-						<Icon name="share" size={16} />
-						{m.site_share()}
-					</DropdownMenuItem>
-					<Show when={can(props.user, 'links')}>
-						<DropdownMenuItem onSelect={() => setDialog('link')}>
-							<Icon name="link" size={16} />
-							{m.share_link()}
-						</DropdownMenuItem>
-					</Show>
-					<Show when={!props.site.unconfirmed}>
-						<DropdownMenuItem onSelect={() => void unconfirm()}>
-							<Icon name="map-pin" size={16} />
-							{m.site_unconfirm()}
-						</DropdownMenuItem>
-					</Show>
-					<DropdownMenuItem onSelect={() => setDialog('delete')}>
-						<Icon name="trash" size={16} />
-						{m.site_delete()}
-					</DropdownMenuItem>
-				</DropdownMenuContent>
+			<DropdownMenu
+				class={buttonVariants({ variant: 'outline', size: 'icon' })}
+				ariaLabel={m.site_more()}
+				items={[
+					{
+						label: m.site_share(),
+						icon: iconOf('share'),
+						onSelect: () => setDialog('share'),
+					},
+					can(props.user, 'links') && {
+						label: m.share_link(),
+						icon: iconOf('link'),
+						onSelect: () => setDialog('link'),
+					},
+					!props.site.unconfirmed && {
+						label: m.site_unconfirm(),
+						icon: iconOf('map-pin'),
+						onSelect: () => void unconfirm(),
+					},
+					{
+						label: m.site_delete(),
+						icon: iconOf('trash'),
+						onSelect: () => setDialog('delete'),
+					},
+				]}
+			>
+				<Icon name="dots-vertical" size={16} />
 			</DropdownMenu>
 			<ShareDialog
 				site={props.site}

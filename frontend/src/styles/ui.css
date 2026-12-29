@@ -214,55 +214,6 @@
 	}
 }
 
-.menu {
-	position: fixed;
-	inset: auto;
-	z-index: 50;
-	margin: 0;
-	min-width: 10rem;
-	overflow: hidden;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	background: var(--popover);
-	color: var(--popover-foreground);
-	padding: var(--space-1);
-	box-shadow: var(--shadow-md);
-}
-.menu-item {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	width: 100%;
-	min-height: var(--control-height);
-	padding: 0.375rem var(--space-2);
-	border-radius: var(--radius-sm);
-	text-align: left;
-	font-size: var(--text-sm);
-	cursor: default;
-	user-select: none;
-	&:hover,
-	&:focus {
-		background: var(--accent);
-		color: var(--accent-foreground);
-	}
-	&:disabled {
-		pointer-events: none;
-		opacity: 0.5;
-	}
-}
-.menu-label {
-	padding: 0.375rem var(--space-2);
-	font-size: var(--text-sm);
-	font-weight: 600;
-}
-.menu-separator {
-	height: 1px;
-	margin: var(--space-1) calc(-1 * var(--space-1));
-	border: none;
-	background: var(--muted);
-}
-
 /* Toast region: a manual popover at the bottom (src/components/ui/toast.tsx). */
 .toast-region {
 	position: fixed;
@@ -323,8 +274,12 @@
 	min-height: var(--control-height);
 	font-size: var(--control-font-size);
 }
-.combobox-invalid {
-	--combobox-border: var(--destructive);
+/* Menus of actions; their text does not follow the trigger's surroundings. */
+.dropdown-menu {
+	font-size: var(--text-sm);
+}
+.dropdown-menu-item {
+	min-height: var(--control-height);
 }
 /* Inside the 1px border the whole control is one control height. */
 .segmented-control-segment {
@@ -359,18 +314,9 @@
 	background: var(--primary-solid);
 	color: var(--primary-solid-foreground);
 }
-.filter-table-save {
+/* Apply, save and reset do not fit on one line on phones. */
+.filter-table-form-actions {
 	flex-wrap: wrap;
-}
-/* Deletes the applied saved filter, at the end of the tabs' row. */
-.filter-table-frame {
-	position: relative;
-	min-width: 0;
-}
-.filter-table-delete {
-	position: absolute;
-	top: 0;
-	right: 0;
 }
 /* Labels stay beside their controls on phones too. */
 .filter-table-field {
@@ -451,14 +397,14 @@
 		transform: translateY(0);
 	}
 }
-.menu:popover-open {
+.dropdown-menu:popover-open {
 	animation: hm-fade-in 150ms ease-out;
 }
 .toast {
 	animation: hm-slide-in 150ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-	.menu:popover-open,
+	.dropdown-menu:popover-open,
 	.toast {
 		animation: none;
 	}

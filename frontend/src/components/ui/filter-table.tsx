@@ -1,25 +1,29 @@
-import { FilterTable as BaseFilterTable, type FilterTableProps } from '@serkonda7/solid-components'
+import {
+	FilterTable as BaseFilterTable,
+	type FilterTableProps,
+	type FilterTableSavedFilter,
+} from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
-import { Show } from 'solid-js'
-import { ConfirmButton } from '~/components/confirm-dialog'
-import { Icon } from '~/components/ui/icons'
-import { isApplied } from '~/lib/saved-filters'
+import { createSignal } from 'solid-js'
+import { ConfirmDialog } from '~/components/confirm-dialog'
 
 const read = <T,>(value: T | (() => T)): T =>
 	typeof value === 'function' ? (value as () => T)() : value
 
-/**
- * `FilterTable` from solid-components with German texts. With controlled
- * `filterValues`, the applied saved filter can also be deleted.
- */
+/** `FilterTable` from solid-components with German texts. Asks before deleting a saved filter. */
 export function FilterTable<TRow>(props: FilterTableProps<TRow>) {
 	const saved = () => read(props.savedFilters) ?? []
-	const applied = () => {
-		const values = read(props.filterValues)
-		return values && saved().find((f) => isApplied(f, values))
+	/** The name of the saved filter to delete, once confirmed. */
+	const [deleting, setDeleting] = createSignal<string>()
+
+	function onSavedFiltersChange(next: FilterTableSavedFilter[]) {
+		const removed = saved().find((f) => !next.some((n) => n.name === f.name))
+		if (!removed) return props.onSavedFiltersChange?.(next)
+		setDeleting(removed.name)
 	}
+
 	return (
-		<div class="filter-table-frame">
+		<>
 			<BaseFilterTable
 				quickSearchLabel={m.common_search_placeholder()}
 				resultsLabel={m.filter_table_results()}
@@ -38,28 +42,20 @@ export function FilterTable<TRow>(props: FilterTableProps<TRow>) {
 				saveNameLabel={m.filter_table_save_name()}
 				cancelLabel={m.common_cancel()}
 				clearSavedFilterLabel={m.filter_table_saved_clear()}
+				deleteSavedFilterLabel={`${m.filter_table_saved_delete()}:`}
 				{...props}
+				onSavedFiltersChange={onSavedFiltersChange}
 			/>
-			<Show when={applied()}>
-				{(filter) => (
-					<div class="filter-table-delete">
-						<ConfirmButton
-							label={m.filter_table_saved_delete()}
-							question={m.filter_table_saved_delete_question({ name: filter().name })}
-							variant="ghost"
-							size="icon"
-							ariaLabel={m.filter_table_saved_delete()}
-							destructive
-							onConfirm={() => {
-								const { name } = filter()
-								props.onSavedFiltersChange?.(saved().filter((f) => f.name !== name))
-							}}
-						>
-							<Icon name="trash" size={16} />
-						</ConfirmButton>
-					</div>
-				)}
-			</Show>
-		</div>
+			<ConfirmDialog
+				open={deleting() !== undefined}
+				onClose={() => setDeleting(undefined)}
+				label={m.filter_table_saved_delete()}
+				question={m.filter_table_saved_delete_question({ name: deleting() ?? '' })}
+				destructive
+				onConfirm={() =>
+					props.onSavedFiltersChange?.(saved().filter((f) => f.name !== deleting()))
+				}
+			/>
+		</>
 	)
 }
