@@ -130,10 +130,6 @@ body {
 .area-logo {
 	flex-shrink: 0;
 }
-.area-switcher-glyph {
-	flex-shrink: 0;
-	color: var(--primary);
-}
 .area-switcher-name {
 	flex: 1;
 	min-width: 0;

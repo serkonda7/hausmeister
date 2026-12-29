@@ -5,6 +5,7 @@ import { ADMIN, openView, serveApp, until } from './app'
 
 const WIDE = { width: 1200, height: 800 }
 const SWITCHER = '.sidebar-corner .area-switcher'
+const TAB_ICON = `document.querySelector('link[rel="icon"][type="image/svg+xml"]').getAttribute('href')`
 const at = (path: string) => `location.pathname === '${path}' && !!document.querySelector('.shell')`
 
 /** Opens `path` as a new tab would, with `area` left behind by an earlier one. */
@@ -26,6 +27,7 @@ test('"/" opens the area last used, and is the start page of Hausmeister afterwa
 	expect(await view.evaluate(`document.querySelector('${SWITCHER}').textContent`)).toBe(
 		messages.area_trespass,
 	)
+	expect(await view.evaluate(TAB_ICON)).toBe('/trespass.svg')
 
 	await view.click(SWITCHER)
 	await until(view, `!!document.querySelector('.dropdown-menu:popover-open')`)
@@ -33,6 +35,7 @@ test('"/" opens the area last used, and is the start page of Hausmeister afterwa
 		.find((b) => b.textContent.includes('${messages.area_hausmeister}')).click()`)
 	await until(view, at('/'))
 	await until(view, `document.documentElement.dataset.area === 'hausmeister'`)
+	await until(view, `${TAB_ICON} === '/favicon.svg'`)
 	await Bun.sleep(300)
 	expect(await view.evaluate(`location.pathname`)).toBe('/')
 

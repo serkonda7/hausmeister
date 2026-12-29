@@ -28,7 +28,6 @@ import {
 	onMount,
 	Show,
 } from 'solid-js'
-import { Dynamic } from 'solid-js/web'
 import { buttonVariants } from '~/components/ui/button'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
@@ -70,20 +69,29 @@ function setCollapsed(next: boolean) {
 	}
 }
 
-/** Hausmeister has the app's own icon. */
-const AREA_ICONS: Record<Area, (props: { size?: number }) => JSX.Element> = {
-	hausmeister: (props) => (
+/** Shown in the area switcher and as the browser tab's icon. */
+const AREA_LOGOS: Record<Area, string> = {
+	hausmeister: '/favicon.svg',
+	trespass: '/trespass.svg',
+}
+
+function AreaLogo(props: { area: Area; size?: number }) {
+	return (
 		<img
-			src="/favicon.svg"
+			src={AREA_LOGOS[props.area]}
 			alt=""
 			width={props.size ?? 20}
 			height={props.size ?? 20}
 			class="area-logo"
 		/>
-	),
-	trespass: (props) => (
-		<Icon name="building-castle" size={props.size} class="area-switcher-glyph" />
-	),
+	)
+}
+
+/** Points the SVG icon link of index.html at the area's logo. */
+function setTabIcon(area: Area) {
+	window.document
+		.querySelector('link[rel="icon"][type="image/svg+xml"]')
+		?.setAttribute('href', AREA_LOGOS[area])
 }
 
 /** The current area's name; opens a menu with both areas, each leading to its start page. */
@@ -104,12 +112,12 @@ function AreaSwitcher(props: { area: Area; iconOnly?: boolean; class?: string })
 			align="start"
 			items={(Object.keys(AREAS) as Area[]).map((area) => ({
 				label: AREAS[area].label(),
-				icon: AREA_ICONS[area],
+				icon: (icon: { size?: number }) => <AreaLogo area={area} size={icon.size} />,
 				detail: area === props.area ? <Icon name="check" size={18} /> : undefined,
 				onSelect: () => void navigate({ to: AREAS[area].home }),
 			}))}
 		>
-			<Dynamic component={AREA_ICONS[props.area]} size={22} />
+			<AreaLogo area={props.area} size={22} />
 			<Show when={!props.iconOnly}>
 				<span class="area-switcher-name">{current().label()}</span>
 				<Icon name="chevron-down" size={18} class="muted" />
@@ -378,7 +386,11 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	createRenderEffect(() => {
 		root.dataset.area = area()
 	})
-	onCleanup(() => delete root.dataset.area)
+	createEffect(() => setTabIcon(area()))
+	onCleanup(() => {
+		delete root.dataset.area
+		setTabIcon('hausmeister')
+	})
 	const menuId = createUniqueId()
 	const [menuOpen, setMenuOpen] = createSignal(false)
 	// A tap on an entry navigates; the drawer then gets out of the way.
