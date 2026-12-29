@@ -61,3 +61,7 @@ export const updatePageInput = type({
 	markdown: type('string').atMostLength(MAX_PAGE_MARKDOWN),
 })
 export type UpdatePageInput = typeof updatePageInput.inferIn
+
+/** `version` is that of the text the caller looked at. */
+export const setPageCheckedInput = type({ id: idSchema, version, checked: 'boolean' })
+export type SetPageCheckedInput = typeof setPageCheckedInput.inferIn

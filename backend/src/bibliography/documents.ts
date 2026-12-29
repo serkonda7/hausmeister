@@ -24,6 +24,8 @@ import {
 import {
 	documentIdInput,
 	entryIdInput,
+	type SetPageCheckedInput,
+	setPageCheckedInput,
 	type UpdatePageInput,
 	updatePageInput,
 } from 'shared/src/bibliography/inputs'
@@ -79,15 +81,19 @@ export function documentSummaries(db: DbOrTx, entryId?: string): Map<string, Doc
 		.map((j) => j.id)
 	const queued = new Set(queue)
 	const rows = db
-		// Counts a column of the joining index: any other would read every page with its text.
-		.select({ document: bibliographyDocuments, pagesDone: count(bibliographyPages.documentId) })
+		// Only columns of bibliography_pages_checked_idx: any other would read every page with its text.
+		.select({
+			document: bibliographyDocuments,
+			pagesDone: count(bibliographyPages.documentId),
+			pagesChecked: sql<number>`coalesce(sum(${bibliographyPages.checked}), 0)`,
+		})
 		.from(bibliographyDocuments)
 		.leftJoin(bibliographyPages, eq(bibliographyPages.documentId, bibliographyDocuments.id))
 		.where(entryId ? eq(bibliographyDocuments.entryId, entryId) : undefined)
 		.groupBy(bibliographyDocuments.id)
 		.all()
 	return new Map(
-		rows.map(({ document: d, pagesDone }) => {
+		rows.map(({ document: d, pagesDone, pagesChecked }) => {
 			const status: DocumentStatus =
 				pagesDone < d.pageCount
 					? queued.has(d.id)
@@ -98,7 +104,10 @@ export function documentSummaries(db: DbOrTx, entryId?: string): Map<string, Doc
 					: d.sha256
 						? 'ready'
 						: 'reviewed'
-			return [d.entryId, { id: d.id, status, pageCount: d.pageCount, pagesDone }]
+			return [
+				d.entryId,
+				{ id: d.id, status, pageCount: d.pageCount, pagesDone, pagesChecked },
+			]
 		}),
 	)
 }
@@ -152,6 +161,7 @@ export function getDocument(db: AppDb, ctx: AuthCtx, raw: { id: string }): Entry
 								width: bibliographyPages.width,
 								height: bibliographyPages.height,
 								markdown: bibliographyPages.markdown,
+								checked: bibliographyPages.checked,
 							})
 							.from(bibliographyPages)
 							.where(eq(bibliographyPages.documentId, summary.id))
@@ -372,17 +382,28 @@ export function retryDocument(db: AppDb, ctx: AuthCtx, raw: { id: string }): voi
 	kickJobWorker()
 }
 
+/** A page the caller may change, as long as its text is still the one they saw. */
+function requirePageForEdit(tx: DbOrTx, ctx: AuthCtx, input: { id: string; version: number }) {
+	const page = tx
+		.select({
+			id: bibliographyPages.id,
+			documentId: bibliographyPages.documentId,
+			version: bibliographyPages.version,
+		})
+		.from(bibliographyPages)
+		.where(eq(bibliographyPages.id, input.id))
+		.get()
+	if (!page) throw documentNotFound()
+	requireDocumentForCtx(tx, ctx, page.documentId, 'edit')
+	if (page.version !== input.version) throw conflict()
+	return page
+}
+
+/** A checked page stays checked: whoever corrects it has read it. */
 export function updatePage(db: AppDb, ctx: AuthCtx, raw: UpdatePageInput): void {
 	const input = parseInput(updatePageInput, raw)
 	db.transaction((tx) => {
-		const page = tx
-			.select()
-			.from(bibliographyPages)
-			.where(eq(bibliographyPages.id, input.id))
-			.get()
-		if (!page) throw documentNotFound()
-		requireDocumentForCtx(tx, ctx, page.documentId, 'edit')
-		if (page.version !== input.version) throw conflict()
+		const page = requirePageForEdit(tx, ctx, input)
 		tx.update(bibliographyPages)
 			.set({ markdown: input.markdown, version: page.version + 1 })
 			.where(eq(bibliographyPages.id, page.id))
@@ -392,7 +413,19 @@ export function updatePage(db: AppDb, ctx: AuthCtx, raw: UpdatePageInput): void 
 	kickJobWorker()
 }
 
-/** The text has been checked: the PDF goes, the pages and their pictures stay. */
+/** Leaves the version alone: it belongs to the text, which someone may be editing. */
+export function setPageChecked(db: AppDb, ctx: AuthCtx, raw: SetPageCheckedInput): void {
+	const input = parseInput(setPageCheckedInput, raw)
+	db.transaction((tx) => {
+		const page = requirePageForEdit(tx, ctx, input)
+		tx.update(bibliographyPages)
+			.set({ checked: input.checked })
+			.where(eq(bibliographyPages.id, page.id))
+			.run()
+	})
+}
+
+/** The PDF goes, the pages and their pictures stay. Unchecked pages don't prevent it: the dialog warns about them. */
 export function finishReview(db: AppDb, ctx: AuthCtx, raw: { id: string }): void {
 	const input = parseInput(documentIdInput, raw)
 	db.transaction((tx) => {

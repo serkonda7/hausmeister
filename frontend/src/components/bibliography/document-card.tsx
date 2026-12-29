@@ -1,6 +1,10 @@
 // The scanned copy of an entry in its drawer: how far it is and the next thing to do with it.
 import { Link } from '@tanstack/solid-router'
-import type { DocumentSummary, OcrScript } from 'shared/src/bibliography/document'
+import {
+	allPagesChecked,
+	type DocumentSummary,
+	type OcrScript,
+} from 'shared/src/bibliography/document'
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createEffect, For, type JSX, Match, onCleanup, Show, Switch } from 'solid-js'
@@ -16,7 +20,10 @@ type Look = { icon: IconName; tone?: string; title: string; detail: string }
 
 function look(d: DocumentSummary): Look {
 	const pages = m.bib_doc_page_count({ count: d.pageCount })
-	switch (d.status) {
+	const checked = allPagesChecked(d)
+		? m.bib_doc_pages_reviewed({ count: d.pageCount })
+		: m.bib_doc_pages_checked({ done: d.pagesChecked, total: d.pageCount })
+	switch (d.status === 'ready' && allPagesChecked(d) ? 'reviewed' : d.status) {
 		case 'waiting':
 			return { icon: 'clock', title: m.bib_doc_state_waiting(), detail: pages }
 		case 'running':
@@ -37,14 +44,14 @@ function look(d: DocumentSummary): Look {
 				icon: 'search',
 				tone: 'entry-doc-warning',
 				title: m.bib_doc_state_ready(),
-				detail: pages,
+				detail: checked,
 			}
 		default:
 			return {
 				icon: 'book',
 				tone: 'success-text',
 				title: m.bib_document(),
-				detail: m.bib_doc_pages_reviewed({ count: d.pageCount }),
+				detail: checked,
 			}
 	}
 }
@@ -162,7 +169,7 @@ function Existing(props: { entry: EntryRow; document: RowDocument }) {
 						</Button>
 					</div>
 				</Match>
-				<Match when={d().status === 'ready' && d().canEdit}>
+				<Match when={d().status === 'ready' && d().canEdit && !allPagesChecked(d())}>
 					<OpenDocument entry={props.entry} text={m.bib_doc_check()} primary />
 				</Match>
 				<Match when={d().status === 'ready' || d().status === 'reviewed'}>

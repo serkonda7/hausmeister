@@ -4,12 +4,20 @@ import {
 	createEntryInput,
 	documentIdInput,
 	entryIdInput,
+	setPageCheckedInput,
 	updateEntryInput,
 	updatePageInput,
 } from 'shared/src/bibliography/inputs'
 import { getDb } from '../db/client'
 import { ok, procedure } from '../rpc/procedure'
-import { deleteDocument, finishReview, getDocument, retryDocument, updatePage } from './documents'
+import {
+	deleteDocument,
+	finishReview,
+	getDocument,
+	retryDocument,
+	setPageChecked,
+	updatePage,
+} from './documents'
 import { createEntry, deleteEntry, listEntries, updateEntry } from './service'
 
 export const bibliographyRpc = {
@@ -35,6 +43,10 @@ export const bibliographyRpc = {
 	}),
 	updatePage: procedure({ input: updatePageInput }, ({ ctx, data }) => {
 		updatePage(getDb(), ctx, data)
+		return ok
+	}),
+	setPageChecked: procedure({ input: setPageCheckedInput }, ({ ctx, data }) => {
+		setPageChecked(getDb(), ctx, data)
 		return ok
 	}),
 	finishReview: procedure({ input: documentIdInput }, ({ ctx, data }) => {

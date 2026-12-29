@@ -527,6 +527,115 @@
 		grid-template-columns: min(42%, 36rem) minmax(0, 1fr);
 	}
 }
+.doc-page-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	min-height: var(--control-height-sm);
+}
+.doc-check[aria-pressed="true"] {
+	border-color: transparent;
+	background: var(--primary-tint);
+	color: var(--primary);
+}
+.doc-check-box {
+	width: 1rem;
+	height: 1rem;
+	border: 1.5px solid currentColor;
+	border-radius: var(--radius-sm);
+}
+.doc-check-next {
+	@media (min-width: 40rem) {
+		justify-self: end;
+	}
+}
+/* Stuck below the top bar while its document is on the screen (document-nav.tsx). */
+.doc-bar {
+	position: sticky;
+	top: var(--topbar-height);
+	z-index: 10;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-1) var(--space-6);
+	margin-inline: calc(-1 * var(--space-4));
+	border-block: 1px solid var(--border);
+	background: var(--card);
+	padding: var(--space-2) var(--space-4);
+	@media (width < 40rem) {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	@media print {
+		display: none;
+	}
+}
+/* Jumps and the keyboard focus stop below the bar, which has two rows on phones. */
+@media screen {
+	html:has(.doc-bar) {
+		--doc-bar-height: calc(var(--control-height) + 2 * var(--space-2) + 2px);
+		scroll-padding-top: calc(var(--topbar-height) + var(--doc-bar-height));
+		@media (width < 40rem) {
+			--doc-bar-height: calc(2 * var(--control-height) + var(--space-1) + 2 * var(--space-2) + 2px);
+		}
+	}
+}
+.doc-bar-pages {
+	display: flex;
+	align-items: center;
+	@media (width < 40rem) {
+		grid-column: 1 / -1;
+		justify-content: space-between;
+	}
+}
+.doc-bar-current {
+	font-variant-numeric: tabular-nums;
+}
+.doc-bar-checked {
+	display: grid;
+	gap: var(--space-1);
+	min-width: 0;
+}
+.doc-picker {
+	width: min(26rem, calc(100vw - 1rem));
+	padding: var(--space-3);
+}
+.doc-picker-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+	gap: var(--space-2);
+	max-height: min(20rem, 45dvh);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: var(--space-1);
+}
+.doc-picker-page {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 1px;
+	height: var(--control-height);
+	border: 1px solid var(--input);
+	border-radius: var(--radius-md);
+	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	&:hover {
+		background: var(--accent);
+	}
+	&[aria-current] {
+		border-color: var(--foreground);
+		box-shadow: inset 0 0 0 1px var(--foreground);
+		font-weight: 600;
+	}
+}
+.doc-picker-checked {
+	background: var(--primary-tint);
+	color: var(--primary);
+	&:not([aria-current]) {
+		border-color: transparent;
+	}
+}
 /* A portrait page fits on the screen; a click opens the scan in full size. */
 .doc-scan {
 	display: block;

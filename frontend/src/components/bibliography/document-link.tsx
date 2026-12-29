@@ -1,6 +1,6 @@
 // Leads to the scanned copy of an entry and says what is left to do with it.
 import { Link } from '@tanstack/solid-router'
-import type { DocumentSummary } from 'shared/src/bibliography/document'
+import { allPagesChecked, type DocumentSummary } from 'shared/src/bibliography/document'
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { m } from 'shared/src/paraglide/messages'
 import { iconOf } from '~/components/ui/icons'
@@ -13,7 +13,7 @@ const Clock = iconOf('clock')
 const Alert = iconOf('alert-triangle')
 
 function look(d: DocumentSummary) {
-	switch (d.status) {
+	switch (d.status === 'ready' && allPagesChecked(d) ? 'reviewed' : d.status) {
 		case 'waiting':
 			return {
 				icon: Clock,

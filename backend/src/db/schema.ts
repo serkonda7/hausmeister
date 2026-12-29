@@ -858,7 +858,7 @@ export const bibliographyDocuments = sqliteTable(
 		entryId: text('entry_id')
 			.notNull()
 			.references(() => bibliography.id, { onDelete: 'cascade' }),
-		/** The PDF in the blob store. Null once the text has been checked: it is deleted then. */
+		/** The PDF in the blob store. Null once someone finished the review: it is deleted then. */
 		sha256: text('sha256'),
 		originalName: text('original_name'),
 		script: text('script', { enum: OCR_SCRIPTS }).notNull(),
@@ -888,6 +888,8 @@ export const bibliographyPages = sqliteTable(
 		width: integer('width').notNull(),
 		height: integer('height').notNull(),
 		markdown: text('markdown').notNull(),
+		/** Someone compared the text with the scan. The same for everyone. */
+		checked: integer('checked', { mode: 'boolean' }).notNull().default(false),
 		createdAt: createdAt(),
 		/** Optimistic locking, as on items. */
 		version: integer('version').notNull().default(1),
@@ -895,6 +897,8 @@ export const bibliographyPages = sqliteTable(
 	(t) => [
 		uniqueIndex('bibliography_pages_number_idx').on(t.documentId, t.number),
 		index('bibliography_pages_sha_idx').on(t.sha256),
+		// Counts the pages without reading their text (documentSummaries).
+		index('bibliography_pages_checked_idx').on(t.documentId, t.checked),
 	],
 )
 

@@ -1270,7 +1270,15 @@ async function seedScan(db: AppDb, userId: string, entryId: string) {
 		for (const { number, width, height, markdown, sha256, figure } of stored) {
 			const { id: pageId } = tx
 				.insert(bibliographyPages)
-				.values({ documentId, number, width, height, markdown, sha256 })
+				.values({
+					documentId,
+					number,
+					width,
+					height,
+					markdown,
+					sha256,
+					checked: number === 1,
+				})
 				.returning({ id: bibliographyPages.id })
 				.get()
 			if (figure)

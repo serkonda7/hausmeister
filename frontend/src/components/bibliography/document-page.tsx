@@ -12,12 +12,32 @@ import { field } from '~/components/sites/form-dialog'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button } from '~/components/ui/button'
 import { DialogActions } from '~/components/ui/dialog-actions'
-import { Icon } from '~/components/ui/icons'
+import { Icon, iconOf } from '~/components/ui/icons'
+import { Pill } from '~/components/ui/pill'
 import { Textarea } from '~/components/ui/textarea'
 import { useChangeScope, useFormChanges } from '~/components/unsaved-changes'
+import { pageHeadingId } from '~/lib/bibliography/use-page-position'
 import { rpc } from '~/lib/rpc'
 
-export function DocumentPage(props: { page: DocumentPageRow; canEdit: boolean }) {
+const Check = iconOf('check')
+
+export function DocumentPage(props: {
+	page: DocumentPageRow
+	canEdit: boolean
+	/** Resolves to whether it worked. */
+	onCheck: (page: DocumentPageRow, checked: boolean) => Promise<boolean>
+	/** After the button below the text. */
+	onChecked: (page: DocumentPageRow) => void
+}) {
+	const [saving, setSaving] = createSignal(false)
+	async function check(checked: boolean) {
+		setSaving(true)
+		try {
+			return await props.onCheck(props.page, checked)
+		} finally {
+			setSaving(false)
+		}
+	}
 	const [editing, setEditing] = createSignal(false)
 	const { Scope, discard } = useChangeScope()
 	const p = () => props.page
@@ -25,12 +45,39 @@ export function DocumentPage(props: { page: DocumentPageRow; canEdit: boolean })
 		const figure = p().figures.find((f) => f.name === name)
 		return figure && figureUrl(figure.id)
 	}
-	const headingId = () => `doc-page-${p().number}`
+	const headingId = () => pageHeadingId(p().number)
 	return (
 		<section class="page-section doc-page" aria-labelledby={headingId()}>
-			<h2 id={headingId()} class="section-title">
-				{m.bib_doc_page({ number: p().number })}
-			</h2>
+			<div class="doc-page-head">
+				<h2 id={headingId()} class="section-title" tabindex={-1}>
+					{m.bib_doc_page({ number: p().number })}
+				</h2>
+				<Show
+					when={props.canEdit}
+					fallback={
+						<Show when={p().checked}>
+							<Pill icon={Check} tone="success">
+								{m.bib_doc_checked()}
+							</Pill>
+						</Show>
+					}
+				>
+					<Button
+						variant="outline"
+						size="sm"
+						class="doc-check"
+						aria-pressed={p().checked}
+						aria-label={m.bib_doc_checked_label({ number: p().number })}
+						disabled={saving() || editing()}
+						onClick={() => void check(!p().checked)}
+					>
+						<Show when={p().checked} fallback={<span class="doc-check-box" />}>
+							<Icon name="check" size={16} />
+						</Show>
+						{m.bib_doc_checked()}
+					</Button>
+				</Show>
+			</div>
 			<div class="doc-columns">
 				<a
 					href={pageScanUrl(p().id)}
@@ -81,6 +128,19 @@ export function DocumentPage(props: { page: DocumentPageRow; canEdit: boolean })
 					</Scope>
 				</Show>
 			</div>
+			<Show when={props.canEdit && !p().checked && !editing()}>
+				<Button
+					class="doc-check-next"
+					disabled={saving()}
+					onClick={async () => {
+						const page = p()
+						if (await check(true)) props.onChecked(page)
+					}}
+				>
+					<Icon name="check" size={16} />
+					{m.bib_doc_check_next()}
+				</Button>
+			</Show>
 		</section>
 	)
 }

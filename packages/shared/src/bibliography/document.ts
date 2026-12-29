@@ -15,7 +15,7 @@ export const MAX_PAGE_MARKDOWN = 50_000
  *   running   its pages are being read, one document at a time
  *   failed    reading stopped at a page, it can be started again
  *   ready     all pages read, the PDF is kept until someone has checked them
- *   reviewed  checked, the PDF is gone
+ *   reviewed  the review is finished and the PDF gone; single pages may still be unchecked
  */
 export type DocumentStatus = 'waiting' | 'running' | 'failed' | 'ready' | 'reviewed'
 
@@ -24,7 +24,10 @@ export type DocumentSummary = {
 	status: DocumentStatus
 	pageCount: number
 	pagesDone: number
+	pagesChecked: number
 }
+
+export const allPagesChecked = (d: DocumentSummary): boolean => d.pagesChecked >= d.pageCount
 
 export type DocumentPageRow = {
 	id: string
@@ -34,6 +37,8 @@ export type DocumentPageRow = {
 	width: number
 	height: number
 	markdown: string
+	/** Someone compared the text with the scan. */
+	checked: boolean
 	/** The pictures on it, by the name the Markdown refers to: `![](seite-012-1.webp)`. */
 	figures: { id: string; name: string }[]
 }
