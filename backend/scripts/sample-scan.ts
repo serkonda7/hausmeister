@@ -1,4 +1,4 @@
-// An invented two-page scan for the dev data: a picture of every page, the text
+// Invented two-page scans for the dev data: a picture of every page, the text
 // "read" from it, and the PDF they came from. Dev-only, like seed-dev-data.ts.
 import sharp from 'sharp'
 
@@ -14,7 +14,7 @@ type Page = {
 	figure?: boolean
 }
 
-const PAGES: Page[] = [
+const CHRONICLE: Page[] = [
 	{
 		printed: [
 			'Die Ziegelei am Waldrand',
@@ -43,6 +43,35 @@ const PAGES: Page[] = [
 			`## Das Ende des Betriebs\n\nIm Herbst 1968 wurde der letzte Brand aus dem Ofen gezogen. Seither steht das Werk leer, der Schomstein wurde gekappt.\n\n![](${figure})\n\nDer Ringofen von Süden, um 1930.`,
 	},
 ]
+
+/** Read without a mistake. */
+const MILLS: Page[] = [
+	{
+		printed: [
+			'Die Mühlen im Seltbachtal',
+			'',
+			'Am Seltbach klapperten um 1800 noch',
+			'sechs Mühlen. Die älteste wird schon',
+			'im Jahre 1432 genannt.',
+		],
+		markdown: () =>
+			'## Die Mühlen im Seltbachtal\n\nAm Seltbach klapperten um 1800 noch sechs Mühlen. Die älteste wird schon im Jahre 1432 genannt.',
+	},
+	{
+		printed: [
+			'Die Untere Sägmühle',
+			'',
+			'Ihr Wasserrad trieb zwei Gattersägen an.',
+			'Seit 1954 läuft die Säge mit Strom, das',
+			'Rad blieb erhalten.',
+		],
+		markdown: () =>
+			'## Die Untere Sägmühle\n\nIhr Wasserrad trieb zwei Gattersägen an. Seit 1954 läuft die Säge mit Strom, das Rad blieb erhalten.',
+	},
+]
+
+const SCANS = { chronicle: CHRONICLE, mills: MILLS }
+export type SampleScan = keyof typeof SCANS
 
 const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
@@ -114,10 +143,10 @@ function pdfOf(scans: Uint8Array[]): Uint8Array {
 	return new Uint8Array(Buffer.concat(parts))
 }
 
-export async function sampleScan() {
+export async function sampleScan(scan: SampleScan) {
 	const jpegs: Uint8Array[] = []
 	const pages = []
-	for (const [i, page] of PAGES.entries()) {
+	for (const [i, page] of SCANS[scan].entries()) {
 		const number = i + 1
 		const svg = Buffer.from(pageSvg(page, number))
 		const jpeg = await sharp(svg).removeAlpha().jpeg({ quality: 80 }).toBuffer()

@@ -1,13 +1,4 @@
 /* The bibliography (src/routes/_authed/bibliography.index.tsx). */
-.entry-toolbar .search-bar {
-	flex: 1 1 14rem;
-	max-width: 26rem;
-	@media (width < 40rem) {
-		flex-basis: 100%;
-		max-width: none;
-	}
-}
-
 /* The container is the table's own width: the sidebar takes part of the window. */
 .entry-table {
 	container-type: inline-size;

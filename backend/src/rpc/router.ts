@@ -26,6 +26,7 @@ import { maintenanceRpc } from '../maintenance/rpc'
 import { mapPinsRpc } from '../map-pins/rpc'
 import { notificationsRpc } from '../notifications/rpc'
 import { relationsRpc } from '../relations/rpc'
+import { savedFiltersRpc } from '../saved-filters/rpc'
 import { scanRpc } from '../scan/rpc'
 import { searchRpc } from '../search/rpc'
 import { sharesRpc } from '../shares/rpc'
@@ -52,6 +53,7 @@ const router = {
 	mapPins: mapPinsRpc,
 	notifications: notificationsRpc,
 	relations: relationsRpc,
+	savedFilters: savedFiltersRpc,
 	scan: scanRpc,
 	search: searchRpc,
 	shares: sharesRpc,

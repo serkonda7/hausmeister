@@ -18,6 +18,7 @@ import { OCR_SCRIPTS } from 'shared/src/bibliography/document'
 import { BOTTOM_NAVS } from 'shared/src/bottom-nav'
 import type { MapPinIcon } from 'shared/src/map-pins/constants'
 import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
+import { SAVED_FILTER_TABLES, type SavedFilterValues } from 'shared/src/saved-filters'
 import type { SiteEvent, SiteFact } from 'shared/src/sites/constants'
 
 export const OWNER_KINDS = ['household', 'user'] as const
@@ -152,6 +153,20 @@ export const users = sqliteTable(
 		disabledAt: integer('disabled_at', { mode: 'timestamp_ms' }),
 	},
 	(t) => [index('users_role_idx').on(t.role)],
+)
+
+/** Filters a user saved for one of the app's tables. */
+export const savedFilters = sqliteTable(
+	'saved_filters',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		table: text('table_key', { enum: SAVED_FILTER_TABLES }).notNull(),
+		name: text('name').notNull(),
+		values: text('filter_values', { mode: 'json' }).$type<SavedFilterValues>().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.table, t.name] })],
 )
 
 // Better Auth owns sessions, accounts (password hash), verifications and passkeys.

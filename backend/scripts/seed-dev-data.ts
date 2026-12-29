@@ -1,7 +1,7 @@
 // Fills the local dev database with an example household in German: users,
 // locations, tags, items, photos, stock movements, loans, transfers, relations,
 // notifications, a little history, a few historic sites and their bibliography
-// (one entry with a scan waiting to be checked). Uses the real item service so the
+// (one entry with a scan waiting to be checked, one with a checked scan). Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
 //   bun run seed-dev-data               # from backend/
@@ -54,7 +54,7 @@ import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
 import { createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
 import { addSource } from '../src/sites/sources'
 import { sampleItemTypes } from './sample-item-types'
-import { sampleScan } from './sample-scan'
+import { type SampleScan, sampleScan } from './sample-scan'
 
 const DEV_ADMIN_PASSWORD = 'admin'
 const DEV_PASSWORD = 'hausmeister-dev'
@@ -1066,13 +1066,23 @@ async function seedSites(
 		year: '1987',
 		itemId: who.chronicleId,
 	}).id
-	await seedScan(db, member.userId, chronicle)
+	await seedScan(db, member.userId, chronicle, {
+		scan: 'chronicle',
+		originalName: 'ortschronik-wiesental.pdf',
+		checkedPages: 1,
+	})
 	// Not cited anywhere, so it can be deleted.
-	createEntry(db, member, {
+	const mills = createEntry(db, member, {
 		title: 'Mühlen der Alb (erfunden)',
 		author: 'Lindner, Eva',
 		publisher: 'Albverlag',
 		year: '2003, 2. Aufl.',
+	}).id
+	// Every page is checked, the PDF is still there.
+	await seedScan(db, member.userId, mills, {
+		scan: 'mills',
+		originalName: 'muehlen-der-alb.pdf',
+		checkedPages: 2,
 	})
 	// Add a source before citing it: a number the article already cites counts as taken.
 	addSource(db, member, {
@@ -1242,10 +1252,15 @@ async function seedSites(
 	})
 }
 
-/** A scan that has been read and waits to be checked, written without the OCR worker. */
-async function seedScan(db: AppDb, userId: string, entryId: string) {
+/** A scan that has been read, with its first pages checked, written without the OCR worker. */
+async function seedScan(
+	db: AppDb,
+	userId: string,
+	entryId: string,
+	sample: { scan: SampleScan; originalName: string; checkedPages: number },
+) {
 	const store = getBlobStore()
-	const { pdf, pages } = await sampleScan()
+	const { pdf, pages } = await sampleScan(sample.scan)
 	const sha256 = await store.put(pdf)
 	const stored = await Promise.all(
 		pages.map(async (page) => ({
@@ -1260,7 +1275,7 @@ async function seedScan(db: AppDb, userId: string, entryId: string) {
 			.values({
 				entryId,
 				sha256,
-				originalName: 'ortschronik-wiesental.pdf',
+				originalName: sample.originalName,
 				script: 'roman',
 				pageCount: stored.length,
 				createdBy: userId,
@@ -1277,7 +1292,7 @@ async function seedScan(db: AppDb, userId: string, entryId: string) {
 					height,
 					markdown,
 					sha256,
-					checked: number === 1,
+					checked: number <= sample.checkedPages,
 				})
 				.returning({ id: bibliographyPages.id })
 				.get()

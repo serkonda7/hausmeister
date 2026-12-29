@@ -240,6 +240,18 @@
 		}
 	}
 }
+/* FilterTable: its table is the card, the tabs and the form stay outside of it. */
+.filter-table.admin-table {
+	border: 0;
+	border-radius: 0;
+	overflow: visible;
+	background: none;
+	.data-table-scroll {
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--card);
+	}
+}
 td:has(.tag-name),
 td.admin-items:has(a) {
 	position: relative;

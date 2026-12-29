@@ -225,6 +225,13 @@
       "when": 1798563999331,
       "tag": "0031_modern_havok",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798564829987,
+      "tag": "0032_misty_ser_duncan",
+      "breakpoints": true
     }
   ]
 }

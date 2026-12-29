@@ -318,6 +318,7 @@
 .combobox-input:not(.combobox-control *),
 .combobox-control,
 .search-bar-input,
+.filter-table-input,
 .color-input-text {
 	min-height: var(--control-height);
 	font-size: var(--control-font-size);
@@ -334,6 +335,60 @@
 }
 .combobox-option-active {
 	box-shadow: inset 0 0 0 1px var(--primary);
+}
+.filter-table-input {
+	border-color: var(--input);
+	background: var(--input-bg);
+}
+/* Buttons like .btn and .btn-outline. */
+.filter-table-button {
+	min-height: var(--control-height);
+	padding-inline: var(--space-4);
+	border: 1px solid var(--input);
+	border-radius: var(--radius-md);
+	font-size: var(--text-sm);
+	font-weight: 500;
+	cursor: pointer;
+	&:hover {
+		background: var(--accent);
+	}
+}
+.filter-table-button-primary,
+.filter-table-button-primary:hover {
+	border-color: transparent;
+	background: var(--primary-solid);
+	color: var(--primary-solid-foreground);
+}
+.filter-table-save {
+	flex-wrap: wrap;
+}
+/* Deletes the applied saved filter, at the end of the tabs' row. */
+.filter-table-frame {
+	position: relative;
+	min-width: 0;
+}
+.filter-table-delete {
+	position: absolute;
+	top: 0;
+	right: 0;
+}
+/* Labels stay beside their controls on phones too. */
+.filter-table-field {
+	grid-template-columns: var(--filter-table-label-width) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--filter-table-label-gap);
+}
+.filter-table-label {
+	padding-top: 0;
+}
+@media (width < 40rem) {
+	.filter-table-form {
+		--filter-table-label-width: 6rem;
+		--filter-table-label-gap: var(--space-2);
+	}
+	.filter-table-search {
+		flex-basis: 100%;
+	}
 }
 /* Lists with detail columns (paths, counts) grow past the input instead of squeezing the last column to nothing, up to the viewport's right edge. */
 .combobox-list:has(.combobox-detail) {

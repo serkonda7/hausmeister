@@ -1,15 +1,13 @@
 // The bibliography: every work and web page the map entries cite, and where.
-import {
-	DataTable,
-	type DataTableColumn,
-	type DataTableSort,
-	SegmentedControl,
+import type {
+	DataTableColumn,
+	DataTableSort,
+	FilterTableFilter,
+	FilterTableValues,
 } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
-import { citationText } from 'shared/src/bibliography/citation'
 import type { EntryRow } from 'shared/src/bibliography/types'
-import { normalizeSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createMemo, createSignal, Show } from 'solid-js'
@@ -18,13 +16,20 @@ import { EntryDialog } from '~/components/bibliography/entry-dialog'
 import { EntryDrawer } from '~/components/bibliography/entry-drawer'
 import type { NextStep } from '~/components/sites/form-dialog'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { FilterTable } from '~/components/ui/filter-table'
 import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { QueryStatus } from '~/components/ui/query-status'
-import { SearchBar } from '~/components/ui/search-bar'
-import { DEFAULT_ENTRY_SORT, isEntryToCheck, sortEntries } from '~/lib/bibliography/entry-list'
+import {
+	authorOptions,
+	DEFAULT_ENTRY_SORT,
+	filterEntries,
+	siteOptions,
+	sortEntries,
+} from '~/lib/bibliography/entry-list'
 import { bibliographyQuery } from '~/lib/bibliography/queries'
 import { actionErrorText } from '~/lib/run-action'
+import { savedFiltersQuery, useSavedFilters } from '~/lib/saved-filters'
 import { steadyData } from '~/lib/steady-data'
 
 export const Route = createFileRoute('/_authed/bibliography/')({
@@ -32,16 +37,12 @@ export const Route = createFileRoute('/_authed/bibliography/')({
 		if (!context.user.canOpenMap) throw notFound()
 	},
 	loader: async ({ context }) => {
+		void context.queryClient.prefetchQuery(savedFiltersQuery('bibliography'))
 		await context.queryClient.ensureQueryData(bibliographyQuery())
 	},
 	head: () => ({ meta: [{ title: `${m.bib_title()} · ${m.app_name()}` }] }),
 	component: BibliographyPage,
 })
-
-type EntryFilter = 'all' | 'check' | 'uncited'
-
-const matchesFilter = (e: EntryRow, filter: EntryFilter) =>
-	filter === 'all' || (filter === 'check' ? isEntryToCheck(e) : !e.sites.length)
 
 function BibliographyPage() {
 	const ctx = Route.useRouteContext()
@@ -59,25 +60,40 @@ function BibliographyPage() {
 	}))
 	const all = steadyData(q)
 	const writer = () => can(ctx().user, 'map.write')
-	const [text, setText] = createSignal('')
-	const [filter, setFilter] = createSignal<EntryFilter>('all')
+	const [filterValues, setFilterValues] = createSignal<FilterTableValues>({})
+	const savedFilters = useSavedFilters('bibliography')
 	const [sort, setSort] = createSignal<DataTableSort>(DEFAULT_ENTRY_SORT)
 	/** The id of the entry being edited, or 'new'. */
 	const [editing, setEditing] = createSignal<string>()
 	const find = (id: string | undefined) => all()?.find((e) => e.id === id)
-	const count = (value: EntryFilter) =>
-		(all() ?? []).filter((e) => matchesFilter(e, value)).length
-	const shown = createMemo(() => {
-		const words = normalizeSearchText(text()).split(' ').filter(Boolean)
-		const found = (all() ?? []).filter((e) => {
-			if (!matchesFilter(e, filter())) return false
-			const haystack = normalizeSearchText(
-				[citationText(e), e.url, e.item?.name, ...e.sites.map((s) => s.name)].join(' '),
-			)
-			return words.every((w) => haystack.includes(w))
-		})
-		return sortEntries(found, sort())
-	})
+	/** Filtered here and not by the table: the drawer pages through the same rows. */
+	const shown = createMemo(() => sortEntries(filterEntries(all() ?? [], filterValues()), sort()))
+	const authors = createMemo(() => authorOptions(all() ?? []))
+	const sites = createMemo(() => siteOptions(all() ?? []))
+
+	const filters: FilterTableFilter<EntryRow>[] = [
+		{
+			key: 'author',
+			label: m.bib_field_author(),
+			type: 'select',
+			exclude: false,
+			get options() {
+				return authors()
+			},
+		},
+		{ key: 'year', label: m.bib_field_year(), type: 'number-range' },
+		{ key: 'document', label: m.bib_filter_document(), type: 'boolean' },
+		{ key: 'check', label: m.bib_doc_short_ready(), type: 'boolean' },
+		{
+			key: 'sites',
+			label: m.bib_cited_in(),
+			type: 'select',
+			exclude: false,
+			get options() {
+				return sites()
+			},
+		},
+	]
 
 	/** After saving: another new entry, or the next one of the table as it is shown now. */
 	const nextStep = (): NextStep | undefined => {
@@ -166,43 +182,21 @@ function BibliographyPage() {
 					</Button>
 				</Show>
 			</PageHeader>
-			<Show when={all()?.length}>
-				<div class="entry-toolbar split gap-3">
-					<SearchBar value={text()} onInput={setText} />
-					<SegmentedControl
-						ariaLabel={m.bib_filter()}
-						options={[
-							{ value: 'all', label: m.items_filter_any(), badge: count('all') },
-							{
-								value: 'check',
-								label: m.bib_doc_short_ready(),
-								badge: count('check'),
-							},
-							{
-								value: 'uncited',
-								label: m.bib_filter_uncited(),
-								badge: count('uncited'),
-							},
-						]}
-						value={filter()}
-						onChange={setFilter}
-					/>
-				</div>
-			</Show>
 			<QueryStatus
 				pending={q.isPending}
 				error={q.isError ? actionErrorText(q.error) : undefined}
-				empty={
-					!all()?.length
-						? m.bib_empty()
-						: !shown().length
-							? m.common_no_matches()
-							: undefined
-				}
+				empty={!all()?.length ? m.bib_empty() : undefined}
 			/>
-			<Show when={shown().length}>
-				<DataTable
+			<Show when={all()?.length}>
+				<FilterTable
 					class="admin-table entry-table"
+					filters={filters}
+					filterValues={filterValues}
+					onFilterValuesChange={setFilterValues}
+					{...savedFilters}
+					manualFiltering
+					quickSearchDebounce={0}
+					emptyContent={m.common_no_matches()}
 					rows={shown}
 					columns={columns}
 					getRowId={(e) => e.id}
