@@ -1,3 +1,4 @@
+import type { SiteShape } from 'shared/src/sites/shape'
 import type { JSX } from 'solid-js'
 import type { IconName } from '~/components/ui/icons'
 
@@ -11,6 +12,8 @@ export type MapMarker = MapPoint & {
 	icon: IconName | Exclude<JSX.Element, string>
 	/** A numbered part of a place: a small square instead of a pin. */
 	part?: boolean
+	/** Drawn along with the marker. */
+	shape?: SiteShape | null
 	/** Nothing is left there: dashed grey instead of the accent. */
 	gone: boolean
 	/** The family's own pin, not a site: teal. */

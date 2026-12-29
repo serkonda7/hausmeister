@@ -59,7 +59,13 @@ export function SiteFacts(props: {
 			<SiteAccessNote site={s()} />
 			<div ref={map} class="site-mini-map">
 				{/* The view is set when the map is made: a new one when the parts move. */}
-				<Show when={JSON.stringify([s(), ...s().parts].map((p) => [p.lat, p.lng]))} keyed>
+				<Show
+					when={JSON.stringify([
+						[s().lat, s().lng],
+						...s().parts.map((p) => [p.lat, p.lng, p.shape]),
+					])}
+					keyed
+				>
 					{(_positions) => (
 						<SiteMapPreview
 							site={siteMarker('site', s().name, s())}

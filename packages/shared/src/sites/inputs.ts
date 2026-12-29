@@ -27,6 +27,7 @@ import {
 	SITE_SUMMARY_MAX,
 	SITE_TIMELINE_MAX,
 } from './constants'
+import { SITE_SHAPE_POINTS_MAX, SITE_SHAPE_POINTS_MIN } from './shape'
 
 const version = type('number.safe & number.integer >= 1')
 const nullIfEmpty = type('string').pipe((v) => (v === '' ? null : v))
@@ -144,9 +145,28 @@ const partFields = {
 	lat: siteFields.lat,
 	lng: siteFields.lng,
 }
-export const addPartInput = type({ siteId: idSchema, ...partFields })
+const shapePoint = type({ '+': 'delete', lat: siteFields.lat, lng: siteFields.lng })
+const line = type({
+	'+': 'delete',
+	kind: "'line'",
+	points: shapePoint
+		.array()
+		.atLeastLength(SITE_SHAPE_POINTS_MIN.line)
+		.atMostLength(SITE_SHAPE_POINTS_MAX),
+})
+const area = type({
+	'+': 'delete',
+	kind: "'area'",
+	points: shapePoint
+		.array()
+		.atLeastLength(SITE_SHAPE_POINTS_MIN.area)
+		.atMostLength(SITE_SHAPE_POINTS_MAX),
+})
+/** `lat` and `lng` are then its `shapeAnchor`; null makes the part a single point. */
+const shape = line.or(area).or('null')
+export const addPartInput = type({ siteId: idSchema, ...partFields, 'shape?': shape })
 export type AddPartInput = typeof addPartInput.inferIn
-export const updatePartInput = type({ id: idSchema, ...partFields })
+export const updatePartInput = type({ id: idSchema, ...partFields, 'shape?': shape })
 export type UpdatePartInput = typeof updatePartInput.inferIn
 
 /** One entry of an import; `[^1]` in the article cites the first of `sources`. */

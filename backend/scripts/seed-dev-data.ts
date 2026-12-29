@@ -18,6 +18,7 @@ import { eq } from 'drizzle-orm'
 import type { LocationKind } from 'shared/src/items/constants'
 import type { CreateItemInput } from 'shared/src/items/inputs'
 import { ADMIN_RIGHTS } from 'shared/src/roles/rights'
+import { shapeAnchor, type SiteShape, type SiteShapeKind } from 'shared/src/sites/shape'
 import sharp from 'sharp'
 import { uploadAttachment } from '../src/attachments/service'
 import { getBlobStore } from '../src/attachments/storage'
@@ -55,6 +56,12 @@ import { createSite, linkItem, updateSite } from '../src/sites/service'
 import { addSource } from '../src/sites/sources'
 import { sampleItemTypes } from './sample-item-types'
 import { type SampleScan, sampleScan } from './sample-scan'
+
+/** A part drawn as a line or area, from pairs of latitude and longitude. */
+function drawn(kind: SiteShapeKind, points: [number, number][]) {
+	const shape: SiteShape = { kind, points: points.map(([lat, lng]) => ({ lat, lng })) }
+	return { ...shapeAnchor(shape), shape }
+}
 
 const DEV_ADMIN_PASSWORD = 'admin'
 const DEV_PASSWORD = 'hausmeister-dev'
@@ -1112,7 +1119,28 @@ async function seedSites(
 	for (const part of [
 		{ name: 'Ringofen', note: 'Einstieg an der Nordseite', lat: 48.4116, lng: 9.4963 },
 		{ name: 'Schornsteinstumpf', lat: 48.41085, lng: 9.4974 },
-		{ name: 'Lehmgrube', note: 'Heute ein Tümpel', lat: 48.4124, lng: 9.4956 },
+		{
+			name: 'Lehmgrube',
+			note: 'Heute ein Tümpel',
+			...drawn('area', [
+				[48.4127, 9.4951],
+				[48.4128, 9.4959],
+				[48.4124, 9.4963],
+				[48.4121, 9.4957],
+				[48.4122, 9.495],
+			]),
+		},
+		{
+			name: 'Werksgelände',
+			note: 'Umriss nach dem Lageplan',
+			...drawn('area', [
+				[48.412, 9.4954],
+				[48.4119, 9.4979],
+				[48.4105, 9.4983],
+				[48.4103, 9.496],
+				[48.411, 9.4952],
+			]),
+		},
 	]) {
 		addPart(db, member, { siteId: brickworks, ...part })
 	}
@@ -1146,6 +1174,26 @@ async function seedSites(
 		.values({ siteId: viaduct, number: 3, text: 'Infotafel am Radweg, gelesen im Mai 2025' })
 		.run()
 	addPart(db, member, { siteId: viaduct, name: 'Aufgang Ost', lat: 48.46452, lng: 9.42447 })
+	addPart(db, member, {
+		siteId: viaduct,
+		name: 'Trasse der Nebenbahn',
+		note: 'Vom Bahnhof Hinterwald über den Viadukt',
+		...drawn('line', [
+			[48.4389, 9.4622],
+			[48.4418, 9.4571],
+			[48.4452, 9.4539],
+			[48.4489, 9.4498],
+			[48.4521, 9.4441],
+			[48.4556, 9.4402],
+			[48.459, 9.4352],
+			[48.4628, 9.4297],
+			[48.4643, 9.4268],
+			[48.46452, 9.42447],
+			[48.4641, 9.4235],
+			[48.4633, 9.4212],
+			[48.4629, 9.4176],
+		]),
+	})
 	updateSite(db, member, {
 		id: viaduct,
 		version: 1,

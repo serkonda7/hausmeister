@@ -10,6 +10,10 @@ const LAND = '#212427'
 const WOOD = '#24312a'
 const GREEN = '#222c27'
 const AREA = '#26292d'
+/** Lines and areas drawn for parts of a site (engine.tsx fills the source). */
+export const SHAPE_SOURCE = 'shapes'
+export const SHAPE_FILL = 'shape-fill'
+export const SHAPE_LINE = 'shape-line'
 const WATER = '#2f5468'
 const PLACE = '#c3c7ce'
 const QUIET = '#8b909a'
@@ -210,9 +214,42 @@ const LAYERS: LayerSpecification[] = [
 	}),
 ]
 
-export const mapStyle = (): StyleSpecification => ({
+const isSelected: ExpressionSpecification = ['get', 'selected']
+const SHAPE_LAYOUT = { 'line-join': 'round', 'line-cap': 'round' } as const
+const shapeLayers = (color: string): LayerSpecification[] => [
+	{
+		id: SHAPE_FILL,
+		type: 'fill',
+		source: SHAPE_SOURCE,
+		filter: ['==', ['geometry-type'], 'Polygon'],
+		paint: { 'fill-color': color, 'fill-opacity': ['case', isSelected, 0.3, 0.15] },
+	},
+	{
+		id: 'shape-casing',
+		type: 'line',
+		source: SHAPE_SOURCE,
+		layout: SHAPE_LAYOUT,
+		paint: { 'line-color': LAND, 'line-width': ['case', isSelected, 8, 6] },
+	},
+	{
+		id: SHAPE_LINE,
+		type: 'line',
+		source: SHAPE_SOURCE,
+		layout: SHAPE_LAYOUT,
+		paint: { 'line-color': color, 'line-width': ['case', isSelected, 5, 3] },
+	},
+]
+
+/** Shapes lie over the land and under all names. */
+const FIRST_NAME = LAYERS.findIndex((l) => l.type === 'symbol')
+
+/** `accent` colours the shapes. */
+export const mapStyle = (accent: string): StyleSpecification => ({
 	version: 8,
 	glyphs: `${MAP_ORIGIN}/fonts/{fontstack}/{range}.pbf`,
-	sources: { [BASE_SOURCE]: { type: 'vector', url: `${MAP_ORIGIN}/planet` } },
-	layers: LAYERS,
+	sources: {
+		[BASE_SOURCE]: { type: 'vector', url: `${MAP_ORIGIN}/planet` },
+		[SHAPE_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+	},
+	layers: [...LAYERS.slice(0, FIRST_NAME), ...shapeLayers(accent), ...LAYERS.slice(FIRST_NAME)],
 })

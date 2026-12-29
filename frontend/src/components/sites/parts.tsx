@@ -1,10 +1,11 @@
 // The parts of a place with their own position: a numbered list, edited in a
 // dialog. The numbers match the pins on the maps and follow from the order.
-import { DropdownMenu } from '@serkonda7/solid-components'
+import { DropdownMenu, SegmentedControl } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
 import { SITE_PART_NAME_MAX, SITE_PART_NOTE_MAX, SITE_PARTS_MAX } from 'shared/src/sites/constants'
+import { shapeAnchor, SITE_SHAPES, type SiteShape } from 'shared/src/sites/shape'
 import type { SiteDetail, SitePartRow } from 'shared/src/sites/types'
-import { createSignal, For, type JSX, Show, untrack } from 'solid-js'
+import { createMemo, createSignal, For, type JSX, Show, untrack } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import type { MapMarker } from '~/components/map/site-map'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -16,6 +17,7 @@ import { rpc } from '~/lib/rpc'
 import { field, FormDialog } from './form-dialog'
 import { PositionField } from './position-field'
 import { type Coordinates, formatCoordinates, parseCoordinates, routeUrl } from './position-parse'
+import { isComplete, ShapeField, shapeSize } from './shape-field'
 import { useSiteWrite } from './use-site-write'
 
 export const partAnchor = (id: string) => `part-${id}`
@@ -29,8 +31,12 @@ export const partMarkers = (parts: readonly SitePartRow[]): MapMarker[] =>
 		label: `${i + 1}. ${p.name}`,
 		gone: false,
 		part: true,
+		shape: p.shape,
 		icon: (<span>{i + 1}</span>) as HTMLSpanElement,
 	}))
+
+const kindLabel = (kind: 'point' | SiteShape['kind']) =>
+	({ point: m.site_shape_point, line: m.site_shape_line, area: m.site_shape_area })[kind]()
 
 /** Also on the public page of a link. */
 export function SitePartList(props: {
@@ -61,7 +67,11 @@ export function SitePartList(props: {
 								<Show when={p.note}>
 									<span class="small break pre-line">{p.note}</span>
 								</Show>
-								<span class="fine-print">{formatCoordinates(p)}</span>
+								<span class="fine-print">
+									{p.shape
+										? `${kindLabel(p.shape.kind)} · ${shapeSize(p.shape)}`
+										: formatCoordinates(p)}
+								</span>
 							</span>
 						</button>
 						<a
@@ -92,19 +102,27 @@ export function SiteParts(props: {
 	/** The part being edited, as it was when its dialog opened, or 'new'. */
 	const [editing, setEditing] = createSignal<SitePartRow | 'new'>()
 	const [deleting, setDeleting] = createSignal<SitePartRow>()
+	/** Saving was tried with an unfinished line or area. */
+	const [incomplete, setIncomplete] = createSignal(false)
 	const part = () => {
 		const e = editing()
 		return e === 'new' ? undefined : e
 	}
 
 	async function save(data: FormData) {
-		const at = parseCoordinates(field(data, 'position'))
+		const drawn = field(data, 'shape')
+		const shape: SiteShape | null = drawn ? JSON.parse(drawn) : null
 		const name = field(data, 'name')
+		if (shape && !isComplete(shape)) {
+			setIncomplete(true)
+			return false
+		}
+		const at = shape ? shapeAnchor(shape) : parseCoordinates(field(data, 'position'))
 		if (!at || !name) {
 			document.getElementById(at ? 'part-name' : 'part-position')?.focus()
 			return false
 		}
-		const values = { name, note: field(data, 'note') || null, ...at }
+		const values = { name, note: field(data, 'note') || null, ...at, shape }
 		const old = part()
 		return write<unknown>(() =>
 			old
@@ -166,13 +184,17 @@ export function SiteParts(props: {
 				<Show when={canEdit()}>
 					<FormDialog
 						open={!!editing()}
-						onClose={() => setEditing(undefined)}
+						onClose={() => {
+							setEditing(undefined)
+							setIncomplete(false)
+						}}
+						class="wide-dialog"
 						title={part() ? m.site_part_edit_title() : m.site_part_add()}
 						submitLabel={m.common_save()}
 						busy={busy()}
 						onSubmit={save}
 					>
-						<PartFields part={part()} start={props.site} />
+						<PartFields part={part()} start={props.site} incomplete={incomplete()} />
 					</FormDialog>
 					<ConfirmDialog
 						label={m.site_part_delete()}
@@ -192,10 +214,20 @@ export function SiteParts(props: {
 }
 
 /** Mounted with each opening of the dialog. A new part starts at the place's position. */
-function PartFields(props: { part?: SitePartRow; start: Coordinates }) {
+function PartFields(props: { part?: SitePartRow; start: Coordinates; incomplete: boolean }) {
 	const [position, setPosition] = createSignal(
 		untrack(() => formatCoordinates(props.part ?? props.start)),
 	)
+	const [kind, setKind] = createSignal<'point' | SiteShape['kind']>(
+		untrack(() => props.part?.shape?.kind ?? 'point'),
+	)
+	const [points, setPoints] = createSignal<Coordinates[]>(
+		untrack(() => props.part?.shape?.points ?? []),
+	)
+	const shape = createMemo((): SiteShape | undefined => {
+		const k = kind()
+		return k === 'point' ? undefined : { kind: k, points: points() }
+	})
 	return (
 		<>
 			<FormRow
@@ -224,9 +256,40 @@ function PartFields(props: { part?: SitePartRow; start: Coordinates }) {
 					/>
 				)}
 			</FormRow>
-			<PositionField id="part-position" value={position()} onChange={setPosition} />
+			<div class="stack">
+				<span id="part-kind" class="label-text">
+					{m.site_shape_kind()}
+				</span>
+				<SegmentedControl
+					labelledBy="part-kind"
+					class="self-start"
+					options={(['point', ...SITE_SHAPES] as const).map((k) => ({
+						value: k,
+						label: kindLabel(k),
+					}))}
+					value={kind()}
+					onChange={setKind}
+				/>
+			</div>
+			<Show
+				when={shape()}
+				fallback={
+					<PositionField id="part-position" value={position()} onChange={setPosition} />
+				}
+			>
+				{(s) => (
+					<ShapeField
+						id="part-shape"
+						shape={s()}
+						onChange={setPoints}
+						start={parseCoordinates(position()) ?? props.start}
+						showError={props.incomplete}
+					/>
+				)}
+			</Show>
 			{/* For the unsaved-changes check, which reads named fields. */}
 			<input type="hidden" name="position" value={position()} />
+			<input type="hidden" name="shape" value={shape() ? JSON.stringify(shape()) : ''} />
 		</>
 	)
 }

@@ -1,12 +1,19 @@
 // Everything that needs MapLibre. Imported lazily by site-map.tsx, so none of it is in the initial bundle.
-import { LngLatBounds, Map as MapLibre, Marker, setWorkerUrl } from 'maplibre-gl'
+import {
+	type GeoJSONSource,
+	LngLatBounds,
+	Map as MapLibre,
+	Marker,
+	setWorkerUrl,
+} from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { m } from 'shared/src/paraglide/messages'
+import { SITE_SHAPE_POINTS_MAX, type SiteShape } from 'shared/src/sites/shape'
 import { render } from 'solid-js/web'
 import { Icon } from '~/components/ui/icons'
 import './maplibre.css'
 import { cluster } from './cluster'
-import { BASE_SOURCE, mapStyle } from './style'
+import { BASE_SOURCE, mapStyle, SHAPE_FILL, SHAPE_LINE, SHAPE_SOURCE } from './style'
 import type { MapMarker, MapPoint } from './types'
 
 // A real same-origin file (CSP `worker-src 'self'`), never a blob: worker.
@@ -29,6 +36,8 @@ export type EngineOptions = {
 	/** Right click or long press on the map itself. */
 	onContextMenu: (point: MapPoint) => void
 	onPick: (point: MapPoint) => void
+	/** Points of the drawing were added or moved. */
+	onDraw: (points: MapPoint[]) => void
 	/** Whether the last request for map data failed; tiles load again once the connection is back. */
 	onFailed: (failed: boolean) => void
 }
@@ -41,6 +50,50 @@ const UNCLUSTERED_ZOOM = 16
 const NAMES_ZOOM = 14
 /** How far the middle of a pin's head is above its foot (see .map-pin in map.css). */
 const HEAD_OFFSET = 26
+
+/** How far beside a line a tap still counts. */
+const SHAPE_REACH = 8
+
+/** An unfinished area is a line; a single point is nothing yet. */
+function shapeFeature(id: string, { kind, points }: SiteShape, selected: boolean) {
+	const line = points.map((p) => [p.lng, p.lat])
+	if (line.length < 2) return []
+	const closed = kind === 'area' && line.length > 2
+	return [
+		{
+			type: 'Feature' as const,
+			properties: { id, selected },
+			geometry: closed
+				? { type: 'Polygon' as const, coordinates: [[...line, line[0]!]] }
+				: { type: 'LineString' as const, coordinates: line },
+		},
+	]
+}
+
+/** Rounded like typed coordinates: about 10 cm. */
+function drawnPoint(at: { wrap: () => { lat: number; lng: number } }): MapPoint {
+	const { lat, lng } = at.wrap()
+	return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) }
+}
+
+/** Arrow keys move a draggable marker for keyboard users (Shift: faster). */
+function moveByKeys(map: MapLibre, el: HTMLElement, marker: Marker, report: () => void) {
+	el.addEventListener('keydown', (e) => {
+		const step = e.shiftKey ? 40 : 8
+		const move = {
+			ArrowLeft: [-step, 0],
+			ArrowRight: [step, 0],
+			ArrowUp: [0, -step],
+			ArrowDown: [0, step],
+		}[e.key]
+		if (!move) return
+		e.preventDefault()
+		e.stopPropagation()
+		const at = map.project(marker.getLngLat())
+		marker.setLngLat(map.unproject([at.x + (move[0] ?? 0), at.y + (move[1] ?? 0)]))
+		report()
+	})
+}
 
 /** A marker element: a 44px button (or plain image) around the visible shape. */
 function markerElement(interactive: boolean, className: string) {
@@ -89,7 +142,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	const start = typeof options.view === 'object' ? options.view : SOUTH_GERMANY
 	const map = new MapLibre({
 		container,
-		style: mapStyle(),
+		style: mapStyle(getComputedStyle(container).getPropertyValue('--primary').trim()),
 		center: [start.lng, start.lat],
 		zoom: start.zoom,
 		minZoom: 1,
@@ -115,6 +168,10 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	let groups: Marker[] = []
 	let picker: Marker | undefined
 	let position: Marker | undefined
+	let drawing: SiteShape | undefined
+	/** The draggable points of the drawing, in its order. */
+	const corners: Marker[] = []
+	let styleReady = false
 	/** `view: 'fit'` waits for the first points, unless the map was moved before. */
 	let fitPending = options.view === 'fit'
 
@@ -128,9 +185,21 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	map.on('sourcedata', (e) => {
 		if (e.sourceId === BASE_SOURCE && e.tile?.state === 'loaded') options.onFailed(false)
 	})
+	map.once('style.load', () => {
+		styleReady = true
+		paintShapes()
+	})
 	map.on('click', (e) => {
 		const target = e.originalEvent.target
 		if (target instanceof Element && target.closest('.map-marker')) return
+		if (drawing) {
+			if (drawing.points.length < SITE_SHAPE_POINTS_MAX) {
+				options.onDraw([...drawing.points, drawnPoint(e.lngLat)])
+			}
+			return
+		}
+		const shape = shapeAt(e.point)
+		if (shape) return options.onSelect(shape)
 		options.onMapClick({ lat: e.lngLat.lat, lng: e.lngLat.lng })
 	})
 
@@ -154,11 +223,53 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		if (e.originalEvent.touches.length > 1) release()
 	})
 
+	/** The part whose line, outline or area is at a spot of the screen. */
+	function shapeAt({ x, y }: { x: number; y: number }): string | undefined {
+		if (!styleReady) return
+		const hits = map.queryRenderedFeatures(
+			[
+				[x - SHAPE_REACH, y - SHAPE_REACH],
+				[x + SHAPE_REACH, y + SHAPE_REACH],
+			],
+			{ layers: [SHAPE_FILL, SHAPE_LINE] },
+		)
+		const id: unknown = hits[0]?.properties.id
+		return typeof id === 'string' ? id : undefined
+	}
+	map.on('mousemove', (e) => {
+		if (drawing || !interactive) return
+		map.getCanvas().style.cursor = shapeAt(e.point) ? 'pointer' : ''
+	})
+
+	function paintShapes() {
+		if (!styleReady) return
+		const shapes = [...entries.values()].flatMap(({ data }) =>
+			data.shape ? shapeFeature(data.id, data.shape, data.id === selected) : [],
+		)
+		if (drawing) {
+			// Where the markers are now, also in the middle of a drag.
+			const points = corners.map((c) => drawnPoint(c.getLngLat()))
+			shapes.push(...shapeFeature('drawing', { kind: drawing.kind, points }, false))
+		}
+		map.getSource<GeoJSONSource>(SHAPE_SOURCE)?.setData({
+			type: 'FeatureCollection',
+			features: shapes,
+		})
+	}
+
 	function fit(animate = false) {
-		const points: MapPoint[] = [...entries.values()].map((e) => e.data)
+		const points: MapPoint[] = [...entries.values()].flatMap(({ data }) => [
+			data,
+			...(data.shape?.points ?? []),
+		])
+		if (drawing) points.push(...drawing.points)
 		const at = picker?.getLngLat()
 		if (at) points.push(at)
 		if (!points.length) return
+		fitPoints(points, animate)
+	}
+
+	function fitPoints(points: MapPoint[], animate: boolean) {
 		fitPending = false
 		const bounds = new LngLatBounds()
 		for (const p of points) bounds.extend([p.lng, p.lat])
@@ -291,6 +402,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		for (const [id, entry] of entries) if (!seen.has(id)) remove(id, entry)
 		if (fitPending) fit()
 		layout()
+		paintShapes()
 	}
 
 	function remove(id: string, entry: Entry) {
@@ -309,8 +421,10 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		selected = id
 		for (const entry of entries.values()) paint(entry)
 		layout()
+		paintShapes()
 		const target = id ? entries.get(id)?.data : undefined
 		if (target && move) {
+			if (target.shape) return fitPoints(target.shape.points, true)
 			fitPending = false
 			ease(target, 12)
 		}
@@ -336,30 +450,49 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 				options.onPick({ lat, lng })
 			}
 			marker.on('dragend', report)
-			// Arrow keys move it for keyboard users (Shift: faster).
-			el.addEventListener('keydown', (e) => {
-				const step = e.shiftKey ? 40 : 8
-				const move = {
-					ArrowLeft: [-step, 0],
-					ArrowRight: [step, 0],
-					ArrowUp: [0, -step],
-					ArrowDown: [0, step],
-				}[e.key]
-				if (!move) return
-				e.preventDefault()
-				e.stopPropagation()
-				const at = map.project(marker.getLngLat())
-				marker.setLngLat(map.unproject([at.x + (move[0] ?? 0), at.y + (move[1] ?? 0)]))
-				report()
-			})
+			moveByKeys(map, el, marker, report)
 			picker = marker.addTo(map)
 		}
 		picker.setLngLat([point.lng, point.lat])
 		if (fitPending) fit()
 	}
 
+	function addCorner(at: MapPoint) {
+		const el = document.createElement('button')
+		el.type = 'button'
+		el.className = 'map-marker map-corner'
+		el.appendChild(document.createElement('span')).className = 'map-dot'
+		el.setAttribute('aria-label', m.map_corner({ number: corners.length + 1 }))
+		const marker = new Marker({ element: el, draggable: true })
+			.setLngLat([at.lng, at.lat])
+			.addTo(map)
+		const report = () => options.onDraw(corners.map((c) => drawnPoint(c.getLngLat())))
+		marker.on('drag', paintShapes)
+		marker.on('dragend', report)
+		moveByKeys(map, el, marker, report)
+		corners.push(marker)
+	}
+
+	function setDrawing(shape: SiteShape | undefined) {
+		drawing = shape
+		// Two quick taps are two points.
+		if (shape) map.doubleClickZoom.disable()
+		else if (interactive) map.doubleClickZoom.enable()
+		map.getCanvas().style.cursor = shape ? 'crosshair' : ''
+		const points = shape?.points ?? []
+		for (const extra of corners.splice(points.length)) extra.remove()
+		points.forEach((p, i) => {
+			const corner = corners[i]
+			if (corner) corner.setLngLat([p.lng, p.lat])
+			else addCorner(p)
+		})
+		paintShapes()
+		if (fitPending) fit()
+	}
+
 	return {
 		setMarkers,
+		setDrawing,
 		select,
 		setPicker,
 		/** Shows all points. */

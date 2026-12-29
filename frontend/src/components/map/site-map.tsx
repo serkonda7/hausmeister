@@ -1,5 +1,6 @@
 // The base map with site markers. Tiles and label fonts come from OpenFreeMap (shared/src/maps.ts); MapLibre loads with the first map.
 import { m } from 'shared/src/paraglide/messages'
+import type { SiteShape } from 'shared/src/sites/shape'
 import { createEffect, createSignal, on, onCleanup, onMount, Show, untrack } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import type { Engine, View } from './engine'
@@ -26,6 +27,10 @@ export type SiteMapProps = {
 	picker?: MapPoint
 	/** The pin was moved. Pass the point back as `picker`. */
 	onPick?: (point: MapPoint) => void
+	/** A line or area being drawn: clicks on the map add points, which can be dragged. */
+	drawing?: SiteShape
+	/** Points were added or moved. Pass them back in `drawing`. */
+	onDraw?: (points: MapPoint[]) => void
 	/**
 	 * Initial view, read once: `'fit'` shows all points (as soon as there are some),
 	 * or a centre with zoom. Default: southern Germany.
@@ -70,6 +75,7 @@ export function SiteMap(props: SiteMapProps) {
 						onMapClick: (point) => props.onMapClick?.(point),
 						onContextMenu: (point) => props.onContextMenu?.(point),
 						onPick: (point) => props.onPick?.(point),
+						onDraw: (points) => props.onDraw?.(points),
 						onFailed: setFailed,
 					}),
 				)
@@ -86,6 +92,7 @@ export function SiteMap(props: SiteMapProps) {
 
 	createEffect(() => engine()?.setMarkers(props.markers ?? []))
 	createEffect(() => engine()?.setPicker(props.picker))
+	createEffect(() => engine()?.setDrawing(props.drawing))
 	createEffect(() => {
 		if (props.focus) engine()?.focus(props.focus)
 	})
@@ -96,6 +103,8 @@ export function SiteMap(props: SiteMapProps) {
 			map?.select(id, interactive() && (!!previous?.[0] || !props.view))
 		}),
 	)
+
+	const canFit = () => (props.markers?.length ?? 0) > 1 || (props.drawing?.points.length ?? 0) > 1
 
 	const locate = () => {
 		setNoPosition(false)
@@ -143,7 +152,7 @@ export function SiteMap(props: SiteMapProps) {
 							>
 								<Icon name="minus" />
 							</button>
-							<Show when={(props.markers?.length ?? 0) > 1}>
+							<Show when={canFit()}>
 								<button
 									type="button"
 									aria-label={m.map_fit()}

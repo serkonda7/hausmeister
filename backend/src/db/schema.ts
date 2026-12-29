@@ -19,6 +19,7 @@ import type { MapPinIcon } from 'shared/src/map-pins/constants'
 import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
 import { SAVED_FILTER_TABLES, type SavedFilterValues } from 'shared/src/saved-filters'
 import type { SiteEvent, SiteFact } from 'shared/src/sites/constants'
+import type { SiteShape } from 'shared/src/sites/shape'
 
 export const OWNER_KINDS = ['household', 'user'] as const
 export const VISIBILITIES = ['household', 'private'] as const
@@ -955,6 +956,8 @@ export const siteParts = sqliteTable(
 		/** WGS 84 degrees. */
 		lat: real('lat').notNull(),
 		lng: real('lng').notNull(),
+		/** A drawn line or area; the position is then where its number stands. */
+		shape: text('shape', { mode: 'json' }).$type<SiteShape>(),
 		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),
 	},

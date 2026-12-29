@@ -266,6 +266,20 @@ button.map-marker {
 	}
 }
 
+/* A point of a line or area being drawn. Smaller than a pin's touch area: they stand close. */
+.map-corner {
+	width: 1.75rem;
+	height: 1.75rem;
+	z-index: 2;
+	cursor: grab;
+
+	& .map-dot {
+		width: 0.875rem;
+		height: 0.875rem;
+		background: var(--foreground);
+	}
+}
+
 .map-marker:focus-visible {
 	outline: none;
 

@@ -8,6 +8,7 @@ import type {
 	SiteFact,
 	SiteHeritage,
 } from './constants'
+import type { SiteShape } from './shape'
 
 export type SiteLevel = 'view' | 'edit' | 'manage'
 
@@ -58,6 +59,8 @@ export type SitePartRow = {
 	note: string | null
 	lat: number
 	lng: number
+	/** A drawn line or area; the position is then where its number stands. */
+	shape: SiteShape | null
 }
 
 /** A linked inventory item the caller can see; hidden ones are left out without a trace. */
