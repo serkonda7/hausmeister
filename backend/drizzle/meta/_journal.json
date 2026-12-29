@@ -232,6 +232,13 @@
       "when": 1798564829987,
       "tag": "0032_misty_ser_duncan",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1798575413494,
+      "tag": "0033_odd_nico_minoru",
+      "breakpoints": true
     }
   ]
 }

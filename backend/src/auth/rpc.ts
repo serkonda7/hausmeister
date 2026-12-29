@@ -4,7 +4,6 @@ import { type } from 'arktype'
 import { desc, eq } from 'drizzle-orm'
 import { BOTTOM_NAVS, type BottomNav } from 'shared/src/bottom-nav'
 import type { Caller } from 'shared/src/roles/rights'
-import { canOpenMap } from '../authz/sites'
 import { getDb } from '../db/client'
 import { passkeys, users } from '../db/schema'
 import { procedure } from '../rpc/procedure'
@@ -15,8 +14,6 @@ export type SessionUser = Caller & {
 	id: string
 	username: string
 	displayName: string
-	/** The map has something to show: the right to it, or a site shared with the user. */
-	canOpenMap: boolean
 	bottomNav: BottomNav
 }
 
@@ -40,7 +37,6 @@ export const authRpc = {
 					...u,
 					admin: ctx.admin,
 					rights: ctx.rights,
-					canOpenMap: canOpenMap(getDb(), ctx),
 				}
 			: null
 	}),

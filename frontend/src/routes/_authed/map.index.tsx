@@ -47,7 +47,7 @@ import { createSearchText } from '~/lib/sites/search-text'
 export const Route = createFileRoute('/_authed/map/')({
 	validateSearch: (raw: Record<string, unknown>): MapSearch => parseMapSearch(raw),
 	beforeLoad: ({ context }) => {
-		if (!context.user.canOpenMap) throw notFound()
+		if (!can(context.user, 'map.read')) throw notFound()
 	},
 	loader: async ({ context }) => {
 		const qc = context.queryClient

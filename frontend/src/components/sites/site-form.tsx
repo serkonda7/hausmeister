@@ -1,5 +1,6 @@
 // The inputs of a site, shared by /map/new and /sites/$siteId/edit: the three
 // required ones first, everything else under "Mehr Angaben".
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
 import {
 	SITE_ACCESS,
@@ -22,6 +23,7 @@ import {
 	siteCategoryLabel,
 	siteConditionLabel,
 	siteHeritageLabel,
+	siteVisibilityLabel,
 } from '~/lib/sites/labels'
 import { SiteArticleField } from './site-form-article'
 import { SiteDataField, SiteTimelineField } from './site-form-data'
@@ -75,6 +77,33 @@ export function SiteNameAndCategory(props: Props) {
 				)}
 			</FormRow>
 		</>
+	)
+}
+
+/** Changing it needs `manage`. */
+export function SiteVisibilityField(props: Omit<Props, 'errors'>) {
+	return (
+		<div class="stack">
+			<span id="site-visibility" class="label-text label">
+				{m.site_visibility()}
+			</span>
+			<SegmentedControl
+				labelledBy="site-visibility"
+				class="self-start"
+				disabled={props.disabled}
+				options={(['household', 'private'] as const).map((v) => ({
+					value: v,
+					label: siteVisibilityLabel(v),
+				}))}
+				value={props.values.visibility}
+				onChange={(v) => props.set('visibility', v)}
+			/>
+			<p class="hint">
+				{props.values.visibility === 'private'
+					? m.site_visibility_private_hint()
+					: m.site_visibility_household_hint()}
+			</p>
+		</div>
 	)
 }
 

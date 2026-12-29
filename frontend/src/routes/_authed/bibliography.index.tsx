@@ -43,7 +43,7 @@ export const Route = createFileRoute('/_authed/bibliography/')({
 		return { author: author.length ? author : undefined }
 	},
 	beforeLoad: ({ context }) => {
-		if (!context.user.canOpenMap) throw notFound()
+		if (!can(context.user, 'map.read')) throw notFound()
 	},
 	loader: async ({ context }) => {
 		void context.queryClient.prefetchQuery(savedFiltersQuery('bibliography'))

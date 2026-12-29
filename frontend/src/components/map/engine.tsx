@@ -22,6 +22,8 @@ export type EngineOptions = {
 	 * number), fitted closer, and clear of the attribution line.
 	 */
 	parts?: boolean
+	/** Inside a scrolling page: moving it takes two fingers, zooming Ctrl and the wheel. */
+	embedded?: boolean
 	onSelect: (id: string) => void
 	onMapClick: (point: MapPoint) => void
 	/** Right click or long press on the map itself. */
@@ -97,7 +99,13 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		dragRotate: false,
 		pitchWithRotate: false,
 		touchPitch: false,
-		locale: { 'Map.Title': m.map_label() },
+		cooperativeGestures: !!options.embedded,
+		locale: {
+			'Map.Title': m.map_label(),
+			'CooperativeGesturesHandler.WindowsHelpText': m.map_gesture_ctrl(),
+			'CooperativeGesturesHandler.MacHelpText': m.map_gesture_cmd(),
+			'CooperativeGesturesHandler.MobileHelpText': m.map_gesture_touch(),
+		},
 	})
 	map.touchZoomRotate.disableRotation()
 	map.keyboard.disableRotation()

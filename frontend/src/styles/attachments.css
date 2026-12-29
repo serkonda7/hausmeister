@@ -43,6 +43,12 @@
 		position: relative;
 	}
 }
+.photo-grid.photo-strip {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.photo-strip-actions:empty {
+	display: none;
+}
 .photo-tile {
 	display: block;
 	aspect-ratio: 1;

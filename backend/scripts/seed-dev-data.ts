@@ -51,7 +51,7 @@ import { createItem } from '../src/items/service'
 import { createLocation } from '../src/locations/service'
 import { addPart } from '../src/sites/parts'
 import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
-import { createSite, linkItem, shareSite, updateSite } from '../src/sites/service'
+import { createSite, linkItem, updateSite } from '../src/sites/service'
 import { addSource } from '../src/sites/sources'
 import { sampleItemTypes } from './sample-item-types'
 import { type SampleScan, sampleScan } from './sample-scan'
@@ -998,7 +998,6 @@ async function seed(db: AppDb, force: boolean) {
 			admin: false,
 			rights: { ...ADMIN_RIGHTS, types: 'own', tags: false },
 		},
-		guestId: gast.id,
 		brickId: byKey.get('ziegel')!,
 		chronicleId: byKey.get('ortschronik')!,
 	})
@@ -1026,7 +1025,6 @@ async function seedSites(
 	who: {
 		admin: AuthCtx
 		member: AuthCtx
-		guestId: string
 		brickId: string
 		chronicleId: string
 	},
@@ -1155,7 +1153,7 @@ async function seedSites(
 			'Der Viadukt steht unter Denkmalschutz.[^1] Er gehörte zur Nebenbahn, die 1976 stillgelegt wurde.[^2] Heute führt ein Radweg darüber.[^3]',
 	})
 
-	const castle = createSite(db, admin, {
+	createSite(db, admin, {
 		name: 'Burgruine Falkenhalde',
 		category: 'castle',
 		lat: 48.4937,
@@ -1165,7 +1163,7 @@ async function seedSites(
 		heritage: 'ground',
 		built: 'um 1250',
 		summary: 'Mauerreste und Halsgraben über dem Tal.',
-	}).id
+	})
 
 	createSite(db, admin, {
 		name: 'Untere Sägmühle',
@@ -1243,13 +1241,6 @@ async function seedSites(
 		updatePhoto(db, member, { id, group, caption: label })
 	}
 	linkItem(db, member, { siteId: brickworks, itemId: who.brickId })
-
-	shareSite(db, admin, {
-		id: castle,
-		version: 1,
-		visibility: 'household',
-		principalIds: [who.guestId],
-	})
 }
 
 /** A scan that has been read, with its first pages checked, written without the OCR worker. */

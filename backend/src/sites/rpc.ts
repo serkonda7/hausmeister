@@ -14,7 +14,6 @@ import {
 	nearbyInput,
 	restoreRevisionInput,
 	searchSitesInput,
-	shareSiteInput,
 	siteIdInput,
 	siteItemInput,
 	siteRefInput,
@@ -38,7 +37,6 @@ import {
 	listSites,
 	restoreRevision,
 	searchSites,
-	shareSite,
 	sitesForItem,
 	unlinkItem,
 	updateSite,
@@ -62,7 +60,6 @@ export const sitesRpc = {
 	update: procedure({ input: updateSiteInput }, ({ ctx, data }) =>
 		updateSite(getDb(), ctx, data),
 	),
-	share: procedure({ input: shareSiteInput }, ({ ctx, data }) => shareSite(getDb(), ctx, data)),
 	delete: procedure({ input: siteRefInput }, ({ ctx, data }) => {
 		deleteSite(getDb(), ctx, data)
 		return ok

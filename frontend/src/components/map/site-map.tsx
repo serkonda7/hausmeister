@@ -33,6 +33,8 @@ export type SiteMapProps = {
 	view?: View
 	/** The markers are a place and its numbered parts (see engine.tsx); read once. */
 	parts?: boolean
+	/** Lets the page scroll past it (see engine.tsx); read once. */
+	embedded?: boolean
 	/** `false`: a still picture without controls. Default `true`. */
 	interactive?: boolean
 	/** Sizes the map; it fills its container by default (at least 16rem high). */
@@ -52,7 +54,12 @@ export function SiteMap(props: SiteMapProps) {
 
 	onMount(() => {
 		if (!webGl) return
-		const options = { interactive: interactive(), view: props.view, parts: props.parts }
+		const options = {
+			interactive: interactive(),
+			view: props.view,
+			parts: props.parts,
+			embedded: props.embedded,
+		}
 		void import('./engine')
 			.then(({ createEngine }) => {
 				if (disposed) return
@@ -169,21 +176,14 @@ export function SiteMap(props: SiteMapProps) {
 	)
 }
 
-/** A small still map of a site and its parts, for its page. */
-export function SiteMapPreview(props: {
-	site: MapMarker
-	/** More pins; all are fitted into view. Read once for the view: key on their positions. */
-	parts: MapMarker[]
-}) {
+/** A small still map of a site without parts, for its page. */
+export function SiteMapPreview(props: { site: MapMarker }) {
 	return (
 		<SiteMap
 			interactive={false}
 			class="site-map-preview"
-			view={
-				props.parts.length ? 'fit' : { lat: props.site.lat, lng: props.site.lng, zoom: 13 }
-			}
-			parts={props.parts.length > 0}
-			markers={[props.site, ...props.parts]}
+			view={{ lat: props.site.lat, lng: props.site.lng, zoom: 13 }}
+			markers={[props.site]}
 		/>
 	)
 }

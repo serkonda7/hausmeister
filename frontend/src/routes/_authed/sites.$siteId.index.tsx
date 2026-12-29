@@ -4,6 +4,7 @@ import { DropdownMenu } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import type { SessionUser } from 'backend/src/auth/rpc'
+import { formatDate } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import type { SiteDetail } from 'shared/src/sites/types'
@@ -12,12 +13,10 @@ import { ConfirmDialog } from '~/components/confirm-dialog'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { ShareLinksDialog } from '~/components/share/share-links'
 import { Article } from '~/components/sites/article'
-import { SiteFacts } from '~/components/sites/facts'
+import { SiteAccessNote, SiteFacts } from '~/components/sites/facts'
 import { HistoryDialog } from '~/components/sites/history'
 import { SiteLinkedItems } from '~/components/sites/linked-items'
-import { SiteParts } from '~/components/sites/parts'
 import { SitePhotos } from '~/components/sites/photos'
-import { ShareDialog } from '~/components/sites/sharing'
 import { SiteSources } from '~/components/sites/sources'
 import { SiteTimeline } from '~/components/sites/timeline'
 import { useSiteWrite } from '~/components/sites/use-site-write'
@@ -25,7 +24,6 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { Pill } from '~/components/ui/pill'
-import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { siteSubtitle, siteVisibilityLabel } from '~/lib/sites/labels'
 import { forgetSite, siteQuery } from '~/lib/sites/queries'
@@ -35,10 +33,6 @@ export const Route = createFileRoute('/_authed/sites/$siteId/')({
 	loader: async ({ context, params }) => {
 		if (params.siteId.length > 64) throw notFound()
 		const qc = context.queryClient
-		if (can(context.user, 'map.write')) {
-			// Read by the share dialog.
-			void qc.prefetchQuery(principalsQuery())
-		}
 		try {
 			const site = await qc.ensureQueryData(siteQuery(params.siteId))
 			return { name: site.name }
@@ -80,16 +74,29 @@ function SiteView(props: { site: SiteDetail }) {
 	const ctx = Route.useRouteContext()
 	const s = () => props.site
 	const canEdit = () => s().level !== 'view'
-	/** Not just a single shared entry: visibility is for people with the map right. */
-	const onMap = () => can(ctx().user, 'map.read')
 	const [photo, setPhoto] = createSignal<string>()
 	const [history, setHistory] = createSignal(false)
+	/** Only a pin and its facts so far: one card leads on instead of empty sections. */
+	const bare = () =>
+		canEdit() &&
+		!s().photos.length &&
+		!s().sources.length &&
+		!s().timeline.length &&
+		!s().article.trim()
+	/** Sections opened from that card. */
+	const [photosOpen, setPhotosOpen] = createSignal(false)
+	const [sourcesOpen, setSourcesOpen] = createSignal(false)
+	function addSource() {
+		setSourcesOpen(true)
+		// Far below the card on phones.
+		document.getElementById('site-sources')?.scrollIntoView({ block: 'center' })
+	}
 
 	return (
-		<article class="stack gap-4">
+		<article class="site-detail stack gap-4">
 			<PageHeader
 				title={s().name}
-				description={siteSubtitle(s())}
+				description={`${siteSubtitle(s())} · ${m.site_updated({ date: formatDate(s().updatedAt) })}`}
 				note={s().aliases ? m.site_also_known({ names: s().aliases! }) : undefined}
 			>
 				<Show when={canEdit()}>
@@ -117,58 +124,101 @@ function SiteView(props: { site: SiteDetail }) {
 				<Unconfirmed site={s()} canEdit={canEdit()} />
 			</Show>
 
+			<SiteAccessNote site={s()} />
+			<Show when={s().summary}>
+				<p class="site-summary break">{s().summary}</p>
+			</Show>
+
 			<div class="site-layout">
 				<div class="site-main">
-					<div class="site-media">
-						<SitePhotos site={s()} openId={photo()} onOpen={setPhoto} />
+					<div class="site-media stack gap-3">
+						<Show when={bare()}>
+							<section class="soft-box" aria-labelledby="site-start">
+								<h2 id="site-start" class="section-title">
+									{m.site_start()}
+								</h2>
+								<p class="hint">{m.site_start_hint()}</p>
+								<div class="cluster">
+									<Show when={!photosOpen()}>
+										<Button
+											variant="outline"
+											onClick={() => setPhotosOpen(true)}
+										>
+											<Icon name="upload" size={16} />
+											{m.site_photos_add()}
+										</Button>
+									</Show>
+									<WriteLink siteId={s().id} />
+									<Show when={!sourcesOpen()}>
+										<Button variant="outline" onClick={addSource}>
+											<Icon name="plus" size={16} />
+											{m.site_source_add()}
+										</Button>
+									</Show>
+								</div>
+							</section>
+						</Show>
+						<Show when={!bare() || photosOpen()}>
+							<SitePhotos
+								site={s()}
+								openId={photo()}
+								onOpen={setPhoto}
+								startAdding={photosOpen()}
+							/>
+						</Show>
 					</div>
 					<div class="site-text stack gap-4">
-						<Show when={s().summary}>
-							<p class="site-summary break">{s().summary}</p>
-						</Show>
-						<Show when={!s().article.trim() && !s().timeline.length}>
-							<p class="hint">{m.site_article_empty()}</p>
+						<Show when={!bare() && !s().article.trim() && !s().timeline.length}>
+							<div class="cluster">
+								<p class="hint">{m.site_article_empty()}</p>
+								<Show when={canEdit()}>
+									<WriteLink siteId={s().id} />
+								</Show>
+							</div>
 						</Show>
 						<Article markdown={s().article} sources={s().sources} />
 						<SiteTimeline site={s()} />
-						<SiteParts site={s()} />
-						<SiteSources site={s()} />
+						<Show when={!bare() || sourcesOpen()}>
+							<SiteSources site={s()} startAdding={sourcesOpen()} />
+						</Show>
 					</div>
 				</div>
 				<div class="site-side">
 					<div class="site-facts">
-						<SiteFacts site={s()} />
+						<SiteFacts site={s()} openResearch={bare()} />
 					</div>
 					<div class="site-more stack gap-4">
 						<SiteLinkedItems site={s()} />
-						<Show when={onMap()}>
-							<section class="page-section" aria-label={m.site_visibility()}>
-								<p class="small muted">
-									<Icon
-										name={s().visibility === 'private' ? 'lock' : 'user'}
-										class="icon-inline"
-										size={16}
-									/>
-									{m.site_visible_for({
-										who: siteVisibilityLabel(s().visibility),
-									})}
-								</p>
-								<Show when={s().sharedWith?.length}>
-									<p class="small muted break">
-										{m.site_shared_with({
-											names: (s().sharedWith ?? [])
-												.map((p) => p.displayName)
-												.join(', '),
-										})}
-									</p>
-								</Show>
-							</section>
-						</Show>
+						<section class="page-section" aria-label={m.site_visibility()}>
+							<p class="small muted">
+								<Icon
+									name={s().visibility === 'private' ? 'lock' : 'user'}
+									class="icon-inline"
+									size={16}
+								/>
+								{m.site_visible_for({
+									who: siteVisibilityLabel(s().visibility),
+								})}
+							</p>
+						</section>
 					</div>
 				</div>
 			</div>
 			<HistoryDialog site={s()} open={history()} onClose={() => setHistory(false)} />
 		</article>
+	)
+}
+
+function WriteLink(props: { siteId: string }) {
+	return (
+		<Link
+			to="/sites/$siteId/edit"
+			params={{ siteId: props.siteId }}
+			class={buttonVariants({ variant: 'outline' })}
+		>
+			<Icon name="pencil" size={16} />
+			{m.site_write()}
+		</Link>
 	)
 }
 
@@ -200,7 +250,7 @@ function Unconfirmed(props: { site: SiteDetail; canEdit: boolean }) {
 function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 	const { write, qc } = useSiteWrite()
 	const navigate = useNavigate()
-	const [dialog, setDialog] = createSignal<'share' | 'link' | 'delete'>()
+	const [dialog, setDialog] = createSignal<'share' | 'delete'>()
 	const close = () => setDialog(undefined)
 
 	const unconfirm = () => {
@@ -224,15 +274,10 @@ function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 				class={buttonVariants({ variant: 'outline', size: 'icon' })}
 				ariaLabel={m.site_more()}
 				items={[
-					{
+					can(props.user, 'links') && {
 						label: m.site_share(),
 						icon: iconOf('share'),
 						onSelect: () => setDialog('share'),
-					},
-					can(props.user, 'links') && {
-						label: m.share_link(),
-						icon: iconOf('link'),
-						onSelect: () => setDialog('link'),
 					},
 					!props.site.unconfirmed && {
 						label: m.site_unconfirm(),
@@ -248,15 +293,9 @@ function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 			>
 				<Icon name="dots-vertical" size={16} />
 			</DropdownMenu>
-			<ShareDialog
-				site={props.site}
-				user={props.user}
-				open={dialog() === 'share'}
-				onClose={close}
-			/>
 			<ShareLinksDialog
 				target={{ kind: 'site', id: props.site.id }}
-				open={dialog() === 'link'}
+				open={dialog() === 'share'}
 				onClose={close}
 			/>
 			<ConfirmDialog

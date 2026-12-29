@@ -36,6 +36,7 @@ export function SitePartList(props: {
 	parts: SitePartRow[]
 	/** The part whose pin was tapped. */
 	selected?: string
+	onSelect: (id: string) => void
 	actions?: (part: SitePartRow) => JSX.Element
 }) {
 	return (
@@ -49,7 +50,14 @@ export function SitePartList(props: {
 					>
 						<span class="part-number">{i() + 1}</span>
 						<div class="stack gap-1">
-							<p class="medium break">{p.name}</p>
+							<button
+								type="button"
+								class="part-name medium break focus-ring"
+								aria-pressed={props.selected === p.id}
+								onClick={() => props.onSelect(p.id)}
+							>
+								{p.name}
+							</button>
 							<Show when={p.note}>
 								<p class="small break pre-line">{p.note}</p>
 							</Show>
@@ -75,7 +83,11 @@ export function SitePartList(props: {
 	)
 }
 
-export function SiteParts(props: { site: SiteDetail }) {
+export function SiteParts(props: {
+	site: SiteDetail
+	selected?: string
+	onSelect: (id: string) => void
+}) {
 	const { write, busy } = useSiteWrite()
 	const canEdit = () => props.site.level !== 'view'
 	/** The part being edited, as it was when its dialog opened, or 'new'. */
@@ -110,6 +122,8 @@ export function SiteParts(props: { site: SiteDetail }) {
 				<Show when={props.site.parts.length}>
 					<SitePartList
 						parts={props.site.parts}
+						selected={props.selected}
+						onSelect={props.onSelect}
 						actions={(p) => (
 							<Show when={canEdit()}>
 								<Button

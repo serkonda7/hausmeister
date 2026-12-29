@@ -35,7 +35,7 @@ export const Route = createFileRoute('/_authed/items/')({
 	loader: async ({ context, deps }) => {
 		const { view: _v, ...s } = deps.search
 		// Not awaited: started with the items, so both usually show at once.
-		if (s.q && context.user.canOpenMap) {
+		if (s.q && can(context.user, 'map.read')) {
 			void context.queryClient.prefetchQuery(sitesQuery())
 			void context.queryClient.prefetchQuery(siteSearchQuery(s.q))
 		}
@@ -124,7 +124,7 @@ function ItemsPage() {
 		void go(patchSearch(search(), { view: value }), true)
 	}
 	const filtered = () => !!search().q || activeFilterCount(search()) > 0
-	const places = createSiteMatches(() => (ctx().user.canOpenMap ? (search().q ?? '') : ''))
+	const places = createSiteMatches(() => (can(ctx().user, 'map.read') ? (search().q ?? '') : ''))
 
 	return (
 		// `stack` caps its column at the viewport: the sort select's intrinsic

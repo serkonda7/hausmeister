@@ -9,7 +9,7 @@ import { createSignal, For, Show, untrack } from 'solid-js'
 import { createStore, unwrap } from 'solid-js/store'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { PositionField } from '~/components/sites/position-field'
-import { SiteDetails, SiteNameAndCategory } from '~/components/sites/site-form'
+import { SiteDetails, SiteNameAndCategory, SiteVisibilityField } from '~/components/sites/site-form'
 import {
 	changedKeys,
 	filledFacts,
@@ -31,6 +31,7 @@ import {
 	siteCategoryLabel,
 	siteConditionLabel,
 	siteHeritageLabel,
+	siteVisibilityLabel,
 } from '~/lib/sites/labels'
 import { invalidateSites, siteQuery } from '~/lib/sites/queries'
 
@@ -103,6 +104,7 @@ const FIELDS: Record<keyof SiteValues, () => string> = {
 	timeline: m.site_timeline,
 	summary: m.siteform_summary,
 	article: m.siteform_article,
+	visibility: m.site_visibility,
 }
 
 function shownValue(key: keyof SiteValues, v: SiteValues) {
@@ -120,6 +122,7 @@ function shownValue(key: keyof SiteValues, v: SiteValues) {
 	if (key === 'category') return siteCategoryLabel(value as never)
 	if (key === 'condition') return siteConditionLabel(value as never)
 	if (key === 'access') return siteAccessLabel(value as never)
+	if (key === 'visibility') return siteVisibilityLabel(v.visibility)
 	if (key === 'heritage') return siteHeritageLabel(value as never)
 	return value
 }
@@ -220,11 +223,7 @@ function EditForm(props: { initial: SiteDetail }) {
 
 	return (
 		<div class="siteform stack gap-4">
-			<PageHeader title={m.siteform_edit_title({ name: snapshot().values.name })}>
-				<Link to="/sites/$siteId" params={{ siteId: id }} class="link small">
-					{m.common_cancel()}
-				</Link>
-			</PageHeader>
+			<PageHeader title={m.siteform_edit_title({ name: snapshot().values.name })} />
 
 			<Show when={conflict()}>
 				{(c) => (
@@ -283,7 +282,11 @@ function EditForm(props: { initial: SiteDetail }) {
 					errors={errors()}
 					sources={current.data?.sources}
 					open
-				/>
+				>
+					<Show when={props.initial.level === 'manage'}>
+						<SiteVisibilityField values={values} set={set} />
+					</Show>
+				</SiteDetails>
 				<div class="save-bar save-bar-sticky">
 					<div class="cluster gap-2">
 						<Button type="submit" size="lg" disabled={busy() || !!conflict()}>

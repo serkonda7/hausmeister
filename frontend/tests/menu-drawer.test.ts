@@ -15,7 +15,6 @@ const user: SessionUser = {
 	displayName: 'Test',
 	admin: true,
 	rights: ADMIN_RIGHTS,
-	canOpenMap: true,
 	bottomNav: 'inventory',
 }
 const answers: Record<string, unknown> = {

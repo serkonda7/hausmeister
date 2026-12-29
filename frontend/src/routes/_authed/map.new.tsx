@@ -2,7 +2,6 @@
 // be added at once. The entry is created first, then the photos: a failure there
 // keeps the entry and offers a retry.
 
-import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
@@ -18,7 +17,7 @@ import {
 import { uploadSitePhoto } from '~/components/attachments/upload-client'
 import { PositionField } from '~/components/sites/position-field'
 import { formatCoordinates } from '~/components/sites/position-parse'
-import { SiteDetails, SiteNameAndCategory } from '~/components/sites/site-form'
+import { SiteDetails, SiteNameAndCategory, SiteVisibilityField } from '~/components/sites/site-form'
 import {
 	emptySiteValues,
 	focusSiteError,
@@ -58,7 +57,6 @@ function NewSitePage() {
 				: formatCoordinates({ lat: spot.lat, lng: spot.lng }),
 	})
 	const [errors, setErrors] = createSignal<SiteErrors>({})
-	const [visibility, setVisibility] = createSignal<'household' | 'private'>('household')
 	const { photos, add, remove } = createPhotoPicks()
 	const [touched, setTouched] = createSignal(false)
 	const [busy, setBusy] = createSignal(false)
@@ -90,13 +88,12 @@ function NewSitePage() {
 
 		setBusy(true)
 		const r = await runAction(() =>
-			rpc.sites.create({
-				...(siteInput(values, Object.keys(values) as (keyof SiteValues)[]) as Omit<
-					RpcInput<'sites', 'create'>,
-					'visibility'
-				>),
-				visibility: visibility(),
-			}),
+			rpc.sites.create(
+				siteInput(values, Object.keys(values) as (keyof SiteValues)[]) as RpcInput<
+					'sites',
+					'create'
+				>,
+			),
 		)
 		setBusy(false)
 		if (!r) return
@@ -194,30 +191,7 @@ function NewSitePage() {
 					onChange={(value) => set('position', value)}
 				/>
 				<SiteDetails values={values} set={set} errors={errors()} disabled={locked()}>
-					<div class="stack">
-						<span id="site-visibility" class="label-text label">
-							{m.site_visibility()}
-						</span>
-						<SegmentedControl
-							labelledBy="site-visibility"
-							class="self-start"
-							disabled={locked()}
-							options={[
-								{ value: 'household', label: m.site_visibility_household() },
-								{ value: 'private', label: m.site_visibility_private() },
-							]}
-							value={visibility()}
-							onChange={(v) => {
-								setTouched(true)
-								setVisibility(v)
-							}}
-						/>
-						<p class="hint">
-							{visibility() === 'household'
-								? m.site_share_household_hint()
-								: m.siteform_private_hint()}
-						</p>
-					</div>
+					<SiteVisibilityField values={values} set={set} disabled={locked()} />
 				</SiteDetails>
 				<div class="save-bar save-bar-sticky">
 					<div class="cluster gap-2">

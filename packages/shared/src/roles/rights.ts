@@ -3,7 +3,7 @@
 
 /**
  * Household items and the map.
- *  - none: only what is shared with the user
+ *  - none: only items shared with the user, nothing of the map
  *  - read: everything the household shares, view only
  *  - write: also add and edit
  */
@@ -55,7 +55,7 @@ const RULES = {
 	tags: (c) => c.rights.tags,
 	links: (c) => c.rights.links,
 	/** The names of all users, to share with them, lend to them or name them in a field. */
-	people: (c) => c.rights.items !== 'none' || c.rights.map === 'write' || c.rights.lending,
+	people: (c) => c.rights.items !== 'none' || c.rights.lending,
 } as const satisfies Record<string, (c: Caller) => boolean>
 
 export type Action = keyof typeof RULES

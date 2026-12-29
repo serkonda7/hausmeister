@@ -13,8 +13,6 @@ import {
 	importSitesInput,
 	restoreRevisionInput,
 	searchSitesInput,
-	type ShareSiteInput,
-	shareSiteInput,
 	siteIdInput,
 	siteItemInput,
 	siteRefInput,
@@ -26,8 +24,7 @@ import { enqueueBlobGc } from '../attachments/gc'
 import type { AuthCtx } from '../authz/ctx'
 import { requireItemForCtx } from '../authz/load'
 import { visibleItemsWhere } from '../authz/predicates'
-import { validateGrantPrincipal } from '../authz/principals'
-import { canCreateSite, requireSiteForCtx, siteAtLeast, visibleSitesWhere } from '../authz/sites'
+import { canCreateSite, requireSiteForCtx, visibleSitesWhere } from '../authz/sites'
 import { entryForUrl } from '../bibliography/service'
 import type { AppDb, DbOrTx } from '../db/client'
 import {
@@ -35,7 +32,6 @@ import {
 	items,
 	itemTypes,
 	type Site,
-	siteGrants,
 	siteItems,
 	siteParts,
 	sitePhotos,
@@ -182,16 +178,6 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		.where(and(eq(siteItems.siteId, s.id), visibleItemsWhere(ctx)))
 		.orderBy(asc(items.nameSort), asc(items.id))
 		.all()
-	const sharedWith = siteAtLeast(level, 'manage')
-		? db
-				.select({ id: users.id, displayName: users.displayName })
-				.from(siteGrants)
-				.innerJoin(users, eq(users.id, siteGrants.principalId))
-				.where(eq(siteGrants.siteId, s.id))
-				.orderBy(asc(users.displayName), asc(users.id))
-				.all()
-		: null
-
 	return {
 		id: s.id,
 		version: s.version,
@@ -219,7 +205,6 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		parts: sitePartList(db, s.id),
 		sources: siteSourceList(db, ctx, s.id),
 		items: linked,
-		sharedWith,
 	}
 }
 
@@ -328,37 +313,10 @@ function writeSite(db: DbOrTx, ctx: AuthCtx, site: Site, set: Partial<Site>): nu
 export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { version: number } {
 	const input = parseInput(updateSiteInput, raw)
 	return db.transaction((tx) => {
-		const site = requireSiteVersion(tx, ctx, input, 'edit')
+		const min = input.visibility === undefined ? 'edit' : 'manage'
+		const site = requireSiteVersion(tx, ctx, input, min)
 		const { id: _id, version: _version, ...set } = input
 		return { version: writeSite(tx, ctx, site, set) }
-	})
-}
-
-/** Sets the visibility and replaces the list of readers. Needs `manage`. */
-export function shareSite(db: AppDb, ctx: AuthCtx, raw: ShareSiteInput): { version: number } {
-	const input = parseInput(shareSiteInput, raw)
-	return db.transaction((tx) => {
-		const site = requireSiteVersion(tx, ctx, input, 'manage')
-		const before = new Set(
-			tx
-				.select({ id: siteGrants.principalId })
-				.from(siteGrants)
-				.where(eq(siteGrants.siteId, site.id))
-				.all()
-				.map((g) => g.id),
-		)
-		const principalIds = [...new Set(input.principalIds)]
-		for (const principalId of principalIds) {
-			// A grant that exists may be sent back as it is, even if its person was disabled since.
-			if (before.has(principalId)) continue
-			const r = validateGrantPrincipal(tx, { principalId })
-			if (!r.ok) throw new ItemsError(422, 'GRANT_INVALID', r.error)
-		}
-		tx.delete(siteGrants).where(eq(siteGrants.siteId, site.id)).run()
-		for (const principalId of principalIds) {
-			tx.insert(siteGrants).values({ siteId: site.id, principalId }).run()
-		}
-		return { version: writeSite(tx, ctx, site, { visibility: input.visibility }) }
 	})
 }
 

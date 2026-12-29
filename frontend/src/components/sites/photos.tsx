@@ -5,7 +5,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { PHOTO_COMPARE, PHOTO_GROUP_MAX, sitePhotoUrl } from 'shared/src/sites/constants'
 import { groupPhotos } from 'shared/src/sites/photo-groups'
 import type { SiteDetail, SitePhotoRow } from 'shared/src/sites/types'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { PhotoPager } from '~/components/attachments/photo-pager'
 import { uploadSitePhoto } from '~/components/attachments/upload-client'
 import { UploadQueue } from '~/components/attachments/upload-queue'
@@ -21,7 +21,7 @@ import { rpc } from '~/lib/rpc'
 import { invalidateSites } from '~/lib/sites/queries'
 import { CompareSlider } from './compare-slider'
 import { field } from './form-dialog'
-import { PhotoGrid } from './photo-grid'
+import { PhotoStrip } from './photo-grid'
 import { useSiteWrite } from './use-site-write'
 
 const compareLabel = (role: (typeof PHOTO_COMPARE)[number]) =>
@@ -43,15 +43,16 @@ export function SitePhotos(props: {
 	/** The photo in the viewer (owned by the page). */
 	openId: string | undefined
 	onOpen: (id: string | undefined) => void
+	/** The upload is open from the start. */
+	startAdding?: boolean
 }) {
 	const canEdit = () => props.site.level !== 'view'
 	const then = () => props.site.photos.find((p) => p.compare === 'then')
 	const now = () => props.site.photos.find((p) => p.compare === 'now')
 	const cover = () => props.site.photos[0]
-	const [adding, setAdding] = createSignal(false)
+	const [adding, setAdding] = createSignal(untrack(() => !!props.startAdding))
 	const [uploadGroup, setUploadGroup] = createSignal('')
 	const [uploading, setUploading] = createSignal(false)
-	const grouped = () => props.site.photos.some((p) => p.group)
 	const { qc } = useSiteWrite()
 
 	return (
@@ -85,86 +86,88 @@ export function SitePhotos(props: {
 				</figure>
 			</Show>
 
-			<Show when={props.site.photos.length > 1 || (then() && now()) || grouped()}>
-				<PhotoGrid photos={props.site.photos}>
-					{(p) => (
-						<>
-							<button
-								type="button"
-								class="photo-tile focus-ring"
-								onClick={() => props.onOpen(p.id)}
-							>
-								<img
-									src={sitePhotoUrl(p.id, 'thumb')}
-									alt={photoAlt(props.site, p)}
-									loading="lazy"
-									decoding="async"
-								/>
-							</button>
-							<Show when={p.compare ?? (p.id === cover()?.id ? 'cover' : undefined)}>
-								{(role) => (
-									<span class="photo-badge">
-										{role() === 'cover'
-											? m.attachments_cover()
-											: compareLabel(role() as 'then' | 'now')}
-									</span>
-								)}
-							</Show>
-						</>
-					)}
-				</PhotoGrid>
-			</Show>
+			<PhotoStrip
+				photos={props.site.photos}
+				paired={!!(then() && now())}
+				actions={
+					<Show when={canEdit()}>
+						<Button
+							variant="outline"
+							aria-expanded={adding()}
+							onClick={() => setAdding(!adding())}
+						>
+							<Icon name="upload" size={16} />
+							{m.site_photos_add()}
+						</Button>
+					</Show>
+				}
+			>
+				{(p) => (
+					<>
+						<button
+							type="button"
+							class="photo-tile focus-ring"
+							onClick={() => props.onOpen(p.id)}
+						>
+							<img
+								src={sitePhotoUrl(p.id, 'thumb')}
+								alt={photoAlt(props.site, p)}
+								loading="lazy"
+								decoding="async"
+							/>
+						</button>
+						<Show when={p.compare ?? (p.id === cover()?.id ? 'cover' : undefined)}>
+							{(role) => (
+								<span class="photo-badge">
+									{role() === 'cover'
+										? m.attachments_cover()
+										: compareLabel(role() as 'then' | 'now')}
+								</span>
+							)}
+						</Show>
+					</>
+				)}
+			</PhotoStrip>
 
 			<Show when={!props.site.photos.length && !canEdit()}>
 				<p class="hint">{m.attachments_photos_empty()}</p>
 			</Show>
-			<Show when={canEdit()}>
-				<Button
-					variant="outline"
-					class="self-start"
-					aria-expanded={adding()}
-					onClick={() => setAdding(!adding())}
-				>
-					<Icon name="upload" size={16} />
-					{m.site_photos_add()}
-				</Button>
-				<Show when={adding()}>
-					<div class="inline-fields">
-						<FormRow
-							id="photo-upload-group"
-							label={m.site_photo_group()}
-							hint={m.site_photos_group_hint()}
-						>
-							{(a) => (
-								<Combobox
-									freeText
-									id={a.id}
-									describedBy={a['aria-describedby']}
-									options={groupOptions(props.site)}
-									value={uploadGroup()}
-									maxLength={PHOTO_GROUP_MAX}
-									onChange={setUploadGroup}
-									// Waiting files take the group when their turn comes.
-									disabled={uploading()}
-								/>
-							)}
-						</FormRow>
-					</div>
-					<UploadQueue
-						kinds={['photo']}
-						onBusyChange={setUploading}
-						upload={async (file, _kind, onProgress) => {
-							const r = await uploadSitePhoto(
-								props.site.id,
-								file,
-								uploadGroup().trim(),
-								onProgress,
-							)
-							if (r.ok) await invalidateSites(qc)
-							return r
-						}}
-					/>
-				</Show>
+			<Show when={canEdit() && adding()}>
+				<div class="inline-fields">
+					<FormRow
+						id="photo-upload-group"
+						label={m.site_photo_group()}
+						hint={m.site_photos_group_hint()}
+					>
+						{(a) => (
+							<Combobox
+								freeText
+								id={a.id}
+								describedBy={a['aria-describedby']}
+								options={groupOptions(props.site)}
+								value={uploadGroup()}
+								maxLength={PHOTO_GROUP_MAX}
+								onChange={setUploadGroup}
+								// Waiting files take the group when their turn comes.
+								disabled={uploading()}
+							/>
+						)}
+					</FormRow>
+				</div>
+				<UploadQueue
+					kinds={['photo']}
+					onBusyChange={setUploading}
+					upload={async (file, _kind, onProgress) => {
+						const r = await uploadSitePhoto(
+							props.site.id,
+							file,
+							uploadGroup().trim(),
+							onProgress,
+						)
+						if (r.ok) await invalidateSites(qc)
+						return r
+					}}
+				/>
 			</Show>
 
 			<Viewer site={props.site} openId={props.openId} onOpen={props.onOpen} />

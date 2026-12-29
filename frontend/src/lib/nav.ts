@@ -12,8 +12,6 @@ import { ADMIN_SECTIONS } from './admin-sections'
 
 type Allowed = {
 	needs?: Action
-	/** The map itself: also for a single shared site. */
-	needsMap?: true
 }
 
 export type NavEntry = Allowed & {
@@ -46,15 +44,15 @@ const MAP: NavEntry = {
 	to: '/map',
 	label: m.nav_map,
 	icon: 'map',
-	needsMap: true,
+	needs: 'map.read',
 	add: { to: '/map/new', label: m.nav_map_add, needs: 'map.write' },
 }
-const SITES: NavEntry = { to: '/sites', label: m.nav_sites, icon: 'list', needsMap: true }
+const SITES: NavEntry = { to: '/sites', label: m.nav_sites, icon: 'list', needs: 'map.read' }
 const BIBLIOGRAPHY: NavEntry = {
 	to: '/bibliography',
 	label: m.nav_bibliography,
 	icon: 'book',
-	needsMap: true,
+	needs: 'map.read',
 }
 
 const PRIMARY_INVENTORY = [ITEMS, LOCATIONS, SCAN]
@@ -106,10 +104,10 @@ const NAV_GROUPS: readonly NavGroup[] = [
 ]
 
 /** The part of the session user the navigation depends on. */
-type NavUser = Pick<SessionUser, 'admin' | 'rights' | 'canOpenMap'>
+type NavUser = Pick<SessionUser, 'admin' | 'rights'>
 
 function allowed(e: Allowed, user: NavUser): boolean {
-	return (!e.needs || can(user, e.needs)) && (!e.needsMap || user.canOpenMap)
+	return !e.needs || can(user, e.needs)
 }
 
 /** The groups and entries `user` may open; empty groups are dropped. */
@@ -130,7 +128,7 @@ const TAB_BARS: Record<BottomNav, readonly NavEntry[]> = {
  * access to the map gets the inventory bar.
  */
 export const tabBarFor = (user: SessionUser): readonly NavEntry[] =>
-	TAB_BARS[user.canOpenMap ? user.bottomNav : 'inventory']
+	TAB_BARS[can(user, 'map.read') ? user.bottomNav : 'inventory']
 
 export const canAdd = (e: NavEntry, user: NavUser) => !!e.add && allowed(e.add, user)
 

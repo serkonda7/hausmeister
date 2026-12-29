@@ -20,7 +20,6 @@ export {
 export { loadSharedTarget, requireShareTarget, type SharedTarget } from './shares'
 export {
 	canCreateSite,
-	canOpenMap,
 	type LeveledSite,
 	loadSiteForCtx,
 	requireSiteForCtx,

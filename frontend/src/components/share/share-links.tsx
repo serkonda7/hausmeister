@@ -32,7 +32,7 @@ export function ShareLinksDialog(props: {
 }) {
 	const { Scope, discard } = useChangeScope()
 	return (
-		<Modal open={props.open} onClose={() => discard(props.onClose)} title={m.share_link()}>
+		<Modal open={props.open} onClose={() => discard(props.onClose)} title={m.site_share()}>
 			<Show when={props.open}>
 				<Scope>
 					<ShareLinks target={props.target} />

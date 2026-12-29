@@ -801,23 +801,6 @@ export const sites = sqliteTable(
 	],
 )
 
-/** A grant lets one person read one site, even without the map right. */
-export const siteGrants = sqliteTable(
-	'site_grants',
-	{
-		siteId: text('site_id')
-			.notNull()
-			.references(() => sites.id, { onDelete: 'cascade' }),
-		principalId: text('principal_id')
-			.notNull()
-			.references(() => users.id, { onDelete: 'cascade' }),
-	},
-	(t) => [
-		primaryKey({ columns: [t.siteId, t.principalId] }),
-		index('site_grants_principal_idx').on(t.principalId),
-	],
-)
-
 /** The article after each change to it, the current text included. */
 export const siteRevisions = sqliteTable(
 	'site_revisions',

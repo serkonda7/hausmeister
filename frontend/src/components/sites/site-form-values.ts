@@ -27,6 +27,7 @@ export type SiteValues = {
 	timeline: SiteEvent[]
 	summary: string
 	article: string
+	visibility: SiteDetail['visibility']
 }
 
 export type SiteErrors = Partial<Record<'name' | 'category' | 'position', string>> & {
@@ -51,6 +52,7 @@ export const emptySiteValues = (): SiteValues => ({
 	timeline: [],
 	summary: '',
 	article: '',
+	visibility: 'household',
 })
 
 export const siteValues = (s: SiteDetail): SiteValues => ({
@@ -68,6 +70,7 @@ export const siteValues = (s: SiteDetail): SiteValues => ({
 	timeline: s.timeline.map(({ date, text }) => ({ date, text })),
 	summary: s.summary ?? '',
 	article: s.article,
+	visibility: s.visibility,
 })
 
 /** The rows as they are saved: trimmed, without the fully empty ones. */
@@ -154,6 +157,7 @@ export function siteInput(v: SiteValues, keys: readonly (keyof SiteValues)[]) {
 		timeline: { timeline: filledTimeline(v.timeline) },
 		summary: { summary: v.summary },
 		article: { article: v.article },
+		visibility: { visibility: v.visibility },
 	}
 	return Object.assign({}, ...keys.map((k) => all[k])) as Partial<
 		(typeof all)['name'] &
@@ -169,6 +173,7 @@ export function siteInput(v: SiteValues, keys: readonly (keyof SiteValues)[]) {
 			(typeof all)['facts'] &
 			(typeof all)['timeline'] &
 			(typeof all)['summary'] &
-			(typeof all)['article']
+			(typeof all)['article'] &
+			(typeof all)['visibility']
 	>
 }

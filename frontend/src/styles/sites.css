@@ -1,5 +1,12 @@
 /* Historic sites (components/sites). */
 
+/* The page of a site uses the whole width. */
+@media screen {
+	.shell-main:has(> .site-detail) {
+		max-width: none;
+	}
+}
+
 /* Phones: pictures, facts, text, then items. From 64rem the facts
    and items move into a column on the right. */
 .site-layout {
@@ -31,6 +38,9 @@
 	border-top: 1px solid var(--border);
 	padding-top: var(--space-4);
 }
+.site-more:not(:has(*)) {
+	display: none;
+}
 /* Sections of the columns bring their own gap; the first needs no rule above. */
 .site-facts > .page-section,
 .site-more > .page-section:first-child {
@@ -49,11 +59,44 @@
 		gap: var(--space-4);
 		align-content: start;
 	}
+	/* Pictures and text side by side where both have room. */
+	.site-main {
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+		column-gap: var(--space-6);
+		align-items: start;
+	}
+	.site-text:not(:has(*)) {
+		display: none;
+	}
 }
 
 .site-summary {
 	font-weight: 500;
 	max-width: 70ch;
+}
+
+/* Whether one may go there: read before anything else on the way. */
+.site-access {
+	display: flex;
+	gap: var(--space-3);
+	border-radius: var(--radius-md);
+	background: var(--card);
+	padding: var(--space-3);
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	> svg {
+		flex: none;
+		margin-top: 0.125rem;
+	}
+}
+.site-access-restricted {
+	color: var(--warning);
+}
+
+.site-research > summary {
+	min-height: var(--control-height);
+	align-content: center;
+	cursor: pointer;
 }
 
 .site-cover {
@@ -202,6 +245,17 @@
 		color: var(--muted-foreground);
 	}
 }
+/* Beside the sections of a site: its headings are no larger than theirs. */
+.site-text .article {
+	& h2 {
+		font-size: var(--text-base);
+		line-height: var(--leading-base);
+	}
+	& h3 {
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
+	}
+}
 /* A small number with a finger-sized hit area around it. */
 .cite {
 	position: relative;
@@ -260,6 +314,16 @@
 		outline-offset: 4px;
 	}
 }
+/* The buttons beside the text where there is room. */
+.source-entry {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-1);
+	@media (min-width: 40rem) {
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: start;
+	}
+}
 .source-number {
 	color: var(--muted-foreground);
 }
@@ -279,6 +343,14 @@
 	&[aria-current] {
 		outline: 2px solid var(--ring);
 		outline-offset: 4px;
+	}
+}
+.part-name {
+	min-height: 1.5rem;
+	text-align: start;
+	cursor: pointer;
+	&:hover {
+		color: var(--primary);
 	}
 }
 /* Looks like its pin on the map. */
@@ -308,6 +380,20 @@
 	border-radius: var(--radius-lg);
 }
 /* The whole still map leads to the big one; the attribution below stays clickable. */
+.site-big-map-link {
+	position: absolute;
+	z-index: 5;
+	left: var(--space-2);
+	bottom: 2rem;
+	display: grid;
+	place-items: center;
+	min-height: var(--control-height-sm);
+	padding-inline: var(--space-3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--card);
+	font-size: var(--text-sm);
+}
 .site-mini-map-link {
 	position: absolute;
 	z-index: 5;
@@ -320,6 +406,11 @@
 	gap: var(--space-2) var(--space-3);
 	font-size: var(--text-sm);
 	line-height: var(--leading-sm);
+}
+/* The place's own facts, not those of the last part above them. */
+.page-section + .facts {
+	border-top: 1px solid var(--border);
+	padding-top: var(--space-4);
 }
 /* Labels typed by the user: a long one wraps and leaves the value its room. */
 .facts-free {

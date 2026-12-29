@@ -185,7 +185,7 @@ export function ImportPreview(props: {
 					/>
 					<p class="hint">
 						{visibility() === 'household'
-							? m.site_share_household_hint()
+							? m.site_visibility_household_hint()
 							: m.siteimport_private_hint()}
 					</p>
 				</div>

@@ -32,7 +32,7 @@ import { steadyData } from '~/lib/steady-data'
 export const Route = createFileRoute('/_authed/sites/')({
 	validateSearch: (raw: Record<string, unknown>): SiteListSearch => parseSiteListSearch(raw),
 	beforeLoad: ({ context }) => {
-		if (!context.user.canOpenMap) throw notFound()
+		if (!can(context.user, 'map.read')) throw notFound()
 	},
 	loader: async ({ context }) => {
 		await context.queryClient.ensureQueryData(sitesQuery())

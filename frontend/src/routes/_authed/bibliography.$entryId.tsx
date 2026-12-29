@@ -9,6 +9,7 @@ import {
 	type EntryDocument,
 } from 'shared/src/bibliography/document'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { For, Match, Show, Switch } from 'solid-js'
 import { EntryByline } from '~/components/bibliography/author-links'
 import { StatusCard } from '~/components/bibliography/document-card'
@@ -30,7 +31,7 @@ import { steadyData } from '~/lib/steady-data'
 
 export const Route = createFileRoute('/_authed/bibliography/$entryId')({
 	beforeLoad: ({ context }) => {
-		if (!context.user.canOpenMap) throw notFound()
+		if (!can(context.user, 'map.read')) throw notFound()
 	},
 	loader: async ({ context, params }) => {
 		if (params.entryId.length > 64) throw notFound()

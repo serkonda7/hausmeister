@@ -2,7 +2,7 @@
 import { Link } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail, SiteSourceRow } from 'shared/src/sites/types'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
@@ -13,11 +13,17 @@ import { citeAnchor, jumpTo, sourceAnchor } from './article'
 import { SourceForm } from './source-form'
 import { useSiteWrite } from './use-site-write'
 
-export function SiteSources(props: { site: SiteDetail }) {
+export function SiteSources(props: {
+	site: SiteDetail
+	/** The form for a new source is open from the start. */
+	startAdding?: boolean
+}) {
 	const { write } = useSiteWrite()
 	const canEdit = () => props.site.level !== 'view'
 	/** The source being edited, or 'new'. */
-	const [editing, setEditing] = createSignal<string>()
+	const [editing, setEditing] = createSignal<string | undefined>(
+		untrack(() => (props.startAdding ? 'new' : undefined)),
+	)
 	const { Scope, discard } = useChangeScope()
 	const edit = (id: string | undefined) => discard(() => setEditing(id))
 	/** By id: every reload brings new rows, and a new row would lose the form open in it. */
@@ -68,42 +74,44 @@ export function SiteSources(props: { site: SiteDetail }) {
 												</Scope>
 											}
 										>
-											<div class="stack gap-1">
-												<p class="break">{s().text}</p>
-												<Show when={s().url}>
-													{(url) => (
-														<a
-															href={url()}
-															class="link small break-all touch-line"
-															target="_blank"
-															rel="noopener noreferrer"
-														>
-															{url()}
-														</a>
-													)}
-												</Show>
-												<Show when={s().item}>
-													{(item) => (
-														<Link
-															to="/items/$itemId"
-															params={{ itemId: item().id }}
-															class="link small touch-line"
-														>
-															{m.bib_item({ name: item().name })}
-														</Link>
-													)}
-												</Show>
-												<Show when={s().hasDocument && s().entryId}>
-													{(entryId) => (
-														<Link
-															to="/bibliography/$entryId"
-															params={{ entryId: entryId() }}
-															class="link small touch-line"
-														>
-															{m.bib_doc_read()}
-														</Link>
-													)}
-												</Show>
+											<div class="source-entry">
+												<div class="stack gap-1">
+													<p class="break">{s().text}</p>
+													<Show when={s().url}>
+														{(url) => (
+															<a
+																href={url()}
+																class="link small break-all touch-line"
+																target="_blank"
+																rel="noopener noreferrer"
+															>
+																{url()}
+															</a>
+														)}
+													</Show>
+													<Show when={s().item}>
+														{(item) => (
+															<Link
+																to="/items/$itemId"
+																params={{ itemId: item().id }}
+																class="link small touch-line"
+															>
+																{m.bib_item({ name: item().name })}
+															</Link>
+														)}
+													</Show>
+													<Show when={s().hasDocument && s().entryId}>
+														{(entryId) => (
+															<Link
+																to="/bibliography/$entryId"
+																params={{ entryId: entryId() }}
+																class="link small touch-line"
+															>
+																{m.bib_doc_read()}
+															</Link>
+														)}
+													</Show>
+												</div>
 												<div class="cluster gap-1">
 													<Show when={cited(s().number)}>
 														<Button

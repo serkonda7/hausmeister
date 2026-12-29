@@ -4,6 +4,7 @@ import { createFileRoute, useRouter } from '@tanstack/solid-router'
 import type { BottomNav } from 'shared/src/bottom-nav'
 import { formatDate } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
+import { can } from 'shared/src/roles/rights'
 import { createSignal, For, Show } from 'solid-js'
 import { logout } from '~/components/app-shell'
 import { ConfirmButton } from '~/components/confirm-dialog'
@@ -48,7 +49,7 @@ function AccountPage() {
 				</Button>
 			</PageHeader>
 			<ProfileSection />
-			<Show when={ctx().user.canOpenMap}>
+			<Show when={can(ctx().user, 'map.read')}>
 				<SmartphoneSection />
 			</Show>
 			<Show when={methods.data?.enabled || methods.data?.google}>

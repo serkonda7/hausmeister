@@ -145,7 +145,10 @@ export function RoleDialog(props: {
 							id={a.id}
 							describedBy={a['aria-describedby']}
 							value={rights().map}
-							options={ACCESS.map((v) => ({ value: v, label: accessLabel(v) }))}
+							options={ACCESS.map((v) => ({
+								value: v,
+								label: v === 'none' ? m.roles_map_none() : accessLabel(v),
+							}))}
 							onChange={(v) => v && set({ map: v as Access })}
 							required
 						/>

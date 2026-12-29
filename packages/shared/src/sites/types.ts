@@ -99,8 +99,6 @@ export type SiteDetail = {
 	parts: SitePartRow[]
 	sources: SiteSourceRow[]
 	items: SiteItemRow[]
-	/** The people it is shared with; null below `manage`. */
-	sharedWith: { id: string; displayName: string }[] | null
 }
 
 export type SiteRevisionRow = {

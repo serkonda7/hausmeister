@@ -94,7 +94,7 @@ export const createSiteInput = type({
 })
 export type CreateSiteInput = typeof createSiteInput.inferIn
 
-/** A patch: only the fields present are changed. Needs `edit`. */
+/** A patch: only the fields present are changed. Needs `edit`, and `manage` for `visibility`. */
 export const updateSiteInput = type({
 	id: idSchema,
 	version,
@@ -114,6 +114,7 @@ export const updateSiteInput = type({
 	'summary?': siteFields.summary,
 	'article?': siteFields.article,
 	'unconfirmed?': 'boolean',
+	'visibility?': visibility,
 })
 export type UpdateSiteInput = typeof updateSiteInput.inferIn
 
@@ -122,15 +123,6 @@ export const nearbyInput = type({ siteId: idSchema, radiusKm: type.enumerated(..
 export type NearbyInput = typeof nearbyInput.infer
 export const siteRefInput = type({ id: idSchema, version })
 export const searchSitesInput = type({ q: type('string.trim').to('1 <= string <= 100') })
-
-/** Needs `manage`. `principalIds` replaces the whole list of readers. */
-export const shareSiteInput = type({
-	id: idSchema,
-	version,
-	visibility,
-	principalIds: idSchema.array().atMostLength(100),
-})
-export type ShareSiteInput = typeof shareSiteInput.infer
 
 export const restoreRevisionInput = type({ id: idSchema, version, revisionId: idSchema })
 
