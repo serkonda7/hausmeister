@@ -5,6 +5,7 @@ import { createEntryInput, entryTitle, webUrl } from '../bibliography/inputs'
 import { isValidIsoDate } from '../iso-date'
 import { idSchema } from '../items/inputs'
 import {
+	NEARBY_RADII,
 	PHOTO_COMPARE,
 	PHOTO_GROUP_MAX,
 	SITE_ACCESS,
@@ -117,6 +118,8 @@ export const updateSiteInput = type({
 export type UpdateSiteInput = typeof updateSiteInput.inferIn
 
 export const siteIdInput = type({ siteId: idSchema })
+export const nearbyInput = type({ siteId: idSchema, radiusKm: type.enumerated(...NEARBY_RADII) })
+export type NearbyInput = typeof nearbyInput.infer
 export const siteRefInput = type({ id: idSchema, version })
 export const searchSitesInput = type({ q: type('string.trim').to('1 <= string <= 100') })
 

@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
+import { distanceMeters } from 'shared/src/sites/distance'
 import {
 	createEffect,
 	createMemo,
@@ -39,7 +40,6 @@ import { invalidateMapPins, mapPinsQuery } from '~/lib/map-pins/queries'
 import { rpc } from '~/lib/rpc'
 import { siteMarker } from '~/lib/sites/labels'
 import {
-	distanceMeters,
 	filterSites,
 	type MapSearch,
 	matchesWords,

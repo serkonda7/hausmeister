@@ -11,6 +11,7 @@ import {
 	createSiteInput,
 	importSitesInput,
 	movePhotoInput,
+	nearbyInput,
 	restoreRevisionInput,
 	searchSitesInput,
 	shareSiteInput,
@@ -24,6 +25,7 @@ import {
 } from 'shared/src/sites/inputs'
 import { getDb } from '../db/client'
 import { ok, procedure } from '../rpc/procedure'
+import { searchNearby } from './nearby'
 import { addPart, deletePart, updatePart } from './parts'
 import { deletePhoto, movePhoto, setCoverPhoto, updatePhoto } from './photos'
 import {
@@ -55,6 +57,8 @@ export const sitesRpc = {
 	import: procedure({ input: importSitesInput }, ({ ctx, data }) =>
 		importSites(getDb(), ctx, data),
 	),
+	/** Places of lostplace.club; asks their server. */
+	nearby: procedure({ input: nearbyInput }, ({ ctx, data }) => searchNearby(getDb(), ctx, data)),
 	update: procedure({ input: updateSiteInput }, ({ ctx, data }) =>
 		updateSite(getDb(), ctx, data),
 	),

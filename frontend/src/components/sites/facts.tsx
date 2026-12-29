@@ -55,6 +55,15 @@ export function SiteFacts(props: { site: SiteDetail }) {
 					{m.site_research_geoportal()}{' '}
 					<Icon name="external-link" size={14} class="icon-inline" />
 				</a>
+				<Show when={s().level !== 'view'}>
+					<Link
+						to="/sites/$siteId/nearby"
+						params={{ siteId: s().id }}
+						class="link small touch-line"
+					>
+						{m.sitenearby_title()}
+					</Link>
+				</Show>
 				<p class="hint">{m.site_research_height()}</p>
 			</div>
 		</section>

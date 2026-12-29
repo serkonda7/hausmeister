@@ -6,6 +6,7 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-ro
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { sitePhotoUrl } from 'shared/src/sites/constants'
+import { distanceMeters } from 'shared/src/sites/distance'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { createEffect, createMemo, For, Show, untrack } from 'solid-js'
 import { createDevicePosition } from '~/components/sites/map-position'
@@ -19,7 +20,6 @@ import { SearchBar } from '~/components/ui/search-bar'
 import { actionErrorText } from '~/lib/run-action'
 import { SITE_CATEGORY_ICONS } from '~/lib/sites/labels'
 import {
-	distanceMeters,
 	filterSites,
 	NO_FILTERS,
 	parseSiteListSearch,

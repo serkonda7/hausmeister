@@ -4,9 +4,9 @@ import { type } from 'arktype'
 import { normalizeSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
 import { SITE_IMPORT_MAX } from 'shared/src/sites/constants'
+import { distanceMeters } from 'shared/src/sites/distance'
 import { type ImportSiteEntry, importSiteEntry } from 'shared/src/sites/inputs'
 import { findJson, isObject, type Json, NOTHING } from '~/components/ai-import/find-json'
-import { distanceMeters } from '~/lib/sites/list-search'
 import { distanceText } from './map-text'
 
 export type ImportRow = {
@@ -16,6 +16,10 @@ export type ImportRow = {
 	/** Missing when there are errors. */
 	entry?: ImportSiteEntry
 	errors: string[]
+	/** From the place the search started at. */
+	meters?: number
+	/** Its page elsewhere, shown instead of the details. */
+	link?: string
 }
 export type ImportResult = { rows: ImportRow[] } | { error: string }
 
@@ -146,7 +150,7 @@ const SIMILAR_NAME_METERS = 5000
 /** A name this frequent ("Verlassenes Haus") says nothing about being the same place. */
 const GENERIC_NAME_COUNT = 3
 
-function genericNames(places: readonly { name: string }[]): ReadonlySet<string> {
+export function genericNames(places: readonly { name: string }[]): ReadonlySet<string> {
 	const counts = new Map<string, number>()
 	for (const { name } of places) {
 		const key = normalizeSearchText(name)
@@ -155,7 +159,12 @@ function genericNames(places: readonly { name: string }[]): ReadonlySet<string> 
 	return new Set([...counts].filter(([, n]) => n >= GENERIC_NAME_COUNT).map(([name]) => name))
 }
 
-function isLikelySame(a: Place, b: Place, meters: number, generic: ReadonlySet<string>): boolean {
+export function isLikelySame(
+	a: Place,
+	b: Place,
+	meters: number,
+	generic: ReadonlySet<string>,
+): boolean {
 	if (meters <= SAME_SPOT_METERS) return true
 	const x = normalizeSearchText(a.name)
 	const y = normalizeSearchText(b.name)
@@ -168,6 +177,8 @@ function isLikelySame(a: Place, b: Place, meters: number, generic: ReadonlySet<s
 export function findDuplicates(
 	rows: readonly ImportRow[],
 	existing: readonly Place[],
+	/** Also compare the rows with each other. */
+	twins = true,
 ): Map<string, string> {
 	const found = new Map<string, string>()
 	const earlier: Place[] = []
@@ -184,7 +195,7 @@ export function findDuplicates(
 	for (const { id, entry } of rows) {
 		if (!entry) continue
 		const known = closest(entry, existing)
-		const twin = known ? undefined : closest(entry, earlier)
+		const twin = known || !twins ? undefined : closest(entry, earlier)
 		if (known) found.set(id, m.siteimport_duplicate_existing(known))
 		else if (twin) found.set(id, m.siteimport_duplicate_row(twin))
 		earlier.push(entry)

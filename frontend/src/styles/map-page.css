@@ -342,6 +342,9 @@
 		color: var(--muted-foreground);
 	}
 }
+.sitenearby-match {
+	padding-block: var(--space-2);
+}
 .siteimport-summary {
 	min-height: 2.75rem;
 	align-content: center;

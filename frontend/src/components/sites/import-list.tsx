@@ -7,11 +7,13 @@ import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { SITE_CATEGORY_ICONS, siteCategoryLabel, siteConditionLabel } from '~/lib/sites/labels'
 import type { ImportRow } from './import-parse'
+import { distanceText } from './map-text'
 import { formatCoordinates } from './position-parse'
 
-const meta = (e: ImportSiteEntry) =>
+const meta = (e: ImportSiteEntry, meters?: number) =>
 	[
 		siteCategoryLabel(e.category),
+		meters !== undefined && distanceText(meters),
 		e.condition && siteConditionLabel(e.condition),
 		e.built,
 		formatCoordinates(e),
@@ -29,6 +31,8 @@ export function ImportList(props: {
 	/** The row whose pin is highlighted. */
 	focused?: string
 	disabled?: boolean
+	/** The map also has pins for the rows not taken. */
+	allPins?: boolean
 	onToggle: (id: string, take: boolean) => void
 	onFocus: (id: string) => void
 }) {
@@ -69,7 +73,7 @@ export function ImportList(props: {
 											type="button"
 											class="siteimport-name focus-ring"
 											aria-pressed={props.focused === row.id}
-											disabled={props.skipped.has(row.id)}
+											disabled={!props.allPins && props.skipped.has(row.id)}
 											onClick={() => props.onFocus(row.id)}
 										>
 											<Icon
@@ -78,7 +82,7 @@ export function ImportList(props: {
 											/>
 											<span class="medium break">{row.name}</span>
 										</button>
-										<p class="fine-print break">{meta(entry())}</p>
+										<p class="fine-print break">{meta(entry(), row.meters)}</p>
 										<Show when={entry().summary}>
 											<p class="small break">{entry().summary}</p>
 										</Show>
@@ -92,7 +96,12 @@ export function ImportList(props: {
 												</div>
 											)}
 										</Show>
-										<Details entry={entry()} />
+										<Show
+											when={row.link}
+											fallback={<Details entry={entry()} />}
+										>
+											{(url) => <PlaceLink url={url()} />}
+										</Show>
 									</>
 								)}
 							</Show>
@@ -101,6 +110,15 @@ export function ImportList(props: {
 				)}
 			</For>
 		</ul>
+	)
+}
+
+/** To a place's page on lostplace.club. */
+export function PlaceLink(props: { url: string }) {
+	return (
+		<a class="link small touch-line" href={props.url} target="_blank" rel="noopener noreferrer">
+			{m.sitenearby_open()} <Icon name="external-link" size={14} class="icon-inline" />
+		</a>
 	)
 }
 

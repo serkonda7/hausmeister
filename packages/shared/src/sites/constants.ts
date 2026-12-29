@@ -60,6 +60,9 @@ export const SITE_PART_NAME_MAX = 100
 export const SITE_PART_NOTE_MAX = 300
 /** Entries of one import. */
 export const SITE_IMPORT_MAX = 200
+/** Kilometres around a site to search for places of lostplace.club. */
+export const NEARBY_RADII = [3, 5, 10, 25] as const
+export type NearbyRadius = (typeof NEARBY_RADII)[number]
 
 /** Image URL of a site photo (or its WebP thumbnail). */
 export const sitePhotoUrl = (photoId: string, size?: 'thumb') =>

@@ -110,3 +110,23 @@ export type SiteRevisionRow = {
 	createdAt: Date
 	author: string | null
 }
+
+/** A place of lostplace.club near a site. */
+export type NearbyPlace = {
+	/** Its number there. */
+	id: number
+	name: string
+	url: string
+	lat: number
+	lng: number
+	meters: number
+	/** A visible site that has the place's page among its sources. */
+	site: { id: string; name: string } | null
+}
+
+export type NearbyResult = {
+	/** Nearest first. */
+	places: NearbyPlace[]
+	/** False: there may be more within the radius than lostplace.club lists at once. */
+	complete: boolean
+}

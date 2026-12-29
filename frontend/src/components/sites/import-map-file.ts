@@ -30,7 +30,7 @@ const CATEGORY_WORDS: readonly (readonly [SiteCategory, RegExp])[] = [
 	],
 ]
 
-function guessCategory(name: string): SiteCategory {
+export function guessCategory(name: string): SiteCategory {
 	const text = foldSearchText(name)
 	return CATEGORY_WORDS.find(([, words]) => words.test(text))?.[0] ?? 'other'
 }

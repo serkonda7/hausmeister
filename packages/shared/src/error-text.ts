@@ -19,6 +19,7 @@ const TEXT: Record<string, () => string> = {
 	ROLE_FIXED: m.roles_error_fixed,
 	ROLE_NAME_TAKEN: m.roles_error_name_taken,
 	ROLE_IN_USE: m.roles_error_in_use,
+	LOSTPLACE_UNAVAILABLE: m.sitenearby_error_unavailable,
 	SELF_DISABLE: m.admin_users_error_self_disable,
 }
 
