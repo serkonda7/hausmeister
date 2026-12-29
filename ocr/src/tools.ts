@@ -1,12 +1,15 @@
 // The programs that read a scanned PDF: poppler (pdfinfo, pdftoppm) and tesseract.
 // The image brings them (ocr/Dockerfile). For development:
 //   apt install poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-frk
-import type { OcrScript } from 'shared/src/bibliography/document'
+import type { OcrMode, OcrScript } from 'shared/src/bibliography/document'
 
 /** Long edge of the picture that is read, in pixels: A4 at 300 dpi. */
 const SCAN_EDGE = 3508
 
 const LANGUAGE: Record<OcrScript, string> = { roman: 'deu', fraktur: 'frk' }
+
+/** Tesseract's page segmentation modes. */
+const SEGMENTATION: Record<OcrMode, string> = { blocks: '3', rows: '4' }
 
 /** The program ran and refused its input. */
 export class ToolError extends Error {}
@@ -55,7 +58,12 @@ export function drawPage(path: string, page: number, signal: AbortSignal) {
 }
 
 /** The text of a picture with the place of every word, as hOCR. */
-export function readPage(image: Uint8Array<ArrayBuffer>, script: OcrScript, signal: AbortSignal) {
+export function readPage(
+	image: Uint8Array<ArrayBuffer>,
+	script: OcrScript,
+	mode: OcrMode,
+	signal: AbortSignal,
+) {
 	return run(
 		[
 			'tesseract',
@@ -65,6 +73,8 @@ export function readPage(image: Uint8Array<ArrayBuffer>, script: OcrScript, sign
 			LANGUAGE[script],
 			'--dpi',
 			'300',
+			'--psm',
+			SEGMENTATION[mode],
 			'-c',
 			'tessedit_create_hocr=1',
 		],

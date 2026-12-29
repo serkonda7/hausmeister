@@ -1,6 +1,5 @@
 // Sources as rows.
 import { Link } from '@tanstack/solid-router'
-import { allPagesChecked, type DocumentSummary } from 'shared/src/bibliography/document'
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { m } from 'shared/src/paraglide/messages'
 import { For, type JSX, Show } from 'solid-js'
@@ -31,7 +30,7 @@ export function SourceRows(props: { entries: readonly EntryRow[]; label: string 
 	)
 }
 
-/** Sources whose scanned copy waits for someone: how far it is. They lead to the copy. */
+/** Sources with a scanned copy that is not finished: how far it is. They lead to the copy. */
 export function ScanRows(props: { entries: readonly EntryRow[]; label: string }) {
 	return (
 		<Rows entries={props.entries} label={props.label}>
@@ -43,19 +42,13 @@ export function ScanRows(props: { entries: readonly EntryRow[]; label: string })
 							link={{ to: '/bibliography/$entryId', params: { entryId: entry.id } }}
 							icon={documentLook(d()).icon}
 							tone={documentLook(d()).tone}
-							note={scanNote(d())}
+							note={documentLook(d()).detail}
 						/>
 					)}
 				</Show>
 			)}
 		</Rows>
 	)
-}
-
-function scanNote(d: DocumentSummary) {
-	const { title, detail } = documentLook(d)
-	if (d.status === 'failed') return `${title} · ${detail}`
-	return allPagesChecked(d) ? m.spurnase_scan_finish() : detail
 }
 
 function Rows(props: {

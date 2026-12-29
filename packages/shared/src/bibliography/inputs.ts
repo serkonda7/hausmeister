@@ -62,6 +62,11 @@ export const updatePageInput = type({
 })
 export type UpdatePageInput = typeof updatePageInput.inferIn
 
-/** `version` is that of the text the caller looked at. */
-export const setPageCheckedInput = type({ id: idSchema, version, checked: 'boolean' })
-export type SetPageCheckedInput = typeof setPageCheckedInput.inferIn
+export const pageWordsInput = type({ id: idSchema })
+
+/** Without `entryId` the best pages of every document, with it all pages of that one. */
+export const searchPagesInput = type({
+	q: type('string.trim').to('1 <= string <= 100'),
+	'entryId?': idSchema,
+})
+export type SearchPagesInput = typeof searchPagesInput.inferIn

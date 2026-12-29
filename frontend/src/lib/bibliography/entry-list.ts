@@ -7,34 +7,22 @@ import {
 	parseFilterTableRange,
 } from '@serkonda7/solid-components'
 import { citationText } from 'shared/src/bibliography/citation'
-import { allPagesChecked, type DocumentStatus } from 'shared/src/bibliography/document'
+import type { DocumentStatus } from 'shared/src/bibliography/document'
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { normalizeSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
 
 export const DEFAULT_ENTRY_SORT: DataTableSort = { key: 'title', direction: 'asc' }
 
-/** As the table shows it: with all pages checked it counts as reviewed, even while the PDF is kept. */
-const shownStatus = ({ document: d }: EntryRow): DocumentStatus | undefined =>
-	d?.status === 'ready' && allPagesChecked(d) ? 'reviewed' : d?.status
-
-/** Its scanned copy waits for someone: pages are unchecked, or the text recognition stopped. */
-const isEntryToCheck = (e: EntryRow) => {
-	const status = shownStatus(e)
-	return status === 'ready' || status === 'failed'
-}
-
-/** The caller can go on with its scanned copy: start the text recognition again, check pages or finish the review. */
-export const needsReview = ({ document: d }: EntryRow) =>
-	!!d?.canEdit && (d.status === 'failed' || d.status === 'ready')
+/** The text recognition of its scanned copy stopped, and the caller can start it again. */
+export const isStopped = ({ document: d }: EntryRow) => !!d?.canEdit && d.status === 'failed'
 
 /** Most urgent first. */
 const DOCUMENT_ORDER: Record<DocumentStatus, number> = {
 	failed: 0,
-	ready: 1,
-	running: 2,
-	waiting: 3,
-	reviewed: 4,
+	running: 1,
+	waiting: 2,
+	ready: 3,
 }
 
 /** Years are free text ("um 1900", "14.05.1971"): the first four digits in a row count. */
@@ -49,10 +37,8 @@ function sortValue(e: EntryRow, key: string): string | number | undefined {
 			return e.author ?? undefined
 		case 'year':
 			return yearOf(e)
-		case 'document': {
-			const status = shownStatus(e)
-			return status && DOCUMENT_ORDER[status]
-		}
+		case 'document':
+			return e.document ? DOCUMENT_ORDER[e.document.status] : undefined
 		case 'sites':
 			return e.sites.length
 		default:
@@ -134,8 +120,6 @@ function matchesFilter(e: EntryRow, key: string, value: FilterTableValue): boole
 		}
 		case 'document':
 			return !!e.document === (value === 'true')
-		case 'check':
-			return isEntryToCheck(e) === (value === 'true')
 		default:
 			return true
 	}

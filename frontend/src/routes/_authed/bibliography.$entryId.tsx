@@ -1,16 +1,28 @@
 // The scanned copy of a bibliography entry: upload, progress of the text
-// recognition, then every page's scan beside its text.
+// recognition, then every page's scan. `?page=12&q=…` opens it at a page with the words
+// of a search marked.
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
 import {
-	type DocumentPageRow,
 	documentPdfUrl,
 	documentZipUrl,
 	type EntryDocument,
+	MAX_PDF_PAGES,
 } from 'shared/src/bibliography/document'
+import { searchTerms } from 'shared/src/bibliography/words'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
-import { For, Match, Show, Switch } from 'solid-js'
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	on,
+	onCleanup,
+	Show,
+	Switch,
+} from 'solid-js'
 import { EntryByline } from '~/components/bibliography/author-links'
 import { StatusCard } from '~/components/bibliography/document-card'
 import { DocumentNav } from '~/components/bibliography/document-nav'
@@ -23,13 +35,20 @@ import { BreadcrumbItem, Breadcrumbs } from '~/components/ui/breadcrumbs'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
-import { documentQuery, invalidateEntries, showPageChecked } from '~/lib/bibliography/queries'
+import { documentQuery } from '~/lib/bibliography/queries'
 import { usePagePosition } from '~/lib/bibliography/use-page-position'
 import { rpc } from '~/lib/rpc'
-import { invalidateSites } from '~/lib/sites/queries'
+import { int, str } from '~/lib/search-params'
 import { steadyData } from '~/lib/steady-data'
 
+type DocumentSearch = { page?: number; q?: string }
+
 export const Route = createFileRoute('/_authed/bibliography/$entryId')({
+	validateSearch: (raw: Record<string, unknown>): DocumentSearch => ({
+		page: int(raw.page, 1, MAX_PDF_PAGES),
+		// A hand-written `?q=1920` arrives as a number.
+		q: str(typeof raw.q === 'number' ? String(raw.q) : raw.q, 100),
+	}),
 	beforeLoad: ({ context }) => {
 		if (!can(context.user, 'map.read')) throw notFound()
 	},
@@ -107,7 +126,7 @@ function DocumentView(props: { data: EntryDocument }) {
 									{m.bib_doc_download()}
 								</a>
 							</Show>
-							<Show when={d().status !== 'reviewed'}>
+							<Show when={d().hasPdf}>
 								<a
 									href={documentPdfUrl(d().id)}
 									class={buttonVariants({ variant: 'outline' })}
@@ -117,6 +136,19 @@ function DocumentView(props: { data: EntryDocument }) {
 									<Icon name="external-link" size={16} />
 									{m.bib_doc_pdf()}
 								</a>
+							</Show>
+							<Show when={d().hasPdf && d().status === 'ready' && d().canEdit}>
+								<ConfirmButton
+									label={m.bib_doc_pdf_delete()}
+									question={m.bib_doc_pdf_delete_question()}
+									size="default"
+									destructive
+									onConfirm={() =>
+										write(() => rpc.bibliography.deletePdf({ id: d().id }), {
+											success: m.bib_doc_pdf_deleted(),
+										})
+									}
+								/>
 							</Show>
 							<Show when={d().canEdit}>
 								<ConfirmButton
@@ -177,7 +209,7 @@ function DocumentView(props: { data: EntryDocument }) {
 								</StatusCard>
 							</Match>
 						</Switch>
-						<DocumentPages entryId={entry().id} document={d()} />
+						<DocumentPages entry={entry()} document={d()} />
 					</>
 				)}
 			</Show>
@@ -185,89 +217,79 @@ function DocumentView(props: { data: EntryDocument }) {
 	)
 }
 
-function DocumentPages(props: { entryId: string; document: Document }) {
-	const { write } = useSiteWrite()
-	const { write: writeCheck, qc } = useSiteWrite(invalidateEntries)
+function DocumentPages(props: { entry: EntryDocument['entry']; document: Document }) {
 	const d = () => props.document
-	const { current, goTo, scrollTo } = usePagePosition(() => d().pages.length)
-	const unchecked = () => d().pageCount - d().pagesChecked
-	const uncheckedText = () =>
-		unchecked() === 1
-			? m.bib_doc_unchecked_one()
-			: m.bib_doc_unchecked_many({ count: unchecked() })
-	/** The first unchecked page after this one, or else from the start. */
-	const nextUnchecked = (after: number) => {
-		const open = d().pages.filter((p) => !p.checked && p.number !== after)
-		return (open.find((p) => p.number > after) ?? open[0])?.number
-	}
-	let finish: HTMLElement | undefined
-
-	const check = ({ id, version }: DocumentPageRow, checked: boolean) =>
-		writeCheck(() => rpc.bibliography.setPageChecked({ id, version, checked }), {
-			done: () => showPageChecked(qc, props.entryId, id, checked),
-			onConflict: () => void invalidateSites(qc),
-		})
-
-	function goOn(page: DocumentPageRow) {
-		const next = nextUnchecked(page.number)
-		if (next) goTo(next, true)
-		else if (finish?.isConnected) {
-			scrollTo(finish)
-			finish.focus({ preventScroll: true })
-		}
-	}
+	const { current, goTo } = usePagePosition(() => d().pages.length)
+	const reveal = useSearchTarget(goTo)
+	const search = Route.useSearch()
+	const terms = createMemo(() => searchTerms(search().q ?? ''))
 
 	return (
 		<Show when={d().pages.length}>
 			<DocumentNav
 				pages={d().pages}
 				pageCount={d().pageCount}
-				checked={d().pagesChecked}
 				current={current()}
-				canEdit={d().canEdit}
-				nextUnchecked={nextUnchecked(current())}
 				onGo={goTo}
 			/>
 			<For each={d().pages}>
 				{(page) => (
 					<DocumentPage
 						page={page}
+						entry={props.entry}
 						canEdit={d().canEdit}
-						onCheck={check}
-						onChecked={goOn}
+						terms={terms()}
+						reveal={reveal(page.number)}
 					/>
 				)}
 			</For>
-			<Show when={d().status === 'ready' && d().canEdit}>
-				<section
-					ref={finish}
-					class="page-section"
-					aria-labelledby="doc-finish"
-					tabindex={-1}
-				>
-					<h2 id="doc-finish" class="section-title">
-						{unchecked() ? uncheckedText() : m.bib_doc_all_checked()}
-					</h2>
-					<p class="hint">{m.bib_doc_finish_hint()}</p>
-					<div>
-						<ConfirmButton
-							label={m.bib_doc_finish()}
-							question={[
-								unchecked() ? `${uncheckedText()}.` : '',
-								m.bib_doc_finish_question(),
-							]
-								.filter(Boolean)
-								.join(' ')}
-							destructive
-							onConfirm={() =>
-								write(() => rpc.bibliography.finishReview({ id: d().id }), {
-									success: m.bib_doc_finished(),
-								})
-							}
-						/>
-					</div>
-				</section>
-			</Show>
 		</Show>
 	)
+}
+
+/**
+ * Goes to the page the URL names, and on a search on to its first mark once the words are
+ * there. Returns what the page of that number calls with its mark.
+ */
+function useSearchTarget(goTo: (number: number, focus?: boolean, onLanded?: () => void) => void) {
+	const search = Route.useSearch()
+	/** The page still waiting for its mark. */
+	const [target, setTarget] = createSignal<number>()
+	let frame = 0
+	// Someone who scrolls meanwhile stays where they are.
+	const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+	const stop = () => {
+		cancelAnimationFrame(frame)
+		for (const type of events) window.removeEventListener(type, stop)
+		setTarget(undefined)
+	}
+	onCleanup(stop)
+
+	createEffect(
+		on(
+			() => `${search().page} ${search().q}`,
+			() => {
+				stop()
+				const { page, q } = search()
+				if (!page) return
+				// A frame later the router has reset the scroll position, or restored it on the
+				// way back: then the reader stays where they were.
+				frame = requestAnimationFrame(() => {
+					if (window.scrollY) return
+					for (const type of events)
+						window.addEventListener(type, stop, { passive: true })
+					goTo(page, false, () => q && setTarget(page))
+				})
+			},
+		),
+	)
+
+	const show = (mark: HTMLElement) => {
+		stop()
+		const { top, bottom } = mark.getBoundingClientRect()
+		const bar = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)
+		if (top < (bar || 0) || bottom > window.innerHeight)
+			window.scrollBy({ top: top - window.innerHeight / 3, behavior: 'instant' })
+	}
+	return (number: number) => (target() === number ? show : undefined)
 }

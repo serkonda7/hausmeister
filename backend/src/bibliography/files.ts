@@ -3,7 +3,7 @@
 //
 //   POST /api/v1/bibliography/:entryId/document?script=…&name=…   the PDF as the body, 201 { document }
 //   GET  /files/bibliography/pages/:pageId                        the scan of one page
-//   GET  /files/bibliography/documents/:documentId/pdf            the PDF, until it has been reviewed
+//   GET  /files/bibliography/documents/:documentId/pdf            the PDF, until someone deletes it
 //   GET  /files/bibliography/figures/:figureId                    a picture cut out of a page
 //   GET  /files/bibliography/documents/:documentId/zip            the Markdown file with its figures next to it
 import 'shared/src/arktype.config'

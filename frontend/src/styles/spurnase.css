@@ -9,3 +9,32 @@
 		margin-top: 0.125rem;
 	}
 }
+
+/* Pages found in a scanned document (components/spurnase/page-hits.tsx). */
+.page-hits {
+	padding-block: var(--space-3);
+}
+.page-hit {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--space-3);
+	> .nav-row {
+		flex: 1 1 20rem;
+		align-items: baseline;
+	}
+}
+.page-hit-number {
+	flex-shrink: 0;
+	min-width: 5rem;
+	font-variant-numeric: tabular-nums;
+}
+.page-hit-original {
+	margin-inline: var(--space-2);
+}
+.page-hit mark {
+	border-radius: 2px;
+	background: var(--primary-tint);
+	color: inherit;
+	font-weight: 600;
+}

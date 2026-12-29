@@ -115,7 +115,6 @@ function BibliographyPage() {
 		},
 		{ key: 'year', label: m.bib_field_year(), type: 'number-range' },
 		{ key: 'document', label: m.bib_filter_document(), type: 'boolean' },
-		{ key: 'check', label: m.bib_doc_short_ready(), type: 'boolean' },
 		{
 			key: 'sites',
 			label: m.bib_cited_in(),

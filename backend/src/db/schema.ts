@@ -1,7 +1,7 @@
 // Drizzle schema. After editing, run `bun run db:generate`
 // and commit the generated SQL in ./drizzle. Timestamps are integer milliseconds
 // (Drizzle `timestamp_ms` -> Date); calendar dates (acquired_on) are 'YYYY-MM-DD' text.
-// The FTS5 table `items_fts` lives in a hand-written migration (see drizzle/), not here.
+// The FTS5 tables `items_fts` and `bibliography_pages_fts` live in hand-written migrations (see drizzle/), not here.
 import { sql } from 'drizzle-orm'
 import {
 	type AnySQLiteColumn,
@@ -15,6 +15,7 @@ import {
 	uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 import { OCR_SCRIPTS } from 'shared/src/bibliography/document'
+import type { PageLine } from 'shared/src/bibliography/words'
 import type { MapPinIcon } from 'shared/src/map-pins/constants'
 import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
 import { SAVED_FILTER_TABLES, type SavedFilterValues } from 'shared/src/saved-filters'
@@ -854,8 +855,10 @@ export const bibliographyDocuments = sqliteTable(
 		entryId: text('entry_id')
 			.notNull()
 			.references(() => bibliography.id, { onDelete: 'cascade' }),
-		/** The PDF in the blob store. Null once someone finished the review: it is deleted then. */
+		/** The PDF in the blob store. Null once someone deleted it. */
 		sha256: text('sha256'),
+		/** The PDF's checksum. Stays when the PDF is deleted, and never keeps a file: attachments/gc.ts ignores it. */
+		pdfSha256: text('pdf_sha256'),
 		originalName: text('original_name'),
 		script: text('script', { enum: OCR_SCRIPTS }).notNull(),
 		pageCount: integer('page_count').notNull(),
@@ -884,8 +887,12 @@ export const bibliographyPages = sqliteTable(
 		width: integer('width').notNull(),
 		height: integer('height').notNull(),
 		markdown: text('markdown').notNull(),
-		/** Someone compared the text with the scan. The same for everyone. */
-		checked: integer('checked', { mode: 'boolean' }).notNull().default(false),
+		/**
+		 * Where each recognized word is on the scan. Always the first reading: corrections only
+		 * change `markdown` (bibliography/words.ts brings the two together). Null on pages read
+		 * before positions were kept.
+		 */
+		words: text('words', { mode: 'json' }).$type<PageLine[]>(),
 		createdAt: createdAt(),
 		/** Optimistic locking, as on items. */
 		version: integer('version').notNull().default(1),
@@ -893,8 +900,6 @@ export const bibliographyPages = sqliteTable(
 	(t) => [
 		uniqueIndex('bibliography_pages_number_idx').on(t.documentId, t.number),
 		index('bibliography_pages_sha_idx').on(t.sha256),
-		// Counts the pages without reading their text (documentSummaries).
-		index('bibliography_pages_checked_idx').on(t.documentId, t.checked),
 	],
 )
 

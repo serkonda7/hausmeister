@@ -1,43 +1,36 @@
-// One page of a scanned document: the scan and its recognized text, which editors correct in place.
+// One page of a scanned document: the scan and beside it the recognized text, which editors
+// correct in place.
 import {
 	type DocumentPageRow,
+	type EntryDocument,
 	figureUrl,
 	MAX_PAGE_MARKDOWN,
+	originalPageUrl,
 	pageScanUrl,
 } from 'shared/src/bibliography/document'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, Show } from 'solid-js'
+import { createSignal, onMount, Show } from 'solid-js'
+import { PageScan } from '~/components/bibliography/page-scan'
 import { Article } from '~/components/sites/article'
 import { field } from '~/components/sites/form-dialog'
 import { useSiteWrite } from '~/components/sites/use-site-write'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { DialogActions } from '~/components/ui/dialog-actions'
-import { Icon, iconOf } from '~/components/ui/icons'
-import { Pill } from '~/components/ui/pill'
+import { Icon } from '~/components/ui/icons'
 import { Textarea } from '~/components/ui/textarea'
 import { useChangeScope, useFormChanges } from '~/components/unsaved-changes'
 import { pageHeadingId } from '~/lib/bibliography/use-page-position'
 import { rpc } from '~/lib/rpc'
 
-const Check = iconOf('check')
-
 export function DocumentPage(props: {
 	page: DocumentPageRow
+	entry: EntryDocument['entry']
 	canEdit: boolean
-	/** Resolves to whether it worked. */
-	onCheck: (page: DocumentPageRow, checked: boolean) => Promise<boolean>
-	/** After the button below the text. */
-	onChecked: (page: DocumentPageRow) => void
+	/** Of a search, see `searchTerms`. */
+	terms: readonly string[]
+	/** Called with the first mark on the scan. */
+	reveal?: (mark: HTMLElement) => void
 }) {
-	const [saving, setSaving] = createSignal(false)
-	async function check(checked: boolean) {
-		setSaving(true)
-		try {
-			return await props.onCheck(props.page, checked)
-		} finally {
-			setSaving(false)
-		}
-	}
 	const [editing, setEditing] = createSignal(false)
 	const { Scope, discard } = useChangeScope()
 	const p = () => props.page
@@ -46,70 +39,63 @@ export function DocumentPage(props: {
 		return figure && figureUrl(figure.id)
 	}
 	const headingId = () => pageHeadingId(p().number)
+	const original = () => originalPageUrl(props.entry.url, p().number)
+	const editLabel = () => m.bib_doc_page_edit_label({ number: p().number })
+	const openLabel = () => m.bib_doc_scan_open({ number: p().number })
 	return (
-		<section class="page-section doc-page" aria-labelledby={headingId()}>
+		<section
+			class="page-section doc-page"
+			style={{ '--doc-ratio': `${p().height / p().width}` }}
+			aria-labelledby={headingId()}
+		>
 			<div class="doc-page-head">
 				<h2 id={headingId()} class="section-title" tabindex={-1}>
 					{m.bib_doc_page({ number: p().number })}
 				</h2>
-				<Show
-					when={props.canEdit}
-					fallback={
-						<Show when={p().checked}>
-							<Pill icon={Check} tone="success">
-								{m.bib_doc_checked()}
-							</Pill>
-						</Show>
-					}
-				>
-					<Button
-						variant="outline"
-						size="sm"
-						class="doc-check"
-						aria-pressed={p().checked}
-						aria-label={m.bib_doc_checked_label({ number: p().number })}
-						disabled={saving() || editing()}
-						onClick={() => void check(!p().checked)}
+				<div class="doc-page-actions">
+					<Show when={original()}>
+						{(url) => (
+							<a
+								href={url()}
+								class="link small touch-line"
+								target="_blank"
+								rel="noopener noreferrer"
+								aria-label={m.bib_doc_original_label({ number: p().number })}
+							>
+								{m.bib_doc_original()}
+							</a>
+						)}
+					</Show>
+					<a
+						href={pageScanUrl(p().id)}
+						class={buttonVariants({ variant: 'ghost', size: 'icon' })}
+						target="_blank"
+						rel="noopener noreferrer"
+						title={openLabel()}
+						aria-label={openLabel()}
 					>
-						<Show when={p().checked} fallback={<span class="doc-check-box" />}>
-							<Icon name="check" size={16} />
-						</Show>
-						{m.bib_doc_checked()}
-					</Button>
-				</Show>
+						<Icon name="arrows-maximize" size={16} />
+					</a>
+					<Show when={props.canEdit}>
+						<Button
+							variant="ghost"
+							size="icon"
+							title={editLabel()}
+							aria-label={editLabel()}
+							disabled={editing()}
+							onClick={() => setEditing(true)}
+						>
+							<Icon name="pencil" size={16} />
+						</Button>
+					</Show>
+				</div>
 			</div>
 			<div class="doc-columns">
-				<a
-					href={pageScanUrl(p().id)}
-					class="doc-scan focus-ring"
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					<img
-						src={pageScanUrl(p().id)}
-						alt={m.bib_doc_scan_alt({ number: p().number })}
-						width={p().width}
-						height={p().height}
-						loading="lazy"
-						decoding="async"
-					/>
-				</a>
+				<PageScan page={p()} terms={props.terms} reveal={props.reveal} />
 				<Show
 					when={editing()}
 					fallback={
 						<div class="doc-recognized">
-							<Show when={props.canEdit}>
-								<Button
-									variant="ghost"
-									size="icon"
-									class="doc-edit"
-									title={m.bib_doc_page_edit_label({ number: p().number })}
-									aria-label={m.bib_doc_page_edit_label({ number: p().number })}
-									onClick={() => setEditing(true)}
-								>
-									<Icon name="pencil" size={16} />
-								</Button>
-							</Show>
 							<Show
 								when={p().markdown.trim()}
 								fallback={<p class="hint">{m.bib_doc_page_empty()}</p>}
@@ -128,19 +114,6 @@ export function DocumentPage(props: {
 					</Scope>
 				</Show>
 			</div>
-			<Show when={props.canEdit && !p().checked && !editing()}>
-				<Button
-					class="doc-check-next"
-					disabled={saving()}
-					onClick={async () => {
-						const page = p()
-						if (await check(true)) props.onChecked(page)
-					}}
-				>
-					<Icon name="check" size={16} />
-					{m.bib_doc_check_next()}
-				</Button>
-			</Show>
 		</section>
 	)
 }
@@ -148,9 +121,15 @@ export function DocumentPage(props: {
 function PageForm(props: { page: DocumentPageRow; onClose: () => void; onCancel: () => void }) {
 	const { write, busy } = useSiteWrite()
 	const changes = useFormChanges()
+	let form!: HTMLFormElement
+	// On phones it opens below the scan, out of sight.
+	onMount(() => form.scrollIntoView({ block: 'nearest' }))
 	return (
 		<form
-			ref={changes.ref}
+			ref={(el) => {
+				form = el
+				changes.ref(el)
+			}}
 			class="stack gap-3"
 			onSubmit={async (e) => {
 				e.preventDefault()

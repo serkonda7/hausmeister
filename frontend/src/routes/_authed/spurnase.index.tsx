@@ -12,7 +12,7 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { QueryStatus } from '~/components/ui/query-status'
 import { SearchBar } from '~/components/ui/search-bar'
-import { needsReview, sortEntries } from '~/lib/bibliography/entry-list'
+import { DEFAULT_ENTRY_SORT, isStopped, sortEntries } from '~/lib/bibliography/entry-list'
 import { bibliographyQuery } from '~/lib/bibliography/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { sitesQuery } from '~/lib/sites/queries'
@@ -43,9 +43,8 @@ function SpurnaseHome() {
 		[...(sites() ?? [])].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()),
 	)
 	const unconfirmed = createMemo(() => (writer() ? newest().filter((s) => s.unconfirmed) : []))
-	/** Stopped ones first, those with all pages checked last. */
 	const scans = createMemo(() =>
-		sortEntries((entries() ?? []).filter(needsReview), { key: 'document', direction: 'asc' }),
+		sortEntries((entries() ?? []).filter(isStopped), DEFAULT_ENTRY_SORT),
 	)
 	const [allScans, setAllScans] = createSignal(false)
 

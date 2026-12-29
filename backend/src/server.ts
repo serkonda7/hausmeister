@@ -4,6 +4,7 @@
 import { MAX_PDF_BYTES } from 'shared/src/bibliography/document'
 import { createApp } from './app'
 import { ensureBootstrapInvite } from './auth/invites'
+import { ensurePageIndex } from './bibliography/page-index'
 import { getDb } from './db/client'
 import { getEnv } from './env'
 import { syncBuiltinTypes } from './item-types/builtin'
@@ -26,6 +27,8 @@ function start() {
 		)
 	// Search index check (search/ready.ts) before the first request.
 	itemsDb()
+	const pages = ensurePageIndex(db)
+	if (pages) console.log(`[search] indexed ${pages} scanned pages`)
 	// Production uses the operator CLI. Keep one-time admin links out of server logs.
 	const link = !env.isProduction && ensureBootstrapInvite(db, env.ORIGIN)
 	if (link) {

@@ -610,8 +610,10 @@
 /* A scanned page beside its text (components/bibliography/document-page.tsx). Pages out of
    sight are not laid out, but the browser's search still finds their text. */
 .doc-page {
+	/* The whole page fits on the screen below the bars, unless that makes it too small to read. */
+	--doc-scan-width: clamp(26rem, (100dvh - 12rem) / var(--doc-ratio, 1.41), 36rem);
 	content-visibility: auto;
-	contain-intrinsic-size: auto 60rem;
+	contain-intrinsic-size: auto calc(var(--doc-scan-width) * var(--doc-ratio, 1.41) + 7rem);
 }
 .doc-columns {
 	display: grid;
@@ -620,7 +622,7 @@
 	align-items: start;
 
 	@media (min-width: 64rem) {
-		grid-template-columns: min(42%, 36rem) minmax(0, 1fr);
+		grid-template-columns: min(45%, var(--doc-scan-width)) minmax(0, 1fr);
 	}
 }
 .doc-page-head {
@@ -630,67 +632,40 @@
 	gap: var(--space-3);
 	min-height: var(--control-height-sm);
 }
-.doc-check[aria-pressed="true"] {
-	border-color: transparent;
-	background: var(--primary-tint);
-	color: var(--primary);
-}
-.doc-check-box {
-	width: 1rem;
-	height: 1rem;
-	border: 1.5px solid currentColor;
-	border-radius: var(--radius-sm);
-}
-.doc-check-next {
-	@media (min-width: 40rem) {
-		justify-self: end;
-	}
+.doc-page-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-1) var(--space-2);
 }
 /* Stuck below the top bar while its document is on the screen (document-nav.tsx). */
 .doc-bar {
 	position: sticky;
 	top: var(--topbar-height);
 	z-index: 10;
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr) auto;
+	display: flex;
 	align-items: center;
-	gap: var(--space-1) var(--space-6);
 	margin-inline: calc(-1 * var(--space-4));
 	border-block: 1px solid var(--border);
 	background: var(--card);
 	padding: var(--space-2) var(--space-4);
 	@media (width < 40rem) {
-		grid-template-columns: minmax(0, 1fr) auto;
+		justify-content: space-between;
 	}
 	@media print {
 		display: none;
 	}
 }
-/* Jumps and the keyboard focus stop below the bar, which has two rows on phones. */
+/* Jumps and the keyboard focus stop below the bar. */
 @media screen {
 	html:has(.doc-bar) {
 		--doc-bar-height: calc(var(--control-height) + 2 * var(--space-2) + 2px);
 		scroll-padding-top: calc(var(--topbar-height) + var(--doc-bar-height));
-		@media (width < 40rem) {
-			--doc-bar-height: calc(2 * var(--control-height) + var(--space-1) + 2 * var(--space-2) + 2px);
-		}
-	}
-}
-.doc-bar-pages {
-	display: flex;
-	align-items: center;
-	@media (width < 40rem) {
-		grid-column: 1 / -1;
-		justify-content: space-between;
 	}
 }
 .doc-bar-current {
 	font-variant-numeric: tabular-nums;
-}
-.doc-bar-checked {
-	display: grid;
-	gap: var(--space-1);
-	min-width: 0;
 }
 .doc-picker {
 	width: min(26rem, calc(100vw - 1rem));
@@ -725,56 +700,89 @@
 		font-weight: 600;
 	}
 }
-.doc-picker-checked {
-	background: var(--primary-tint);
-	color: var(--primary);
-	&:not([aria-current]) {
-		border-color: transparent;
-	}
-}
-/* A portrait page fits on the screen; a click opens the scan in full size. */
+/* The picture, over it the marks of a search and the invisible words. */
 .doc-scan {
-	display: block;
-	max-width: 36rem;
+	position: relative;
+	max-width: var(--doc-scan-width);
+	container-type: inline-size;
+	isolation: isolate;
+	overflow: clip;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--muted);
 
 	& img {
 		display: block;
 		width: 100%;
 		height: auto;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-lg);
-		background: var(--muted);
 	}
 }
-/* The edit button is at the end of the text's first line, on phones above the text. */
-.doc-recognized {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--space-2);
-	align-items: start;
+/* Multiplied: the print stays black on the yellow, also in the dark theme. */
+.doc-mark {
+	position: absolute;
+	border-radius: 2px;
+	background: #ffe14d;
+	mix-blend-mode: multiply;
+	pointer-events: none;
+}
+.doc-words {
+	position: absolute;
+	inset: 0;
+	color: transparent;
+	/* The font page-scan.tsx measures. */
+	font-family: sans-serif;
+	font-kerning: normal;
+	letter-spacing: normal;
+	text-size-adjust: none;
+	cursor: text;
+	user-select: text;
 
-	@media (min-width: 40rem) {
-		grid-template-columns: minmax(0, 70ch) auto;
-		justify-content: start;
+	& ::selection {
+		background: rgb(40 120 255 / 0.3);
+		color: transparent;
 	}
+	/* The line breaks would show as slivers behind each line. */
+	& br::selection {
+		background: transparent;
+	}
+}
+/* The browser's own page search. */
+.doc-words ::search-text {
+	background: rgb(255 170 0 / 0.35);
+	color: transparent;
+}
+.doc-line {
+	position: absolute;
+	white-space: pre;
+}
+.doc-word {
+	position: relative;
+	display: inline-block;
+	vertical-align: top;
+
+	& > span {
+		display: inline-block;
+		transform-origin: left;
+	}
+}
+@media print {
+	.doc-words,
+	.doc-mark {
+		display: none;
+	}
+}
+.doc-recognized {
+	max-width: 70ch;
 }
 /* Beside the scan the text breaks its lines where the scan does, if a printed line fits. */
 @media (min-width: 64rem) {
 	.doc-recognized {
 		container-type: inline-size;
 	}
-	@container (min-width: 33rem) {
+	@container (min-width: 30rem) {
 		.doc-recognized .article :is(p, blockquote) {
 			white-space: pre-line;
 		}
-	}
-}
-.doc-edit {
-	justify-self: end;
-
-	@media (min-width: 40rem) {
-		grid-area: 1 / 2;
-		margin-top: calc(-1 * var(--space-2));
 	}
 }
 .doc-text {

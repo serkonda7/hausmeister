@@ -1,10 +1,12 @@
 // Procedures for the bibliography. Logic and permission checks: ./service.ts and
-// ./documents.ts (the scanned copies; their files: ./files.ts).
+// ./documents.ts (the scanned copies; their files: ./files.ts,
+// their search: ./search-pages.ts).
 import {
 	createEntryInput,
 	documentIdInput,
 	entryIdInput,
-	setPageCheckedInput,
+	pageWordsInput,
+	searchPagesInput,
 	updateEntryInput,
 	updatePageInput,
 } from 'shared/src/bibliography/inputs'
@@ -12,12 +14,13 @@ import { getDb } from '../db/client'
 import { ok, procedure } from '../rpc/procedure'
 import {
 	deleteDocument,
-	finishReview,
+	deletePdf,
 	getDocument,
+	getPageWords,
 	retryDocument,
-	setPageChecked,
 	updatePage,
 } from './documents'
+import { searchPages } from './search-pages'
 import { createEntry, deleteEntry, listEntries, updateEntry } from './service'
 
 export const bibliographyRpc = {
@@ -37,6 +40,14 @@ export const bibliographyRpc = {
 	document: procedure({ input: entryIdInput }, ({ ctx, data }) =>
 		getDocument(getDb(), ctx, data),
 	),
+	/** The text of a page with the place of its words, to lay over the scan. */
+	pageWords: procedure({ input: pageWordsInput }, ({ ctx, data }) =>
+		getPageWords(getDb(), ctx, data),
+	),
+	/** Finds words in the text of the scanned pages. */
+	searchPages: procedure({ input: searchPagesInput }, ({ ctx, data }) =>
+		searchPages(getDb(), ctx, data),
+	),
 	retryDocument: procedure({ input: documentIdInput }, ({ ctx, data }) => {
 		retryDocument(getDb(), ctx, data)
 		return ok
@@ -45,12 +56,8 @@ export const bibliographyRpc = {
 		updatePage(getDb(), ctx, data)
 		return ok
 	}),
-	setPageChecked: procedure({ input: setPageCheckedInput }, ({ ctx, data }) => {
-		setPageChecked(getDb(), ctx, data)
-		return ok
-	}),
-	finishReview: procedure({ input: documentIdInput }, ({ ctx, data }) => {
-		finishReview(getDb(), ctx, data)
+	deletePdf: procedure({ input: documentIdInput }, ({ ctx, data }) => {
+		deletePdf(getDb(), ctx, data)
 		return ok
 	}),
 	deleteDocument: procedure({ input: documentIdInput }, ({ ctx, data }) => {

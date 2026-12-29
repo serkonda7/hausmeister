@@ -1,7 +1,7 @@
 // Fills the local dev database with an example household in German: users,
 // locations, tags, items, photos, stock movements, loans, transfers, relations,
 // notifications, a little history, a few historic sites and their bibliography
-// (one entry with a scan waiting to be checked, one with a checked scan). Uses the real item service so the
+// (two of its entries with a scan). Uses the real item service so the
 // search index, events and short codes stay consistent with the app.
 //
 //   bun run seed-dev-data               # from backend/
@@ -25,6 +25,7 @@ import { getBlobStore } from '../src/attachments/storage'
 import { createUserWithPassword, storePasswordHash } from '../src/auth/users'
 import type { AuthCtx } from '../src/authz/ctx'
 import { enqueueFolder } from '../src/bibliography/documents'
+import { ensurePageIndex } from '../src/bibliography/page-index'
 import { createEntry } from '../src/bibliography/service'
 import { type AppDb, closeDatabase, openDatabase } from '../src/db/client'
 import {
@@ -1074,7 +1075,6 @@ async function seedSites(
 	await seedScan(db, member.userId, chronicle, {
 		scan: 'chronicle',
 		originalName: 'ortschronik-wiesental.pdf',
-		checkedPages: 1,
 	})
 	// Not cited anywhere, so it can be deleted.
 	const mills = createEntry(db, member, {
@@ -1083,11 +1083,9 @@ async function seedSites(
 		publisher: 'Albverlag',
 		year: '2003, 2. Aufl.',
 	}).id
-	// Every page is checked, the PDF is still there.
 	await seedScan(db, member.userId, mills, {
 		scan: 'mills',
 		originalName: 'muehlen-der-alb.pdf',
-		checkedPages: 2,
 	})
 	// Add a source before citing it: a number the article already cites counts as taken.
 	addSource(db, member, {
@@ -1291,12 +1289,12 @@ async function seedSites(
 	linkItem(db, member, { siteId: brickworks, itemId: who.brickId })
 }
 
-/** A scan that has been read, with its first pages checked, written without the OCR worker. */
+/** A scan that has been read, written without the OCR worker. */
 async function seedScan(
 	db: AppDb,
 	userId: string,
 	entryId: string,
-	sample: { scan: SampleScan; originalName: string; checkedPages: number },
+	sample: { scan: SampleScan; originalName: string },
 ) {
 	const store = getBlobStore()
 	const { pdf, pages } = await sampleScan(sample.scan)
@@ -1314,6 +1312,7 @@ async function seedScan(
 			.values({
 				entryId,
 				sha256,
+				pdfSha256: sha256,
 				originalName: sample.originalName,
 				script: 'roman',
 				pageCount: stored.length,
@@ -1331,7 +1330,6 @@ async function seedScan(
 					height,
 					markdown,
 					sha256,
-					checked: number <= sample.checkedPages,
 				})
 				.returning({ id: bibliographyPages.id })
 				.get()
@@ -1340,6 +1338,7 @@ async function seedScan(
 					.values({ pageId, name: figure.name, sha256: figure.sha256 })
 					.run()
 		}
+		ensurePageIndex(tx)
 		enqueueFolder(tx, documentId)
 	})
 }

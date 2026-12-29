@@ -41,7 +41,7 @@ export function usePagePosition(count: () => number) {
 	}
 
 	/** Scrolls until the element stays at the top: pages out of sight only have an estimated height. */
-	function scrollTo(element: HTMLElement) {
+	function scrollTo(element: HTMLElement, onLanded?: () => void) {
 		cancelAnimationFrame(frame)
 		settling = true
 		let left = SETTLE_FRAMES
@@ -57,15 +57,17 @@ export function usePagePosition(count: () => number) {
 			frame = 0
 			settling = false
 			landedAt = window.scrollY
+			onLanded?.()
 		}
 		step()
 	}
 
-	function goTo(number: number, focus = false) {
+	/** `onLanded`: once it has stopped there; not called if the page does not exist. */
+	function goTo(number: number, focus = false, onLanded?: () => void) {
 		const target = section(number)
 		if (!target) return
 		setCurrent(number)
-		scrollTo(target)
+		scrollTo(target, onLanded)
 		if (focus) document.getElementById(pageHeadingId(number))?.focus({ preventScroll: true })
 	}
 
@@ -77,5 +79,5 @@ export function usePagePosition(count: () => number) {
 		window.removeEventListener('scroll', onScroll)
 		cancelAnimationFrame(frame)
 	})
-	return { current, goTo, scrollTo }
+	return { current, goTo }
 }

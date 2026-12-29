@@ -1,6 +1,6 @@
 // TanStack Query options for the bibliography. Its key is below the sites', since
 // both show each other: `invalidateSites` covers it after every write.
-import { type QueryClient, queryOptions } from '@tanstack/solid-query'
+import { queryOptions } from '@tanstack/solid-query'
 import { rpc } from '~/lib/rpc'
 
 /** An entry with its scanned copy. Asks again while pages are waiting or being read, less often the longer it gets. */
@@ -17,31 +17,19 @@ export const documentQuery = (entryId: string) =>
 		},
 	})
 
-/** Shows a page as checked or not without loading the text of all pages again. */
-export async function showPageChecked(
-	qc: QueryClient,
-	entryId: string,
-	pageId: string,
-	checked: boolean,
-) {
-	const { queryKey } = documentQuery(entryId)
-	// An answer already on its way may be older than the write.
-	await qc.cancelQueries({ queryKey })
-	qc.setQueryData(queryKey, (data) => {
-		if (!data?.document) return data
-		const pages = data.document.pages.map((p) => (p.id === pageId ? { ...p, checked } : p))
-		const pagesChecked = pages.filter((p) => p.checked).length
-		return { ...data, document: { ...data.document, pages, pagesChecked } }
-	})
-}
-
-/** After checking a page: nothing else shows it. */
-export const invalidateEntries = (qc: QueryClient) =>
-	qc.invalidateQueries({ queryKey: bibliographyQuery().queryKey })
-
 /** All entries the user can see, by author and title. */
 export const bibliographyQuery = () =>
 	queryOptions({
 		queryKey: ['sites', 'bibliography'],
 		queryFn: () => rpc.bibliography.list(),
+	})
+
+/** Where the words are on a scanned page. A page's version changes with its text. */
+export const pageWordsQuery = (pageId: string, version: number) =>
+	queryOptions({
+		// Not below 'sites': every write would load the words of every page on screen again.
+		queryKey: ['page-words', pageId, version],
+		queryFn: () => rpc.bibliography.pageWords({ id: pageId }),
+		staleTime: Infinity,
+		gcTime: 5 * 60_000,
 	})

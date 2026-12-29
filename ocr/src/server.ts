@@ -5,13 +5,13 @@
 //
 //   GET  /pages?file=…           { pages }
 //   GET  /page?file=…&number=…   the page as a JPEG
-//   POST /read?script=…          text and layout of the JPEG in the body, as hOCR
+//   POST /read?script=…&mode=…   text and layout of the JPEG in the body, as hOCR
 //   GET  /health
 //
 // `file` is a path below UPLOAD_DIR, which the app and the worker share. 422: the
 // tools refused the file. A caller that hangs up stops the program at work for it.
 import { join, resolve } from 'node:path'
-import { OCR_SCRIPTS } from 'shared/src/bibliography/document'
+import { OCR_MODES, OCR_SCRIPTS } from 'shared/src/bibliography/document'
 import { drawPage, pageCount, readPage, ToolError } from './tools'
 
 const root = resolve(process.env.UPLOAD_DIR || './data/uploads')
@@ -46,7 +46,9 @@ async function answer(request: Request): Promise<Response> {
 		case 'POST /read': {
 			const script = OCR_SCRIPTS.find((s) => s === query.get('script'))
 			if (!script) throw new BadRequest('script')
-			return new Response(await readPage(await request.bytes(), script, signal), {
+			const mode = OCR_MODES.find((m) => m === (query.get('mode') ?? 'blocks'))
+			if (!mode) throw new BadRequest('mode')
+			return new Response(await readPage(await request.bytes(), script, mode, signal), {
 				headers: { 'Content-Type': 'text/plain; charset=utf-8' },
 			})
 		}

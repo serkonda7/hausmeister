@@ -1,16 +1,13 @@
 // A page's recognized text and figures as Markdown, and the whole document as one file.
 import { citationText, type CitedWork } from 'shared/src/bibliography/citation'
+import { joinSplitWord, type PageLine, POSITION_UNITS } from 'shared/src/bibliography/words'
 import { m } from 'shared/src/paraglide/messages'
-import type { Box, Layout, Line } from './layout'
+import type { Box, Layout, Line, Paragraph } from './layout'
 
 export type PlacedFigure = { name: string; box: Box }
 
 /** Lines inside a picture count as text from this mean confidence on: lettering, not hatching. */
 const LETTERING = 75
-
-/** "Kinder- und Jugendheim": a hyphen before one of these words belongs there. */
-const KEEPS_HYPHEN = /^(?:und|oder|bis|bzw|sowie|u)(?![\p{L}\p{N}])/u
-const SPLIT_WORD = /\p{L}[-⸗¬]$/u
 
 /**
  * Keeps the lines of a paragraph as they are in the scan, to compare the two. Only a word
@@ -19,12 +16,10 @@ const SPLIT_WORD = /\p{L}[-⸗¬]$/u
 function joinLines(lines: readonly string[]): string {
 	let text = ''
 	for (const line of lines) {
-		if (!text) text = line
-		else if (SPLIT_WORD.test(text) && /^\p{L}/u.test(line) && !KEEPS_HYPHEN.test(line)) {
-			const [word = '', ...rest] = line.split(' ')
-			text = (/^\p{Ll}/u.test(word) ? text.slice(0, -1) : text) + word
-			if (rest.length) text += `\n${rest.join(' ')}`
-		} else text += `\n${line}`
+		const [word = '', ...rest] = line.split(' ')
+		const joined = joinSplitWord(text, word)
+		if (joined) text = [joined, rest.join(' ')].filter(Boolean).join('\n')
+		else text += text ? `\n${line}` : line
 	}
 	return text
 }
@@ -45,24 +40,52 @@ function isInside(line: Box, figure: Box): boolean {
 	return x > figure.left && x < figure.right && y > figure.top && y < figure.bottom
 }
 
+/** What counts as the page's text: no letters seen in pictures. */
+export const readableText = (layout: Layout, figures: readonly PlacedFigure[]): Paragraph[] =>
+	layout.paragraphs
+		.map((p) => ({
+			...p,
+			lines: p.lines
+				.filter((l) => l.words.length)
+				.filter(
+					(l) => confidence(l) >= LETTERING || !figures.some((f) => isInside(l, f.box)),
+				)
+				.map((l) => ({
+					...l,
+					// Fraktur's long s, so that a search for "Darmstadt" finds "Darmſtadt".
+					words: l.words.map((w) => ({ ...w, text: w.text.replaceAll('ſ', 's') })),
+				})),
+		}))
+		.filter((p) => p.lines.length)
+
+/** Where the words are, as parts of the page: it is stored in another size than it is read in. */
+export function wordPositions(page: Box, paragraphs: readonly Paragraph[]): PageLine[] {
+	const [width, height] = [page.right - page.left, page.bottom - page.top]
+	const part = (pixels: number, of: number) => Math.round((pixels / of) * POSITION_UNITS)
+	return paragraphs.flatMap((p) =>
+		p.lines.map((l) =>
+			l.words.map((w): PageLine[number] => [
+				part(w.left - page.left, width),
+				part(w.top - page.top, height),
+				part(w.right - w.left, width),
+				part(w.bottom - w.top, height),
+				w.text,
+			]),
+		),
+	)
+}
+
 /** Paragraphs in reading order; each figure follows the last one that starts above it in its column. */
-export function pageMarkdown(layout: Layout, figures: readonly PlacedFigure[]): string {
+export function pageMarkdown(
+	paragraphs: readonly Paragraph[],
+	figures: readonly PlacedFigure[],
+): string {
 	const blocks: { box: Box; lines: string[] }[] = []
-	for (const p of layout.paragraphs) {
-		const lines = p.lines
-			.filter((l) => l.words.length)
-			.filter((l) => confidence(l) >= LETTERING || !figures.some((f) => isInside(l, f.box)))
-			// Fraktur's long s, so that a search for "Darmstadt" finds "Darmſtadt".
-			.map((l) =>
-				l.words
-					.map((w) => w.text)
-					.join(' ')
-					.replaceAll('ſ', 's'),
-			)
-		if (!lines.length) continue
+	for (const p of paragraphs) {
+		const lines = p.lines.map((l) => l.words.map((w) => w.text).join(' '))
 		const last = blocks.at(-1)
 		// A paragraph never ends inside a word: tesseract saw a gap that isn't one.
-		if (last && SPLIT_WORD.test(last.lines.at(-1)!) && /^\p{Ll}/u.test(lines[0]!))
+		if (last && /^\p{Ll}/u.test(lines[0]!) && joinSplitWord(last.lines.at(-1)!, lines[0]!))
 			last.lines.push(...lines)
 		else blocks.push({ box: p, lines })
 	}
@@ -80,6 +103,16 @@ export function pageMarkdown(layout: Layout, figures: readonly PlacedFigure[]): 
 		...blocks.flatMap((b, i) => [escape(joinLines(b.lines)), ...(after.get(i) ?? [])]),
 	].join('\n\n')
 }
+
+/** The text of a page without the Markdown around it: what is searched and laid over the scan. */
+export const plainText = (markdown: string): string =>
+	markdown
+		.replace(/^!\[[^\]\n]*\]\([\w.-]+\)\s*$/gm, '')
+		.replace(/^(?:#{2,3}\s+|\s{0,3}>\s?|\s{0,3}[-*]\s+)/gm, '')
+		.replace(/\[((?:\\.|[^\]\\\n])+)\]\(https?:\/\/[^\s)]+\)/gi, '$1')
+		.replace(/\\([\\*_[\]#><`+=~.)-])|\*{1,2}|(?<![\p{L}\p{N}_])_|_(?![\p{L}\p{N}_])/gu, '$1')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim()
 
 /** `![…](name)`: the files a page's text refers to. */
 export const referencedFiles = (markdown: string): Set<string> =>

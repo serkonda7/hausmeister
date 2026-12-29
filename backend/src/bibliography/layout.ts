@@ -199,3 +199,25 @@ export function findFigures(layout: Layout, cells: Cells): Box[] {
 		.filter(isFigure)
 		.sort((a, b) => a.top - b.top || a.left - b.left)
 }
+
+/** Mean length of the lines, in characters, from which on a paragraph counts as running text. */
+const RUNNING_TEXT = 25
+
+/** Whether running text stands side by side, as in a newspaper. */
+export function hasTextColumns({ paragraphs }: Layout): boolean {
+	const running = paragraphs.filter(
+		({ lines }) =>
+			lines.length >= 3 &&
+			lines.reduce((sum, l) => sum + l.words.map((w) => w.text).join(' ').length, 0) /
+				lines.length >=
+				RUNNING_TEXT,
+	)
+	return running.some((a) =>
+		running.some(
+			(b) =>
+				a.right < b.left &&
+				Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) >
+					3 * (a.lines[0]!.bottom - a.lines[0]!.top),
+		),
+	)
+}

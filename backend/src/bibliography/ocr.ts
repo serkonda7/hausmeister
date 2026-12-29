@@ -1,6 +1,6 @@
 // The app's side of the OCR worker (ocr/src/server.ts).
 // The worker sees the same UPLOAD_DIR: files are named by their path below it.
-import type { OcrScript } from 'shared/src/bibliography/document'
+import type { OcrMode, OcrScript } from 'shared/src/bibliography/document'
 import { getEnv } from '../env'
 
 /** The worker could not read this file. */
@@ -42,7 +42,8 @@ export async function drawPage(file: string, page: number, signal: AbortSignal) 
 export async function readPage(
 	image: Uint8Array<ArrayBuffer>,
 	script: OcrScript,
+	mode: OcrMode,
 	signal: AbortSignal,
 ): Promise<string> {
-	return (await ask('/read', { script }, signal, image)).text()
+	return (await ask('/read', { script, mode }, signal, image)).text()
 }

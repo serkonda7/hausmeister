@@ -1,19 +1,18 @@
-// Leads to the scanned copy of an entry and says what is left to do with it.
+// Leads to the scanned copy of an entry and says how far it is.
 import { Link } from '@tanstack/solid-router'
-import { allPagesChecked, type DocumentSummary } from 'shared/src/bibliography/document'
+import type { DocumentSummary } from 'shared/src/bibliography/document'
 import type { EntryRow } from 'shared/src/bibliography/types'
 import { m } from 'shared/src/paraglide/messages'
 import { iconOf } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 
 const Book = iconOf('book')
-const Search = iconOf('search')
 const Activity = iconOf('activity')
 const Clock = iconOf('clock')
 const Alert = iconOf('alert-triangle')
 
 function look(d: DocumentSummary) {
-	switch (d.status === 'ready' && allPagesChecked(d) ? 'reviewed' : d.status) {
+	switch (d.status) {
 		case 'waiting':
 			return {
 				icon: Clock,
@@ -35,17 +34,10 @@ function look(d: DocumentSummary) {
 				text: m.bib_doc_short_failed(),
 				title: m.bib_doc_state_failed(),
 			} as const
-		case 'ready':
-			return {
-				icon: Search,
-				tone: 'warning',
-				text: m.bib_doc_short_ready(),
-				title: m.bib_doc_state_ready(),
-			} as const
 		default:
 			return {
 				icon: Book,
-				text: m.bib_doc_short_reviewed(),
+				text: m.bib_doc_short_ready(),
 				title: m.bib_doc_read(),
 			} as const
 	}

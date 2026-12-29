@@ -187,6 +187,7 @@ function EntryDetails(props: {
 	onAuthor: (author: string) => void
 }) {
 	const e = () => props.entry
+	const checksum = () => e().document?.pdfSha256
 	const citation = () => citationText(e())
 	const copy = () =>
 		copyText(citation(), {
@@ -211,26 +212,10 @@ function EntryDetails(props: {
 				</Show>
 			</header>
 			<DocumentCard entry={e()} onUploading={props.onUploading} />
-			<Show when={e().publisher || e().url || e().item}>
+			<Show when={e().publisher || e().url || e().item || checksum()}>
 				<dl class="entry-facts entry-section">
 					<Fact label={m.bib_field_publisher()} value={e().publisher} />
-					<Fact
-						label={m.bib_field_url()}
-						value={
-							e().url && (
-								<a
-									href={e().url!}
-									class="link break-all"
-									title={e().url!}
-									target="_blank"
-									rel="noopener noreferrer"
-								>
-									{siteName(e().url!)}{' '}
-									<Icon name="external-link" class="icon-inline" />
-								</a>
-							)
-						}
-					/>
+					<Fact label={m.bib_field_url()} value={e().url && <WebLink url={e().url!} />} />
 					<Fact
 						label={m.bib_field_item()}
 						value={
@@ -244,6 +229,10 @@ function EntryDetails(props: {
 								</Link>
 							)
 						}
+					/>
+					<Fact
+						label={m.bib_checksum()}
+						value={checksum() && <Checksum value={checksum()!} />}
 					/>
 				</dl>
 			</Show>
@@ -297,6 +286,41 @@ function EntryDetails(props: {
 		</>
 	)
 }
+
+const WebLink = (props: { url: string }) => (
+	<a
+		href={props.url}
+		class="link break-all"
+		title={props.url}
+		target="_blank"
+		rel="noopener noreferrer"
+	>
+		{siteName(props.url)} <Icon name="external-link" class="icon-inline" />
+	</a>
+)
+
+/** To tell whether a file is the one the scanned copy was read from. */
+const Checksum = (props: { value: string }) => (
+	<>
+		<div class="entry-citation">
+			<span class="mono small break-all grow">{props.value}</span>
+			<Button
+				variant="ghost"
+				size="icon"
+				title={m.bib_citation_copy()}
+				aria-label={m.bib_checksum_copy_label()}
+				onClick={() =>
+					copyText(props.value, {
+						copied: m.bib_checksum_copied(),
+						failed: m.bib_checksum_copy_failed(),
+					})
+				}
+			>
+				<Icon name="copy" size={18} />
+			</Button>
+		</div>
+	</>
+)
 
 function Fact(props: { label: string; value: JSX.Element }) {
 	return (

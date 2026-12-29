@@ -1,4 +1,4 @@
-// Search in the sites and the bibliography at once. `q` is in the URL, which the top bar changes, too.
+// Search in the sites, the bibliography and the text of its scanned pages at once. `q` is in the URL, which the top bar changes, too.
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
@@ -7,12 +7,14 @@ import { createEffect, createMemo, createSignal, on, Show } from 'solid-js'
 import { siteSearchText } from '~/components/sites/map-text'
 import { SiteRows } from '~/components/sites/site-row'
 import { SourceRows } from '~/components/spurnase/entry-rows'
+import { PageHitList } from '~/components/spurnase/page-hits'
 import { Section } from '~/components/spurnase/section'
 import { Button } from '~/components/ui/button'
 import { PageHeader } from '~/components/ui/page-header'
 import { QueryStatus } from '~/components/ui/query-status'
 import { SearchBar } from '~/components/ui/search-bar'
 import { DEFAULT_ENTRY_SORT, filterEntries, sortEntries } from '~/lib/bibliography/entry-list'
+import { createPageSearch, isPageSearch } from '~/lib/bibliography/page-search'
 import { bibliographyQuery } from '~/lib/bibliography/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { str } from '~/lib/search-params'
@@ -59,6 +61,7 @@ function SpurnaseSearch() {
 	const entries = createMemo(() =>
 		q() ? sortEntries(filterEntries(allEntries() ?? [], { q: q() }), DEFAULT_ENTRY_SORT) : [],
 	)
+	const pages = createPageSearch(q)
 	const [showAll, setShowAll] = createSignal(false)
 	createEffect(on(q, () => setShowAll(false), { defer: true }))
 
@@ -135,6 +138,24 @@ function SpurnaseSearch() {
 						pending={entriesQ.isPending}
 						error={entriesQ.isError ? actionErrorText(entriesQ.error) : undefined}
 						empty={entries().length ? undefined : m.common_no_matches()}
+					/>
+				</Section>
+
+				<Section id="spurnase-pages" title={m.spurnase_search_pages()}>
+					{/* Keyed: another search starts with the best pages of each document again. */}
+					<Show when={pages.hits()?.length ? q() : undefined} keyed>
+						{(q) => <PageHitList documents={pages.hits() ?? []} q={q} />}
+					</Show>
+					<QueryStatus
+						pending={pages.pending()}
+						error={pages.error() ? actionErrorText(pages.error()) : undefined}
+						empty={
+							!isPageSearch(q())
+								? m.spurnase_search_pages_short()
+								: pages.hits()?.length
+									? undefined
+									: m.common_no_matches()
+						}
 					/>
 				</Section>
 			</Show>
