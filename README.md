@@ -1,5 +1,8 @@
 # Hausmeister
-Self-hosted family asset manager.
+Self-hosted household inventory (**Hausmeister**) and local history map (**Spürnase**).
+
+
+## Operation
 
 Run all commands in `/opt/hausmeister/deploy`.
 
