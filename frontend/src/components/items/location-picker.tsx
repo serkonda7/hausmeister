@@ -12,6 +12,7 @@ import { ItemPicker, searchVisibleItems } from '~/components/item-types/pickers'
 import { Combobox, type ComboboxOption } from '~/components/ui/combobox'
 import { locationsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
+import { steadyData } from '~/lib/steady-data'
 
 /** containerItemId "" = "in a container" chosen, but no container picked yet. */
 export type Placement = { locationId: string | null; containerItemId: string | null }
@@ -58,7 +59,13 @@ export function LocationSelect(props: {
 	class?: string
 }) {
 	const q = useQuery(() => locationsQuery())
-	const options = createMemo(() => locationOptions(q.data ?? [], props.excludeSubtreeOf))
+	// Not even the first load may suspend: the field also opens in dialogs.
+	const tree = steadyData({
+		get data() {
+			return q.isPending ? undefined : q.data
+		},
+	})
+	const options = createMemo(() => locationOptions(tree() ?? [], props.excludeSubtreeOf))
 	return (
 		<Combobox
 			id={props.id}

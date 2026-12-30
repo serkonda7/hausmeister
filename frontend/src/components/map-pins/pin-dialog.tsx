@@ -77,6 +77,7 @@ export function PinDialog(props: {
 		<FormDialog
 			open={!!props.draft}
 			onClose={close}
+			class="pin-dialog"
 			title={pin() ? m.mappin_edit() : m.mappin_add()}
 			submitLabel={m.common_save()}
 			busy={busy()}

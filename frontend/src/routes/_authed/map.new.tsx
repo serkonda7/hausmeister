@@ -27,6 +27,7 @@ import {
 	type SiteValues,
 } from '~/components/sites/site-form-values'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc, type RpcInput } from '~/lib/rpc'
@@ -136,9 +137,25 @@ function NewSitePage() {
 	return (
 		<div class="siteform stack gap-4">
 			<PageHeader title={m.nav_map_add()}>
-				<Link to="/map/import" class="link small">
-					{m.siteimport_many()}
-				</Link>
+				<nav class="siteform-other" aria-label={m.siteform_other()}>
+					<Link
+						to="/map"
+						search={{ create: 'pin' }}
+						class={buttonVariants({ variant: 'outline' })}
+						aria-label={m.mappin_add()}
+						title={m.mappin_add()}
+					>
+						<Icon name="map-pin" size={18} /> {m.mappin_kind()}
+					</Link>
+					<Link
+						to="/map/import"
+						class={buttonVariants({ variant: 'outline' })}
+						aria-label={m.siteimport_many()}
+						title={m.siteimport_many()}
+					>
+						<Icon name="upload" size={18} /> {m.siteimport_short()}
+					</Link>
+				</nav>
 			</PageHeader>
 
 			<Show when={created() && failure()}>

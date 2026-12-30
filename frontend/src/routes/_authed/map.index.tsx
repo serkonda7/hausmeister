@@ -1,20 +1,12 @@
 // The map of all visible sites and the family's pins with a list beside it (phones: map or list).
 // Filters, search and the selected entry live in the URL (lib/sites/list-search.ts).
-import { DropdownMenu, SegmentedControl } from '@serkonda7/solid-components'
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { distanceMeters } from 'shared/src/sites/distance'
-import {
-	createEffect,
-	createMemo,
-	createSignal,
-	type JSX,
-	onCleanup,
-	Show,
-	untrack,
-} from 'solid-js'
+import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import { PinCard } from '~/components/map-pins/pin-card'
 import { PinDialog, type PinDraft } from '~/components/map-pins/pin-dialog'
 import { type MapPoint, SiteMap } from '~/components/map/site-map'
@@ -43,6 +35,7 @@ import {
 } from '~/lib/sites/list-search'
 import { createSiteSearch, sitesQuery } from '~/lib/sites/queries'
 import { createSearchText } from '~/lib/sites/search-text'
+import { steadyData } from '~/lib/steady-data'
 
 export const Route = createFileRoute('/_authed/map/')({
 	validateSearch: (raw: Record<string, unknown>): MapSearch => parseMapSearch(raw),
@@ -75,14 +68,15 @@ function MapPage() {
 	const ctx = Route.useRouteContext()
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/map/' })
-	const sites = useQuery(() => sitesQuery())
-	const pins = useQuery(() => mapPinsQuery())
+	const sitesQ = useQuery(() => sitesQuery())
+	const sites = steadyData(sitesQ)
+	const pins = steadyData(useQuery(() => mapPinsQuery()))
 	const pinWrite = useSiteWrite(invalidateMapPins)
 	const writer = () => can(ctx().user, 'map.write')
 	const phone = createPhone()
 	const device = createDevicePosition()
 
-	const all = (): MapEntry[] => [...(sites.data ?? []), ...(pins.data ?? [])]
+	const all = (): MapEntry[] => [...(sites() ?? []), ...(pins() ?? [])]
 	const server = createSiteSearch(() => search().q?.trim() ?? '')
 	const distance = (entry: MapEntry) => {
 		const at = device.position()
@@ -94,9 +88,9 @@ function MapPage() {
 		// The filters are about sites; pins have none of that.
 		const foundPins = filtered()
 			? []
-			: (pins.data ?? []).filter((p) => matchesWords(search().q, pinSearchText(p)))
+			: (pins() ?? []).filter((p) => matchesWords(search().q, pinSearchText(p)))
 		const list: MapEntry[] = [
-			...filterSites(sites.data ?? [], search(), siteSearchText, server.found()),
+			...filterSites(sites() ?? [], search(), siteSearchText, server.found()),
 			...foundPins,
 		].sort(byName)
 		// Stable: equal times stay in name order.
@@ -139,6 +133,12 @@ function MapPage() {
 	const [spot, setSpot] = createSignal<MapPoint>()
 
 	const [pinDraft, setPinDraft] = createSignal<PinDraft>()
+	// `?create=pin` (the link on /map/new) only opens the dialog: closing it must not navigate, which its form would question.
+	createEffect(() => {
+		if (!search().create) return
+		if (writer()) setPinDraft({})
+		void go({ create: undefined })
+	})
 
 	const box = createSearchText(
 		() => search().q,
@@ -201,9 +201,14 @@ function MapPage() {
 							<Link to="/map/import" class={buttonVariants({ variant: 'outline' })}>
 								<Icon name="upload" size={18} /> {m.siteimport_open()}
 							</Link>
-							<AddMenu onPin={() => setPinDraft({})}>
+							<Link
+								to="/map/new"
+								class={buttonVariants()}
+								aria-label={m.nav_map_add()}
+								title={m.nav_map_add()}
+							>
 								<Icon name="plus" size={18} /> {m.mappage_new()}
-							</AddMenu>
+							</Link>
 						</div>
 					</Show>
 				</div>
@@ -263,8 +268,8 @@ function MapPage() {
 
 			<div class="mappage-list">
 				<QueryStatus
-					pending={sites.isPending}
-					error={sites.isError ? m.map_load_failed() : undefined}
+					pending={sitesQ.isPending}
+					error={sitesQ.isError ? m.map_load_failed() : undefined}
 				/>
 				<div class="mappage-sort split">
 					<span class="fine-print" role="status">
@@ -328,9 +333,13 @@ function MapPage() {
 					onLocate={device.setPosition}
 				/>
 				<Show when={writer()}>
-					<AddMenu class="mappage-fab" onPin={() => setPinDraft({})}>
+					<Link
+						to="/map/new"
+						class={cn(buttonVariants(), 'mappage-fab')}
+						aria-label={m.nav_map_add()}
+					>
 						<Icon name="plus" size={22} />
-					</AddMenu>
+					</Link>
 				</Show>
 			</div>
 
@@ -413,26 +422,5 @@ function MapPage() {
 				}}
 			/>
 		</div>
-	)
-}
-
-/** "New": an entry about a historic site, or a pin of the family. */
-function AddMenu(props: { class?: string; onPin: () => void; children: JSX.Element }) {
-	const navigate = useNavigate()
-	return (
-		<DropdownMenu
-			class={cn(buttonVariants(), props.class)}
-			ariaLabel={m.mappage_add_menu()}
-			items={[
-				{
-					label: m.nav_map_add(),
-					icon: iconOf('building-castle'),
-					onSelect: () => void navigate({ to: '/map/new' }),
-				},
-				{ label: m.mappin_add(), icon: iconOf('map-pin'), onSelect: () => props.onPin() },
-			]}
-		>
-			{props.children}
-		</DropdownMenu>
 	)
 }

@@ -254,11 +254,65 @@
 	padding: 0;
 }
 
+/* The pin dialog fills a phone's screen and its buttons stay in reach. The map is
+   low, so that fields and page can still be reached with the keyboard open
+   (components/map-pins/pin-dialog.tsx). */
+@media (width < 48rem) {
+	.modal.pin-dialog {
+		width: 100vw;
+		max-width: none;
+		height: 100dvh;
+		max-height: none;
+		border: 0;
+		border-radius: 0;
+		& > .modal-panel {
+			height: 100%;
+			max-height: none;
+		}
+		& .modal-body {
+			align-content: start;
+			padding-bottom: 0;
+		}
+		& .siteform-map .site-map {
+			height: 11rem;
+		}
+		& .dialog-actions {
+			position: sticky;
+			bottom: 0;
+			z-index: 10;
+			padding-block: var(--space-2) calc(var(--space-3) + env(safe-area-inset-bottom));
+			background: var(--modal-bg, var(--surface));
+			& > .btn {
+				flex: 1;
+			}
+		}
+	}
+}
+
 /* The site form (components/sites/site-form*.tsx, position-field.tsx). */
 .siteform {
 	max-width: 42rem;
 	margin-inline: auto;
 	width: 100%;
+}
+/* Other ways to add something, beside the title on phones too. */
+.siteform > .page-header {
+	flex-wrap: nowrap;
+	& > .page-heading {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+}
+.siteform-other {
+	display: flex;
+	flex-shrink: 0;
+	gap: var(--space-2);
+	@media (width < 40rem) {
+		& > .btn {
+			gap: var(--space-1);
+			padding-inline: var(--space-2);
+		}
+	}
 }
 /* The button sits inside the input, so full coordinates fit on phones. */
 .siteform-position {

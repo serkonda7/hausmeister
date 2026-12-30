@@ -35,6 +35,8 @@ export function serveApp(user: SessionUser) {
 		'transfers.overview': { incoming: [], outgoing: [] },
 		'search.items': { items: [], total: 0, nextCursor: null },
 		'sites.list': [],
+		'mapPins.list': [],
+		'locations.list': [],
 		'bibliography.list': [],
 	}
 	const server = Bun.serve({
