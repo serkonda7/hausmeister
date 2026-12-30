@@ -37,7 +37,11 @@ for (const width of [320, 1280]) {
 		const add = `document.querySelector('.items-index a[href^="/items/new"]')`
 		await until(view, `!!${add}`)
 		const original = await view.evaluate('location.href')
-		expect(await view.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true)
+		expect(
+			await view.evaluate(
+				'document.documentElement.scrollWidth <= document.documentElement.clientWidth',
+			),
+		).toBe(true)
 		await view.evaluate(
 			`[...document.querySelectorAll('.items-index button')].find(b => b.textContent.trim().startsWith('${messages.items_filter_button} (')).click()`,
 		)

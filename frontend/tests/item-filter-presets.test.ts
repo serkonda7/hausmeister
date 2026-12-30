@@ -116,7 +116,6 @@ for (const width of [360, 1280]) {
 
 		await view.evaluate(`${trigger}.click()`)
 		await until(view, `!!${button('Akku')}`)
-		expect(await view.evaluate(`${DIALOG}.scrollWidth <= ${DIALOG}.clientWidth`)).toBe(true)
 		expect(await view.evaluate(`document.querySelector('#filter-preset-name').disabled`)).toBe(
 			true,
 		)

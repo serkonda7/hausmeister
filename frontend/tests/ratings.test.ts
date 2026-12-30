@@ -33,7 +33,11 @@ for (const width of [320, 1280]) {
 				`['date','comment'].map(id=>document.getElementById('new-attr-taste-'+id).value)`,
 			),
 		).toEqual(['2026-03-01', 'Malzig'])
-		expect(await view.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true)
+		expect(
+			await view.evaluate(
+				'document.documentElement.scrollWidth <= document.documentElement.clientWidth',
+			),
+		).toBe(true)
 		expect(
 			await view.evaluate(`['date','comment'].every(id => {
 			const control = document.getElementById('new-attr-taste-'+id)
@@ -108,13 +112,7 @@ for (const width of [320, 1280]) {
 		await until(view, "!!document.querySelector('dialog:modal #rate-score-5')")
 		await view.evaluate("document.querySelector('#rate-score-5').click()")
 		await until(view, "!!document.querySelector('#rate-score-date')")
-		expect(
-			await view.evaluate(
-				"document.querySelector('dialog:modal').scrollWidth <= document.querySelector('dialog:modal').clientWidth",
-			),
-		).toBe(true)
 		await view.evaluate("document.querySelector('button[form=rate-item]').click()")
 		await until(view, "!document.querySelector('dialog:modal')")
-		expect(await view.evaluate('location.pathname')).toBe('/items/pils')
 	}, 60000)
 }

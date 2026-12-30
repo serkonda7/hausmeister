@@ -9,6 +9,7 @@
     "create-admin-invite": "bun run scripts/create-admin-invite.ts",
     "seed-dev-data": "bun run scripts/seed-dev-data.ts",
     "typecheck": "bun check",
+    "test": "bun test tests",
     "db:generate": "bun --bun drizzle-kit generate"
   },
   "dependencies": {

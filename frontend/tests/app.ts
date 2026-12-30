@@ -1,8 +1,8 @@
 // The browser tests' app: built once per run (preloaded by bunfig.toml), served with a stubbed session.
-// Chrome or Chromium must be installed; BUN_CHROME_PATH overrides the detected one.
+// Needs Chrome, Chromium or Playwright's headless shell; BUN_CHROME_PATH overrides the detected one.
 import { afterAll, beforeAll } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SessionUser } from 'backend/src/auth/rpc'
 import { ADMIN_RIGHTS } from 'shared/src/roles/rights'
@@ -65,9 +65,26 @@ export function serveApp(user: SessionUser, more: Record<string, unknown> = {}) 
 	}
 }
 
+/** Playwright's newest headless shell, which Bun doesn't find itself; undefined leaves the choice to Bun. */
+function playwrightChrome(): string | undefined {
+	const installed = ['google-chrome-stable', 'google-chrome', 'chromium-browser', 'chromium']
+	if (process.env.BUN_CHROME_PATH || installed.some((name) => Bun.which(name))) return undefined
+	const cwd = join(homedir(), '.cache/ms-playwright')
+	if (!existsSync(cwd)) return undefined
+	const shells = new Bun.Glob('chromium_headless_shell-*/*/chrome-headless-shell')
+	return Array.from(shells.scanSync({ cwd, absolute: true }))
+		.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+		.at(-1)
+}
+const chromePath = playwrightChrome()
+
 export async function openView(size: { width: number; height: number; phone?: boolean }) {
 	const { width, height, phone = false } = size
-	const view = new Bun.WebView({ backend: { type: 'chrome', url: false }, width, height })
+	const view = new Bun.WebView({
+		backend: { type: 'chrome', url: false, ...(chromePath && { path: chromePath }) },
+		width,
+		height,
+	})
 	await view.navigate('about:blank')
 	await view.cdp('Emulation.setDeviceMetricsOverride', {
 		width,

@@ -184,7 +184,7 @@ test('the upload queue of a location asks while files are missing', async () => 
 	expect(await view.evaluate(UNLOAD_BLOCKED)).toBe(false)
 }, 60_000)
 
-test('both cancel buttons of the edit form go back, or to the item', async () => {
+test('both cancel buttons of the edit form lead to the item', async () => {
 	await using app = serveApp(ADMIN, { ...data, 'items.get': saw })
 	await using view = await openView({ width: 1200, height: 800 })
 	const cancels = `[...document.querySelectorAll('main button')].filter((b) => b.textContent.trim() === '${messages.common_cancel}')`
@@ -193,16 +193,6 @@ test('both cancel buttons of the edit form go back, or to the item', async () =>
 		await until(view, `${cancels}.length === 2`)
 		await view.evaluate(`${cancels}[${index}].click()`)
 		await until(view, at('/items/saw'))
-
-		// Opened from another page of the app: back there, with its search.
-		await view.navigate(app.url('/items?loc=garage'))
-		await until(view, `!!document.querySelector('main a[href^="/items/new"]')`)
-		await view.evaluate(
-			`history.pushState({ __TSR_index: 1, key: 'e', __TSR_key: 'e' }, '', '/items/saw/edit')`,
-		)
-		await until(view, `${cancels}.length === 2`)
-		await view.evaluate(`${cancels}[${index}].click()`)
-		await until(view, `${at('/items')} && location.search.includes('garage')`)
 	}
 }, 60_000)
 

@@ -17,6 +17,11 @@
       "dependsOn": ["gen", "^gen"],
       "outputs": []
     },
+    "test": {
+      "dependsOn": ["gen", "^gen"],
+      "passThroughEnv": ["BUN_CHROME_PATH"],
+      "cache": false
+    },
     "shared#typecheck": {
       "dependsOn": ["gen", "^gen"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/backend/src/**"],

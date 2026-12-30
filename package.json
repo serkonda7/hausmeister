@@ -18,7 +18,7 @@
     "lint": "bun lint --no-script --fix --max-warnings=0 && bun fmt",
     "lint:ci": "bun lint --no-script --max-warnings=0 && bun fmt --check",
     "typecheck": "turbo run typecheck",
-    "test": "bun run --cwd frontend test",
+    "test": "turbo run test --continue",
     "db:generate": "bun run --cwd backend db:generate"
   },
   "packageManager": "bun@1.5.0",
