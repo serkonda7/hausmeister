@@ -49,9 +49,9 @@ function AccountPage() {
 				<section class="page-section">
 					<header class="stack gap-1">
 						<h2 class="section-title">{m.google_account()}</h2>
-						<p class="hint">
-							{methods.data?.google ? m.google_linked() : m.google_link_hint()}
-						</p>
+						<Show when={methods.data?.google}>
+							<p class="hint">{m.google_linked()}</p>
+						</Show>
 					</header>
 					<div>
 						<Show when={search().error}>

@@ -136,7 +136,6 @@ function SiteView(props: { site: SiteDetail }) {
 								<h2 id="site-start" class="section-title">
 									{m.site_start()}
 								</h2>
-								<p class="hint">{m.site_start_hint()}</p>
 								<div class="cluster">
 									<Show when={!photosOpen()}>
 										<Button

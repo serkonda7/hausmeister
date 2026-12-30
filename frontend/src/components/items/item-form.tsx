@@ -98,7 +98,6 @@ export function ItemBaseFields(props: BaseFieldProps & { stock: boolean }) {
 						id={id('minQuantity')}
 						label={m.item_field_min_quantity()}
 						error={props.errors.minQuantity}
-						hint={m.item_min_quantity_hint()}
 					>
 						{(a) => (
 							<Input

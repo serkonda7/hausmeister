@@ -134,11 +134,7 @@ export function SitePhotos(props: {
 			</Show>
 			<Show when={canEdit() && adding()}>
 				<div class="inline-fields">
-					<FormRow
-						id="photo-upload-group"
-						label={m.site_photo_group()}
-						hint={m.site_photos_group_hint()}
-					>
+					<FormRow id="photo-upload-group" label={m.site_photo_group()}>
 						{(a) => (
 							<Combobox
 								freeText

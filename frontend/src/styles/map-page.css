@@ -260,7 +260,19 @@
 	margin-inline: auto;
 	width: 100%;
 }
-.siteform-position-actions {
+/* The button sits inside the input, so full coordinates fit on phones. */
+.siteform-position {
+	position: relative;
+	& > .input {
+		padding-inline: var(--space-2) var(--control-height);
+	}
+	& > .btn {
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-end: 0;
+	}
+}
+.siteform-photo-actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-2);

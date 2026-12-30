@@ -121,7 +121,7 @@ function PinFields(props: { draft: PinDraft }) {
 					/>
 				)}
 			</FormRow>
-			<FormRow id="pin-location" label={m.mappin_location()} hint={m.mappin_location_hint()}>
+			<FormRow id="pin-location" label={m.mappin_location()}>
 				{(a) => (
 					<LocationSelect
 						id={a.id}

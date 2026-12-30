@@ -208,7 +208,7 @@ function BibliographyPage() {
 
 	return (
 		<div class="stack gap-4">
-			<PageHeader title={m.bib_title()} description={m.bib_intro()}>
+			<PageHeader title={m.bib_title()}>
 				<Show when={writer()}>
 					<Button onClick={() => setEditing('new')}>
 						<Icon name="plus" size={18} /> {m.bib_add()}

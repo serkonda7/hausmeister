@@ -169,7 +169,7 @@ function NewSitePage() {
 				<div class="stack">
 					<span class="label-text label">{m.attachments_photos()}</span>
 					<PhotoPickButtons
-						class="siteform-position-actions"
+						class="siteform-photo-actions"
 						disabled={locked()}
 						onAdd={addPhotos}
 					/>
@@ -186,8 +186,6 @@ function NewSitePage() {
 					value={values.position}
 					error={errors().position}
 					disabled={locked()}
-					photos={photos().map((p) => p.file)}
-					onPickedPhotos={addPhotos}
 					onChange={(value) => set('position', value)}
 				/>
 				<SiteDetails values={values} set={set} errors={errors()} disabled={locked()}>

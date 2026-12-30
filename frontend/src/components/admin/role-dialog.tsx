@@ -32,13 +32,7 @@ const ITEMS_HINT: Record<Access, () => string> = {
 	read: m.roles_items_hint_read,
 	write: m.roles_items_hint_write,
 }
-const MAP_HINT: Record<Access, () => string> = {
-	none: m.roles_map_hint_none,
-	read: m.roles_map_hint_read,
-	write: m.roles_map_hint_write,
-}
-const TYPES_HINT: Record<TypeAccess, () => string> = {
-	none: m.roles_types_hint_none,
+const TYPES_HINT: Partial<Record<TypeAccess, () => string>> = {
 	own: m.roles_types_hint_own,
 	all: m.roles_types_hint_all,
 }
@@ -139,7 +133,7 @@ export function RoleDialog(props: {
 						/>
 					)}
 				</FormRow>
-				<FormRow id="role-map" label={m.map_access()} hint={MAP_HINT[rights().map]()}>
+				<FormRow id="role-map" label={m.map_access()}>
 					{(a) => (
 						<Combobox
 							id={a.id}
@@ -157,7 +151,7 @@ export function RoleDialog(props: {
 				<FormRow
 					id="role-types"
 					label={m.roles_types()}
-					hint={TYPES_HINT[rights().types]()}
+					hint={TYPES_HINT[rights().types]?.()}
 				>
 					{(a) => (
 						<Combobox

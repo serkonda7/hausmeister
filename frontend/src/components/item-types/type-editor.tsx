@@ -431,11 +431,6 @@ export function TypeEditor(props: {
 										value={draft.tracking}
 										onChange={(t) => setDraft('tracking', t)}
 									/>
-									<p class="fine-print">
-										{draft.tracking === 'stock'
-											? m.types_stock_hint()
-											: m.types_single_hint()}
-									</p>
 								</div>
 							</div>
 						</div>
@@ -648,22 +643,19 @@ function editorKindFor(kind: FieldKind) {
 	return kind
 }
 const editorKinds = FIELD_KINDS.filter((kind) => editorKindFor(kind) === kind)
-const kindHelp = {
-	text: m.types_kind_text_hint,
-	longtext: m.types_kind_longtext_hint,
+/** Only kinds whose name does not already say it all. */
+const kindHelp: Partial<Record<FieldKind, () => string>> = {
 	integer: m.types_kind_integer_hint,
 	decimal: m.types_kind_decimal_hint,
 	measure: m.types_kind_measure_hint,
 	rating: m.types_kind_rating_hint,
-	boolean: m.types_kind_boolean_hint,
-	date: m.types_kind_date_hint,
 	select: m.types_kind_select_hint,
 	multiselect: m.types_kind_multiselect_hint,
 	url: m.types_kind_url_hint,
 	isbn: m.types_kind_isbn_hint,
 	user: m.types_kind_user_hint,
 	item: m.types_kind_item_hint,
-} as const
+}
 
 const kindIcons: Record<FieldKind, IconName> = {
 	text: 'typography',
@@ -1029,12 +1021,13 @@ function FieldEditor(props: {
 								value: k,
 								label: fieldKindLabel(k),
 								icon: iconOf(kindIcons[k]),
-								preview: () => <p class="small">{kindHelp[k]()}</p>,
+								preview:
+									kindHelp[k] && (() => <p class="small">{kindHelp[k]?.()}</p>),
 							}))}
 							onChange={(k) => k && changeKind(k as FieldKind)}
 						/>
 						<p id={id('kind-hint')} class="fine-print" aria-live="polite">
-							{kindHelp[def().kind]()}
+							{kindHelp[def().kind]?.()}
 						</p>
 					</div>
 					{optionsBlock()}

@@ -83,7 +83,7 @@ function SpurnaseSearch() {
 				/>
 			</form>
 
-			<Show when={q()} fallback={<p class="hint">{m.spurnase_search_hint()}</p>}>
+			<Show when={q()}>
 				<Section
 					id="spurnase-sites"
 					title={m.nav_sites()}

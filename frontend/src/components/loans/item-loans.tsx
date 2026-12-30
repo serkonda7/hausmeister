@@ -415,7 +415,6 @@ function RequestDialog(props: { detail: ItemDetail; loans: ItemLoans }) {
 					</DialogActions>
 				}
 			>
-				<p class="hint">{m.loans_request_intro({ owner: props.detail.owner.name })}</p>
 				<form id="request-form" class="stack gap-4" noValidate onSubmit={submit}>
 					<LoanTermsFields
 						idPrefix="request"

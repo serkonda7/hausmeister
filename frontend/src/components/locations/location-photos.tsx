@@ -62,9 +62,6 @@ export function LocationPhotos(props: { location: LocationDetail }) {
 							<Icon name="upload" size={16} />
 							{m.locations_photos_add()}
 						</Button>
-						<Show when={!props.location.photos.length && !adding()}>
-							<p class="hint">{m.locations_photos_empty_hint()}</p>
-						</Show>
 					</div>
 					{/* Stays mounted once closed, so running uploads keep their rows. */}
 					<div hidden={!adding()}>
