@@ -1,5 +1,11 @@
 /* Layout primitives: they place children and leave the look to the blocks.
    The gap comes from `--gap`; the `gap-*` classes set it on any of them. */
+/* A page gap must not override the default spacing inside nested rows and forms. */
+@property --gap {
+	syntax: "*";
+	inherits: false;
+}
+
 /* The column is capped at the container (`minmax(0, 1fr)`), so a wide child
    such as a select cannot widen the page. */
 .stack {
@@ -177,6 +183,9 @@
 
 .page-heading {
 	flex: 1 1 16rem;
+	&:has(> .page-title:only-child) {
+		flex-basis: auto;
+	}
 	min-width: 0;
 }
 
@@ -184,10 +193,6 @@
 	padding-bottom: var(--space-3);
 	border-bottom: 1px solid var(--border);
 	overflow-wrap: anywhere;
-
-	@media (width < 40rem) {
-		padding-bottom: var(--space-1);
-	}
 
 	@media (min-width: 40rem) {
 		.page-title {
@@ -200,7 +205,12 @@
 	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-3);
 }
-.page-section:not(:first-child, .page-header + *, .page-tabs + *) {
+/* Empty home sections stay mounted while hidden. Count only visible siblings. */
+.page-section:not(
+	:nth-child(1 of :not([hidden])),
+	:is(.page-header, .page-tabs) + *,
+	.page-header ~ :nth-child(2 of :not([hidden]))
+) {
 	border-top: 1px solid var(--border);
 	padding-top: var(--space-4);
 }

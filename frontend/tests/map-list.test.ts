@@ -47,9 +47,12 @@ test('the list has the pins, and the map takes its filters over', async () => {
 	await view.navigate(app.url('/sites?cat=["pin","mill"]&sort=updated'))
 	await until(view, `${NAMES} === 'Alte Mühle,Oma'`)
 
+	const toolbar = "document.querySelector('.sitebar > .row').getBoundingClientRect().toJSON()"
+	const listBounds = await view.evaluate(toolbar)
 	const filters = `?cat=["pin","mill"]&sort=updated`
 	await view.evaluate(clickText('.tabbar-cell', messages.nav_map))
 	await until(view, `${HREF} === '/map${filters}' && !!document.querySelector('.mappage')`)
+	expect(await view.evaluate(toolbar)).toEqual(listBounds)
 	expect(await view.evaluate(`document.querySelectorAll('.sitebar .chip-item').length`)).toBe(2)
 
 	await view.evaluate(clickText('.tabbar-cell', messages.nav_sites))

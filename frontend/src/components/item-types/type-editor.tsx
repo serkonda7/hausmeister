@@ -384,9 +384,11 @@ export function TypeEditor(props: {
 			>
 				<fieldset disabled={props.readOnly || saving()} class="stack gap-4">
 					<section class="page-section">
-						<div class="stack gap-4">
+						<div class="stack gap-4 inline-fields type-settings">
 							<div class="stack gap-1">
-								<Label for="type-name">{m.types_name()}</Label>
+								<Label class="label-text" for="type-name">
+									{m.types_name()}
+								</Label>
 								<div class="row">
 									<IconPicker
 										value={draft.icon}
@@ -405,33 +407,33 @@ export function TypeEditor(props: {
 								</div>
 								<ErrorText id="type-name-error" text={errors().meta.name} />
 							</div>
-							<div class="type-settings">
-								<div class="stack gap-1">
-									<Label for="type-parent">{m.types_parent()}</Label>
-									<Combobox
-										id="type-parent"
-										value={draft.parentId ?? ''}
-										options={parentOptions()}
-										emptyLabel={m.types_parent_none()}
-										onChange={(v) => setDraft('parentId', v || null)}
-									/>
-									<p class="fine-print">{m.types_intro()}</p>
-								</div>
-								<div class="stack gap-1">
-									<span id="type-tracking" class="label">
-										{m.types_tracking()}
-									</span>
-									<SegmentedControl
-										labelledBy="type-tracking"
-										class="type-tracking"
-										options={TRACKING_MODES.map((t) => ({
-											value: t,
-											label: trackingLabel(t),
-										}))}
-										value={draft.tracking}
-										onChange={(t) => setDraft('tracking', t)}
-									/>
-								</div>
+							<div class="stack gap-1">
+								<Label class="label-text" for="type-parent">
+									{m.types_parent()}
+								</Label>
+								<Combobox
+									id="type-parent"
+									value={draft.parentId ?? ''}
+									options={parentOptions()}
+									emptyLabel={m.types_parent_none()}
+									onChange={(v) => setDraft('parentId', v || null)}
+								/>
+								<p class="fine-print">{m.types_intro()}</p>
+							</div>
+							<div class="stack gap-1">
+								<span id="type-tracking" class="label label-text">
+									{m.types_tracking()}
+								</span>
+								<SegmentedControl
+									labelledBy="type-tracking"
+									class="type-tracking"
+									options={TRACKING_MODES.map((t) => ({
+										value: t,
+										label: trackingLabel(t),
+									}))}
+									value={draft.tracking}
+									onChange={(t) => setDraft('tracking', t)}
+								/>
 							</div>
 						</div>
 					</section>

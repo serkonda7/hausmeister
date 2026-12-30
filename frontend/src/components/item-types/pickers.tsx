@@ -101,6 +101,7 @@ export function ItemPicker(
 		value: unknown
 		onChange: (v: string | string[] | undefined) => void
 		search: ItemSearchFn
+		placeholder?: string
 		/** Names for ids that came from storage rather than from a search. */
 		itemName?: (id: string) => string | undefined
 	},
@@ -176,7 +177,7 @@ export function ItemPicker(
 						role="combobox"
 						autocomplete="off"
 						class={inputClass}
-						placeholder={m.field_item_search()}
+						placeholder={props.placeholder ?? m.field_item_search()}
 						aria-autocomplete="list"
 						aria-expanded={open()}
 						aria-controls={listId()}

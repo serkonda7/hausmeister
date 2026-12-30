@@ -184,13 +184,14 @@ function LabelsPage() {
 						</p>
 					</Show>
 				</div>
-				<div class="columns divided-top">
+				<div class="stack gap-3 inline-fields divided-top">
 					<div class="stack">
 						<label for="label-items" class="label-text">
 							{m.labels_items()}
 						</label>
 						<ItemPicker
 							id="label-items"
+							placeholder={m.common_search_placeholder()}
 							label={m.labels_items()}
 							multiple
 							value={itemIds()}

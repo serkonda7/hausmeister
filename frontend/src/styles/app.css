@@ -136,7 +136,7 @@
 
 @media (width < 48rem) {
 	:root {
-		--topbar-height: calc(var(--control-height) + 1px);
+		--topbar-height: calc(var(--control-height) + 2 * var(--space-1) + 1px);
 	}
 }
 

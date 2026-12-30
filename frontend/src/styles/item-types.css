@@ -13,10 +13,7 @@
 	}
 }
 .type-settings {
-	display: grid;
-	align-items: start;
-	gap: var(--space-4);
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+	--field-label-width: 5.5rem;
 }
 /* The type's icon (src/components/item-types/icon-picker.tsx). */
 .icon-picker-trigger {
@@ -238,6 +235,9 @@
 	}
 }
 
+.type-tracking {
+	flex-wrap: wrap;
+}
 .type-tracking .segmented-control-option {
 	flex: 1;
 }

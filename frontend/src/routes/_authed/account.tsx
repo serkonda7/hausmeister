@@ -379,20 +379,21 @@ function PasskeysSection() {
 						</For>
 					</ul>
 				</Show>
-				<form ref={add.ref} class="stack" onSubmit={onAdd}>
-					<Label for="passkeyName">{m.account_passkey_name()}</Label>
-					<div class="cluster">
+				<form ref={add.ref} class="stack gap-3 inline-fields" onSubmit={onAdd}>
+					<div class="stack">
+						<Label class="label-text" for="passkeyName">
+							{m.account_passkey_name()}
+						</Label>
 						<Input
 							id="passkeyName"
 							name="passkeyName"
 							placeholder={m.account_passkey_name_placeholder()}
 							maxLength={60}
-							class="grow"
 						/>
-						<Button type="submit" disabled={adding()}>
-							{m.account_passkey_add()}
-						</Button>
 					</div>
+					<Button class="self-start" type="submit" disabled={adding()}>
+						{m.account_passkey_add()}
+					</Button>
 				</form>
 			</div>
 		</section>

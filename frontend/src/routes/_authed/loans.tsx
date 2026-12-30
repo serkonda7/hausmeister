@@ -131,14 +131,16 @@ function LoansPage() {
 	return (
 		<div class="stack gap-4">
 			<PageHeader title={m.loans_title()}>
-				<Show when={can(ctx().user, 'lending')}>
-					<Link to="/contacts" class="link small">
-						{m.contacts_title()}
-					</Link>
-				</Show>
-				<Button aria-expanded={creating()} onClick={() => setCreating((v) => !v)}>
-					{m.loans_new()}
-				</Button>
+				<div class="cluster gap-4">
+					<Show when={can(ctx().user, 'lending')}>
+						<Link to="/contacts" class="link small">
+							{m.contacts_title()}
+						</Link>
+					</Show>
+					<Button aria-expanded={creating()} onClick={() => setCreating((v) => !v)}>
+						{m.loans_new()}
+					</Button>
+				</div>
 			</PageHeader>
 			<Show when={creating()}>
 				<NewLoan />

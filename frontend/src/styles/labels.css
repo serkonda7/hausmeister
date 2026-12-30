@@ -97,23 +97,20 @@
 /* Page controls and the preview of the sheets. */
 .label-settings {
 	display: grid;
-	grid-template-columns: fit-content(40%) minmax(0, 1fr);
+	grid-template-columns: clamp(6.75rem, 34%, 7.5rem) minmax(0, 1fr);
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-2) var(--space-3);
 }
 #label-skip-hint {
 	grid-column: 2;
 }
 .label-format {
 	justify-self: start;
-	max-width: 100%;
+	flex-wrap: wrap;
 }
-.label-format .segmented-control-option {
-	flex-shrink: 1;
-}
+.label-format .segmented-control-option,
 .label-format .segmented-control-segment {
-	white-space: normal;
-	overflow-wrap: anywhere;
+	flex-grow: 1;
 }
 #label-skip {
 	width: 5rem;
