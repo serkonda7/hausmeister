@@ -285,6 +285,7 @@
   "types_hidden_section": "Ausgeblendete Felder",
   "types_hidden_hint": "Ausgeblendete Felder werden nicht mehr abgefragt. Gespeicherte Werte bleiben unter „Alte Felder“ sichtbar.",
   "types_preview": "Vorschau",
+  "types_preview_builtin": "Immer dabei: {fields}",
   "types_preview_check": "Eingaben prüfen",
   "types_preview_ok": "Alle Eingaben sind gültig.",
   "types_saved": "Gespeichert.",

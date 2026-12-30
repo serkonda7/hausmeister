@@ -13,13 +13,15 @@ const idSchema = type('1 <= string <= 64')
 
 const nameError = () => m.types_error_name()
 
+const iconSchema = type('string').narrow(
+	(v, ctx) => isTypeIcon(v) || ctx.reject({ message: m.types_error_icon() }),
+)
+
 const common = type({
 	name: type('string.trim').to(
 		type.string.atLeastLength(1, nameError).atMostLength(80, nameError),
 	),
-	icon: type('string')
-		.narrow((v, ctx) => isTypeIcon(v) || ctx.reject({ message: m.types_error_icon() }))
-		.or('null'),
+	icon: iconSchema.or('null'),
 	tracking: type.enumerated(...TRACKING_MODES),
 	parentId: idSchema.or('null'),
 	fields: fieldListSchema,
@@ -38,5 +40,6 @@ export const updateItemTypeInput = common.merge({
 })
 export type UpdateItemTypeInput = typeof updateItemTypeInput.infer
 
+export const typeIconInput = type({ name: iconSchema })
 export const typeIdInput = type({ id: idSchema })
 export const archiveItemTypeInput = type({ id: idSchema, archived: 'boolean' })

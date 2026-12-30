@@ -372,6 +372,14 @@ function needsDownload(db: AppDb, name: string | null): name is string {
 	return !!name && !isBuiltinTypeIcon(name) && !cachedIcon(db, name)
 }
 
+/** Caches a Tabler icon, so the editor can show it before the type is saved. */
+export async function loadTypeIcon(db: AppDb, ctx: AuthCtx, name: string) {
+	assertMayCreate(ctx)
+	if (!needsDownload(db, name)) return
+	const icon = await downloadIcon(name)
+	db.insert(typeIcons).values(icon).onConflictDoNothing().run()
+}
+
 export async function createItemType(
 	db: AppDb,
 	ctx: AuthCtx,

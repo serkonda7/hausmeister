@@ -19,7 +19,11 @@ import {
 	type IsbnLookup,
 	MULTIPLE_KINDS,
 } from 'shared/src/item-types/fields'
-import type { TypeIcon } from 'shared/src/item-types/icons'
+import {
+	isBuiltinTypeIcon,
+	isTypeIcon,
+	type TypeIcon as TypeIconName,
+} from 'shared/src/item-types/icons'
 import { type EffectiveField, flattenTree, type TreeNode } from 'shared/src/item-types/tree'
 import {
 	createItemTypeInput,
@@ -36,6 +40,7 @@ import {
 	createUniqueId,
 	For,
 	type JSX,
+	onCleanup,
 	Show,
 } from 'solid-js'
 import { createStore, produce, unwrap } from 'solid-js/store'
@@ -54,10 +59,11 @@ import { showToast } from '~/components/ui/toast'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { cn } from '~/lib/cn'
 import { itemTypeErrorMessage } from '~/lib/item-types/errors'
-import { itemTypeQuery } from '~/lib/item-types/queries'
+import { itemTypeQuery, typeIconQuery } from '~/lib/item-types/queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { AttributesPreviewForm } from './attribute-fields'
+import { TypeIcon } from './type-icon'
 import { typeOptions } from './type-options'
 
 export type TypeDraft = {
@@ -591,12 +597,19 @@ export function TypeEditor(props: {
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<Show
-							when={activeFields(effective()).length}
-							fallback={<p class="hint">{m.types_preview_empty()}</p>}
-						>
-							<AttributesPreviewForm fields={effective()} />
-						</Show>
+						<div class="stack gap-4">
+							<p class="hint">
+								{m.types_preview_builtin({
+									fields: baseFieldLabels(draft.tracking).join(', '),
+								})}
+							</p>
+							<Show
+								when={activeFields(effective()).length}
+								fallback={<p class="hint">{m.types_preview_empty()}</p>}
+							>
+								<AttributesPreviewForm fields={effective()} />
+							</Show>
+						</div>
 					</CardContent>
 				</Card>
 			</aside>
@@ -612,6 +625,25 @@ export function TypeEditor(props: {
 	)
 }
 
+/** The fields every item has whatever its type (see items/item-form.tsx and items.new.tsx). */
+const baseFieldLabels = (tracking: TrackingMode) => [
+	m.item_field_name(),
+	m.attachments_photos(),
+	m.item_field_description(),
+	...(tracking === 'stock'
+		? [m.item_field_quantity(), m.item_field_unit(), m.item_field_min_quantity()]
+		: []),
+	m.item_field_condition(),
+	m.item_field_tags(),
+	m.item_field_acquired_from(),
+	m.item_field_acquired_on(),
+	m.item_field_price(),
+	m.item_new_location(),
+	m.item_field_owner(),
+	m.item_field_visibility(),
+	m.item_field_status(),
+]
+
 function ErrorText(props: { id?: string; text?: string }) {
 	return (
 		<Show when={props.text}>
@@ -622,7 +654,7 @@ function ErrorText(props: { id?: string; text?: string }) {
 	)
 }
 
-type IconChoice = { name: TypeIcon; label: () => string }
+type IconChoice = { name: TypeIconName; label: () => string }
 
 const iconChoices: IconChoice[] = [
 	{ name: 'box', label: m.types_icon_box },
@@ -631,6 +663,42 @@ const iconChoices: IconChoice[] = [
 	{ name: 'device-laptop', label: m.types_icon_laptop },
 	{ name: 'shirt', label: m.types_icon_shirt },
 ]
+
+/** The icon for a typed Tabler id. Names not saved yet are first loaded by the server. */
+function IconPreview(props: { name: string | null }) {
+	const saved = props.name
+	const [settled, setSettled] = createSignal(saved)
+	createEffect(() => {
+		const name = props.name
+		const timer = setTimeout(() => setSettled(name), 350)
+		onCleanup(() => clearTimeout(timer))
+	})
+	const available = (name: string | null) => !name || name === saved || isBuiltinTypeIcon(name)
+	const icon = useQuery(() => {
+		const name = settled()
+		return {
+			...typeIconQuery(name ?? ''),
+			enabled: isTypeIcon(name) && !available(name),
+		}
+	})
+	const loaded = () => settled() === props.name && icon.isSuccess
+	const failed = () =>
+		settled() === props.name && (icon.isError || (!!props.name && !isTypeIcon(props.name)))
+	return (
+		<span class="type-icon-preview">
+			<Show
+				when={available(props.name) || loaded()}
+				fallback={
+					<Show when={failed()}>
+						<Icon name="x" size={24} class="muted" />
+					</Show>
+				}
+			>
+				<TypeIcon name={props.name} size={24} />
+			</Show>
+		</span>
+	)
+}
 
 function IconPicker(props: {
 	value: string | null
@@ -691,20 +759,23 @@ function IconPicker(props: {
 							{m.types_icon_catalogue()}
 						</a>
 					</div>
-					<Input
-						id="type-icon"
-						value={props.value ?? ''}
-						placeholder={m.types_icon_example()}
-						spellcheck={false}
-						autocapitalize="none"
-						autocomplete="off"
-						aria-invalid={!!props.error || undefined}
-						aria-describedby={props.error ? 'type-icon-error' : undefined}
-						onInput={(e) =>
-							props.onChange(e.currentTarget.value.trim().toLowerCase() || null)
-						}
-						ref={input}
-					/>
+					<div class="row">
+						<IconPreview name={props.value} />
+						<Input
+							id="type-icon"
+							value={props.value ?? ''}
+							placeholder={m.types_icon_example()}
+							spellcheck={false}
+							autocapitalize="none"
+							autocomplete="off"
+							aria-invalid={!!props.error || undefined}
+							aria-describedby={props.error ? 'type-icon-error' : undefined}
+							onInput={(e) =>
+								props.onChange(e.currentTarget.value.trim().toLowerCase() || null)
+							}
+							ref={input}
+						/>
+					</div>
 					<ErrorText id="type-icon-error" text={props.error} />
 				</div>
 			</Show>

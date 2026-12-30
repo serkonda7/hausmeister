@@ -14,6 +14,15 @@ export const itemTypeQuery = (id: string) =>
 		queryFn: () => rpc.itemTypes.get({ id }),
 	})
 
+/** Succeeds once the server can deliver this Tabler icon; fails for unknown names. */
+export const typeIconQuery = (name: string) =>
+	queryOptions({
+		queryKey: ['item-types', 'icon', name],
+		queryFn: () => rpc.itemTypes.loadIcon({ name }),
+		staleTime: Number.POSITIVE_INFINITY,
+		retry: false,
+	})
+
 export const pickerUsersQuery = () =>
 	queryOptions({
 		queryKey: ['item-types', 'picker-users'],

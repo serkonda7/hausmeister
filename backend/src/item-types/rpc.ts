@@ -4,6 +4,7 @@ import { type } from 'arktype'
 import {
 	archiveItemTypeInput,
 	createItemTypeInput,
+	typeIconInput,
 	typeIdInput,
 	updateItemTypeInput,
 } from 'shared/src/item-types/type-input'
@@ -16,6 +17,7 @@ import {
 	getItemType,
 	listActiveUsers,
 	listItemTypes,
+	loadTypeIcon,
 	updateItemType,
 } from './service'
 
@@ -46,6 +48,12 @@ export const itemTypesRpc = {
 
 	delete: procedure({ input: typeIdInput }, ({ ctx, data }) => {
 		deleteItemType(itemsDb(), ctx, data)
+		return ok
+	}),
+
+	/** Makes a Tabler icon available at /api/v1/type-icons/:name, for the editor's preview. */
+	loadIcon: procedure({ input: typeIconInput, needs: 'types.create' }, async ({ ctx, data }) => {
+		await loadTypeIcon(itemsDb(), ctx, data.name)
 		return ok
 	}),
 

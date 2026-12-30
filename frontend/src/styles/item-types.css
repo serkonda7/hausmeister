@@ -21,6 +21,13 @@
 .type-settings fieldset > legend {
 	margin-bottom: var(--space-1);
 }
+.type-icon-preview {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.5rem;
+}
 .type-editor-preview {
 	container-type: inline-size;
 	@media (min-width: 64rem) {
