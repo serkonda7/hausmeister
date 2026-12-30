@@ -27,7 +27,8 @@
 	border-bottom: 1px solid var(--border);
 }
 
-/* The head of the map and of the list of entries (components/sites/sites-toolbar.tsx). */
+/* The head of the map and of the list of entries (components/sites/sites-toolbar.tsx).
+   The title is shared with the items list. */
 .sitebar-title {
 	@media (min-width: 48rem) {
 		min-width: 7rem;

@@ -6,10 +6,19 @@ import { SegmentedControl } from '@serkonda7/solid-components'
 import { ACCEPT_ATTR, type AttachmentKind } from 'shared/src/attachments/rules'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
-import { createEffect, createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
+import {
+	createEffect,
+	createSignal,
+	createUniqueId,
+	For,
+	type JSX,
+	onCleanup,
+	Show,
+} from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
+import { uploadLeaveText, useUnsavedChanges } from '~/components/unsaved-changes'
 import { cn } from '~/lib/cn'
 import { actionErrorText } from '~/lib/run-action'
 import { formatBytes, KIND_LABEL } from './format'
@@ -50,6 +59,12 @@ export function UploadQueue(props: {
 	)
 	const [dragging, setDragging] = createSignal(false)
 	let active = 0
+	let signedOut = false
+	// Leaving drops the files still waiting.
+	let disposed = false
+	onCleanup(() => (disposed = true))
+	// Failed files count too: they can be retried until they are removed from the list.
+	useUnsavedChanges(() => entries.some((e) => e.status !== 'done'), uploadLeaveText)
 
 	const update = (id: number, patch: Partial<Entry>) => setEntries((e) => e.id === id, patch)
 
@@ -68,7 +83,7 @@ export function UploadQueue(props: {
 	}
 
 	function pump() {
-		while (active < PARALLEL) {
+		while (!disposed && active < PARALLEL) {
 			const next = entries.find((e) => e.status === 'waiting')
 			if (!next) return
 			active++
@@ -101,11 +116,18 @@ export function UploadQueue(props: {
 			setTimeout(() => setEntries((e) => e.filter((x) => x.id !== id)), 2500)
 			return
 		}
-		if (isSignedOutError(r.error)) return goToLogin()
-		update(id, { status: 'error', error: actionErrorText(r.error) })
+		const error = actionErrorText(r.error)
+		update(id, { status: 'error', error })
+		if (!isSignedOutError(r.error) || disposed) return
+		// The files stay retryable if the user declines to leave; ask only once.
+		setEntries((e) => e.status === 'waiting', { status: 'error', error })
+		if (signedOut) return
+		signedOut = true
+		goToLogin()
 	}
 
 	function retry(id: number) {
+		signedOut = false
 		update(id, { status: 'waiting', progress: 0, error: undefined })
 		pump()
 	}

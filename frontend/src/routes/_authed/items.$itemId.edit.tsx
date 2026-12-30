@@ -4,7 +4,7 @@ import { createForm } from '@tanstack/solid-form'
 // person changed, and can reload (drop their input) or reapply their own
 // changes on top of the new version. Leaving with unsaved changes asks first.
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, notFound, useNavigate } from '@tanstack/solid-router'
 import { formatAttributeValue } from 'shared/src/item-types/display'
 import { activeFields, suggestsValues } from 'shared/src/item-types/fields'
 import { parseItemsError } from 'shared/src/items/errors'
@@ -12,6 +12,7 @@ import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { createStore, reconcile, unwrap } from 'solid-js/store'
+import { BackButton } from '~/components/back-button'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
 import {
 	AcquisitionFields,
@@ -25,7 +26,7 @@ import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { ItemPageBreadcrumbs } from '~/components/items/page-breadcrumbs'
 import { StatusField } from '~/components/items/status-field'
 import { useRefreshItems } from '~/components/items/use-item-write'
-import { Button, buttonVariants } from '~/components/ui/button'
+import { Button } from '~/components/ui/button'
 import { PageHeader } from '~/components/ui/page-header'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import {
@@ -277,9 +278,7 @@ function EditForm(props: { initial: ItemDetail; latest: ItemDetail }) {
 	return (
 		<div class="stack gap-4">
 			<PageHeader title={m.item_edit_title({ name: snapshot().base.name })}>
-				<Link to="/items/$itemId" params={{ itemId: id }} class="link small">
-					{m.common_cancel()}
-				</Link>
+				<BackButton to="/items/$itemId" params={{ itemId: id }} variant="link" size="sm" />
 			</PageHeader>
 
 			<Show when={conflict()}>
@@ -388,13 +387,7 @@ function EditForm(props: { initial: ItemDetail; latest: ItemDetail }) {
 					>
 						{busy() ? m.item_saving() : m.common_save()}
 					</Button>
-					<Link
-						to="/items/$itemId"
-						params={{ itemId: id }}
-						class={buttonVariants({ variant: 'outline', size: 'lg' })}
-					>
-						{m.common_cancel()}
-					</Link>
+					<BackButton to="/items/$itemId" params={{ itemId: id }} />
 					<Show when={dirty()}>
 						<span class="hint" role="status">
 							{m.item_unsaved()}

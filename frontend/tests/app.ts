@@ -34,6 +34,8 @@ export function serveApp(user: SessionUser, more: Record<string, unknown> = {}) 
 		'loans.overview': { mine: [], requests: [], lentOut: [] },
 		'transfers.overview': { incoming: [], outgoing: [] },
 		'search.items': { items: [], total: 0, nextCursor: null },
+		'search.facets': { types: [], locations: [], owners: [], statuses: [], tags: [] },
+		'savedFilters.list': [],
 		'sites.list': [],
 		'mapPins.list': [],
 		'locations.list': [],

@@ -15,7 +15,7 @@ export function buttonVariants(props: Variants = {}) {
 	)
 }
 
-type ButtonProps = ComponentProps<'button'> & Variants
+export type ButtonProps = ComponentProps<'button'> & Variants
 
 /** Native button; `type` defaults to "button". For links styled as buttons use `buttonVariants`. */
 export function Button(props: ButtonProps) {

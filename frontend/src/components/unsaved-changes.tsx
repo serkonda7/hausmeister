@@ -1,11 +1,24 @@
 import { useBlocker } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
-import { createContext, createSignal, type JSX, onCleanup, onMount, useContext } from 'solid-js'
+import {
+	createContext,
+	createEffect,
+	createSignal,
+	type JSX,
+	onCleanup,
+	onMount,
+	useContext,
+} from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 
 type Check = () => boolean
 /** What the dialog says when leaving the page, if it isn't about unsaved changes. */
 export type LeaveText = { label: string; question: string }
+/** For files that are not uploaded yet. */
+export const uploadLeaveText = (): LeaveText => ({
+	label: m.hm_upload_leave(),
+	question: m.hm_upload_leave_question(),
+})
 type Pending = {
 	navigation: boolean
 	text?: LeaveText
@@ -32,6 +45,10 @@ export function UnsavedChanges(props: { children: JSX.Element }) {
 		request?.finish(discard)
 	}
 	onCleanup(() => finish(false))
+	// Saved or uploaded while the question was open: nothing left to ask about.
+	createEffect(() => {
+		if (pending()?.navigation && !dirty()) finish(true)
+	})
 	useBlocker({
 		enableBeforeUnload: dirty,
 		shouldBlockFn: () =>

@@ -9,12 +9,12 @@ import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
+import { ItemFilterPresets } from '~/components/items/item-filter-presets'
 import { ActiveFilterChips, ItemFilterSheet } from '~/components/items/item-filters'
 import { createSiteMatches, SiteMatchCount, SiteMatches } from '~/components/sites/search-matches'
 import { buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { Icon, iconOf } from '~/components/ui/icons'
-import { PageHeader } from '~/components/ui/page-header'
 import { SearchBar } from '~/components/ui/search-bar'
 import {
 	activeFilterCount,
@@ -27,6 +27,7 @@ import {
 	toSearchInput,
 } from '~/lib/items/list-search'
 import { itemFacetsQuery, itemListQuery } from '~/lib/items/queries'
+import { savedFiltersQuery } from '~/lib/saved-filters'
 import { siteSearchQuery, sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/items/')({
@@ -34,6 +35,7 @@ export const Route = createFileRoute('/_authed/items/')({
 	loaderDeps: ({ search }) => ({ search }),
 	loader: async ({ context, deps }) => {
 		const { view: _v, ...s } = deps.search
+		void context.queryClient.prefetchQuery(savedFiltersQuery('items'))
 		// Not awaited: started with the items, so both usually show at once.
 		if (s.q && can(context.user, 'map.read')) {
 			void context.queryClient.prefetchQuery(sitesQuery())
@@ -129,79 +131,82 @@ function ItemsPage() {
 	return (
 		// `stack` caps its column at the viewport: the sort select's intrinsic
 		// width would otherwise widen the whole page on a phone.
-		<div class="stack gap-4 items-index">
-			<PageHeader title={m.nav_items()}>
-				<Show when={canAdd()}>
-					<Link
-						to="/items/new"
-						search={search().loc ? { loc: search().loc } : {}}
-						aria-label={m.nav_add_item()}
-						class={buttonVariants({ variant: 'default' })}
+		<div class="stack gap-3 items-index">
+			<div class="stack">
+				<div class="row">
+					<h1 class="page-title sitebar-title">{m.nav_items()}</h1>
+					<form
+						class="grow"
+						onSubmit={(e) => {
+							e.preventDefault()
+							applyText(false)
+						}}
 					>
-						<Icon name="plus" size={18} />{' '}
-						<span class="wide-only">{m.nav_add_item()}</span>
-					</Link>
-				</Show>
-			</PageHeader>
-
-			<form
-				class="row"
-				onSubmit={(e) => {
-					e.preventDefault()
-					applyText(false)
-				}}
-			>
-				<SearchBar
-					class="grow"
-					ariaLabel={m.items_search_label()}
-					placeholder={m.items_search_placeholder()}
-					value={text()}
-					onInput={(v) => {
-						setText(v)
-						clearTimeout(timer)
-						timer = setTimeout(() => applyText(true), 350)
-					}}
-				/>
-			</form>
-
-			<div class="row">
-				<ItemFilterSheet
-					search={search()}
-					facets={facets.data}
-					onChange={(s) => void go(s, true)}
-					showOwnership={seesHousehold()}
-					total={total()}
-				/>
-				<Combobox
-					id="items-sort"
-					class="items-sort"
-					ariaLabel={m.items_sort_label()}
-					value={sort()}
-					options={sorts().map((s) => ({ value: s, label: SORT_LABEL[s]() }))}
-					onChange={(v) =>
-						v && void go(patchSearch(search(), { sort: v as ItemSort }), true)
-					}
-				/>
-				<SegmentedControl
-					class="push-right no-shrink"
-					ariaLabel={m.items_view_label()}
-					options={[
-						{
-							value: 'grid',
-							label: m.items_view_grid(),
-							icon: iconOf('layout-grid'),
-							iconOnly: true,
-						},
-						{
-							value: 'list',
-							label: m.items_view_list(),
-							icon: iconOf('list'),
-							iconOnly: true,
-						},
-					]}
-					value={view()}
-					onChange={changeView}
-				/>
+						<SearchBar
+							class="full-width"
+							ariaLabel={m.items_search_label()}
+							placeholder={m.items_search_placeholder()}
+							value={text()}
+							onInput={(v) => {
+								setText(v)
+								clearTimeout(timer)
+								timer = setTimeout(() => applyText(true), 350)
+							}}
+						/>
+					</form>
+					<ItemFilterSheet
+						search={search()}
+						facets={facets.data}
+						onChange={(s) => void go(s, true)}
+						showOwnership={seesHousehold()}
+						total={total()}
+					/>
+					<Show when={canAdd()}>
+						<Link
+							to="/items/new"
+							search={{ type: search().type, loc: search().loc }}
+							aria-label={m.nav_add_item()}
+							title={m.nav_add_item()}
+							class={buttonVariants()}
+						>
+							<Icon name="plus" size={18} />{' '}
+							<span class="wide-only">{m.common_add()}</span>
+						</Link>
+					</Show>
+				</div>
+				<div class="cluster">
+					<ItemFilterPresets search={search()} onChange={(s) => void go(s, true)} />
+					<Combobox
+						id="items-sort"
+						class="items-sort"
+						ariaLabel={m.items_sort_label()}
+						value={sort()}
+						options={sorts().map((s) => ({ value: s, label: SORT_LABEL[s]() }))}
+						onChange={(v) =>
+							v && void go(patchSearch(search(), { sort: v as ItemSort }), true)
+						}
+					/>
+					<SegmentedControl
+						class="push-right no-shrink"
+						ariaLabel={m.items_view_label()}
+						options={[
+							{
+								value: 'grid',
+								label: m.items_view_grid(),
+								icon: iconOf('layout-grid'),
+								iconOnly: true,
+							},
+							{
+								value: 'list',
+								label: m.items_view_list(),
+								icon: iconOf('list'),
+								iconOnly: true,
+							},
+						]}
+						value={view()}
+						onChange={changeView}
+					/>
+				</div>
 			</div>
 
 			<ActiveFilterChips

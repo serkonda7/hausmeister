@@ -81,6 +81,7 @@ export function MaintenanceDialog(props: {
 	const [error, setError] = createSignal('')
 	const changes = useFormChanges(
 		() =>
+			uploading() ||
 			unit() !== initialUnit ||
 			repeat() !== initialRepeat ||
 			completed() !== initialDay ||

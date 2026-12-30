@@ -132,38 +132,43 @@ export function SitePhotos(props: {
 			<Show when={!props.site.photos.length && !canEdit()}>
 				<p class="hint">{m.attachments_photos_empty()}</p>
 			</Show>
-			<Show when={canEdit() && adding()}>
-				<div class="inline-fields">
-					<FormRow id="photo-upload-group" label={m.site_photo_group()}>
-						{(a) => (
-							<Combobox
-								freeText
-								id={a.id}
-								describedBy={a['aria-describedby']}
-								options={groupOptions(props.site)}
-								value={uploadGroup()}
-								maxLength={PHOTO_GROUP_MAX}
-								onChange={setUploadGroup}
-								// Waiting files take the group when their turn comes.
-								disabled={uploading()}
-							/>
-						)}
-					</FormRow>
+			<Show when={canEdit()}>
+				{/* Stays mounted once closed, so running uploads keep their rows. */}
+				<div hidden={!adding()}>
+					<div class="stack gap-3">
+						<div class="inline-fields">
+							<FormRow id="photo-upload-group" label={m.site_photo_group()}>
+								{(a) => (
+									<Combobox
+										freeText
+										id={a.id}
+										describedBy={a['aria-describedby']}
+										options={groupOptions(props.site)}
+										value={uploadGroup()}
+										maxLength={PHOTO_GROUP_MAX}
+										onChange={setUploadGroup}
+										// Waiting files take the group when their turn comes.
+										disabled={uploading()}
+									/>
+								)}
+							</FormRow>
+						</div>
+						<UploadQueue
+							kinds={['photo']}
+							onBusyChange={setUploading}
+							upload={async (file, _kind, onProgress) => {
+								const r = await uploadSitePhoto(
+									props.site.id,
+									file,
+									uploadGroup().trim(),
+									onProgress,
+								)
+								if (r.ok) await invalidateSites(qc)
+								return r
+							}}
+						/>
+					</div>
 				</div>
-				<UploadQueue
-					kinds={['photo']}
-					onBusyChange={setUploading}
-					upload={async (file, _kind, onProgress) => {
-						const r = await uploadSitePhoto(
-							props.site.id,
-							file,
-							uploadGroup().trim(),
-							onProgress,
-						)
-						if (r.ok) await invalidateSites(qc)
-						return r
-					}}
-				/>
 			</Show>
 
 			<Viewer site={props.site} openId={props.openId} onOpen={props.onOpen} />

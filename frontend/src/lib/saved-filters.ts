@@ -6,6 +6,7 @@ import { createMemo } from 'solid-js'
 import { unwrap } from 'solid-js/store'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 
 export const savedFiltersQuery = (table: SavedFilterTable) =>
 	queryOptions({
@@ -14,15 +15,18 @@ export const savedFiltersQuery = (table: SavedFilterTable) =>
 	})
 
 /** The props of a FilterTable that save its filters. */
-export function useSavedFilters(table: SavedFilterTable) {
+export function useSavedFilters(
+	table: SavedFilterTable,
+	query = useQuery(() => savedFiltersQuery(table)),
+) {
 	const qc = useQueryClient()
-	const q = useQuery(() => savedFiltersQuery(table))
+	const data = steadyData(query)
 	/** Copies: a picked filter becomes the applied one, which a refetch must not change. */
 	const savedFilters = createMemo((): FilterTableSavedFilter[] =>
-		(q.data ?? []).map((f) => ({ name: f.name, values: structuredClone(unwrap(f.values)) })),
+		(data() ?? []).map((f) => ({ name: f.name, values: structuredClone(unwrap(f.values)) })),
 	)
 
-	/** Sends only what changed, so filters saved on another device meanwhile stay. */
+	/** Sends only what changed, so filters saved on another device meanwhile stay. False if it failed. */
 	async function onSavedFiltersChange(next: FilterTableSavedFilter[]) {
 		const before = savedFilters()
 		const { queryKey } = savedFiltersQuery(table)
@@ -34,7 +38,7 @@ export function useSavedFilters(table: SavedFilterTable) {
 			queryKey,
 			next.map(({ name, values }) => ({ name, values })),
 		)
-		await runAction(() =>
+		const done = await runAction(() =>
 			Promise.all([
 				...changed.map(({ name, values }) =>
 					rpc.savedFilters.save({ table, name, values }),
@@ -43,6 +47,7 @@ export function useSavedFilters(table: SavedFilterTable) {
 			]),
 		)
 		await qc.invalidateQueries({ queryKey })
+		return done !== undefined
 	}
 	return { savedFilters, onSavedFiltersChange }
 }

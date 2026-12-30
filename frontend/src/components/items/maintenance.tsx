@@ -1,10 +1,12 @@
+import { DropdownMenu } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import type { Level } from 'backend/src/authz'
 import { formatCents } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
 import { unwrap } from 'solid-js/store'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
+import { Icon, iconOf } from '~/components/ui/icons'
 import { maintenanceQuery } from '~/lib/maintenance/queries'
 import { type MaintenanceAction, MaintenanceDialog } from './maintenance-dialog'
 import { MaintenanceHistoryEntry } from './maintenance-entry'
@@ -54,15 +56,48 @@ export function Maintenance(props: { itemId: string; level: Level }) {
 								})
 								return (
 									<div class="stack gap-2">
-										<div class="cluster">
-											<strong class="break">{t.title}</strong>
-											<DuePill task={task()} />
+										<div class="row maintenance-head">
+											<div class="stack grow gap-1">
+												<div class="cluster">
+													<strong class="break">{t.title}</strong>
+													<DuePill task={task()} />
+												</div>
+												<p class="hint">
+													{intervalText(t)} ·{' '}
+													{d().editors.find((e) => e.id === t.assigneeId)
+														?.name ?? m.maintenance_none()}
+												</p>
+											</div>
+											<DropdownMenu
+												class={buttonVariants({
+													variant: 'ghost',
+													size: 'icon',
+												})}
+												ariaLabel={m.maintenance_actions({
+													title: t.title,
+												})}
+												title={m.item_actions()}
+												items={[
+													{
+														label: m.maintenance_edit(),
+														icon: iconOf('pencil'),
+														onSelect: () =>
+															open({ action: 'edit', task: task() }),
+													},
+													{
+														label: t.every
+															? m.maintenance_stop()
+															: m.maintenance_discard(),
+														icon: iconOf('x'),
+														danger: true,
+														onSelect: () =>
+															open({ action: 'stop', task: task() }),
+													},
+												]}
+											>
+												<Icon name="dots-vertical" size={16} />
+											</DropdownMenu>
 										</div>
-										<p class="hint">
-											{intervalText(t)} ·{' '}
-											{d().editors.find((e) => e.id === t.assigneeId)?.name ??
-												m.maintenance_none()}
-										</p>
 										<div class="cluster gap-2">
 											<TaskActions
 												task={task()}
@@ -70,24 +105,6 @@ export function Maintenance(props: { itemId: string; level: Level }) {
 													open({ action, task: task() })
 												}
 											/>
-											<Button
-												variant="ghost"
-												onClick={() =>
-													open({ action: 'edit', task: task() })
-												}
-											>
-												{m.maintenance_edit()}
-											</Button>
-											<Button
-												variant="ghost"
-												onClick={() =>
-													open({ action: 'stop', task: task() })
-												}
-											>
-												{t.every
-													? m.maintenance_stop()
-													: m.maintenance_discard()}
-											</Button>
 										</div>
 									</div>
 								)

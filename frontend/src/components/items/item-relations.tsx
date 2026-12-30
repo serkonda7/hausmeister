@@ -22,6 +22,7 @@ import { useItemWrite } from '~/components/items/use-item-write'
 import { Button } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
+import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
@@ -44,66 +45,71 @@ function RelatedRow(props: { itemId: string; row: RelationRow }) {
 	const o = () => props.row.other
 	return (
 		<li class="relation-row" data-testid="relation-row">
-			<Link
-				to="/items/$itemId"
-				params={{ itemId: o().id }}
-				class="stack gap-half grow relation-link focus-ring"
-			>
-				<span class="truncate medium">
-					<TypeIcon name={o().typeIcon} class="icon-inline" />
-					{o().name}
-				</span>
-				<span class="truncate fine-print">
-					{o().typeName}
-					<Show when={o().shortCode}>
-						{(code) => (
-							<>
-								{' '}
-								· <span class="mono short-code">{formatShortCode(code())}</span>
-							</>
-						)}
-					</Show>
-				</span>
-			</Link>
-			<div class="cluster gap-1 no-shrink relation-tools">
-				<Show when={o().tracking === 'stock' || o().minQuantity != null}>
-					<span class="small" data-testid="relation-stock">
-						{m.relations_stock({
-							quantity: formatNumber(o().quantity, 3),
-							unit: o().unit ?? '',
-						})}
+			<div class="cluster grow gap-1">
+				<Link
+					to="/items/$itemId"
+					params={{ itemId: o().id }}
+					class="stack gap-half relation-link focus-ring"
+				>
+					<span class="truncate medium">
+						<TypeIcon name={o().typeIcon} class="icon-inline" />
+						{o().name}
 					</span>
-				</Show>
-				<Show when={o().lowStock}>
-					<Pill tone="warning">{m.items_low_stock_badge()}</Pill>
-				</Show>
-				<Show when={o().status !== 'available'}>
-					<Pill variant="neutral">{statusLabel(o().status)}</Pill>
-				</Show>
-				<Show when={props.row.canRemove}>
-					<ConfirmButton
-						label={m.relations_remove()}
-						ariaLabel={m.relations_remove_label({ name: o().name })}
-						question={m.relations_remove_question({
-							role: relationRoleLabel(props.row.kind, props.row.direction),
-							name: o().name,
-						})}
-						confirmLabel={m.relations_remove()}
-						variant="ghost"
-						onConfirm={() =>
-							write(
-								() =>
-									rpc.relations.remove(
-										relationInput(props.itemId, props.row, o().id),
-									),
-								{
-									success: m.relations_removed_toast(),
-								},
-							)
-						}
-					/>
-				</Show>
+					<span class="truncate fine-print">
+						{o().typeName}
+						<Show when={o().shortCode}>
+							{(code) => (
+								<>
+									{' '}
+									· <span class="mono short-code">{formatShortCode(code())}</span>
+								</>
+							)}
+						</Show>
+					</span>
+				</Link>
+				<div class="cluster gap-1">
+					<Show when={o().tracking === 'stock' || o().minQuantity != null}>
+						<span class="small" data-testid="relation-stock">
+							{m.relations_stock({
+								quantity: formatNumber(o().quantity, 3),
+								unit: o().unit ?? '',
+							})}
+						</span>
+					</Show>
+					<Show when={o().lowStock}>
+						<Pill tone="warning">{m.items_low_stock_badge()}</Pill>
+					</Show>
+					<Show when={o().status !== 'available'}>
+						<Pill variant="neutral">{statusLabel(o().status)}</Pill>
+					</Show>
+				</div>
 			</div>
+			<Show when={props.row.canRemove}>
+				<ConfirmButton
+					label={m.relations_remove()}
+					ariaLabel={m.relations_remove_label({ name: o().name })}
+					question={m.relations_remove_question({
+						role: relationRoleLabel(props.row.kind, props.row.direction),
+						name: o().name,
+					})}
+					confirmLabel={m.relations_remove()}
+					variant="ghost"
+					size="icon"
+					onConfirm={() =>
+						write(
+							() =>
+								rpc.relations.remove(
+									relationInput(props.itemId, props.row, o().id),
+								),
+							{
+								success: m.relations_removed_toast(),
+							},
+						)
+					}
+				>
+					<Icon name="x" size={16} />
+				</ConfirmButton>
+			</Show>
 		</li>
 	)
 }
@@ -134,6 +140,8 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 		<>
 			<Button
 				variant="outline"
+				size="sm"
+				aria-label={m.relations_add()}
 				onClick={() => {
 					setRole(roleToken(RELATION_ROLES[0]!))
 					setOther(undefined)
@@ -141,7 +149,8 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 					setOpen(true)
 				}}
 			>
-				{m.relations_add()}
+				<Icon name="plus" size={16} />
+				{m.common_add()}
 			</Button>
 			<Modal
 				open={open()}

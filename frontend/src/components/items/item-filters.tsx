@@ -8,10 +8,11 @@ import type { ItemStatus } from 'shared/src/items/constants'
 import type { AttributeFilter } from 'shared/src/items/inputs'
 import type { AttributeFacet, SearchFacets } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
-import { createEffect, createMemo, createSignal, For, type JSX, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
+import { FormRow } from '~/components/ui/form-row'
 import { Icon } from '~/components/ui/icons'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
@@ -38,45 +39,81 @@ const toggle = <T,>(list: T[] | undefined, v: T, on: boolean): T[] => {
 	return on ? [...rest, v] : rest
 }
 
-function Group(props: { title: string; children: JSX.Element }) {
-	return (
-		<fieldset class="stack gap-1">
-			<legend class="subheading">{props.title}</legend>
-			{props.children}
-		</fieldset>
-	)
-}
-
 /** The location select's value for "no location, no container". */
 const UNPLACED = '__unplaced'
 
 const showEuros = (v: number | undefined) => (v === undefined ? '' : formatNumber(v))
 
-/** A "von"/"bis" pair of inputs. */
-function BoundInputs(props: {
+/** A labelled row (like `FormRow`) with a "von"/"bis" pair of inputs. */
+function RangeRow(props: {
 	id: string
+	label: string
+	hint?: string
 	date?: boolean
 	min: string
 	max: string
 	onChange: (which: 'min' | 'max', raw: string) => void
 }) {
-	return (
-		<div class="grid-2">
+	// A native date input needs the entire control column on small screens.
+	if (props.date) {
+		return (
 			<For each={['min', 'max'] as const}>
 				{(which) => (
-					<label class="stack gap-1 small">
-						{which === 'min' ? m.items_filter_min() : m.items_filter_max()}
-						<input
-							id={`${props.id}-${which}`}
-							class={inputClass}
-							type={props.date ? 'date' : 'text'}
-							inputmode={props.date ? undefined : 'decimal'}
-							value={props[which]}
-							onChange={(e) => props.onChange(which, e.currentTarget.value)}
-						/>
-					</label>
+					<FormRow
+						id={`${props.id}-${which}`}
+						label={`${props.label} ${which === 'min' ? m.items_filter_min() : m.items_filter_max()}`}
+						hint={which === 'max' ? props.hint : undefined}
+					>
+						{(a) => (
+							<input
+								{...a}
+								class={inputClass}
+								type="date"
+								value={props[which]}
+								onChange={(e) => props.onChange(which, e.currentTarget.value)}
+							/>
+						)}
+					</FormRow>
 				)}
 			</For>
+		)
+	}
+	const labelId = () => `${props.id}-label`
+	const hintId = () => `${props.id}-hint`
+	return (
+		<div
+			class="stack"
+			role="group"
+			aria-labelledby={labelId()}
+			aria-describedby={props.hint ? hintId() : undefined}
+		>
+			<span id={labelId()} class="label-text">
+				{props.label}
+			</span>
+			<div class="filter-range">
+				<For each={['min', 'max'] as const}>
+					{(which) => (
+						<label class="row small">
+							<span class="filter-bound">
+								{which === 'min' ? m.items_filter_min() : m.items_filter_max()}
+							</span>
+							<input
+								id={`${props.id}-${which}`}
+								class={inputClass}
+								type="text"
+								inputmode="decimal"
+								value={props[which]}
+								onChange={(e) => props.onChange(which, e.currentTarget.value)}
+							/>
+						</label>
+					)}
+				</For>
+			</div>
+			<Show when={props.hint}>
+				<p id={hintId()} class="hint">
+					{props.hint}
+				</p>
+			</Show>
 		</div>
 	)
 }
@@ -101,19 +138,17 @@ function PriceFilter(props: {
 		return v === null || v < 0 ? undefined : v
 	}
 	return (
-		<fieldset class="stack gap-1">
-			<legend class="subheading">{m.items_filter_price()}</legend>
-			<BoundInputs
-				id="filter-price"
-				min={showEuros(min())}
-				max={showEuros(max())}
-				onChange={(which, raw) => {
-					if (which === 'min') setMin(parse(raw))
-					else setMax(parse(raw))
-					props.onChange(min(), max())
-				}}
-			/>
-		</fieldset>
+		<RangeRow
+			id="filter-price"
+			label={m.items_filter_price()}
+			min={showEuros(min())}
+			max={showEuros(max())}
+			onChange={(which, raw) => {
+				if (which === 'min') setMin(parse(raw))
+				else setMax(parse(raw))
+				props.onChange(min(), max())
+			}}
+		/>
 	)
 }
 
@@ -140,14 +175,12 @@ function ItemFilterControls(props: Props) {
 	const tags = () => props.facets?.tags ?? []
 
 	return (
-		<div class="stack gap-3">
-			<div class="columns">
-				<div class="stack gap-1">
-					<label for="filter-type" class="subheading">
-						{m.item_field_type()}
-					</label>
+		<div class="stack gap-3 inline-fields">
+			<FormRow id="filter-type" label={m.item_field_type()} hint={m.items_filter_type_hint()}>
+				{(a) => (
 					<Combobox
-						id="filter-type"
+						id={a.id}
+						describedBy={a['aria-describedby']}
 						value={s().type ?? ''}
 						options={types().map((t) => ({
 							value: t.id,
@@ -157,37 +190,27 @@ function ItemFilterControls(props: Props) {
 						emptyLabel={m.items_filter_all_types()}
 						onChange={(v) => set({ type: v || undefined })}
 					/>
-					<p class="fine-print">{m.items_filter_type_hint()}</p>
-				</div>
-				<Show when={tags().length}>
-					<div class="stack gap-1">
-						<label for="filter-tags" class="subheading">
-							{m.item_field_tags()}
-						</label>
-						<MultiCombobox
-							id="filter-tags"
-							describedBy="filter-tags-hint"
-							values={s().tag ?? []}
-							options={tags().map((t) => ({
-								value: t.id,
-								label: t.name,
-								detail: formatNumber(t.count),
-							}))}
-							placeholder={m.items_filter_any()}
-							onChange={(tag) => set({ tag: tag.length ? tag : undefined })}
-						/>
-						<p id="filter-tags-hint" class="fine-print">
-							{m.items_filter_tags_hint()}
-						</p>
-					</div>
-				</Show>
-				<Show when={locations().length || props.facets?.unplacedCount || s().unplaced}>
-					<div class="stack gap-1">
-						<label for="filter-location" class="subheading">
-							{m.item_field_location()}
-						</label>
+				)}
+			</FormRow>
+			<Show when={props.facets?.attributes?.length}>
+				<fieldset class="stack gap-3">
+					<legend class="subheading">{m.items_filter_attributes()}</legend>
+					<For each={props.facets?.attributes ?? []}>
+						{(f) => (
+							<AttributeFilterControl
+								facet={f}
+								value={s().attr?.find((a) => a.key === f.key)}
+								onChange={(a) => props.onChange(setAttributeFilter(s(), a))}
+							/>
+						)}
+					</For>
+				</fieldset>
+			</Show>
+			<Show when={locations().length || props.facets?.unplacedCount || s().unplaced}>
+				<FormRow id="filter-location" label={m.item_field_location()}>
+					{(a) => (
 						<Combobox
-							id="filter-location"
+							id={a.id}
 							value={s().unplaced ? UNPLACED : (s().loc ?? '')}
 							options={[
 								{
@@ -210,15 +233,36 @@ function ItemFilterControls(props: Props) {
 								)
 							}
 						/>
-					</div>
-				</Show>
-				<Show when={props.showOwnership && owners().length}>
-					<div class="stack gap-1">
-						<label for="filter-owner" class="subheading">
-							{m.item_field_owner()}
-						</label>
+					)}
+				</FormRow>
+			</Show>
+			<Show when={tags().length}>
+				<FormRow
+					id="filter-tags"
+					label={m.item_field_tags()}
+					hint={m.items_filter_tags_hint()}
+				>
+					{(a) => (
 						<MultiCombobox
-							id="filter-owner"
+							id={a.id}
+							describedBy={a['aria-describedby']}
+							values={s().tag ?? []}
+							options={tags().map((t) => ({
+								value: t.id,
+								label: t.name,
+								detail: formatNumber(t.count),
+							}))}
+							placeholder={m.items_filter_any()}
+							onChange={(tag) => set({ tag: tag.length ? tag : undefined })}
+						/>
+					)}
+				</FormRow>
+			</Show>
+			<Show when={props.showOwnership && owners().length}>
+				<FormRow id="filter-owner" label={m.item_field_owner()}>
+					{(a) => (
+						<MultiCombobox
+							id={a.id}
 							values={s().owner ?? []}
 							options={owners().map((o) => ({
 								value: ownerToken(o),
@@ -228,11 +272,13 @@ function ItemFilterControls(props: Props) {
 							placeholder={m.items_filter_any()}
 							onChange={(owner) => set({ owner: owner.length ? owner : undefined })}
 						/>
-					</div>
-				</Show>
-				<Group title={m.item_field_status()}>
+					)}
+				</FormRow>
+			</Show>
+			<FormRow id="filter-status" label={m.item_field_status()}>
+				{(a) => (
 					<MultiCombobox
-						ariaLabel={m.item_field_status()}
+						id={a.id}
 						values={s().status ?? []}
 						options={statuses().map((st) => ({
 							value: st.status,
@@ -244,31 +290,28 @@ function ItemFilterControls(props: Props) {
 							set({ status: status.length ? (status as ItemStatus[]) : undefined })
 						}
 					/>
-					<Show when={!s().status?.length}>
-						<Checkbox
-							class="control-row"
-							label={m.items_filter_include_gone()}
-							checked={!!s().gone}
-							onChange={(on: boolean) => set({ gone: on || undefined })}
-						/>
-					</Show>
-				</Group>
-
-				<Show
-					when={
-						props.facets?.priceAvailable ||
-						s().pmin !== undefined ||
-						s().pmax !== undefined
-					}
-				>
-					<PriceFilter
-						min={s().pmin}
-						max={s().pmax}
-						onChange={(pmin, pmax) => set({ pmin, pmax })}
+				)}
+			</FormRow>
+			<Show
+				when={
+					props.facets?.priceAvailable || s().pmin !== undefined || s().pmax !== undefined
+				}
+			>
+				<PriceFilter
+					min={s().pmin}
+					max={s().pmax}
+					onChange={(pmin, pmax) => set({ pmin, pmax })}
+				/>
+			</Show>
+			<div class="stack gap-0 field-indent">
+				<Show when={!s().status?.length}>
+					<Checkbox
+						class="control-row"
+						label={m.items_filter_include_gone()}
+						checked={!!s().gone}
+						onChange={(on: boolean) => set({ gone: on || undefined })}
 					/>
 				</Show>
-			</div>
-			<div class="cluster">
 				<Show when={props.showOwnership}>
 					<Checkbox
 						class="control-row"
@@ -290,21 +333,6 @@ function ItemFilterControls(props: Props) {
 					onChange={(on: boolean) => set({ upcomingDates: on || undefined })}
 				/>
 			</div>
-			<Show when={props.facets?.attributes?.length}>
-				<Group title={m.items_filter_attributes()}>
-					<div class="columns gap-3">
-						<For each={props.facets?.attributes ?? []}>
-							{(f) => (
-								<AttributeFilterControl
-									facet={f}
-									value={s().attr?.find((a) => a.key === f.key)}
-									onChange={(a) => props.onChange(setAttributeFilter(s(), a))}
-								/>
-							)}
-						</For>
-					</div>
-				</Group>
-			</Show>
 		</div>
 	)
 }
@@ -334,29 +362,28 @@ function AttributeFilterControl(props: {
 			}
 		>
 			{(vals) => (
-				<div class="stack gap-1">
-					<label for={id()} class="label-text">
-						{f().label}
-					</label>
-					<MultiCombobox
-						id={id()}
-						values={values().map(String)}
-						options={vals().map((v) => ({
-							value: String(v.value),
-							label: v.label,
-							detail: formatNumber(v.count),
-						}))}
-						placeholder={m.items_filter_any()}
-						onChange={(picked) =>
-							props.onChange({
-								key: f().key,
-								values: vals()
-									.filter((v) => picked.includes(String(v.value)))
-									.map((v) => v.value),
-							})
-						}
-					/>
-				</div>
+				<FormRow id={id()} label={f().label}>
+					{(a) => (
+						<MultiCombobox
+							id={a.id}
+							values={values().map(String)}
+							options={vals().map((v) => ({
+								value: String(v.value),
+								label: v.label,
+								detail: formatNumber(v.count),
+							}))}
+							placeholder={m.items_filter_any()}
+							onChange={(picked) =>
+								props.onChange({
+									key: f().key,
+									values: vals()
+										.filter((v) => picked.includes(String(v.value)))
+										.map((v) => v.value),
+								})
+							}
+						/>
+					)}
+				</FormRow>
 			)}
 		</Show>
 	)
@@ -392,22 +419,17 @@ function RangeFilter(props: {
 			? m.items_filter_range_hint({ min: show(props.range.min), max: show(props.range.max) })
 			: ''
 	return (
-		<fieldset class="stack gap-1">
-			<legend class="label-text">
-				{props.facet.label}
-				<Show when={props.facet.unit}> ({props.facet.unit})</Show>
-			</legend>
-			<BoundInputs
-				id={`filter-attr-${props.facet.key}`}
-				date={isDate()}
-				min={show(cur().min)}
-				max={show(cur().max)}
-				onChange={apply}
-			/>
-			<Show when={hint()}>
-				<p class="fine-print">{hint()}</p>
-			</Show>
-		</fieldset>
+		<RangeRow
+			id={`filter-attr-${props.facet.key}`}
+			label={
+				props.facet.unit ? `${props.facet.label} (${props.facet.unit})` : props.facet.label
+			}
+			hint={hint()}
+			date={isDate()}
+			min={show(cur().min)}
+			max={show(cur().max)}
+			onChange={apply}
+		/>
 	)
 }
 

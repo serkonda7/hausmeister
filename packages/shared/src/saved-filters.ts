@@ -1,5 +1,5 @@
 // The saved filters of the app's tables. No ArkType here: client and server use it.
-export const SAVED_FILTER_TABLES = ['bibliography'] as const
+export const SAVED_FILTER_TABLES = ['bibliography', 'items'] as const
 export type SavedFilterTable = (typeof SAVED_FILTER_TABLES)[number]
 
 export const SAVED_FILTER_NAME_MAX = 100

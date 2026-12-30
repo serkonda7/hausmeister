@@ -4,7 +4,13 @@
 // visibility; ?from=<itemId> prefills the form with a copy of that item.
 import { createForm } from '@tanstack/solid-form'
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
+import {
+	createFileRoute,
+	Link,
+	type LinkProps,
+	notFound,
+	useNavigate,
+} from '@tanstack/solid-router'
 import { goToLogin, isSignedOutError } from 'shared/src/error-text'
 import { activeFields, type FieldDefinition } from 'shared/src/item-types/fields'
 import { flattenTree } from 'shared/src/item-types/tree'
@@ -29,6 +35,7 @@ import {
 	PhotoPickList,
 } from '~/components/attachments/photo-picks'
 import { uploadFile } from '~/components/attachments/upload-client'
+import { BackButton } from '~/components/back-button'
 import { AttributeFields } from '~/components/item-types/attribute-fields'
 import { typeOptions } from '~/components/item-types/type-options'
 import { type FoundBook, IsbnFill } from '~/components/items/isbn-fill'
@@ -55,7 +62,7 @@ import { Combobox } from '~/components/ui/combobox'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon, type IconName } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
-import { useUnsavedChanges } from '~/components/unsaved-changes'
+import { uploadLeaveText, useUnsavedChanges } from '~/components/unsaved-changes'
 import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { duplicateValues } from '~/lib/items/duplicate'
 import {
@@ -185,8 +192,10 @@ function NewItemPage() {
 				copyOf: { id: source.item.id, name: source.item.name, notes: copy.notes },
 			}
 		}
+		// Search facets can include archived types that still have inventory.
+		const available = qc.getQueryData(itemTypesQuery(false).queryKey) ?? []
 		return {
-			typeId: s.type ?? null,
+			typeId: s.type && flattenTree(available).some((t) => t.id === s.type) ? s.type : null,
 			noLastType: !!(s.type || s.isbn),
 			isbn: s.isbn,
 			base: emptyBaseValues(),
@@ -285,7 +294,21 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 		onSubmit: ({ value }) => save(value.attributes),
 	}))
 
-	useUnsavedChanges(() => touched() && !created())
+	// Once the item exists, only the photos still missing can be lost.
+	useUnsavedChanges(
+		() => (created() ? photos().length > 0 : touched()),
+		() => (created() ? uploadLeaveText() : undefined),
+	)
+
+	/** Where "cancel" leads without a page to go back to: what the form was opened for. */
+	const search = Route.useSearch()
+	const cancelTo = untrack((): Pick<LinkProps, 'to' | 'params'> => {
+		const { from, container, loc } = search()
+		const itemId = from ?? container
+		if (itemId) return { to: '/items/$itemId', params: { itemId } }
+		if (loc) return { to: '/locations/$locationId', params: { locationId: loc } }
+		return { to: '/items' }
+	})
 
 	// After "save and add next": report it and go to the first field.
 	let focusPending = !!init.previous
@@ -372,15 +395,16 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 		if (!c) return
 		setBusy(true)
 		setUploadError(null)
-		while (photos().length) {
+		while (photos().length && !disposed) {
 			const p = photos()[0]!
 			setUploadStatus(m.item_new_uploading({ total: photos().length }))
 			const r = await uploadFile(c.id, 'photo', p.file)
 			if (!r.ok) {
-				if (isSignedOutError(r.error)) return goToLogin()
 				setUploadError(actionErrorText(r.error))
 				setUploadStatus('')
 				setBusy(false)
+				// After the state above: the photos stay retryable if the user declines to leave.
+				if (isSignedOutError(r.error) && !disposed) goToLogin()
 				return
 			}
 			remove(0)
@@ -460,6 +484,7 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 											class={buttonVariants({ variant: 'outline' })}
 											to="/items/$itemId"
 											params={{ itemId: c().id }}
+											ignoreBlocker
 										>
 											{m.item_new_continue_without_photo()}
 										</Link>
@@ -675,12 +700,7 @@ function NewItemForm(props: { start: FormStart; onNext: (next: FormStart) => voi
 								{m.item_new_save_next()}
 							</Button>
 						</Show>
-						<Link
-							to="/items"
-							class={buttonVariants({ variant: 'outline', size: 'lg' })}
-						>
-							{m.common_cancel()}
-						</Link>
+						<BackButton {...cancelTo} />
 					</div>
 					<p role="status" class="success-text break">
 						<Show when={previous()}>

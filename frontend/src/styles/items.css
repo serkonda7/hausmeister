@@ -162,7 +162,34 @@
 }
 
 .filters-modal {
-	--modal-width: 44rem;
+	--modal-width: 36rem;
+	/* Keep room for native date controls on narrow phones. */
+	--field-label-width: clamp(5.5rem, 32%, 7.5rem);
+}
+/* "von" and "bis" side by side where both inputs fit, otherwise below each other. */
+.filter-range {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+	gap: var(--space-2);
+	> .row > .input {
+		flex: 1;
+		min-width: 0;
+	}
+}
+.filters-modal input[type="date"] {
+	@media (width < 40rem) {
+		padding-inline: var(--space-1);
+	}
+}
+.filter-bound {
+	flex: none;
+	width: 1.75rem;
+}
+/* Beside the sidebar the search needs the room of the button's text. */
+.items-index .wide-only {
+	@media (width < 64rem) {
+		display: none;
+	}
 }
 /* Active filter chips may shrink to the row width. */
 .chip-item {
@@ -190,6 +217,11 @@
 	color: var(--muted-foreground);
 }
 
+/* Text of a maintenance task or entry, level with its action menu. */
+.maintenance-head {
+	align-items: start;
+}
+
 /* Related items (src/components/items/item-relations.tsx). */
 .relation-row {
 	display: flex;
@@ -199,14 +231,14 @@
 	border-radius: var(--radius-md);
 	padding: var(--space-1) var(--space-2);
 }
+/* Stock and badges go below the name where they don't fit beside it. */
 .relation-link {
+	flex: 1 1 10rem;
+	min-width: 0;
 	border-radius: var(--radius-sm);
 	&:hover {
 		text-decoration: underline;
 	}
-}
-.relation-tools {
-	justify-content: flex-end;
 }
 
 /* Tag link on the item page. */
@@ -225,7 +257,7 @@
 
 /* Sort select of the item list: fills the row on phones, fixed from 40rem. */
 .items-sort {
-	flex: 1;
+	flex: 1 1 8rem;
 	min-width: 0;
 	@media (min-width: 40rem) {
 		flex: none;
@@ -486,18 +518,8 @@
 @media (width < 40rem) {
 	.items-index {
 		gap: var(--space-2);
-		.page-heading {
-			flex-basis: min-content;
-		}
-		.page-header .btn {
-			width: var(--control-height);
-			padding: 0;
-		}
 		.result-count {
 			padding-top: var(--space-2);
-		}
-		.row:has(.items-sort) {
-			gap: var(--space-1);
 		}
 	}
 	.item-row {
