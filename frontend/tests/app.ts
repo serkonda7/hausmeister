@@ -26,8 +26,8 @@ export const ADMIN: SessionUser = {
 	rights: ADMIN_RIGHTS,
 }
 
-/** Serves the app to `user`. Procedures without an answer here fail with 404. */
-export function serveApp(user: SessionUser) {
+/** Serves the app to `user`. Procedures without an answer here or in `more` fail with 404. */
+export function serveApp(user: SessionUser, more: Record<string, unknown> = {}) {
 	const answers: Record<string, unknown> = {
 		'auth.session': user,
 		'notifications.unread': { unread: 0 },
@@ -38,6 +38,7 @@ export function serveApp(user: SessionUser) {
 		'mapPins.list': [],
 		'locations.list': [],
 		'bibliography.list': [],
+		...more,
 	}
 	const server = Bun.serve({
 		hostname: '127.0.0.1',

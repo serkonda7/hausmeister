@@ -295,24 +295,11 @@
 	margin-inline: auto;
 	width: 100%;
 }
-/* Other ways to add something, beside the title on phones too. */
-.siteform > .page-header {
-	flex-wrap: nowrap;
-	& > .page-heading {
-		flex: 1 1 0;
-		min-width: 0;
-	}
-}
-.siteform-other {
-	display: flex;
-	flex-shrink: 0;
-	gap: var(--space-2);
-	@media (width < 40rem) {
-		& > .btn {
-			gap: var(--space-1);
-			padding-inline: var(--space-2);
-		}
-	}
+/* The tabs of the pages that add something (components/sites/add-page.tsx) bring their own line. */
+.siteform > .page-header:has(+ .page-tabs) {
+	border-bottom: 0;
+	padding-bottom: 0;
+	margin-bottom: calc(-1 * var(--space-3));
 }
 /* The button sits inside the input, so full coordinates fit on phones. */
 .siteform-position {
@@ -328,11 +315,21 @@
 }
 .siteform-photo-actions {
 	display: flex;
-	flex-wrap: wrap;
 	gap: var(--space-2);
 	& > button {
-		flex: 1 1 8rem;
+		flex: 1 1 0;
+		min-width: 0;
 		min-height: max(2.75rem, var(--control-height));
+		/* Both fit beside the label on phones, too. */
+		@media (width < 40rem) {
+			gap: var(--space-1);
+			padding-inline: var(--space-1);
+		}
+		@media (width < 24rem) {
+			& > svg {
+				display: none;
+			}
+		}
 	}
 }
 /* Map, article and thumbnails take the whole width, not only the input column. */
@@ -375,8 +372,28 @@
 
 /* The import (routes/_authed/map.import.tsx, components/sites/import-list.tsx). */
 .siteimport-text {
-	min-height: 10rem;
+	min-height: 6rem;
 	max-height: 50vh;
+}
+.siteimport-source {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	& > .grow {
+		min-width: 0;
+	}
+	& > .btn {
+		flex-shrink: 0;
+		padding-inline: var(--space-1);
+	}
+}
+/* Long file names wrap instead of running off a phone's screen. */
+.btn.siteimport-file {
+	max-width: 100%;
+	height: auto;
+	min-height: var(--control-height);
+	white-space: normal;
+	text-align: left;
 }
 .siteimport-row {
 	display: grid;

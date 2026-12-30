@@ -114,13 +114,15 @@ function AreaSwitcher(props: {
 	)
 }
 
-/** The grouped main navigation (sidebar and drawer), with quick-add actions. */
+/** The grouped main navigation (sidebar and drawer). */
 function MainNav(props: {
 	user: SessionUser
 	area: Area
 	collapsed?: boolean
 	/** The collapsed rail expands over the page while the mouse rests on it. */
 	expandOnHover?: boolean
+	/** Shows the "+" beside entries that can be added to. */
+	quickAdd?: boolean
 	class?: string
 }) {
 	const location = useLocation()
@@ -131,7 +133,7 @@ function MainNav(props: {
 		icon: iconOf(entry.icon),
 		active: isActiveEntry(location().pathname, entry),
 		actions:
-			entry.add && canAdd(entry, props.user)
+			props.quickAdd && entry.add && canAdd(entry, props.user)
 				? [{ label: entry.add.label(), icon: iconOf('plus'), href: entry.add.to }]
 				: undefined,
 	})
@@ -400,6 +402,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 					area={area()}
 					collapsed={collapsed()}
 					expandOnHover
+					quickAdd
 					class="shell-sidebar"
 				/>
 				<main

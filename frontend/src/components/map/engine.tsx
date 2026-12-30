@@ -111,6 +111,7 @@ const stateClass = (d: MapMarker) =>
 		d.part ? 'map-part' : 'map-pin',
 		d.personal && 'personal',
 		d.gone && 'gone',
+		d.muted && 'muted-pin',
 		d.unconfirmed && 'unconfirmed',
 	]
 		.filter(Boolean)

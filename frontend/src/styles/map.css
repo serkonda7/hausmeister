@@ -112,7 +112,8 @@
 		--pin: var(--warning);
 	}
 	/* After unconfirmed: a gone place stays grey and only gets the badge. */
-	&.gone {
+	&.gone,
+	&.muted-pin {
 		--pin: var(--muted-foreground);
 	}
 }

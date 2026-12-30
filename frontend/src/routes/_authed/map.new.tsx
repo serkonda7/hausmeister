@@ -15,6 +15,7 @@ import {
 	PhotoPickList,
 } from '~/components/attachments/photo-picks'
 import { uploadSitePhoto } from '~/components/attachments/upload-client'
+import { AddPage } from '~/components/sites/add-page'
 import { PositionField } from '~/components/sites/position-field'
 import { formatCoordinates } from '~/components/sites/position-parse'
 import { SiteDetails, SiteNameAndCategory, SiteVisibilityField } from '~/components/sites/site-form'
@@ -27,8 +28,6 @@ import {
 	type SiteValues,
 } from '~/components/sites/site-form-values'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { Icon } from '~/components/ui/icons'
-import { PageHeader } from '~/components/ui/page-header'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc, type RpcInput } from '~/lib/rpc'
 import { actionErrorText, runAction } from '~/lib/run-action'
@@ -135,29 +134,7 @@ function NewSitePage() {
 	const locked = () => busy() || !!created()
 
 	return (
-		<div class="siteform stack gap-4">
-			<PageHeader title={m.nav_map_add()}>
-				<nav class="siteform-other" aria-label={m.siteform_other()}>
-					<Link
-						to="/map"
-						search={{ create: 'pin' }}
-						class={buttonVariants({ variant: 'outline' })}
-						aria-label={m.mappin_add()}
-						title={m.mappin_add()}
-					>
-						<Icon name="map-pin" size={18} /> {m.mappin_kind()}
-					</Link>
-					<Link
-						to="/map/import"
-						class={buttonVariants({ variant: 'outline' })}
-						aria-label={m.siteimport_many()}
-						title={m.siteimport_many()}
-					>
-						<Icon name="upload" size={18} /> {m.siteimport_short()}
-					</Link>
-				</nav>
-			</PageHeader>
-
+		<AddPage title={m.nav_map_add()} spot={search()}>
 			<Show when={created() && failure()}>
 				<div role="alert" class="danger-box">
 					<p class="label-text">
@@ -228,6 +205,6 @@ function NewSitePage() {
 					</Show>
 				</div>
 			</form>
-		</div>
+		</AddPage>
 	)
 }

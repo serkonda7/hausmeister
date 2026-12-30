@@ -200,7 +200,7 @@
 	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-3);
 }
-.page-section:not(:first-child, .page-header + *) {
+.page-section:not(:first-child, .page-header + *, .page-tabs + *) {
 	border-top: 1px solid var(--border);
 	padding-top: var(--space-4);
 }

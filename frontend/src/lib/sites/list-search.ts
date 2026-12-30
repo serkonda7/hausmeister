@@ -1,4 +1,4 @@
-// The URL state of /map, /sites and /map/new, and the filtering of the (already
+// The URL state of /map, /sites, /map/new and /map/pin, and the filtering of the (already
 // authorised) site list. No ArkType here: validateSearch is in the entry chunk.
 
 import {
@@ -26,8 +26,6 @@ export type MapSearch = {
 	view?: 'list'
 	/** The selected entry or pin. */
 	site?: string
-	/** Opens the dialog for a new pin. */
-	create?: 'pin'
 }
 
 /** The known values of a list filter; none at all leaves the filter off. */
@@ -46,7 +44,6 @@ export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
 		sort: oneOf(['distance', 'updated'] as const, raw.sort),
 		view: oneOf(['list'] as const, raw.view),
 		site: id(raw.site),
-		create: oneOf(['pin'] as const, raw.create),
 	}
 }
 
@@ -64,7 +61,7 @@ export const NO_FILTERS = {
 export type SiteListSearch = SiteFilterSearch & Pick<MapSearch, 'sort'>
 
 export function parseSiteListSearch(raw: Record<string, unknown>): SiteListSearch {
-	const { view: _view, site: _site, create: _create, ...search } = parseMapSearch(raw)
+	const { view: _view, site: _site, ...search } = parseMapSearch(raw)
 	return search
 }
 

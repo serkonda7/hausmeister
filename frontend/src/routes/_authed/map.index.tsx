@@ -3,12 +3,13 @@
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
+import type { MapPinRow } from 'shared/src/map-pins/types'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { distanceMeters } from 'shared/src/sites/distance'
 import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from 'solid-js'
 import { PinCard } from '~/components/map-pins/pin-card'
-import { PinDialog, type PinDraft } from '~/components/map-pins/pin-dialog'
+import { PinDialog } from '~/components/map-pins/pin-dialog'
 import { type MapPoint, SiteMap } from '~/components/map/site-map'
 import { MapCard } from '~/components/sites/map-card'
 import { MapList } from '~/components/sites/map-list'
@@ -50,6 +51,12 @@ export const Route = createFileRoute('/_authed/map/')({
 	},
 	head: () => ({ meta: [{ title: `${m.nav_map()} · ${m.area_spurnase()}` }] }),
 	component: MapPage,
+})
+
+/** A spot on the map for the page of a new entry or pin. */
+const spotSearch = (at: MapPoint) => ({
+	lat: Number(at.lat.toFixed(6)),
+	lng: Number(at.lng.toFixed(6)),
 })
 
 const byName = (a: MapEntry, b: MapEntry) => a.name.localeCompare(b.name, 'de')
@@ -132,13 +139,7 @@ function MapPage() {
 	// Right click or long press: a pin to adjust, then "new entry here".
 	const [spot, setSpot] = createSignal<MapPoint>()
 
-	const [pinDraft, setPinDraft] = createSignal<PinDraft>()
-	// `?create=pin` (the link on /map/new) only opens the dialog: closing it must not navigate, which its form would question.
-	createEffect(() => {
-		if (!search().create) return
-		if (writer()) setPinDraft({})
-		void go({ create: undefined })
-	})
+	const [editedPin, setEditedPin] = createSignal<MapPinRow>()
 
 	const box = createSearchText(
 		() => search().q,
@@ -372,7 +373,7 @@ function MapPage() {
 											pin={pin()}
 											distance={distance(pin())}
 											canEdit={writer()}
-											onEdit={() => setPinDraft({ pin: pin() })}
+											onEdit={() => setEditedPin(pin())}
 											onDelete={() => {
 												const { id, version } = pin()
 												return pinWrite.write(() =>
@@ -392,19 +393,16 @@ function MapPage() {
 					<div class="mappage-card mappage-card-plain" role="status">
 						<p class="medium">{m.mappage_spot()}</p>
 						<div class="cluster">
-							<Link
-								to="/map/new"
-								search={{
-									lat: Number(at().lat.toFixed(6)),
-									lng: Number(at().lng.toFixed(6)),
-								}}
-								class={buttonVariants()}
-							>
+							<Link to="/map/new" search={spotSearch(at())} class={buttonVariants()}>
 								<Icon name="plus" size={18} /> {m.nav_map_add()}
 							</Link>
-							<Button variant="secondary" onClick={() => setPinDraft({ at: at() })}>
+							<Link
+								to="/map/pin"
+								search={spotSearch(at())}
+								class={buttonVariants({ variant: 'secondary' })}
+							>
 								<Icon name="map-pin" size={18} /> {m.mappin_add()}
-							</Button>
+							</Link>
 							<Button variant="outline" onClick={() => setSpot(undefined)}>
 								{m.common_cancel()}
 							</Button>
@@ -413,14 +411,7 @@ function MapPage() {
 				)}
 			</Show>
 
-			<PinDialog
-				draft={pinDraft()}
-				onClose={() => setPinDraft(undefined)}
-				onCreated={(id) => {
-					setSpot(undefined)
-					void go({ ...NO_FILTERS, view: undefined, site: id })
-				}}
-			/>
+			<PinDialog pin={editedPin()} onClose={() => setEditedPin(undefined)} />
 		</div>
 	)
 }

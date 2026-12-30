@@ -21,7 +21,8 @@ export type ImportRow = {
 	/** Its page elsewhere, shown instead of the details. */
 	link?: string
 }
-export type ImportResult = { rows: ImportRow[] } | { error: string }
+/** `name`: of the map the rows are from, if it has one. */
+export type ImportResult = { rows: ImportRow[]; name?: string } | { error: string }
 
 /** The list, a list inside an object ({ "sites": […] }), or a single entry. */
 function findList(json: unknown): unknown[] {

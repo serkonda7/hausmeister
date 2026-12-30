@@ -70,16 +70,25 @@ function SpurnaseHome() {
 						{m.common_search()}
 					</Button>
 				</form>
-				<div class="quick-actions">
-					<Show when={writer()}>
+				<Show when={writer()}>
+					<div class="quick-actions">
 						<Link to="/map/new" class={buttonVariants({ size: 'lg' })}>
 							<Icon name="plus" size={18} /> {m.nav_map_add()}
 						</Link>
-					</Show>
-					<Link to="/map" class={buttonVariants({ size: 'lg', variant: 'secondary' })}>
-						<Icon name="map" size={18} /> {m.nav_map()}
-					</Link>
-				</div>
+						<Link
+							to="/map/pin"
+							class={buttonVariants({ size: 'lg', variant: 'secondary' })}
+						>
+							<Icon name="map-pin" size={18} /> {m.mappin_add()}
+						</Link>
+						<Link
+							to="/map/import"
+							class={buttonVariants({ size: 'lg', variant: 'secondary' })}
+						>
+							<Icon name="upload" size={18} /> {m.siteimport_open()}
+						</Link>
+					</div>
+				</Show>
 			</header>
 
 			<Section

@@ -16,6 +16,8 @@ export type MapMarker = MapPoint & {
 	shape?: SiteShape | null
 	/** Nothing is left there: dashed grey instead of the accent. */
 	gone: boolean
+	/** Not chosen: grey. */
+	muted?: boolean
 	/** The family's own pin, not a site: teal. */
 	personal?: boolean
 	/** Not checked yet: amber, with a question mark on the corner. */

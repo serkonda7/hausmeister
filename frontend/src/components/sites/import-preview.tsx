@@ -52,11 +52,13 @@ export function ImportPreview(props: {
 	rows: ImportRow[]
 	/** Row id -> why it may be a duplicate. */
 	duplicates: ReadonlyMap<string, string>
-	hint: string
+	hint?: string
+	/** What the rows are from, as the heading; `change` goes back to choosing it. */
+	source?: { name: string; kind?: string; change: () => void }
 	invalidText?: (count: number) => string
-	/** Ticked until someone changes it. */
+	/** Ticked until someone changes it, except for likely duplicates. */
 	preselect?: boolean
-	/** Pins for all rows, not only the ticked ones, and one for the place they are around. */
+	/** A pin for the place the rows are around. Without it, the pins of unticked rows are grey. */
 	around?: MapMarker
 	/** Start values, read once. */
 	check: SiteCheck
@@ -70,25 +72,24 @@ export function ImportPreview(props: {
 	const busy = () => props.importer.busy()
 
 	const valid = createMemo(() => props.rows.filter((r): r is Taken => !!r.entry))
-	const isTaken = (id: string) => props.importer.chosen().get(id) ?? !!props.preselect
+	const isTaken = (id: string) =>
+		props.importer.chosen().get(id) ?? (!!props.preselect && !props.duplicates.has(id))
 	const taken = createMemo(() => valid().filter((r) => isTaken(r.id)))
 	const skipped = createMemo(
 		() => new Set(props.rows.filter((r) => !isTaken(r.id)).map((r) => r.id)),
 	)
 	const invalidCount = () => props.rows.length - valid().length
-	const duplicateTaken = () => taken().some((r) => props.duplicates.has(r.id))
+	const selectedText = () =>
+		m.siteimport_selected({ count: taken().length, total: props.rows.length })
 	const tooMany = () => taken().length > SITE_IMPORT_MAX
 	const markers = createMemo(() => [
 		...(props.around ? [props.around] : []),
-		...(props.around ? valid() : taken()).map(({ id, name, entry }) =>
-			siteMarker(id, name, { ...entry, unconfirmed: check() === 'unconfirmed' }),
-		),
+		...valid().map(({ id, name, entry }) => ({
+			...siteMarker(id, name, { ...entry, unconfirmed: check() === 'unconfirmed' }),
+			muted: !props.around && skipped().has(id),
+		})),
 	])
 
-	function toggle(id: string, take: boolean) {
-		props.importer.choose([id], take)
-		if (!take && !props.around && focused() === id) setFocused(undefined)
-	}
 	function showPin(id: string) {
 		setFocused(id)
 		map?.scrollIntoView({ block: 'nearest' })
@@ -107,10 +108,32 @@ export function ImportPreview(props: {
 	return (
 		<section class="page-section" aria-labelledby="siteimport-result">
 			<div class="stack gap-1">
-				<h2 id="siteimport-result" tabIndex={-1} class="section-title focus-ring">
-					{m.siteimport_entries()}
-				</h2>
-				<p class="hint">{props.hint}</p>
+				<div class="siteimport-source">
+					<div class="grow">
+						<h2
+							id="siteimport-result"
+							tabIndex={-1}
+							class="section-title break focus-ring"
+						>
+							{props.source?.name ?? m.siteimport_entries()}
+						</h2>
+						<p class="hint" role="status">
+							{[props.source?.kind, selectedText()].filter(Boolean).join(' · ')}
+						</p>
+					</div>
+					<Show when={props.source}>
+						{(source) => (
+							<Button
+								variant="link"
+								disabled={busy()}
+								onClick={() => source().change()}
+							>
+								{m.siteimport_change()}
+							</Button>
+						)}
+					</Show>
+				</div>
+				<Show when={props.hint}>{(hint) => <p class="hint">{hint()}</p>}</Show>
 				<Show when={invalidCount()}>
 					<p class="error-text">{props.invalidText?.(invalidCount())}</p>
 				</Show>
@@ -125,32 +148,13 @@ export function ImportPreview(props: {
 					/>
 				</div>
 			</Show>
-			<div class="split">
-				<span class="hint" role="status">
-					{m.siteimport_selected({ count: taken().length, total: props.rows.length })}
-				</span>
-				<Show when={duplicateTaken()}>
-					<Button
-						variant="outline"
-						size="sm"
-						disabled={busy()}
-						onClick={() => {
-							props.importer.choose(props.duplicates.keys(), false)
-							setFocused(undefined)
-						}}
-					>
-						{m.siteimport_deselect_duplicates()}
-					</Button>
-				</Show>
-			</div>
 			<ImportList
 				rows={props.rows}
 				duplicates={props.duplicates}
 				skipped={skipped()}
 				focused={focused()}
 				disabled={busy()}
-				allPins={!!props.around}
-				onToggle={toggle}
+				onToggle={(id, take) => props.importer.choose([id], take)}
 				onFocus={showPin}
 			/>
 			<div class="inline-fields stack gap-3">
@@ -166,7 +170,9 @@ export function ImportPreview(props: {
 						value={check()}
 						onChange={setCheck}
 					/>
-					<p class="hint">{m.siteimport_check_state_hint()}</p>
+					<Show when={!props.source}>
+						<p class="hint">{m.siteimport_check_state_hint()}</p>
+					</Show>
 				</div>
 				<div class="stack">
 					<span id="siteimport-visibility" class="label-text label">
@@ -183,11 +189,13 @@ export function ImportPreview(props: {
 						value={visibility()}
 						onChange={setVisibility}
 					/>
-					<p class="hint">
-						{visibility() === 'household'
-							? m.site_visibility_household_hint()
-							: m.siteimport_private_hint()}
-					</p>
+					<Show when={!props.source}>
+						<p class="hint">
+							{visibility() === 'household'
+								? m.site_visibility_household_hint()
+								: m.siteimport_private_hint()}
+						</p>
+					</Show>
 				</div>
 			</div>
 			<div class="save-bar save-bar-sticky">

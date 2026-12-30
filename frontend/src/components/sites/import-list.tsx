@@ -31,8 +31,6 @@ export function ImportList(props: {
 	/** The row whose pin is highlighted. */
 	focused?: string
 	disabled?: boolean
-	/** The map also has pins for the rows not taken. */
-	allPins?: boolean
 	onToggle: (id: string, take: boolean) => void
 	onFocus: (id: string) => void
 }) {
@@ -73,7 +71,6 @@ export function ImportList(props: {
 											type="button"
 											class="siteimport-name focus-ring"
 											aria-pressed={props.focused === row.id}
-											disabled={!props.allPins && props.skipped.has(row.id)}
 											onClick={() => props.onFocus(row.id)}
 										>
 											<Icon

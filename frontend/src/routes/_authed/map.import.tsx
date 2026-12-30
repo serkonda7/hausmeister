@@ -1,11 +1,13 @@
-// Preview one or more entries on the map and save the selected ones together.
+// Import entries in two steps: choose a source, then check what was found and save the ticked ones.
+import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, notFound } from '@tanstack/solid-router'
+import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { MAP_LINK_MAX } from 'shared/src/sites/constants'
-import { createSignal, Show } from 'solid-js'
+import { createSignal, Match, Show, Switch } from 'solid-js'
 import { CopyPrompt } from '~/components/ai-import/copy-prompt'
+import { AddPage } from '~/components/sites/add-page'
 import { parseKml, readMapFile } from '~/components/sites/import-map-file'
 import {
 	findDuplicates,
@@ -15,18 +17,17 @@ import {
 } from '~/components/sites/import-parse'
 import { createSiteImport, ImportPreview } from '~/components/sites/import-preview'
 import { importPrompt } from '~/components/sites/import-prompt'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
-import { PageHeader } from '~/components/ui/page-header'
 import { Textarea } from '~/components/ui/textarea'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText, runAction } from '~/lib/run-action'
 import { sitesQuery } from '~/lib/sites/queries'
 
-/** Where the rows come from, and the field that shows its errors. */
+/** Where the rows come from; its field is `siteimport-<source>`. */
 type Source = 'link' | 'file' | 'json'
 
 export const Route = createFileRoute('/_authed/map/import')({
@@ -42,86 +43,94 @@ export const Route = createFileRoute('/_authed/map/import')({
 
 function ImportPage() {
 	const sites = useQuery(() => sitesQuery())
-	const [text, setText] = createSignal('')
+	const [source, setSource] = createSignal<Source>('link')
 	const [link, setLink] = createSignal('')
+	const [file, setFile] = createSignal<File>()
+	const [text, setText] = createSignal('')
 	const [error, setError] = createSignal<{ source: Source; text: string }>()
-	const [source, setSource] = createSignal<Source>('json')
-	const [fileName, setFileName] = createSignal<string>()
-	/** The map being read. */
-	const [reading, setReading] = createSignal<'link' | 'file'>()
-	/** The checked text; edits drop it, so the preview never shows something else. */
-	const [rows, setRows] = createSignal<ImportRow[]>()
+	const [reading, setReading] = createSignal(false)
+	/** What was found; while there is something, it replaces the choice of the source. */
+	const [found, setFound] = createSignal<{ rows: ImportRow[]; name: string }>()
 	const importer = createSiteImport()
 	const { saved } = importer
-	const busy = () => importer.busy() || !!reading()
 	const errorOf = (of: Source) => (error()?.source === of ? error()?.text : undefined)
 	const fromMap = () => source() !== 'json'
 	let picker!: HTMLInputElement
-	useUnsavedChanges(() => !saved() && (!!text().trim() || !!rows()))
+	useUnsavedChanges(() => !saved() && (!!text().trim() || !!found()))
 
-	function edit(value: string) {
-		setText(value)
-		setRows(undefined)
-		setError(undefined)
-	}
+	const focusSoon = (id: string) => queueMicrotask(() => document.getElementById(id)?.focus())
 
-	function preview() {
-		show('json', parseImport(text()))
-	}
-
-	async function readFile(file: File) {
-		setReading('file')
-		const result = await readMapFile(file)
-		setReading(undefined)
-		setFileName(file.name)
-		show('file', result)
-	}
-
-	async function readLink() {
-		setReading('link')
-		let failed: string | undefined
+	async function read(from: Source): Promise<ImportResult> {
+		if (from === 'json') {
+			return text().trim() ? parseImport(text()) : { error: m.siteimport_json_missing() }
+		}
+		if (from === 'file') {
+			const picked = file()
+			return picked ? readMapFile(picked) : { error: m.siteimport_file_missing() }
+		}
+		if (!link().trim()) return { error: m.siteimport_link_missing() }
+		let failed = ''
 		const map = await runAction(() => rpc.sites.mapLink({ link: link() }), {
 			onError: (err) => {
 				failed = actionErrorText(err)
 				return true
 			},
 		})
-		setReading(undefined)
-		if (map) show('link', parseKml(map.kml))
-		else if (failed) show('link', { error: failed })
+		return map ? parseKml(map.kml) : { error: failed }
 	}
 
-	function show(from: Source, result: ImportResult) {
-		importer.reset()
+	const nameOf = (from: Source) =>
+		from === 'json'
+			? m.siteimport_ai_title()
+			: from === 'file'
+				? (file()?.name ?? '')
+				: m.siteimport_link()
+
+	async function next(e: SubmitEvent) {
+		e.preventDefault()
+		if (reading()) return
+		const from = source()
 		setError(undefined)
-		setSource(from)
-		if (from !== 'file') setFileName(undefined)
+		setReading(true)
+		const result = await read(from)
+		setReading(false)
 		if ('error' in result) {
-			setRows(undefined)
 			setError({ source: from, text: result.error })
-			document.getElementById(`siteimport-${from}`)?.focus()
-			return
+			return focusSoon(`siteimport-${from}`)
 		}
-		setRows(result.rows)
-		queueMicrotask(() => document.getElementById('siteimport-result')?.focus())
+		importer.reset()
+		setFound({ rows: result.rows, name: result.name || nameOf(from) })
+		focusSoon('siteimport-result')
 	}
 
-	return (
-		<div class="siteform stack gap-4">
-			<PageHeader title={m.siteimport_title()} />
+	/** Back to the source; what was entered is still there. */
+	function change() {
+		setFound(undefined)
+		focusSoon(`siteimport-${source()}`)
+	}
 
-			<section class="page-section inline-fields" aria-labelledby="siteimport-map-title">
-				<h2 id="siteimport-map-title" class="section-title">
-					{m.siteimport_map_title()}
-				</h2>
-				<form
-					class="stack gap-3"
-					noValidate
-					onSubmit={(e) => {
-						e.preventDefault()
-						if (link().trim() && !busy()) void readLink()
-					}}
-				>
+	/** Under the name, unless that already says it. */
+	const kindOf = (name: string) => {
+		const label = { link: m.siteimport_link(), file: m.siteimport_file(), json: '' }[source()]
+		return label === name ? '' : label
+	}
+
+	const sourceForm = () => (
+		<form class="stack gap-3 inline-fields" noValidate onSubmit={next}>
+			<SegmentedControl
+				ariaLabel={m.siteimport_source_label()}
+				layout="grid"
+				disabled={reading()}
+				options={[
+					{ value: 'link', label: m.siteimport_source_link() },
+					{ value: 'file', label: m.siteimport_source_file() },
+					{ value: 'json', label: m.siteimport_source_ai() },
+				]}
+				value={source()}
+				onChange={setSource}
+			/>
+			<Switch>
+				<Match when={source() === 'link'}>
 					<FormRow
 						id="siteimport-link"
 						label={m.siteimport_link()}
@@ -134,100 +143,109 @@ function ImportPage() {
 								inputMode="url"
 								autocomplete="off"
 								maxLength={MAP_LINK_MAX}
-								placeholder="https://maps.app.goo.gl/…"
+								placeholder="maps.app.goo.gl/…"
 								value={link()}
-								disabled={busy()}
-								onInput={(e) => setLink(e.currentTarget.value)}
+								disabled={reading()}
+								onInput={(e) => {
+									setLink(e.currentTarget.value)
+									setError(undefined)
+								}}
 							/>
 						)}
 					</FormRow>
-					<Button type="submit" class="self-start" disabled={busy() || !link().trim()}>
-						{reading() === 'link'
-							? m.siteimport_link_loading()
-							: m.siteimport_link_load()}
+				</Match>
+				<Match when={source() === 'file'}>
+					<FormRow
+						id="siteimport-file"
+						label={m.siteimport_file()}
+						hint={m.siteimport_file_hint()}
+						error={errorOf('file')}
+					>
+						{(a) => (
+							<Button
+								{...a}
+								variant="secondary"
+								class="siteimport-file"
+								disabled={reading()}
+								onClick={() => picker.click()}
+							>
+								<Icon name="upload" size={18} />
+								<span class="break">
+									{file()?.name ?? m.siteimport_file_pick()}
+								</span>
+							</Button>
+						)}
+					</FormRow>
+					{/* No `accept`: phones do not know the types and would grey the files out. */}
+					<input
+						ref={picker}
+						type="file"
+						class="sr-only"
+						tabIndex={-1}
+						aria-hidden="true"
+						data-testid="siteimport-file-input"
+						onChange={(e) => {
+							const picked = e.currentTarget.files?.[0]
+							e.currentTarget.value = ''
+							if (!picked) return
+							setFile(picked)
+							setError(undefined)
+						}}
+					/>
+				</Match>
+				<Match when={source() === 'json'}>
+					<div class="stack">
+						<span class="label-text label">{m.siteimport_prompt_label()}</span>
+						<CopyPrompt prompt={importPrompt} />
+						<p class="hint">{m.siteimport_intro()}</p>
+					</div>
+					<FormRow
+						id="siteimport-json"
+						label={m.siteimport_json()}
+						error={errorOf('json')}
+					>
+						{(a) => (
+							<Textarea
+								{...a}
+								class="siteimport-text mono"
+								rows={4}
+								spellcheck={false}
+								placeholder={m.siteimport_json_placeholder()}
+								value={text()}
+								disabled={reading()}
+								onInput={(e) => {
+									setText(e.currentTarget.value)
+									setError(undefined)
+								}}
+							/>
+						)}
+					</FormRow>
+				</Match>
+			</Switch>
+			<div class="save-bar save-bar-sticky">
+				<div class="cluster gap-2">
+					<Button type="submit" size="lg" class="grow" disabled={reading()}>
+						{reading() ? m.siteimport_link_loading() : m.siteimport_next()}
 					</Button>
-				</form>
-				<FormRow
-					id="siteimport-file"
-					label={m.siteimport_file()}
-					hint={m.siteimport_file_hint()}
-					error={errorOf('file')}
-				>
-					{(a) => (
-						<Button
-							{...a}
-							variant="outline"
-							class="self-start"
-							disabled={busy()}
-							onClick={() => picker.click()}
-						>
-							<Icon name="upload" size={18} />
-							<span class="break">{fileName() ?? m.siteimport_file_pick()}</span>
-						</Button>
-					)}
-				</FormRow>
-				{/* No `accept`: phones do not know the types and would grey the files out. */}
-				<input
-					ref={picker}
-					type="file"
-					class="sr-only"
-					tabIndex={-1}
-					aria-hidden="true"
-					data-testid="siteimport-file-input"
-					onChange={(e) => {
-						const file = e.currentTarget.files?.[0]
-						e.currentTarget.value = ''
-						if (file) void readFile(file)
-					}}
-				/>
-			</section>
-
-			<div class="stack gap-3">
-				<h2 class="section-title">{m.siteimport_ai_title()}</h2>
-				<p class="hint">{m.siteimport_intro()}</p>
-				<CopyPrompt prompt={importPrompt} />
+					<Link to="/map" class={buttonVariants({ variant: 'outline', size: 'lg' })}>
+						{m.common_cancel()}
+					</Link>
+				</div>
 			</div>
+		</form>
+	)
 
-			<form
-				class="stack gap-3 inline-fields"
-				noValidate
-				onSubmit={(e) => {
-					e.preventDefault()
-					preview()
-				}}
-			>
-				<FormRow id="siteimport-json" label={m.siteimport_json()} error={errorOf('json')}>
-					{(a) => (
-						<Textarea
-							{...a}
-							class="siteimport-text mono"
-							spellcheck={false}
-							value={text()}
-							disabled={busy()}
-							onInput={(e) => edit(e.currentTarget.value)}
-						/>
-					)}
-				</FormRow>
-				<Button
-					type="submit"
-					class="self-start"
-					variant={rows() ? 'outline' : 'default'}
-					disabled={busy() || !text().trim()}
-				>
-					{m.siteimport_preview()}
-				</Button>
-			</form>
-
-			{/* Keyed: a new preview gets a new map that fits its pins. */}
-			<Show when={rows()} keyed>
-				{(list) => (
+	return (
+		<AddPage title={m.siteimport_title()}>
+			<Show when={found()} keyed fallback={sourceForm()}>
+				{({ rows, name }) => (
 					<ImportPreview
 						importer={importer}
-						rows={list}
-						duplicates={findDuplicates(list, sites.data ?? [])}
-						hint={
-							fromMap() ? m.siteimport_check_hint_file() : m.siteimport_check_hint()
-						}
+						rows={rows}
+						duplicates={findDuplicates(rows, sites.data ?? [])}
+						source={{ name, kind: kindOf(name), change }}
+						// Of a map only the category is guessed; an AI may have made up everything.
+						hint={fromMap() ? undefined : m.siteimport_check_hint()}
 						invalidText={(count) =>
 							fromMap()
 								? m.siteimport_invalid_file({ count })
@@ -242,6 +260,6 @@ function ImportPage() {
 					/>
 				)}
 			</Show>
-		</div>
+		</AddPage>
 	)
 }

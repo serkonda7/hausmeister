@@ -144,7 +144,7 @@ export function parseKml(text: string): ImportResult {
 	}
 	const root = doc.getElementsByTagNameNS('*', 'Document')[0]
 	const mapName = root ? childText(root, 'name').slice(0, 100) : ''
-	return { rows: placemarks.map((p, i) => readPlacemark(p, i, mapName)) }
+	return { rows: placemarks.map((p, i) => readPlacemark(p, i, mapName)), name: mapName }
 }
 
 export async function readMapFile(file: File): Promise<ImportResult> {
