@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, notFound } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
+import { MAP_LINK_MAX } from 'shared/src/sites/constants'
 import { createSignal, Show } from 'solid-js'
 import { CopyPrompt } from '~/components/ai-import/copy-prompt'
-import { readMapFile } from '~/components/sites/import-map-file'
+import { parseKml, readMapFile } from '~/components/sites/import-map-file'
 import {
 	findDuplicates,
 	type ImportResult,
@@ -17,10 +18,16 @@ import { importPrompt } from '~/components/sites/import-prompt'
 import { Button } from '~/components/ui/button'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon } from '~/components/ui/icons'
+import { Input } from '~/components/ui/input'
 import { PageHeader } from '~/components/ui/page-header'
 import { Textarea } from '~/components/ui/textarea'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
+import { rpc } from '~/lib/rpc'
+import { actionErrorText, runAction } from '~/lib/run-action'
 import { sitesQuery } from '~/lib/sites/queries'
+
+/** Where the rows come from, and the field that shows its errors. */
+type Source = 'link' | 'file' | 'json'
 
 export const Route = createFileRoute('/_authed/map/import')({
 	beforeLoad: ({ context }) => {
@@ -36,15 +43,19 @@ export const Route = createFileRoute('/_authed/map/import')({
 function ImportPage() {
 	const sites = useQuery(() => sitesQuery())
 	const [text, setText] = createSignal('')
-	const [error, setError] = createSignal<string>()
-	const [fileError, setFileError] = createSignal<string>()
-	/** Where the rows come from: the name of a map file, or undefined for the JSON. */
+	const [link, setLink] = createSignal('')
+	const [error, setError] = createSignal<{ source: Source; text: string }>()
+	const [source, setSource] = createSignal<Source>('json')
 	const [fileName, setFileName] = createSignal<string>()
-	const [reading, setReading] = createSignal(false)
+	/** The map being read. */
+	const [reading, setReading] = createSignal<'link' | 'file'>()
 	/** The checked text; edits drop it, so the preview never shows something else. */
 	const [rows, setRows] = createSignal<ImportRow[]>()
 	const importer = createSiteImport()
-	const { busy, saved } = importer
+	const { saved } = importer
+	const busy = () => importer.busy() || !!reading()
+	const errorOf = (of: Source) => (error()?.source === of ? error()?.text : undefined)
+	const fromMap = () => source() !== 'json'
 	let picker!: HTMLInputElement
 	useUnsavedChanges(() => !saved() && (!!text().trim() || !!rows()))
 
@@ -55,28 +66,40 @@ function ImportPage() {
 	}
 
 	function preview() {
-		show(parseImport(text()))
+		show('json', parseImport(text()))
 	}
 
 	async function readFile(file: File) {
-		setReading(true)
+		setReading('file')
 		const result = await readMapFile(file)
-		setReading(false)
-		show(result, file.name)
+		setReading(undefined)
+		setFileName(file.name)
+		show('file', result)
 	}
 
-	function show(result: ImportResult, file?: string) {
+	async function readLink() {
+		setReading('link')
+		let failed: string | undefined
+		const map = await runAction(() => rpc.sites.mapLink({ link: link() }), {
+			onError: (err) => {
+				failed = actionErrorText(err)
+				return true
+			},
+		})
+		setReading(undefined)
+		if (map) show('link', parseKml(map.kml))
+		else if (failed) show('link', { error: failed })
+	}
+
+	function show(from: Source, result: ImportResult) {
 		importer.reset()
 		setError(undefined)
-		setFileError(undefined)
-		setFileName(file)
+		setSource(from)
+		if (from !== 'file') setFileName(undefined)
 		if ('error' in result) {
 			setRows(undefined)
-			if (file === undefined) setError(result.error)
-			else setFileError(result.error)
-			document
-				.getElementById(file === undefined ? 'siteimport-json' : 'siteimport-file')
-				?.focus()
+			setError({ source: from, text: result.error })
+			document.getElementById(`siteimport-${from}`)?.focus()
 			return
 		}
 		setRows(result.rows)
@@ -91,18 +114,51 @@ function ImportPage() {
 				<h2 id="siteimport-map-title" class="section-title">
 					{m.siteimport_map_title()}
 				</h2>
+				<form
+					class="stack gap-3"
+					noValidate
+					onSubmit={(e) => {
+						e.preventDefault()
+						if (link().trim() && !busy()) void readLink()
+					}}
+				>
+					<FormRow
+						id="siteimport-link"
+						label={m.siteimport_link()}
+						hint={m.siteimport_link_hint()}
+						error={errorOf('link')}
+					>
+						{(a) => (
+							<Input
+								{...a}
+								inputMode="url"
+								autocomplete="off"
+								maxLength={MAP_LINK_MAX}
+								placeholder="https://maps.app.goo.gl/…"
+								value={link()}
+								disabled={busy()}
+								onInput={(e) => setLink(e.currentTarget.value)}
+							/>
+						)}
+					</FormRow>
+					<Button type="submit" class="self-start" disabled={busy() || !link().trim()}>
+						{reading() === 'link'
+							? m.siteimport_link_loading()
+							: m.siteimport_link_load()}
+					</Button>
+				</form>
 				<FormRow
 					id="siteimport-file"
 					label={m.siteimport_file()}
 					hint={m.siteimport_file_hint()}
-					error={fileError()}
+					error={errorOf('file')}
 				>
 					{(a) => (
 						<Button
 							{...a}
 							variant="outline"
 							class="self-start"
-							disabled={busy() || reading()}
+							disabled={busy()}
 							onClick={() => picker.click()}
 						>
 							<Icon name="upload" size={18} />
@@ -140,7 +196,7 @@ function ImportPage() {
 					preview()
 				}}
 			>
-				<FormRow id="siteimport-json" label={m.siteimport_json()} error={error()}>
+				<FormRow id="siteimport-json" label={m.siteimport_json()} error={errorOf('json')}>
 					{(a) => (
 						<Textarea
 							{...a}
@@ -170,17 +226,17 @@ function ImportPage() {
 						rows={list}
 						duplicates={findDuplicates(list, sites.data ?? [])}
 						hint={
-							fileName() ? m.siteimport_check_hint_file() : m.siteimport_check_hint()
+							fromMap() ? m.siteimport_check_hint_file() : m.siteimport_check_hint()
 						}
 						invalidText={(count) =>
-							fileName()
+							fromMap()
 								? m.siteimport_invalid_file({ count })
 								: count === 1
 									? m.siteimport_invalid_one()
 									: m.siteimport_invalid({ count })
 						}
 						// Nobody has looked at the pins of a map yet.
-						check={fileName() ? 'unconfirmed' : 'confirmed'}
+						check={fromMap() ? 'unconfirmed' : 'confirmed'}
 						preselect
 						cancel={{ to: '/map' }}
 					/>

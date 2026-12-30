@@ -3,6 +3,7 @@
 import { foldSearchText } from 'shared/src/normalize'
 import { m } from 'shared/src/paraglide/messages'
 import {
+	MAP_FILE_MAX_BYTES,
 	SITE_ARTICLE_MAX,
 	SITE_IMPORT_MAX,
 	SITE_NAME_MAX,
@@ -10,9 +11,6 @@ import {
 	type SiteCategory,
 } from 'shared/src/sites/constants'
 import { type ImportResult, type ImportRow, readRow } from './import-parse'
-
-/** Of the file and of the KML unpacked from it. */
-const MAX_BYTES = 20 * 1024 * 1024
 
 /** Tried in order on the name without accents; the first match wins. */
 const CATEGORY_WORDS: readonly (readonly [SiteCategory, RegExp])[] = [
@@ -74,7 +72,7 @@ async function inflate(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
 		const { done, value } = await reader.read()
 		if (done) break
 		total += value.length
-		if (total > MAX_BYTES) {
+		if (total > MAP_FILE_MAX_BYTES) {
 			await reader.cancel()
 			throw new Error('KML too large')
 		}
@@ -130,7 +128,7 @@ function readPlacemark(placemark: Element, index: number, mapName: string): Impo
 	)
 }
 
-function parseKml(text: string): ImportResult {
+export function parseKml(text: string): ImportResult {
 	const doc = new DOMParser().parseFromString(text, 'application/xml')
 	if (doc.getElementsByTagName('parsererror').length) return { error: m.siteimport_error_file() }
 	const placemarks = [...doc.getElementsByTagNameNS('*', 'Placemark')]
@@ -150,7 +148,7 @@ function parseKml(text: string): ImportResult {
 }
 
 export async function readMapFile(file: File): Promise<ImportResult> {
-	if (file.size > MAX_BYTES) return { error: m.siteimport_error_file_size() }
+	if (file.size > MAP_FILE_MAX_BYTES) return { error: m.siteimport_error_file_size() }
 	try {
 		const bytes = new Uint8Array(await file.arrayBuffer())
 		// Zip archives start with "PK", whatever the file is called.

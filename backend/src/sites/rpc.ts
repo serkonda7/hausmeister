@@ -10,6 +10,7 @@ import {
 	byIdInput,
 	createSiteInput,
 	importSitesInput,
+	mapLinkInput,
 	movePhotoInput,
 	nearbyInput,
 	restoreRevisionInput,
@@ -24,6 +25,7 @@ import {
 } from 'shared/src/sites/inputs'
 import { getDb } from '../db/client'
 import { ok, procedure } from '../rpc/procedure'
+import { readMapLink } from './map-link'
 import { searchNearby } from './nearby'
 import { addPart, deletePart, updatePart } from './parts'
 import { deletePhoto, movePhoto, setCoverPhoto, updatePhoto } from './photos'
@@ -55,6 +57,8 @@ export const sitesRpc = {
 	import: procedure({ input: importSitesInput }, ({ ctx, data }) =>
 		importSites(getDb(), ctx, data),
 	),
+	/** The KML of a Google My Maps map; asks Google. */
+	mapLink: procedure({ input: mapLinkInput }, ({ ctx, data }) => readMapLink(ctx, data)),
 	/** Places of lostplace.club; asks their server. */
 	nearby: procedure({ input: nearbyInput }, ({ ctx, data }) => searchNearby(getDb(), ctx, data)),
 	update: procedure({ input: updateSiteInput }, ({ ctx, data }) =>

@@ -20,6 +20,10 @@ const TEXT: Record<string, () => string> = {
 	ROLE_NAME_TAKEN: m.roles_error_name_taken,
 	ROLE_IN_USE: m.roles_error_in_use,
 	LOSTPLACE_UNAVAILABLE: m.sitenearby_error_unavailable,
+	MAP_LINK_UNSUPPORTED: m.siteimport_link_unsupported,
+	MAP_LINK_NOT_PUBLIC: m.siteimport_link_not_public,
+	MAP_LINK_TOO_LARGE: m.siteimport_link_too_large,
+	MAP_LINK_UNAVAILABLE: m.siteimport_link_unavailable,
 	SELF_DISABLE: m.admin_users_error_self_disable,
 }
 
