@@ -5,6 +5,7 @@
 import { sql } from 'drizzle-orm'
 import {
 	type AnySQLiteColumn,
+	blob,
 	check,
 	index,
 	integer,
@@ -264,10 +265,12 @@ export const invites = sqliteTable('invites', {
 })
 
 // --- Catalog ----------------------------------------------------------------
-// Downloaded once on selection. Only validated path coordinates are retained.
+// Tabler icons are downloaded once on selection; only validated path coordinates are retained.
+// Uploaded icons have a re-encoded WebP `image` instead and no paths.
 export const typeIcons = sqliteTable('type_icons', {
 	name: text('name').primaryKey(),
 	paths: text('paths', { mode: 'json' }).$type<string[]>().notNull(),
+	image: blob('image', { mode: 'buffer' }),
 })
 
 export const itemTypes = sqliteTable(

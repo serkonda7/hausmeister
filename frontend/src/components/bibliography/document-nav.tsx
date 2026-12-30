@@ -2,12 +2,10 @@
 // any other page.
 import type { DocumentPageRow } from 'shared/src/bibliography/document'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
-
-const GAP = 4
-const EDGE = 8
+import { createPopover } from '~/components/ui/popover'
 
 export function DocumentNav(props: {
 	pages: DocumentPageRow[]
@@ -58,53 +56,22 @@ function PagePicker(props: {
 	current: number
 	onPick: (number: number) => void
 }) {
-	const id = createUniqueId()
-	const [open, setOpen] = createSignal(false)
-	let trigger!: HTMLButtonElement
-	let panel!: HTMLDivElement
-
-	function place() {
-		const t = trigger.getBoundingClientRect()
-		const left = Math.min(t.left, window.innerWidth - panel.offsetWidth - EDGE)
-		panel.style.left = `${Math.max(EDGE, left)}px`
-		panel.style.top = `${t.bottom + GAP}px`
-	}
-	// The bar moves with the page until it sticks.
-	const unfollow = () => window.removeEventListener('scroll', place)
-	onCleanup(unfollow)
+	const popover = createPopover((panel) =>
+		(panel.querySelector<HTMLElement>('[aria-current]') ?? panel).focus(),
+	)
 
 	return (
 		<>
-			<Button
-				ref={trigger}
-				variant="ghost"
-				class="doc-bar-current"
-				popovertarget={id}
-				aria-expanded={open()}
-				aria-controls={id}
-			>
+			<Button variant="ghost" class="doc-bar-current" {...popover.trigger}>
 				{m.bib_doc_nav_current({ number: props.current, total: props.pageCount })}
 				<Icon name="chevron-down" size={16} />
 			</Button>
 			<div
-				ref={panel}
-				id={id}
-				popover="auto"
-				role="group"
+				{...popover.panel}
 				aria-label={m.bib_doc_nav_all()}
-				tabindex={-1}
-				class="menu doc-picker"
-				onToggle={(e) => {
-					const isOpen = (e as ToggleEvent).newState === 'open'
-					setOpen(isOpen)
-					if (!isOpen) return unfollow()
-					place()
-					window.addEventListener('scroll', place, { passive: true })
-					const cell = panel.querySelector<HTMLElement>('[aria-current]')
-					;(cell ?? panel).focus()
-				}}
+				class="popover-panel doc-picker"
 			>
-				<Show when={open()}>
+				<Show when={popover.open()}>
 					<div class="doc-picker-grid">
 						<For each={props.pages}>
 							{(page) => (
@@ -116,7 +83,7 @@ function PagePicker(props: {
 									}
 									aria-label={m.bib_doc_page({ number: page.number })}
 									onClick={() => {
-										panel.hidePopover()
+										popover.close()
 										props.onPick(page.number)
 									}}
 								>

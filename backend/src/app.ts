@@ -4,6 +4,7 @@
 //   /api/rpc/<namespace>.<name>         the UI's procedures (rpc/router.ts)
 //   /api/v1/me                          the caller's AuthCtx
 //   /api/v1/items/:itemId/attachments   multipart upload (attachments/upload.ts)
+//   /api/v1/type-icons                  upload of an item type icon (item-types/icon-upload.ts), /:name serves it
 //   /files/:attachmentId                authorized downloads (attachments/serve.ts)
 //   /api/v1/sites/:siteId/photos        multipart upload of a site photo (sites/upload.ts)
 //   /files/sites/:photoId               authorized site photos (sites/serve.ts)
@@ -39,7 +40,8 @@ import { errorResponse } from './http/errors'
 import { requestTiming } from './http/request-timing'
 import { requireAuth } from './http/require-auth'
 import { serveSpa } from './http/static'
-import { typeIconSvg } from './item-types/service'
+import { handleTypeIconUpload } from './item-types/icon-upload'
+import { typeIconFile } from './item-types/service'
 import { serveLocationPhoto } from './locations/serve'
 import { handleLocationPhotoUpload } from './locations/upload'
 import { rpcRoutes } from './rpc/router'
@@ -106,12 +108,18 @@ export function createApp(opts: { publicDir?: string } = {}) {
 		return c.json(c.var.ctx)
 	})
 
-	app.get('/api/v1/type-icons/:name', requireAuth(), (c) =>
-		c.body(typeIconSvg(getDb(), c.req.param('name')), 200, {
-			'Content-Type': 'image/svg+xml',
+	app.get('/api/v1/type-icons/:name', requireAuth(), (c) => {
+		const icon = typeIconFile(getDb(), c.req.param('name'))
+		return c.body(icon.body, 200, {
+			'Content-Type': icon.mime,
 			'Cache-Control': 'private, max-age=86400',
 			'Content-Security-Policy': "default-src 'none'",
-		}),
+		})
+	})
+
+	// Multipart `file` (one image or SVG). 201 { icon }, the name to save on a type.
+	app.post('/api/v1/type-icons', requireAuth(), (c) =>
+		handleTypeIconUpload(getDb(), c.var.ctx, c.req.raw),
 	)
 
 	// Multipart `file` + `kind` (one file). 201 { attachment } or { error: "ATTACHMENTS_…" | … }.

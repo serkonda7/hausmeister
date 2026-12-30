@@ -1,6 +1,7 @@
 // Maps ItemTypeError codes ("CODE" or "CODE:detail", see backend/src/item-types/service.ts)
 // from a failed rpc call to German text.
 import { splitErrorCode } from 'shared/src/error-text'
+import { MAX_TYPE_ICON_BYTES } from 'shared/src/item-types/icons'
 import { m } from 'shared/src/paraglide/messages'
 
 export function itemTypeErrorMessage(err: unknown): string {
@@ -28,6 +29,10 @@ export function itemTypeErrorMessage(err: unknown): string {
 			return m.types_error_icon()
 		case 'ICON_UNAVAILABLE':
 			return m.types_icon_unavailable()
+		case 'ICON_FILE_INVALID':
+			return m.types_icon_file_invalid()
+		case 'ICON_FILE_TOO_LARGE':
+			return m.types_icon_file_too_large({ max: MAX_TYPE_ICON_BYTES / 1_000_000 })
 		case 'INVALID':
 			return m.types_error_invalid({ detail })
 		default:

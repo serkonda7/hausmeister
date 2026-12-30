@@ -29,7 +29,7 @@ sharp.cache({ memory: 16 })
 const MAX_PARALLEL = 1
 let running = 0
 const waiting: (() => void)[] = []
-async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
+export async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
 	if (running < MAX_PARALLEL) running++
 	else await new Promise<void>((r) => waiting.push(r))
 	try {
@@ -42,7 +42,7 @@ async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
 	}
 }
 
-const SHARP_INPUT: SharpOptions = {
+export const SHARP_INPUT: SharpOptions = {
 	limitInputPixels: MAX_INPUT_PIXELS,
 	failOn: 'error',
 	sequentialRead: true,

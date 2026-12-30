@@ -20,7 +20,7 @@ import {
 	parseStoredFields,
 	prepareAttributes,
 } from 'shared/src/item-types/fields'
-import { isBuiltinTypeIcon } from 'shared/src/item-types/icons'
+import { isBuiltinTypeIcon, uploadedTypeIconKind } from 'shared/src/item-types/icons'
 import {
 	type MigrationPlan,
 	planAttributes,
@@ -66,15 +66,17 @@ type ItemTypeErrorCode =
 	| 'PARENT_NOT_FOUND'
 	| 'INVALID_ICON'
 	| 'ICON_UNAVAILABLE'
+	| 'ICON_FILE_INVALID'
+	| 'ICON_FILE_TOO_LARGE'
 	| 'INVALID'
 
 /**
  * Errors carry a code as the message ("KEY_COLLISION:voltage" with a detail),
  * which reaches the client as the error code (shared/src/rpc.ts); the UI maps it to German text.
  */
-class ItemTypeError extends HttpError {
+export class ItemTypeError extends HttpError {
 	constructor(
-		status: 403 | 404 | 409 | 422,
+		status: 403 | 404 | 409 | 413 | 415 | 422,
 		public readonly code: ItemTypeErrorCode,
 		public readonly detail?: string,
 	) {
@@ -158,7 +160,7 @@ function loadEditable(db: DbOrTx, ctx: AuthCtx, id: string) {
 	return { types, t }
 }
 
-function assertMayCreate(ctx: AuthCtx) {
+export function assertMayCreate(ctx: AuthCtx) {
 	if (!can(ctx, 'types.create')) throw new ItemTypeError(403, 'FORBIDDEN')
 }
 
@@ -333,15 +335,19 @@ function cachedIcon(db: DbOrTx, name: string) {
 	return db.select().from(typeIcons).where(eq(typeIcons.name, name)).get()
 }
 
-export function typeIconSvg(db: AppDb, name: string) {
+/** What /api/v1/type-icons/:name serves: the uploaded image, or a Tabler icon as an SVG symbol. */
+export function typeIconFile(db: AppDb, name: string) {
 	const icon = cachedIcon(db, name)
 	if (!icon) throw new ItemTypeError(404, 'NOT_FOUND')
-	return `<svg xmlns="http://www.w3.org/2000/svg"><symbol id="icon" viewBox="0 0 24 24">${icon.paths.join('')}</symbol></svg>`
+	if (icon.image) return { mime: 'image/webp', body: new Uint8Array(icon.image) }
+	const body = `<svg xmlns="http://www.w3.org/2000/svg"><symbol id="icon" viewBox="0 0 24 24">${icon.paths.join('')}</symbol></svg>`
+	return { mime: 'image/svg+xml', body }
 }
 
 // Fetch only on an authorized write, outside the SQLite transaction. Never proxy
 // arbitrary SVG markup. Retain just the path syntax used by Tabler's outline set.
 async function downloadIcon(name: string) {
+	if (uploadedTypeIconKind(name)) throw new ItemTypeError(422, 'INVALID_ICON')
 	try {
 		const response = await fetch(
 			`https://cdn.jsdelivr.net/npm/@tabler/icons@3.57.0/icons/outline/${name}.svg`,

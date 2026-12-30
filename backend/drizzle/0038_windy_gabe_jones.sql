@@ -1,0 +1,1 @@
+ALTER TABLE `type_icons` ADD `image` blob;

@@ -267,6 +267,13 @@
       "when": 1798587252767,
       "tag": "0037_slow_exodus",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1798647796157,
+      "tag": "0038_windy_gabe_jones",
+      "breakpoints": true
     }
   ]
 }

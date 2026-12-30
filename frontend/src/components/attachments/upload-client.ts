@@ -2,6 +2,7 @@
 import type { SerializedAttachment } from 'backend/src/authz/serialize'
 import { type AttachmentKind, MAX_FILE_BYTES, uploadUrl } from 'shared/src/attachments/rules'
 import { documentUploadUrl, MAX_PDF_BYTES, type OcrScript } from 'shared/src/bibliography/document'
+import { MAX_TYPE_ICON_BYTES, TYPE_ICON_UPLOAD_URL } from 'shared/src/item-types/icons'
 import { locationPhotoUploadUrl } from 'shared/src/items/constants'
 import { sitePhotoUploadUrl } from 'shared/src/sites/constants'
 
@@ -44,7 +45,7 @@ function postForm<T>(
 /** Posts one file with further form fields; `key` is what the server answers it under. */
 async function postFile<T>(
 	url: string,
-	key: 'attachment' | 'photo',
+	key: 'attachment' | 'photo' | 'icon',
 	file: File,
 	fields: Record<string, string>,
 	onProgress?: (sentFraction: number) => void,
@@ -84,6 +85,13 @@ export const uploadLocationPhoto = (
 	file: File,
 	onProgress?: (sentFraction: number) => void,
 ) => postFile(locationPhotoUploadUrl(locationId), 'photo', file, {}, onProgress)
+
+/** A custom item type icon; the value is its name. */
+export async function uploadTypeIcon(file: File) {
+	if (file.size > MAX_TYPE_ICON_BYTES)
+		return { ok: false, error: new Error('ICON_FILE_TOO_LARGE') } satisfies UploadFailure
+	return postFile<string>(TYPE_ICON_UPLOAD_URL, 'icon', file, {})
+}
 
 /** The scanned PDF of a bibliography entry. */
 export async function uploadDocument(

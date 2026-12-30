@@ -410,6 +410,21 @@
 	}
 }
 
+/* A panel opened by createPopover (src/components/ui/popover.ts), which places it. */
+.popover-panel {
+	position: fixed;
+	inset: auto;
+	margin: 0;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--popover);
+	color: var(--popover-foreground);
+	box-shadow: var(--shadow-md);
+	&:focus {
+		outline: none;
+	}
+}
+
 /* Wrapper that only listens for focus leaving (src/components/ui/combobox.tsx). */
 .focus-scope {
 	display: contents;

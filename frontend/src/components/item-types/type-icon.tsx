@@ -1,25 +1,30 @@
-import { isBuiltinTypeIcon, isTypeIcon } from 'shared/src/item-types/icons'
-import { Show } from 'solid-js'
+import {
+	isBuiltinTypeIcon,
+	isTypeIcon,
+	typeIconUrl,
+	uploadedTypeIconKind,
+} from 'shared/src/item-types/icons'
+import { Match, Switch } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 
 type IconValue = string | null | undefined
 
 export function TypeIcon(props: { name: IconValue; size?: number; class?: string }) {
+	const name = () => (isTypeIcon(props.name) ? props.name : 'box')
 	const builtin = () => {
-		const name = props.name
-		if (!isTypeIcon(name)) return 'box'
-		return isBuiltinTypeIcon(name) ? name : undefined
+		const n = name()
+		return isBuiltinTypeIcon(n) ? n : undefined
 	}
+	const size = () => props.size ?? 20
+	const className = () => (props.class ? `icon ${props.class}` : 'icon')
 	return (
-		<Show
-			when={builtin()}
-			keyed
+		<Switch
 			fallback={
 				<svg
 					aria-hidden="true"
-					class={props.class ? `icon ${props.class}` : 'icon'}
-					width={props.size ?? 20}
-					height={props.size ?? 20}
+					class={className()}
+					width={size()}
+					height={size()}
 					viewBox="0 0 24 24"
 					fill="none"
 					stroke="currentColor"
@@ -27,12 +32,33 @@ export function TypeIcon(props: { name: IconValue; size?: number; class?: string
 					stroke-linecap="round"
 					stroke-linejoin="round"
 				>
-					<use href={`/api/v1/type-icons/${props.name}#icon`} />
+					<use href={`${typeIconUrl(name())}#icon`} />
 				</svg>
 			}
 		>
-			{(name) => <Icon name={name} size={props.size} class={props.class} />}
-		</Show>
+			<Match when={builtin()} keyed>
+				{(n) => <Icon name={n} size={props.size} class={props.class} />}
+			</Match>
+			<Match when={uploadedTypeIconKind(name()) === 'color'}>
+				<img
+					alt=""
+					class={className()}
+					width={size()}
+					height={size()}
+					src={typeIconUrl(name())}
+				/>
+			</Match>
+			{/* The image is only the shape; the colour is the text's. */}
+			<Match when={uploadedTypeIconKind(name()) === 'mono'}>
+				<svg
+					aria-hidden="true"
+					class={`${className()} type-icon-mono`}
+					width={size()}
+					height={size()}
+					style={{ 'mask-image': `url("${typeIconUrl(name())}")` }}
+				/>
+			</Match>
+		</Switch>
 	)
 }
 

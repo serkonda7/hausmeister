@@ -18,15 +18,46 @@
 	gap: var(--space-4);
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
 }
-.type-settings fieldset > legend {
-	margin-bottom: var(--space-1);
-}
-.type-icon-preview {
-	display: grid;
+/* The type's icon (src/components/item-types/icon-picker.tsx). */
+.icon-picker-trigger {
 	flex: none;
-	place-items: center;
-	width: 1.5rem;
-	height: 1.5rem;
+	gap: var(--space-1);
+	padding-inline: var(--space-2);
+}
+.icon-picker {
+	width: min(21rem, calc(100vw - 1rem));
+	max-height: calc(100dvh - 1rem);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: var(--space-3);
+}
+.icon-picker:popover-open {
+	display: grid;
+	gap: var(--space-3);
+}
+.icon-picker-grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: var(--space-1);
+	> .btn {
+		width: auto;
+	}
+	> [aria-pressed="true"] {
+		background: var(--primary-tint);
+		color: var(--primary);
+	}
+}
+.icon-picker-upload {
+	border-top: 1px solid var(--border);
+	padding-top: var(--space-3);
+}
+/* An uploaded icon with one tone, drawn in the text colour (type-icon.tsx). */
+.type-icon-mono {
+	background: currentColor;
+	mask-position: center;
+	mask-size: contain;
+	mask-repeat: no-repeat;
+	print-color-adjust: exact;
 }
 .type-editor-preview {
 	container-type: inline-size;
