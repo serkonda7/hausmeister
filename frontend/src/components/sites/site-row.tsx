@@ -1,28 +1,59 @@
-// Sites as rows with cover picture, category and summary.
+// Entries as compact rows: sites with cover picture, category and summary, and the family's pins.
 import { Link } from '@tanstack/solid-router'
+import type { MapPinRow } from 'shared/src/map-pins/types'
 import { sitePhotoUrl } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { For, Show } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import { SITE_CATEGORY_ICONS } from '~/lib/sites/labels'
-import { siteMeta } from './map-text'
+import type { SiteListSearch } from '~/lib/sites/list-search'
+import { isPin, type MapEntry, pinMeta, siteMeta } from './map-text'
 
 export function SiteRows(props: {
-	sites: readonly SiteListRow[]
+	entries: readonly MapEntry[]
 	label: string
 	/** In meters. */
-	distance?: (site: SiteListRow) => number | undefined
+	distance?: (entry: MapEntry) => number | undefined
+	/** The filters the map keeps when a pin opens there. */
+	search?: SiteListSearch
 }) {
 	return (
 		<ul class="sitelist-rows" aria-label={props.label}>
-			<For each={props.sites}>
-				{(site) => (
+			<For each={props.entries}>
+				{(entry) => (
 					<li>
-						<SiteRow site={site} distance={props.distance?.(site)} />
+						{isPin(entry) ? (
+							<PinRow
+								pin={entry}
+								distance={props.distance?.(entry)}
+								search={props.search}
+							/>
+						) : (
+							<SiteRow site={entry} distance={props.distance?.(entry)} />
+						)}
 					</li>
 				)}
 			</For>
 		</ul>
+	)
+}
+
+/** A pin has no page: the map shows it. */
+function PinRow(props: { pin: MapPinRow; distance?: number; search?: SiteListSearch }) {
+	return (
+		<Link
+			to="/map"
+			search={{ ...props.search, site: props.pin.id }}
+			class="sitelist-row focus-ring"
+		>
+			<span class="sitelist-cover sitelist-cover-empty sitelist-cover-pin">
+				<Icon name={props.pin.icon} size={20} />
+			</span>
+			<span class="stack gap-0 sitelist-name">
+				<span class="medium break">{props.pin.name}</span>
+				<span class="fine-print">{pinMeta(props.pin, props.distance)}</span>
+			</span>
+		</Link>
 	)
 }
 
@@ -37,7 +68,7 @@ function SiteRow(props: { site: SiteListRow; distance?: number }) {
 				when={props.site.coverPhotoId}
 				fallback={
 					<span class="sitelist-cover sitelist-cover-empty">
-						<Icon name={SITE_CATEGORY_ICONS[props.site.category]} size={28} />
+						<Icon name={SITE_CATEGORY_ICONS[props.site.category]} size={20} />
 					</span>
 				}
 			>
@@ -50,13 +81,13 @@ function SiteRow(props: { site: SiteListRow; distance?: number }) {
 					/>
 				)}
 			</Show>
-			<span class="stack gap-0 grow">
+			<span class="stack gap-0 sitelist-name">
 				<span class="medium break">{props.site.name}</span>
 				<span class="fine-print">{siteMeta(props.site, props.distance)}</span>
-				<Show when={props.site.summary}>
-					<span class="small sitelist-summary">{props.site.summary}</span>
-				</Show>
 			</span>
+			<Show when={props.site.summary}>
+				<span class="fine-print sitelist-summary">{props.site.summary}</span>
+			</Show>
 		</Link>
 	)
 }

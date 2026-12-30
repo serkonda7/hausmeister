@@ -1,17 +1,19 @@
 // The second half of an import: the entries found, on a map and as a list to tick, and saving them.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQueryClient } from '@tanstack/solid-query'
-import { Link, type LinkProps, useNavigate } from '@tanstack/solid-router'
+import { type LinkProps, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { SITE_CHECKS, SITE_IMPORT_MAX, type SiteCheck } from 'shared/src/sites/constants'
 import type { ImportSiteEntry, ImportSitesInput } from 'shared/src/sites/inputs'
 import { createMemo, createSignal, Show } from 'solid-js'
+import { BackButton } from '~/components/back-button'
 import { SiteMap } from '~/components/map/site-map'
 import type { MapMarker } from '~/components/map/types'
-import { Button, buttonVariants } from '~/components/ui/button'
+import { Button } from '~/components/ui/button'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { siteCheckLabel, siteMarker } from '~/lib/sites/labels'
+import { forgetMapView } from '~/lib/sites/map-view'
 import { invalidateSites } from '~/lib/sites/queries'
 import { ImportList, importRowId } from './import-list'
 import type { ImportRow } from './import-parse'
@@ -41,7 +43,9 @@ export function createSiteImport() {
 		// Also after an error: if only the answer got lost, the entries now show as duplicates.
 		await invalidateSites(qc)
 		setBusy(false)
-		if (r) await navigate({ to: '/map' })
+		if (!r) return
+		forgetMapView()
+		await navigate({ to: '/map', replace: true })
 	}
 	const reset = () => setChosen(new Map<string, boolean>())
 	return { chosen, choose, reset, busy, saved, save }
@@ -63,6 +67,7 @@ export function ImportPreview(props: {
 	/** Start values, read once. */
 	check: SiteCheck
 	visibility?: 'household' | 'private'
+	/** Where cancelling leads if there is no page before this one. */
 	cancel: Pick<LinkProps, 'to' | 'params'>
 }) {
 	const [focused, setFocused] = createSignal<string>()
@@ -220,12 +225,7 @@ export function ImportPreview(props: {
 								? m.siteimport_submit_one()
 								: m.siteimport_submit({ count: taken().length })}
 					</Button>
-					<Link
-						{...props.cancel}
-						class={buttonVariants({ variant: 'outline', size: 'lg' })}
-					>
-						{m.common_cancel()}
-					</Link>
+					<BackButton {...props.cancel} />
 				</div>
 			</div>
 		</section>

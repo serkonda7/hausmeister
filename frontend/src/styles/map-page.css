@@ -1,6 +1,5 @@
-/* The map page (routes/_authed/map.index.tsx): list beside the map; phones
-   show one of the two. The selected entry is a row below the map, so it never
-   covers a pin. */
+/* The map page (routes/_authed/map.index.tsx): the selected entry is a row below the
+   map, so it never covers a pin. */
 @media screen {
 	.shell-main.shell-main-full {
 		max-width: none;
@@ -21,25 +20,19 @@
 		"main"
 		"card";
 	height: 100%;
-	@media (min-width: 48rem) {
-		grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
-		grid-template-areas:
-			"head map"
-			"list map"
-			"list card";
-	}
 }
-
 .mappage-head {
 	grid-area: head;
 	padding: var(--space-2) var(--space-3);
 	border-bottom: 1px solid var(--border);
-	@media (min-width: 48rem) {
-		padding-top: var(--space-4);
-		border-right: 1px solid var(--border);
-	}
 }
-.mappage-title {
+
+/* The head of the map and of the list of entries (components/sites/sites-toolbar.tsx). */
+.sitebar-title {
+	@media (min-width: 48rem) {
+		min-width: 7rem;
+	}
+	/* The tab bar names the page. */
 	@media (width < 48rem) {
 		position: absolute;
 		width: 1px;
@@ -48,117 +41,13 @@
 		clip-path: inset(50%);
 	}
 }
-.mappage-filter-toggle {
-	width: var(--control-height);
-	padding: 0;
-	&[data-active] {
-		border-color: var(--primary);
-		color: var(--primary);
-	}
-}
-@media (min-width: 48rem) {
-	.mappage .mappage-filter-toggle,
-	.mappage .mappage-view {
-		display: none;
-	}
-}
-.mappage-more {
-	display: grid;
-	gap: var(--space-2);
-	@media (width < 48rem) {
-		&:not([data-open]) {
-			display: none;
-		}
-	}
-}
-
-.mappage-list {
-	grid-area: main;
-	min-height: 0;
-	overflow-y: auto;
-	@media (min-width: 48rem) {
-		grid-area: list;
-		border-right: 1px solid var(--border);
-	}
-}
-.mappage-sort {
-	padding: var(--space-1) var(--space-3);
-	border-bottom: 1px solid var(--border);
-}
-.mappage-pad {
-	padding: var(--space-2) var(--space-3);
-}
-.mappage-rows li + li {
-	border-top: 1px solid var(--border);
-}
-.mappage-row {
-	display: flex;
-	gap: var(--space-3);
-	width: 100%;
-	min-height: 3rem;
-	padding: var(--space-2) var(--space-3);
-	text-align: left;
-	cursor: pointer;
-
-	&:hover {
-		background: var(--muted);
-	}
-	&[aria-current="true"] {
-		background: var(--primary-tint);
-	}
-	&:focus-visible {
-		outline: 2px solid var(--ring);
-		outline-offset: -2px;
-	}
-}
-.mappage-row-icon {
-	flex-shrink: 0;
-	padding-top: 0.125rem;
-	color: var(--primary);
-	&.gone {
-		color: var(--muted-foreground);
-	}
-	&.unconfirmed {
-		color: var(--warning);
-	}
-	&.personal {
-		color: var(--map-pin);
-	}
-}
 
 .mappage-map {
 	grid-area: main;
 	position: relative;
 	min-height: 0;
-	@media (min-width: 48rem) {
-		grid-area: map;
-	}
 	& .site-map {
 		min-height: 0;
-	}
-}
-/* Hidden, not removed: the map keeps its size and view. */
-@media (width < 48rem) {
-	.mappage[data-view="list"] .mappage-map {
-		visibility: hidden;
-	}
-	.mappage[data-view="map"] .mappage-list {
-		display: none;
-	}
-	.mappage[data-view="list"] .mappage-card {
-		display: none;
-	}
-}
-.mappage-fab {
-	position: absolute;
-	z-index: 5;
-	top: var(--space-2);
-	right: var(--space-2);
-	width: var(--control-height);
-	height: var(--control-height);
-	padding: 0;
-	@media (min-width: 48rem) {
-		display: none;
 	}
 }
 

@@ -1,12 +1,13 @@
 // Edit a site (needs `edit`). When someone else saved in the meantime the input
 // stays; the user sees what changed and can reload or reapply their own changes.
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
-import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, notFound, useNavigate } from '@tanstack/solid-router'
 import { parseItemsError } from 'shared/src/items/errors'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createSignal, For, Show, untrack } from 'solid-js'
 import { createStore, unwrap } from 'solid-js/store'
+import { BackButton } from '~/components/back-button'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { PositionField } from '~/components/sites/position-field'
 import { SiteDetails, SiteNameAndCategory, SiteVisibilityField } from '~/components/sites/site-form'
@@ -21,7 +22,7 @@ import {
 	type SiteValues,
 	siteValues,
 } from '~/components/sites/site-form-values'
-import { Button, buttonVariants } from '~/components/ui/button'
+import { Button } from '~/components/ui/button'
 import { PageHeader } from '~/components/ui/page-header'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc, type RpcInput } from '~/lib/rpc'
@@ -292,13 +293,7 @@ function EditForm(props: { initial: SiteDetail }) {
 						<Button type="submit" size="lg" disabled={busy() || !!conflict()}>
 							{busy() ? m.item_saving() : m.common_save()}
 						</Button>
-						<Link
-							to="/sites/$siteId"
-							params={{ siteId: id }}
-							class={buttonVariants({ variant: 'outline', size: 'lg' })}
-						>
-							{m.common_cancel()}
-						</Link>
+						<BackButton to="/sites/$siteId" params={{ siteId: id }} />
 						<Show when={dirty()}>
 							<span class="hint" role="status">
 								{m.item_unsaved()}

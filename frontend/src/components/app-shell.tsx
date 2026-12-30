@@ -12,7 +12,7 @@ import {
 	NavSidebarToggle,
 } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { Link, useLocation, useMatch, useNavigate } from '@tanstack/solid-router'
+import { Link, useLocation, useMatch, useNavigate, useRouter } from '@tanstack/solid-router'
 import type { SessionUser } from 'backend/src/auth/rpc'
 import { m } from 'shared/src/paraglide/messages'
 import {
@@ -36,7 +36,7 @@ import { SearchBar } from '~/components/ui/search-bar'
 import { type Area, areaFor, hasSpurnase, markAppRunning, rememberArea } from '~/lib/area'
 import { cn } from '~/lib/cn'
 import { useQuickSearch } from '~/lib/items/use-quick-search'
-import { AREAS, canAdd, isActiveEntry, type NavEntry, navFor } from '~/lib/nav'
+import { AREAS, canAdd, isActiveEntry, type NavEntry, navFor, navSearch } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
 import { steadyData } from '~/lib/steady-data'
 
@@ -127,8 +127,12 @@ function MainNav(props: {
 }) {
 	const location = useLocation()
 	const navigate = useNavigate()
+	const router = useRouter()
 	const item = (entry: NavEntry): NavSidebarItem => ({
-		href: entry.to,
+		href: router.buildLocation({
+			to: entry.to as '/',
+			search: navSearch(entry, location()) as never,
+		}).href,
 		label: entry.label(),
 		icon: iconOf(entry.icon),
 		active: isActiveEntry(location().pathname, entry),
@@ -307,6 +311,7 @@ function TabBar(props: { area: Area; menuOpen: boolean; onMenu: () => void; menu
 							<li>
 								<Link
 									to={entry.to as '/'}
+									search={navSearch(entry, location()) as never}
 									activeOptions={{ exact: entry.exact }}
 									class="tabbar-cell"
 									aria-current={active() ? 'page' : undefined}

@@ -38,6 +38,8 @@ export type EngineOptions = {
 	onPick: (point: MapPoint) => void
 	/** Points of the drawing were added or moved. */
 	onDraw: (points: MapPoint[]) => void
+	/** The map came to rest somewhere. */
+	onView: (view: MapPoint & { zoom: number }) => void
 	/** Whether the last request for map data failed; tiles load again once the connection is back. */
 	onFailed: (failed: boolean) => void
 }
@@ -178,6 +180,11 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 
 	map.on('movestart', (e) => {
 		if (e.originalEvent) fitPending = false
+	})
+	map.on('moveend', () => {
+		if (fitPending) return
+		const { lat, lng } = map.getCenter().wrap()
+		options.onView({ lat, lng, zoom: map.getZoom() })
 	})
 	map.on('error', (e) => {
 		console.warn('[map]', e.error)
@@ -417,14 +424,16 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		map.easeTo({ center: [point.lng, point.lat], zoom: Math.max(map.getZoom(), minZoom) })
 	}
 
-	/** Highlights a marker; `move` also brings it to the centre. */
+	const inView = (point: MapPoint) => map.getBounds().contains([point.lng, point.lat])
+
+	/** Highlights a marker; `move` also brings it to the centre, as does being out of view. */
 	function select(id: string | undefined, move: boolean) {
 		selected = id
 		for (const entry of entries.values()) paint(entry)
 		layout()
 		paintShapes()
 		const target = id ? entries.get(id)?.data : undefined
-		if (target && move) {
+		if (target && (move || (interactive && !inView(target)))) {
 			if (target.shape) return fitPoints(target.shape.points, true)
 			fitPending = false
 			ease(target, 12)
@@ -498,6 +507,10 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		setPicker,
 		/** Shows all points. */
 		fitAll: () => fit(true),
+		/** Shows all points if none is in view. */
+		reveal() {
+			if (![...entries.values()].some(({ data }) => inView(data))) fit(true)
+		},
 		zoomBy: (delta: number) => void map.easeTo({ zoom: map.getZoom() + delta }),
 		/** Brings a point into view, close enough to place a pin. */
 		focus(point: MapPoint) {

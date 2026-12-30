@@ -114,7 +114,7 @@ function SpurnaseHome() {
 					}
 				/>
 				<Show when={newest().length}>
-					<SiteRows sites={newest().slice(0, MAX_ROWS)} label={m.home_recent()} />
+					<SiteRows entries={newest().slice(0, MAX_ROWS)} label={m.home_recent()} />
 				</Show>
 			</Section>
 
@@ -130,7 +130,7 @@ function SpurnaseHome() {
 					}
 				>
 					<SiteRows
-						sites={unconfirmed().slice(0, MAX_ROWS)}
+						entries={unconfirmed().slice(0, MAX_ROWS)}
 						label={m.spurnase_unconfirmed()}
 					/>
 				</Section>

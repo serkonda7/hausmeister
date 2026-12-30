@@ -15,6 +15,7 @@ import {
 	PhotoPickList,
 } from '~/components/attachments/photo-picks'
 import { uploadSitePhoto } from '~/components/attachments/upload-client'
+import { BackButton } from '~/components/back-button'
 import { AddPage } from '~/components/sites/add-page'
 import { PositionField } from '~/components/sites/position-field'
 import { formatCoordinates } from '~/components/sites/position-parse'
@@ -194,9 +195,7 @@ function NewSitePage() {
 									? m.attachments_retry()
 									: m.common_save()}
 						</Button>
-						<Link to="/map" class={buttonVariants({ variant: 'outline', size: 'lg' })}>
-							{m.common_cancel()}
-						</Link>
+						<BackButton to="/map" />
 					</div>
 					<Show when={status()}>
 						<p role="status" class="hint pad-top-sm">

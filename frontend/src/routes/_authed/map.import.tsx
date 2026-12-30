@@ -1,12 +1,13 @@
 // Import entries in two steps: choose a source, then check what was found and save the ticked ones.
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { useQuery } from '@tanstack/solid-query'
-import { createFileRoute, Link, notFound } from '@tanstack/solid-router'
+import { createFileRoute, notFound } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { MAP_LINK_MAX } from 'shared/src/sites/constants'
 import { createSignal, Match, Show, Switch } from 'solid-js'
 import { CopyPrompt } from '~/components/ai-import/copy-prompt'
+import { BackButton } from '~/components/back-button'
 import { AddPage } from '~/components/sites/add-page'
 import { parseKml, readMapFile } from '~/components/sites/import-map-file'
 import {
@@ -17,7 +18,7 @@ import {
 } from '~/components/sites/import-parse'
 import { createSiteImport, ImportPreview } from '~/components/sites/import-preview'
 import { importPrompt } from '~/components/sites/import-prompt'
-import { Button, buttonVariants } from '~/components/ui/button'
+import { Button } from '~/components/ui/button'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
@@ -227,9 +228,7 @@ function ImportPage() {
 					<Button type="submit" size="lg" class="grow" disabled={reading()}>
 						{reading() ? m.siteimport_link_loading() : m.siteimport_next()}
 					</Button>
-					<Link to="/map" class={buttonVariants({ variant: 'outline', size: 'lg' })}>
-						{m.common_cancel()}
-					</Link>
+					<BackButton to="/map" />
 				</div>
 			</div>
 		</form>

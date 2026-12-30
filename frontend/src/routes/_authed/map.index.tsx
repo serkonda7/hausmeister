@@ -1,42 +1,30 @@
-// The map of all visible sites and the family's pins with a list beside it (phones: map or list).
+// The map of all visible sites and the family's pins; /sites lists the same.
 // Filters, search and the selected entry live in the URL (lib/sites/list-search.ts).
-import { SegmentedControl } from '@serkonda7/solid-components'
-import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
 import type { MapPinRow } from 'shared/src/map-pins/types'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
-import { distanceMeters } from 'shared/src/sites/distance'
-import { createEffect, createMemo, createSignal, onCleanup, Show, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, Show, untrack } from 'solid-js'
 import { PinCard } from '~/components/map-pins/pin-card'
 import { PinDialog } from '~/components/map-pins/pin-dialog'
 import { type MapPoint, SiteMap } from '~/components/map/site-map'
+import { createEntryList } from '~/components/sites/entry-list'
 import { MapCard } from '~/components/sites/map-card'
-import { MapList } from '~/components/sites/map-list'
-import { createDevicePosition } from '~/components/sites/map-position'
-import { isPin, type MapEntry, pinSearchText, siteSearchText } from '~/components/sites/map-text'
-import { SiteFilters } from '~/components/sites/site-filters'
+import { isPin } from '~/components/sites/map-text'
+import { SitesToolbar } from '~/components/sites/sites-toolbar'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { Icon, iconOf } from '~/components/ui/icons'
+import { Icon } from '~/components/ui/icons'
 import { QueryStatus } from '~/components/ui/query-status'
-import { SearchBar } from '~/components/ui/search-bar'
-import { cn } from '~/lib/cn'
 import { locationsQuery } from '~/lib/items/queries'
 import { pinMarker } from '~/lib/map-pins/labels'
 import { invalidateMapPins, mapPinsQuery } from '~/lib/map-pins/queries'
 import { rpc } from '~/lib/rpc'
+import { actionErrorText } from '~/lib/run-action'
 import { siteMarker } from '~/lib/sites/labels'
-import {
-	filterSites,
-	type MapSearch,
-	matchesWords,
-	NO_FILTERS,
-	parseMapSearch,
-} from '~/lib/sites/list-search'
-import { createSiteSearch, sitesQuery } from '~/lib/sites/queries'
-import { createSearchText } from '~/lib/sites/search-text'
-import { steadyData } from '~/lib/steady-data'
+import { isNarrowed, type MapSearch, NO_FILTERS, parseMapSearch } from '~/lib/sites/list-search'
+import { lastMapView, rememberMapView } from '~/lib/sites/map-view'
+import { sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/map/')({
 	validateSearch: (raw: Record<string, unknown>): MapSearch => parseMapSearch(raw),
@@ -59,53 +47,14 @@ const spotSearch = (at: MapPoint) => ({
 	lng: Number(at.lng.toFixed(6)),
 })
 
-const byName = (a: MapEntry, b: MapEntry) => a.name.localeCompare(b.name, 'de')
-
-/** Phones switch between map and list; wider screens show both. */
-function createPhone() {
-	const query = window.matchMedia('(width < 48rem)')
-	const [phone, setPhone] = createSignal(query.matches)
-	const update = () => setPhone(query.matches)
-	query.addEventListener('change', update)
-	onCleanup(() => query.removeEventListener('change', update))
-	return phone
-}
-
 function MapPage() {
 	const ctx = Route.useRouteContext()
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/map/' })
-	const sitesQ = useQuery(() => sitesQuery())
-	const sites = steadyData(sitesQ)
-	const pins = steadyData(useQuery(() => mapPinsQuery()))
+	const list = createEntryList(search)
+	const { shown, distance } = list
 	const pinWrite = useSiteWrite(invalidateMapPins)
 	const writer = () => can(ctx().user, 'map.write')
-	const phone = createPhone()
-	const device = createDevicePosition()
-
-	const all = (): MapEntry[] => [...(sites() ?? []), ...(pins() ?? [])]
-	const server = createSiteSearch(() => search().q?.trim() ?? '')
-	const distance = (entry: MapEntry) => {
-		const at = device.position()
-		return at ? distanceMeters(at, entry) : undefined
-	}
-	const filtered = () => !!(search().cat || search().access || search().cond || search().check)
-	const shown = createMemo(() => {
-		const at = search().sort === 'distance' ? device.position() : undefined
-		// The filters are about sites; pins have none of that.
-		const foundPins = filtered()
-			? []
-			: (pins() ?? []).filter((p) => matchesWords(search().q, pinSearchText(p)))
-		const list: MapEntry[] = [
-			...filterSites(sites() ?? [], search(), siteSearchText, server.found()),
-			...foundPins,
-		].sort(byName)
-		// Stable: equal times stay in name order.
-		if (search().sort === 'updated') {
-			return list.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-		}
-		return at ? list.sort((a, b) => distanceMeters(at, a) - distanceMeters(at, b)) : list
-	})
 	const selected = createMemo(() => shown().find((s) => s.id === search().site))
 	const selectedSite = () => {
 		const s = selected()
@@ -115,22 +64,31 @@ function MapPage() {
 		const s = selected()
 		return s && isPin(s) ? s : undefined
 	}
-	const listShown = () => !phone() || search().view === 'list'
 
-	const go = (patch: Partial<MapSearch>, replace = true) =>
+	const go = (patch: Partial<MapSearch>) =>
 		navigate({
 			search: ((prev: MapSearch) => ({ ...prev, ...patch })) as never,
-			replace,
+			replace: true,
 			resetScroll: false,
 		})
-	// A row on a phone shows its pin: a history step, so back returns to the list.
-	const selectRow = (id: string) =>
-		void (phone() ? go({ site: id, view: undefined }, false) : go({ site: id }))
 
-	// Read once: the map shows the linked entry, otherwise everything.
+	/** The filters as text; selecting an entry doesn't change it. */
+	const filters = createMemo(() => {
+		const { q, cat, access, cond, check } = search()
+		return JSON.stringify([q, cat, access, cond, check])
+	})
+	// Read once: where the map was left, or the linked entry, otherwise everything.
 	const initialView = untrack(() => {
-		const s = all().find((x) => x.id === search().site)
+		const { site } = search()
+		const last = lastMapView(filters(), site)
+		if (last) return last
+		const s = list.all().find((x) => x.id === site)
 		return s ? { lat: s.lat, lng: s.lng, zoom: 13 } : ('fit' as const)
+	})
+	const [view, setView] = createSignal<Parameters<typeof rememberMapView>[0]['at']>()
+	createEffect(() => {
+		const at = view()
+		if (at) rememberMapView({ at, filters: filters(), site: search().site })
 	})
 	const markers = createMemo(() =>
 		shown().map((s) => (isPin(s) ? pinMarker(s) : siteMarker(s.id, s.name, s))),
@@ -141,28 +99,12 @@ function MapPage() {
 
 	const [editedPin, setEditedPin] = createSignal<MapPinRow>()
 
-	const box = createSearchText(
-		() => search().q,
-		(q) => void go({ q }),
-	)
-
-	// `?sort=distance` from a link or a reload asks for the position, too.
-	createEffect(() => {
-		if (search().sort === 'distance' && !device.position()) untrack(device.request)
-	})
-
-	const [filtersOpen, setFiltersOpen] = createSignal(false)
-	const reset = () => {
-		box.clear()
-		void go(NO_FILTERS)
-	}
-
 	// "Nothing found" only once the server has answered, too.
 	const emptyState = () => (
 		<div class="mappage-empty stack">
-			<Show when={!server.pending()} fallback={<p class="hint">{m.common_loading()}</p>}>
+			<Show when={!list.searching()} fallback={<p class="hint">{m.common_loading()}</p>}>
 				<Show
-					when={all().length}
+					when={list.all().length}
 					fallback={
 						<>
 							<p class="medium">
@@ -184,7 +126,7 @@ function MapPage() {
 					}
 				>
 					<p class="medium">{m.mappage_no_results()}</p>
-					<Button variant="outline" onClick={reset}>
+					<Button variant="outline" onClick={() => void go(NO_FILTERS)}>
 						{m.mappage_reset()}
 					</Button>
 				</Show>
@@ -193,127 +135,19 @@ function MapPage() {
 	)
 
 	return (
-		<div class="mappage" data-view={search().view ?? 'map'}>
-			<div class="mappage-head stack">
-				<div class="mappage-title split">
-					<h1 class="page-title">{m.nav_map()}</h1>
-					<Show when={writer()}>
-						<div class="row">
-							<Link to="/map/import" class={buttonVariants({ variant: 'outline' })}>
-								<Icon name="upload" size={18} /> {m.siteimport_open()}
-							</Link>
-							<Link
-								to="/map/new"
-								class={buttonVariants()}
-								aria-label={m.nav_map_add()}
-								title={m.nav_map_add()}
-							>
-								<Icon name="plus" size={18} /> {m.mappage_new()}
-							</Link>
-						</div>
-					</Show>
-				</div>
-				<div class="row">
-					<form
-						class="grow"
-						onSubmit={(e) => {
-							e.preventDefault()
-							box.apply()
-						}}
-					>
-						<SearchBar
-							class="full-width"
-							ariaLabel={m.mappage_search()}
-							placeholder={m.common_search_placeholder()}
-							value={box.text()}
-							onInput={box.input}
-						/>
-					</form>
-					<Button
-						variant="outline"
-						class="mappage-filter-toggle"
-						aria-label={m.mappage_filter()}
-						aria-expanded={filtersOpen() || filtered()}
-						data-active={filtered() ? '' : undefined}
-						onClick={() => setFiltersOpen((v) => !v)}
-					>
-						<Icon name="filter" size={18} />
-					</Button>
-					<SegmentedControl
-						class="mappage-view no-shrink"
-						ariaLabel={m.mappage_view()}
-						options={[
-							{
-								value: 'map',
-								label: m.mappage_view_map(),
-								icon: iconOf('map'),
-								iconOnly: true,
-							},
-							{
-								value: 'list',
-								label: m.mappage_view_list(),
-								icon: iconOf('list'),
-								iconOnly: true,
-							},
-						]}
-						value={search().view ?? 'map'}
-						onChange={(v) =>
-							void go({ view: v === 'list' ? 'list' : undefined }, false)
-						}
-					/>
-				</div>
-				<div class="mappage-more" data-open={filtersOpen() || filtered() ? '' : undefined}>
-					<SiteFilters search={search()} onChange={(patch) => void go(patch)} />
-				</div>
-			</div>
-
-			<div class="mappage-list">
-				<QueryStatus
-					pending={sitesQ.isPending}
-					error={sitesQ.isError ? m.map_load_failed() : undefined}
+		<div class="mappage">
+			<div class="mappage-head">
+				<SitesToolbar
+					title={m.nav_map()}
+					search={search()}
+					onChange={(patch) => void go(patch)}
+					count={shown().length}
+					canAdd={writer()}
 				/>
-				<div class="mappage-sort split">
-					<span class="fine-print" role="status">
-						{shown().length === 1
-							? m.mappage_count_one()
-							: m.mappage_count({ count: shown().length })}
-					</span>
-					<SegmentedControl
-						ariaLabel={m.mappage_sort()}
-						options={[
-							{ value: 'name', label: m.mappage_sort_name() },
-							{ value: 'distance', label: m.mappage_sort_distance() },
-							{ value: 'updated', label: m.mappage_sort_updated() },
-						]}
-						value={search().sort ?? 'name'}
-						onChange={(v) => {
-							if (v === 'distance') device.request()
-							void go({ sort: v === 'name' ? undefined : (v as MapSearch['sort']) })
-						}}
-					/>
-				</div>
-				<Show when={search().sort === 'distance' && device.error()}>
-					{(error) => (
-						<p role="alert" class="error-text mappage-pad">
-							{error() === 'denied'
-								? m.mappage_position_denied()
-								: m.mappage_position_unavailable()}
-						</p>
-					)}
-				</Show>
-				<Show
-					when={shown().length}
-					fallback={<Show when={listShown()}>{emptyState()}</Show>}
-				>
-					<MapList
-						entries={shown()}
-						label={m.mappage_entries()}
-						selected={search().site}
-						shown={listShown()}
-						distance={distance}
-						onSelect={selectRow}
-					/>
-				</Show>
+				<QueryStatus
+					pending={list.loading()}
+					error={list.error() ? actionErrorText(list.error()) : undefined}
+				/>
 			</div>
 
 			<div class="mappage-map">
@@ -331,17 +165,17 @@ function MapPage() {
 					onContextMenu={writer() ? setSpot : undefined}
 					picker={spot()}
 					onPick={setSpot}
-					onLocate={device.setPosition}
+					onLocate={list.device.setPosition}
+					onView={setView}
+					// Without a list beside it, matches elsewhere would go unnoticed.
+					reveal={
+						isNarrowed(search())
+							? shown()
+									.map((s) => s.id)
+									.join()
+							: undefined
+					}
 				/>
-				<Show when={writer()}>
-					<Link
-						to="/map/new"
-						class={cn(buttonVariants(), 'mappage-fab')}
-						aria-label={m.nav_map_add()}
-					>
-						<Icon name="plus" size={22} />
-					</Link>
-				</Show>
 			</div>
 
 			<Show
@@ -351,7 +185,7 @@ function MapPage() {
 						when={selected()?.id}
 						keyed
 						fallback={
-							<Show when={!shown().length && !listShown()}>
+							<Show when={!shown().length && !list.loading() && !list.error()}>
 								<div class="mappage-card mappage-card-plain">{emptyState()}</div>
 							</Show>
 						}

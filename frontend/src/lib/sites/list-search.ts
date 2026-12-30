@@ -1,6 +1,7 @@
 // The URL state of /map, /sites, /map/new and /map/pin, and the filtering of the (already
-// authorised) site list. No ArkType here: validateSearch is in the entry chunk.
+// authorised) sites and pins. No ArkType here: validateSearch is in the entry chunk.
 
+import type { MapPinRow } from 'shared/src/map-pins/types'
 import {
 	SITE_ACCESS,
 	SITE_CATEGORIES,
@@ -14,16 +15,18 @@ import {
 import type { SiteListRow } from 'shared/src/sites/types'
 import { id, listOf, oneOf, str } from '~/lib/search-params'
 
+/** What the category filter offers: the family's pins count as one, too. */
+export type SiteKind = SiteCategory | 'pin'
+export const SITE_KINDS: readonly SiteKind[] = [...SITE_CATEGORIES, 'pin']
+
 export type MapSearch = {
-	cat?: SiteCategory[]
+	cat?: SiteKind[]
 	access?: SiteAccess[]
 	cond?: SiteCondition[]
 	check?: SiteCheck[]
 	q?: string
-	/** Sorted by name unless given. `updated`: newest first. */
+	/** By name unless given. `updated`: newest first. The map only keeps it for the list. */
 	sort?: 'distance' | 'updated'
-	/** Phones show the map or the list. */
-	view?: 'list'
 	/** The selected entry or pin. */
 	site?: string
 }
@@ -36,13 +39,12 @@ function choices<T extends string>(values: readonly T[], raw: unknown): T[] | un
 
 export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
 	return {
-		cat: choices(SITE_CATEGORIES, raw.cat),
+		cat: choices(SITE_KINDS, raw.cat),
 		access: choices(SITE_ACCESS, raw.access),
 		cond: choices(SITE_CONDITIONS, raw.cond),
 		check: choices(SITE_CHECKS, raw.check),
 		q: str(raw.q, 100, 1),
 		sort: oneOf(['distance', 'updated'] as const, raw.sort),
-		view: oneOf(['list'] as const, raw.view),
 		site: id(raw.site),
 	}
 }
@@ -58,10 +60,13 @@ export const NO_FILTERS = {
 	check: undefined,
 } satisfies SiteFilterSearch
 
+export const isNarrowed = (s: SiteFilterSearch) => !!(s.q || s.cat || s.access || s.cond || s.check)
+
+/** The map and the list take this along to each other (lib/nav.ts). */
 export type SiteListSearch = SiteFilterSearch & Pick<MapSearch, 'sort'>
 
 export function parseSiteListSearch(raw: Record<string, unknown>): SiteListSearch {
-	const { view: _view, site: _site, ...search } = parseMapSearch(raw)
+	const { site: _site, ...search } = parseMapSearch(raw)
 	return search
 }
 
@@ -105,4 +110,14 @@ export function filterSites(
 			return false
 		return !!found?.has(site.id) || matchesWords(s.q, searchText(site))
 	})
+}
+
+/** Of a pin only its kind can be filtered: any filter about sites leaves the pins out. */
+export function filterPins(
+	pins: readonly MapPinRow[],
+	s: SiteFilterSearch,
+	searchText: (pin: MapPinRow) => string,
+): MapPinRow[] {
+	if (s.access || s.cond || s.check || (s.cat && !s.cat.includes('pin'))) return []
+	return pins.filter((pin) => matchesWords(s.q, searchText(pin)))
 }

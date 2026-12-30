@@ -1,12 +1,13 @@
 // A new pin of the family. Afterwards the map shows it.
-import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
+import { createFileRoute, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createSignal, untrack } from 'solid-js'
+import { BackButton } from '~/components/back-button'
 import { type PinErrors, PinFields, pinValues } from '~/components/map-pins/pin-fields'
 import { AddPage } from '~/components/sites/add-page'
 import { useSiteWrite } from '~/components/sites/use-site-write'
-import { Button, buttonVariants } from '~/components/ui/button'
+import { Button } from '~/components/ui/button'
 import { useFormChanges } from '~/components/unsaved-changes'
 import { locationsQuery } from '~/lib/items/queries'
 import { invalidateMapPins } from '~/lib/map-pins/queries'
@@ -71,9 +72,7 @@ function NewPinPage() {
 						<Button type="submit" size="lg" class="grow" disabled={busy()}>
 							{busy() ? m.item_saving() : m.common_save()}
 						</Button>
-						<Link to="/map" class={buttonVariants({ variant: 'outline', size: 'lg' })}>
-							{m.common_cancel()}
-						</Link>
+						<BackButton to="/map" />
 					</div>
 				</div>
 			</form>

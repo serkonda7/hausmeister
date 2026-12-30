@@ -14,9 +14,11 @@ export function AddPage(props: {
 	return (
 		<div class="siteform stack gap-4">
 			<PageHeader title={props.title} />
+			{/* Tabs are no steps of the history: cancelling leads to the page before all of them. */}
 			<nav class="page-tabs" aria-label={m.mapadd_tabs()}>
 				<Link
 					to="/map/new"
+					replace
 					search={props.spot ?? {}}
 					activeOptions={{ includeSearch: false }}
 				>
@@ -24,12 +26,15 @@ export function AddPage(props: {
 				</Link>
 				<Link
 					to="/map/pin"
+					replace
 					search={props.spot ?? {}}
 					activeOptions={{ includeSearch: false }}
 				>
 					{m.mappin_kind()}
 				</Link>
-				<Link to="/map/import">{m.mapadd_import()}</Link>
+				<Link to="/map/import" replace>
+					{m.mapadd_import()}
+				</Link>
 			</nav>
 			{props.children}
 		</div>

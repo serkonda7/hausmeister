@@ -36,6 +36,10 @@ export type SiteMapProps = {
 	 * or a centre with zoom. Default: southern Germany.
 	 */
 	view?: View
+	/** Where the map is after it moved. */
+	onView?: (view: MapPoint & { zoom: number }) => void
+	/** Whenever this changes and no marker is in view, the map moves to all of them. */
+	reveal?: string
 	/** The markers are a place and its numbered parts (see engine.tsx); read once. */
 	parts?: boolean
 	/** Lets the page scroll past it (see engine.tsx); read once. */
@@ -76,6 +80,7 @@ export function SiteMap(props: SiteMapProps) {
 						onContextMenu: (point) => props.onContextMenu?.(point),
 						onPick: (point) => props.onPick?.(point),
 						onDraw: (points) => props.onDraw?.(points),
+						onView: (view) => props.onView?.(view),
 						onFailed: setFailed,
 					}),
 				)
@@ -101,6 +106,12 @@ export function SiteMap(props: SiteMapProps) {
 	createEffect(
 		on([engine, () => props.selectedId], ([map, id], previous) => {
 			map?.select(id, interactive() && (!!previous?.[0] || !props.view))
+		}),
+	)
+
+	createEffect(
+		on([engine, () => props.reveal], ([map, key], previous) => {
+			if (key && previous?.[0]) map?.reveal()
 		}),
 	)
 

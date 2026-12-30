@@ -4,7 +4,7 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-ro
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createEffect, createMemo, createSignal, on, Show } from 'solid-js'
-import { siteSearchText } from '~/components/sites/map-text'
+import { createEntryList } from '~/components/sites/entry-list'
 import { SiteRows } from '~/components/sites/site-row'
 import { SourceRows } from '~/components/spurnase/entry-rows'
 import { PageHitList } from '~/components/spurnase/page-hits'
@@ -16,10 +16,9 @@ import { SearchBar } from '~/components/ui/search-bar'
 import { DEFAULT_ENTRY_SORT, filterEntries, sortEntries } from '~/lib/bibliography/entry-list'
 import { createPageSearch, isPageSearch } from '~/lib/bibliography/page-search'
 import { bibliographyQuery } from '~/lib/bibliography/queries'
+import { mapPinsQuery } from '~/lib/map-pins/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { str } from '~/lib/search-params'
-import { filterSites } from '~/lib/sites/list-search'
-import { createSiteSearch, sitesQuery } from '~/lib/sites/queries'
 import { createSearchText } from '~/lib/sites/search-text'
 import { loadSpurnase } from '~/lib/spurnase/load'
 import { steadyData } from '~/lib/steady-data'
@@ -31,7 +30,10 @@ export const Route = createFileRoute('/_authed/spurnase/search')({
 	beforeLoad: ({ context }) => {
 		if (!can(context.user, 'map.read')) throw notFound()
 	},
-	loader: ({ context }) => loadSpurnase(context.queryClient),
+	loader: ({ context }) => {
+		void context.queryClient.prefetchQuery(mapPinsQuery())
+		return loadSpurnase(context.queryClient)
+	},
 	head: () => ({ meta: [{ title: `${m.spurnase_search_title()} · ${m.area_spurnase()}` }] }),
 	component: SpurnaseSearch,
 })
@@ -45,16 +47,12 @@ function SpurnaseSearch() {
 		(q) => void navigate({ search: { q }, replace: true, resetScroll: false }),
 	)
 
-	const sitesQ = useQuery(() => sitesQuery())
-	const allSites = steadyData(sitesQ)
-	const server = createSiteSearch(q)
-	const sites = createMemo(() =>
-		q() ? filterSites(allSites() ?? [], { q: q() }, siteSearchText, server.found()) : [],
-	)
-	const searching = () => sitesQ.isPending || server.pending()
+	const list = createEntryList(() => ({ q: q() || undefined }))
+	const sites = () => (q() ? list.shown() : [])
+	const searching = () => list.loading() || list.searching()
 	/** Not while more sites may be missing. */
 	const siteCount = () =>
-		searching() || server.failed() || !allSites() ? undefined : sites().length
+		searching() || list.searchFailed() || list.error() ? undefined : sites().length
 
 	const entriesQ = useQuery(() => bibliographyQuery())
 	const allEntries = steadyData(entriesQ)
@@ -97,14 +95,18 @@ function SpurnaseSearch() {
 					}
 				>
 					<Show when={sites().length}>
-						<SiteRows sites={sites().slice(0, MAX_ROWS)} label={m.nav_sites()} />
+						<SiteRows
+							entries={sites().slice(0, MAX_ROWS)}
+							label={m.nav_sites()}
+							search={{ q: q() }}
+						/>
 					</Show>
 					<QueryStatus
 						pending={searching()}
 						error={
-							sitesQ.isError
-								? actionErrorText(sitesQ.error)
-								: server.failed()
+							list.error()
+								? actionErrorText(list.error())
+								: list.searchFailed()
 									? m.spurnase_search_incomplete()
 									: undefined
 						}

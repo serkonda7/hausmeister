@@ -20,6 +20,8 @@ export type NavEntry = Allowed & {
 	icon: IconName
 	/** Only active on its own page, not on those below it. */
 	exact?: boolean
+	/** Takes the filters along from the other page that has them: the map and the list of entries. */
+	sharesFilters?: true
 	/** Quick-add shortcut shown next to the entry. */
 	add?: Allowed & { to: string; label: () => string }
 }
@@ -49,9 +51,16 @@ const MAP: NavEntry = {
 	label: m.nav_map,
 	icon: 'map',
 	needs: 'map.read',
+	sharesFilters: true,
 	add: { to: '/map/new', label: m.nav_map_add, needs: 'map.write' },
 }
-const SITES: NavEntry = { to: '/sites', label: m.nav_sites, icon: 'list', needs: 'map.read' }
+const SITES: NavEntry = {
+	to: '/sites',
+	label: m.nav_sites,
+	icon: 'list',
+	needs: 'map.read',
+	sharesFilters: true,
+}
 const BIBLIOGRAPHY: NavEntry = {
 	to: '/bibliography',
 	label: m.nav_bibliography,
@@ -160,3 +169,11 @@ export const canAdd = (e: NavEntry, user: NavUser) => !!e.add && allowed(e.add, 
 
 export const isActiveEntry = (pathname: string, e: NavEntry) =>
 	e.exact ? pathname === e.to : isActivePath(pathname, e.to)
+
+/** The search params a link to the entry gets on the page `at`. The entry's own page starts afresh. */
+export function navSearch(e: NavEntry, at: { pathname: string; search: object }): object {
+	const other = [MAP, SITES].some((x) => x !== e && x.to === at.pathname)
+	if (!e.sharesFilters || !other) return {}
+	const { site: _site, ...filters } = at.search as { site?: string }
+	return filters
+}

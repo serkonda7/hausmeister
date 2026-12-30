@@ -12,6 +12,7 @@ import { createEffect, createMemo, createSignal, For, type JSX, Show } from 'sol
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
+import { Icon } from '~/components/ui/icons'
 import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
@@ -417,6 +418,7 @@ export function ItemFilterSheet(props: Props & { total?: number }) {
 	return (
 		<>
 			<Button variant="outline" onClick={() => setOpen(true)} aria-haspopup="dialog">
+				<Icon name="filter" size={18} />
 				{n() ? m.items_filter_button_count({ count: n() }) : m.items_filter_button()}
 			</Button>
 			<Modal
