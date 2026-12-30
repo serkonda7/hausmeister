@@ -37,6 +37,11 @@ export const updateItemTypeInput = common.merge({
 	 * The update only applies a migration when this matches the current count.
 	 */
 	'confirmAffected?': 'number.safe & number.integer >= 0',
+	/**
+	 * Keys of own fields to delete for good, with their stored values.
+	 * A field merely missing from `fields` is hidden instead.
+	 */
+	'deleteFields?': '(string <= 64)[] <= 100',
 })
 export type UpdateItemTypeInput = typeof updateItemTypeInput.infer
 

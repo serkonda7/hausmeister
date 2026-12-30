@@ -61,6 +61,7 @@ type ItemTypeErrorCode =
 	| 'IN_USE_BY_OTHERS'
 	| 'HAS_ITEMS'
 	| 'HAS_CHILDREN'
+	| 'BUILTIN_FIELD'
 	| 'KEY_COLLISION'
 	| 'CYCLE'
 	| 'PARENT_NOT_FOUND'
@@ -204,7 +205,7 @@ function blockingCountsByType(db: AppDb, userId: string): Map<string, number> {
 }
 
 /** Field keys that come from a built-in template, per type id (see ./builtin.ts). */
-function builtinFieldKeys(db: AppDb): Map<string, string[]> {
+function builtinFieldKeys(db: DbOrTx): Map<string, string[]> {
 	const out = new Map<string, string[]>()
 	for (const { typeId, base } of db.select().from(builtinTypes).all()) {
 		const { fields } = (base ?? {}) as { fields?: unknown }
@@ -452,8 +453,8 @@ type PlannedUpdate = {
 }
 
 /**
- * Applies the update in memory: keeps removed fields as hidden, checks the
- * tree, and plans the attribute migration of every item of the type and its
+ * Applies the update in memory: drops the fields in `deleteFields`, keeps other
+ * missing fields as hidden, checks the tree, and plans the attribute migration of every item of the type and its
  * subtypes (their effective fields change with it).
  */
 function planUpdate(db: DbOrTx, ctx: AuthCtx, input: UpdateItemTypeInput): PlannedUpdate {
@@ -461,11 +462,21 @@ function planUpdate(db: DbOrTx, ctx: AuthCtx, input: UpdateItemTypeInput): Plann
 	assertParent(types, input.parentId)
 	if (wouldCreateCycle(types, type.id, input.parentId)) throw new ItemTypeError(409, 'CYCLE')
 
-	// Removing a field hides it: keys never disappear from a type.
+	// A missing field is hidden unless its deletion was asked for: the client's list may be outdated.
 	const newKeys = new Set(input.fields.map((f) => f.key))
+	const requested = new Set(input.deleteFields)
+	const deleted = type.fields.filter((f) => requested.has(f.key) && !newKeys.has(f.key))
+	if (deleted.length) {
+		// The template update relies on its fields staying in the type.
+		const builtin = new Set(builtinFieldKeys(db).get(type.id))
+		if (deleted.some((f) => builtin.has(f.key))) throw new ItemTypeError(409, 'BUILTIN_FIELD')
+	}
+	const deletedKeys = new Set(deleted.map((f) => f.key))
 	const fields = [
 		...input.fields,
-		...type.fields.filter((f) => !newKeys.has(f.key)).map((f) => ({ ...f, hidden: true })),
+		...type.fields
+			.filter((f) => !newKeys.has(f.key) && !deletedKeys.has(f.key))
+			.map((f) => ({ ...f, hidden: true })),
 	]
 	const next: TypeRecord = {
 		...type,
@@ -486,13 +497,17 @@ function planUpdate(db: DbOrTx, ctx: AuthCtx, input: UpdateItemTypeInput): Plann
 		.where(inArray(items.typeId, affectedTypeIds))
 		.all()
 
-	const labels = new Map<string, string>()
+	const labels = new Map(deleted.map((f) => [f.key, f.label]))
 	for (const list of effective.values()) for (const f of list) labels.set(f.key, f.label)
 	const byKey = new Map<string, { removed: number; converted: number }>()
 	const changes: PlannedUpdate['changes'] = []
 	for (const row of rows) {
 		const before = (row.attributes ?? {}) as Record<string, unknown>
 		const plan = planAttributes(effective.get(row.typeId) ?? [], before)
+		// Without a definition the values count as legacy; deletion drops them.
+		const dropped = plan.legacy.filter((k) => deletedKeys.has(k))
+		for (const k of dropped) delete plan.attributes[k]
+		plan.removed.push(...dropped)
 		if (!planNeedsConfirmation(plan)) continue
 		changes.push({ id: row.id, before, plan })
 		for (const k of plan.removed) {
@@ -628,6 +643,8 @@ export function fieldChanges(before: FieldDefinition[], after: FieldDefinition[]
 		const o = old.get(f.key)
 		if (JSON.stringify(o) !== JSON.stringify(f)) out[f.key] = { from: o ?? null, to: f }
 	}
+	const kept = new Set(after.map((f) => f.key))
+	for (const f of before) if (!kept.has(f.key)) out[f.key] = { from: f, to: null }
 	const order = (l: FieldDefinition[]) => l.map((f) => f.key).join(',')
 	if (order(before) !== order(after))
 		out['(order)'] = { from: before.map((f) => f.key), to: after.map((f) => f.key) }

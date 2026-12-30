@@ -17,6 +17,7 @@ import {
 	type FieldKind,
 	ISBN_LOOKUPS,
 	type IsbnLookup,
+	isMultiple,
 	MULTIPLE_KINDS,
 } from 'shared/src/item-types/fields'
 import { type EffectiveField, flattenTree, type TreeNode } from 'shared/src/item-types/tree'
@@ -28,27 +29,19 @@ import {
 import { m } from 'shared/src/paraglide/messages'
 import { REMINDER_NOTICE_DAYS } from 'shared/src/reminders'
 import { generateShortCode } from 'shared/src/short-code'
-import {
-	createEffect,
-	createMemo,
-	createSignal,
-	createUniqueId,
-	For,
-	type JSX,
-	Show,
-} from 'solid-js'
+import { createMemo, createSignal, createUniqueId, For, type JSX, Show } from 'solid-js'
 import { createStore, produce, unwrap } from 'solid-js/store'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card'
 import { Checkbox } from '~/components/ui/checkbox'
-import { Combobox } from '~/components/ui/combobox'
+import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { DialogActions } from '~/components/ui/dialog-actions'
-import { Icon } from '~/components/ui/icons'
+import { RequiredMark } from '~/components/ui/form-row'
+import { Icon, type IconName, iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
-import { Textarea } from '~/components/ui/textarea'
 import { showToast } from '~/components/ui/toast'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { cn } from '~/lib/cn'
@@ -68,7 +61,13 @@ export type TypeDraft = {
 	fields: FieldDefinition[]
 }
 
-type DraftField = { uid: string; saved: boolean; def: FieldDefinition }
+type DraftField = {
+	uid: string
+	saved: boolean
+	def: FieldDefinition
+	/** Hidden field to delete for good on the next save. */
+	deleted?: boolean
+}
 
 export const trackingLabel = (t: TrackingMode) =>
 	t === 'stock' ? m.types_tracking_stock() : m.types_tracking_individual()
@@ -110,6 +109,8 @@ export function TypeEditor(props: {
 		meta: {},
 		fields: {},
 	})
+	/** The one field whose settings are shown. */
+	const [openField, setOpenField] = createSignal<string>()
 	const [formError, setFormError] = createSignal<string | null>(null)
 	const [saving, setSaving] = createSignal(false)
 	const [preview, setPreview] = createSignal<MigrationPreview | null>(null)
@@ -122,7 +123,7 @@ export function TypeEditor(props: {
 			draft.icon,
 			draft.tracking,
 			draft.parentId,
-			draft.fields.map((f) => f.def),
+			draft.fields.map((f) => (f.deleted ? null : f.def)),
 		])
 	const [saved, setSaved] = createSignal(snapshot())
 	const [pendingInput, setPendingInput] = createSignal(false)
@@ -164,6 +165,7 @@ export function TypeEditor(props: {
 				def: blankField('text', key, label),
 			},
 		])
+		setOpenField(draft.fields.at(-1)?.uid)
 		queueMicrotask(() => {
 			const el = document.getElementById(`${draft.fields.at(-1)?.uid}-label`)
 			el?.focus()
@@ -189,11 +191,17 @@ export function TypeEditor(props: {
 		)
 	}
 
+	const setDeleted = (uid: string, deleted: boolean) =>
+		setDraft('fields', (f) => f.uid === uid, 'deleted', deleted)
+
+	const keptFields = () => draft.fields.filter((f) => !f.deleted)
+
 	function payloadFields(): FieldDefinition[] {
-		return unwrap(draft.fields).map((f) => structuredClone(unwrap(f.def)))
+		return keptFields().map((f) => structuredClone(unwrap(f.def)))
 	}
 
 	function validate(): boolean {
+		const kept = keptFields()
 		const fields = payloadFields()
 		const meta: Record<string, string> = {}
 		const r = createItemTypeInput({
@@ -212,15 +220,20 @@ export function TypeEditor(props: {
 			for (const issue of r.issues) {
 				const [head, idx] = issue.path
 				if (head === 'fields' && typeof idx === 'number') {
-					const uid = draft.fields[idx]?.uid
+					const uid = kept[idx]?.uid
 					if (uid) addFieldError(uid, issue.message)
 				} else if (typeof head === 'string' && !meta[head]) meta[head] = issue.message
 			}
 		}
-		for (const f of draft.fields)
+		for (const f of kept)
 			if (inherited().some((i) => i.key === f.def.key))
 				addFieldError(f.uid, m.types_error_key_collision())
 		setErrors({ meta, fields: fieldErrors })
+		const open = openField()
+		if (!open || !fieldErrors[open]) {
+			const first = draft.fields.find((f) => fieldErrors[f.uid])
+			if (first) setOpenField(first.uid)
+		}
 		return !invalid && Object.keys(fieldErrors).length === 0
 	}
 
@@ -229,9 +242,11 @@ export function TypeEditor(props: {
 		if (!validate()) {
 			setFormError(m.types_error_fix_fields())
 			queueMicrotask(() => {
-				const target = document.querySelector<HTMLElement>(
-					'.type-editor [aria-invalid=true], .field-editor-invalid input, .type-editor [role=alert]',
-				)
+				const target =
+					document.querySelector<HTMLElement>('.type-editor [aria-invalid=true]') ??
+					document.querySelector<HTMLElement>(
+						'.field-editor-invalid input, .type-editor [role=alert]',
+					)
 				target?.scrollIntoView({ block: 'center' })
 				target?.focus({ preventScroll: true })
 			})
@@ -265,7 +280,13 @@ export function TypeEditor(props: {
 				return
 			}
 			const r = await runAction(
-				() => rpc.itemTypes.update({ id: props.typeId!, ...base, confirmAffected }),
+				() =>
+					rpc.itemTypes.update({
+						id: props.typeId!,
+						...base,
+						confirmAffected,
+						deleteFields: draft.fields.filter((f) => f.deleted).map((f) => f.def.key),
+					}),
 				{ onError },
 			)
 			if (!r) return
@@ -275,6 +296,7 @@ export function TypeEditor(props: {
 				return
 			}
 			setPreview(null)
+			setDraft('fields', (l) => l.filter((f) => !f.deleted))
 			setDraft('fields', (f) => !f.saved, 'saved', true)
 			setDraft('name', draft.name.trim())
 			setPendingInput(false)
@@ -292,22 +314,16 @@ export function TypeEditor(props: {
 		}
 	}
 
-	const visible = () => draft.fields.filter((f) => !f.def.hidden)
-	const hidden = () => draft.fields.filter((f) => f.def.hidden)
-	const indexOf = (uid: string) => draft.fields.findIndex((f) => f.uid === uid)
 	let fieldList!: HTMLOListElement
 	const [drag, setDrag] = createSignal<{ from: number; to: number }>()
 
 	function reorder(from: number, to: number) {
-		const fields = visible()
-		const source = fields[from]
-		const target = fields[to]
-		if (source && target) moveTo(indexOf(source.uid), indexOf(target.uid))
+		if (draft.fields[from] && draft.fields[to]) moveTo(from, to)
 	}
 
 	function dragHandle(field: DraftField, index: () => number) {
 		return (
-			<Show when={!props.readOnly && visible().length > 1}>
+			<Show when={!props.readOnly && draft.fields.length > 1}>
 				<Button
 					class="field-grip"
 					variant="ghost"
@@ -457,11 +473,11 @@ export function TypeEditor(props: {
 									</For>
 								</ul>
 							</Show>
-							<Show when={!visible().length}>
+							<Show when={!draft.fields.length}>
 								<p class="hint">{m.types_no_fields()}</p>
 							</Show>
 							<ol ref={fieldList} class="stack field-list">
-								<For each={visible()}>
+								<For each={draft.fields}>
 									{(f, i) => (
 										<li
 											classList={{
@@ -476,21 +492,25 @@ export function TypeEditor(props: {
 												builtin={f.saved && builtin(f.def.key)}
 												field={f}
 												readOnly={props.readOnly}
-												position={i() + 1}
+												expanded={
+													props.readOnly
+														? !f.def.hidden
+														: openField() === f.uid
+												}
+												onToggle={() =>
+													setOpenField((uid) =>
+														uid === f.uid ? undefined : f.uid,
+													)
+												}
 												handle={dragHandle(f, i)}
 												errors={errors().fields[f.uid]}
 												onChange={(def) => setDef(f.uid, def)}
-												onHide={() => {
-													if (f.saved)
-														setDef(f.uid, {
-															...unwrap(f.def),
-															hidden: true,
-														} as FieldDefinition)
-													else
-														setDraft('fields', (l) =>
-															l.filter((x) => x.uid !== f.uid),
-														)
-												}}
+												onRemove={() =>
+													setDraft('fields', (l) =>
+														l.filter((x) => x.uid !== f.uid),
+													)
+												}
+												onDelete={(on) => setDeleted(f.uid, on)}
 											/>
 										</li>
 									)}
@@ -500,48 +520,6 @@ export function TypeEditor(props: {
 								<Button variant="outline" onClick={addField}>
 									<Icon name="plus" size={16} /> {m.types_add_field()}
 								</Button>
-							</Show>
-							<Show when={hidden().length}>
-								<section
-									class="stack divided-top"
-									aria-labelledby="hidden-fields-heading"
-								>
-									<h3 id="hidden-fields-heading" class="subheading">
-										{m.types_hidden_section()}
-									</h3>
-									<p class="hint">{m.types_hidden_hint()}</p>
-									<ul class="stack">
-										<For each={hidden()}>
-											{(f: DraftField) => (
-												<li class="field-summary field-summary-hidden">
-													<span>
-														<span class="medium">
-															{f.def.label}
-															<BuiltinFieldDot
-																show={builtin(f.def.key)}
-															/>
-														</span>{' '}
-														<span class="muted">
-															· {fieldKindLabel(f.def.kind)}
-														</span>
-													</span>
-													<Button
-														variant="outline"
-														size="sm"
-														onClick={() => {
-															const { hidden: _h, ...rest } = unwrap(
-																f.def,
-															)
-															setDef(f.uid, rest as FieldDefinition)
-														}}
-													>
-														{m.types_unhide()}
-													</Button>
-												</li>
-											)}
-										</For>
-									</ul>
-								</section>
 							</Show>
 						</div>
 					</section>
@@ -647,8 +625,10 @@ function NumberOption(props: {
 	onChange: (v: number | undefined) => void
 }) {
 	return (
-		<div class="stack gap-1">
-			<Label for={props.id}>{props.label}</Label>
+		<div class="stack">
+			<Label class="label-text" for={props.id}>
+				{props.label}
+			</Label>
 			<Input
 				id={props.id}
 				inputmode={props.integer ? 'numeric' : 'decimal'}
@@ -685,6 +665,71 @@ const kindHelp = {
 	item: m.types_kind_item_hint,
 } as const
 
+const kindIcons: Record<FieldKind, IconName> = {
+	text: 'typography',
+	longtext: 'align-left',
+	integer: 'hash',
+	decimal: 'hash',
+	measure: 'ruler',
+	rating: 'star',
+	boolean: 'checkbox',
+	date: 'calendar',
+	select: 'list',
+	multiselect: 'list',
+	url: 'link',
+	isbn: 'barcode',
+	user: 'user',
+	item: 'box',
+}
+
+/** What a closed row says about its field: the options of a choice, else the kind with its units. */
+function fieldSummary(def: FieldDefinition): string {
+	const parts: string[] = []
+	if (def.kind === 'select' || def.kind === 'multiselect') parts.push(def.options.join(', '))
+	else parts.push(fieldKindLabel(def.kind))
+	if (def.kind === 'measure') parts.push(def.units.join(', '))
+	if ((def.kind === 'integer' || def.kind === 'decimal') && def.unit) parts.push(def.unit)
+	if (isMultiple(def)) parts.push(m.types_field_summary_multiple())
+	return parts.filter(Boolean).join(' · ')
+}
+
+/** The options of a choice as chips: typed names are added, dragging sorts them. */
+function OptionsInput(props: {
+	id: string
+	value: readonly string[]
+	invalid: boolean
+	onChange: (options: string[]) => void
+}) {
+	const add = (names: string[]) =>
+		props.onChange([
+			...new Set([...props.value, ...names.map((s) => s.trim()).filter(Boolean)]),
+		])
+	return (
+		<div
+			onPaste={(e) => {
+				// A pasted list becomes one option per line.
+				const lines = e.clipboardData?.getData('text/plain').split(/\r?\n/) ?? []
+				if (lines.length < 2) return
+				e.preventDefault()
+				add(lines)
+			}}
+		>
+			<MultiCombobox
+				id={props.id}
+				values={[...props.value]}
+				options={props.value.map((o) => ({ value: o, label: o }))}
+				invalid={props.invalid}
+				sortable
+				placeholder={m.types_field_option_placeholder()}
+				searchLabel={m.types_field_option_placeholder()}
+				noMatchesLabel={m.types_field_option_placeholder()}
+				onChange={props.onChange}
+				onAdd={(name) => add([name])}
+			/>
+		</div>
+	)
+}
+
 function BuiltinFieldDot(props: { show: boolean }) {
 	return (
 		<Show when={props.show}>
@@ -699,11 +744,15 @@ function FieldEditor(props: {
 	builtin: boolean
 	field: DraftField
 	readOnly?: boolean
-	position: number
+	expanded: boolean
+	onToggle: () => void
 	handle: JSX.Element
 	errors?: string[]
 	onChange: (def: FieldDefinition) => void
-	onHide: () => void
+	/** Drops a field that was never saved. */
+	onRemove: () => void
+	/** Marks a hidden field for deletion on the next save, or takes that back. */
+	onDelete: (deleted: boolean) => void
 }) {
 	const uid = () => props.field.uid
 	const def = () => props.field.def
@@ -730,16 +779,12 @@ function FieldEditor(props: {
 		const fresh = blankField(kind, d.key, d.label) as Record<string, unknown>
 		if (d.required && kind !== 'boolean') fresh.required = true
 		if (d.help) fresh.help = d.help
+		if (d.hidden) fresh.hidden = true
 		if ('multiple' in d && d.multiple && MULTIPLE_KINDS.includes(kind)) fresh.multiple = true
 		props.onChange(fresh as FieldDefinition)
 	}
 	const id = (s: string) => `${uid()}-${s}`
 	const headingId = createUniqueId()
-	const [expanded, setExpanded] = createSignal(!props.field.saved || !!props.readOnly)
-	const isText = () => def().kind === 'text' || def().kind === 'longtext'
-	createEffect(() => {
-		if (props.errors?.length) setExpanded(true)
-	})
 
 	const optionsBlock = (): JSX.Element => {
 		const d = def()
@@ -759,7 +804,7 @@ function FieldEditor(props: {
 			case 'decimal':
 			case 'measure':
 				return (
-					<div class="columns columns-3 gap-3">
+					<>
 						<NumberOption
 							id={id('min')}
 							label={m.types_field_min()}
@@ -777,8 +822,10 @@ function FieldEditor(props: {
 						<Show
 							when={d.kind === 'measure'}
 							fallback={
-								<div class="stack gap-1">
-									<Label for={id('unit')}>{m.types_field_unit()}</Label>
+								<div class="stack">
+									<Label class="label-text" for={id('unit')}>
+										{m.types_field_unit()}
+									</Label>
 									<Input
 										id={id('unit')}
 										value={(any().unit as string | undefined) ?? ''}
@@ -791,8 +838,10 @@ function FieldEditor(props: {
 								</div>
 							}
 						>
-							<div class="stack gap-1">
-								<Label for={id('units')}>{m.types_field_units()}</Label>
+							<div class="stack">
+								<Label class="label-text" for={id('units')}>
+									{m.types_field_units()}
+								</Label>
 								<Input
 									id={id('units')}
 									value={((any().units as string[] | undefined) ?? []).join(', ')}
@@ -805,15 +854,18 @@ function FieldEditor(props: {
 										})
 									}
 								/>
+								<p class="fine-print">{m.types_field_units_hint()}</p>
 							</div>
 						</Show>
-					</div>
+					</>
 				)
 			case 'date':
 				return (
-					<div class="columns gap-3">
-						<div class="stack gap-1">
-							<Label for={id('dmin')}>{m.types_field_min()}</Label>
+					<>
+						<div class="stack">
+							<Label class="label-text" for={id('dmin')}>
+								{m.types_field_min()}
+							</Label>
 							<Input
 								id={id('dmin')}
 								type="date"
@@ -821,8 +873,10 @@ function FieldEditor(props: {
 								onChange={(e) => patch({ min: e.currentTarget.value || undefined })}
 							/>
 						</div>
-						<div class="stack gap-1">
-							<Label for={id('dmax')}>{m.types_field_max()}</Label>
+						<div class="stack">
+							<Label class="label-text" for={id('dmax')}>
+								{m.types_field_max()}
+							</Label>
 							<Input
 								id={id('dmax')}
 								type="date"
@@ -830,7 +884,7 @@ function FieldEditor(props: {
 								onChange={(e) => patch({ max: e.currentTarget.value || undefined })}
 							/>
 						</div>
-						<div class="stack gap-1 span-2">
+						<div class="stack field-indent">
 							<Checkbox
 								class="control-row"
 								label={m.types_field_reminder()}
@@ -843,48 +897,50 @@ function FieldEditor(props: {
 								})}
 							</p>
 						</div>
-					</div>
+					</>
 				)
 			case 'select':
 			case 'multiselect':
 				return (
-					<div class="stack gap-1">
-						<Label for={id('options')}>{m.types_field_options()}</Label>
-						<Textarea
+					<div class="stack">
+						<Label class="label-text" for={id('options')}>
+							{m.types_field_options()}
+						</Label>
+						<OptionsInput
 							id={id('options')}
-							value={d.options.join('\n')}
-							onChange={(e) =>
-								patch({
-									options: e.currentTarget.value
-										.split('\n')
-										.map((s) => s.trim())
-										.filter(Boolean),
-								})
-							}
+							value={d.options}
+							invalid={!!props.errors?.length && !d.options.length}
+							onChange={(options) => patch({ options })}
 						/>
 					</div>
 				)
 			case 'isbn':
 				return (
-					<fieldset class="stack gap-1">
-						<legend class="label-text">{m.types_field_lookup()}</legend>
-						<For each={[...ISBN_LOOKUPS]}>
-							{(l) => (
-								<Checkbox
-									class="control-row"
-									label={lookupLabel(l)}
-									checked={(d.lookup ?? []).includes(l)}
-									onChange={(on: boolean) => {
-										const cur = d.lookup ?? []
-										const next = on
-											? ISBN_LOOKUPS.filter((x) => x === l || cur.includes(x))
-											: cur.filter((x) => x !== l)
-										patch({ lookup: next.length ? next : undefined })
-									}}
-								/>
-							)}
-						</For>
-					</fieldset>
+					<div class="stack" role="group" aria-labelledby={id('lookup')}>
+						<span id={id('lookup')} class="label-text">
+							{m.types_field_lookup()}
+						</span>
+						<div>
+							<For each={[...ISBN_LOOKUPS]}>
+								{(l) => (
+									<Checkbox
+										class="control-row"
+										label={lookupLabel(l)}
+										checked={(d.lookup ?? []).includes(l)}
+										onChange={(on: boolean) => {
+											const cur = d.lookup ?? []
+											const next = on
+												? ISBN_LOOKUPS.filter(
+														(x) => x === l || cur.includes(x),
+													)
+												: cur.filter((x) => x !== l)
+											patch({ lookup: next.length ? next : undefined })
+										}}
+									/>
+								)}
+							</For>
+						</div>
+					</div>
 				)
 			default:
 				return null
@@ -893,49 +949,76 @@ function FieldEditor(props: {
 
 	return (
 		<section
-			class={cn('field-editor', !!props.errors?.length && 'field-editor-invalid')}
+			class={cn(
+				'field-editor',
+				def().hidden && 'field-editor-hidden',
+				!!props.errors?.length && 'field-editor-invalid',
+			)}
 			aria-labelledby={headingId}
 		>
-			<div class="row">
+			<div class="field-head">
+				{props.handle}
 				<h3 id={headingId} class="grow">
 					<button
 						type="button"
-						class="field-toggle row focus-ring"
-						aria-expanded={expanded()}
-						onClick={() => setExpanded(!expanded())}
+						class="field-toggle focus-ring"
+						aria-expanded={props.expanded}
+						onClick={() => props.onToggle()}
 					>
-						<Icon name="chevron-right" size={16} />
-						<span class="medium break">
-							{expanded()
-								? m.types_field_heading({ n: String(props.position) })
-								: m.types_field_number({
-										n: String(props.position),
-										label: def().label,
-									})}
+						<Icon name={kindIcons[def().kind]} size={18} />
+						<span class="field-name medium break">
+							{def().label.trim() || m.types_new_field_label()}
+							<Show when={def().required && def().kind !== 'boolean'}>
+								<RequiredMark />
+							</Show>
 							<BuiltinFieldDot show={props.builtin} />
 						</span>
-						<Show when={!expanded()}>
-							<span class="hint">
-								{fieldKindLabel(def().kind)}
-								{def().required && <> · {m.types_field_required()}</>}
-							</span>
+						<span class="field-digest hint">{fieldSummary(def())}</span>
+						<Show when={def().hidden}>
+							<Pill
+								variant="neutral"
+								tone={props.field.deleted ? 'destructive' : undefined}
+								icon={iconOf(props.field.deleted ? 'trash' : 'eye-off')}
+								class="field-state"
+							>
+								{props.field.deleted
+									? m.types_field_deleting()
+									: m.types_field_hidden()}
+							</Pill>
 						</Show>
+						<Icon name="chevron-down" size={16} class="field-chevron" />
 					</button>
 				</h3>
-				{props.handle}
 			</div>
-			<Show when={expanded()}>
-				<div class="field-columns">
-					<div class="stack gap-1">
-						<Label for={id('label')}>{m.types_field_label()}</Label>
+			<Show when={props.expanded && props.field.deleted}>
+				<div class="field-body">
+					<div class="split">
+						<p class="error-text">{m.types_delete_field_pending()}</p>
+						<Button variant="outline" size="sm" onClick={() => props.onDelete(false)}>
+							{m.types_delete_field_undo()}
+						</Button>
+					</div>
+				</div>
+			</Show>
+			<Show when={props.expanded && !props.field.deleted}>
+				<div class="field-body inline-fields">
+					<Show when={def().hidden}>
+						<p class="hint">{m.types_hidden_hint()}</p>
+					</Show>
+					<div class="stack">
+						<Label class="label-text" for={id('label')}>
+							{m.types_field_label()}
+						</Label>
 						<Input
 							id={id('label')}
 							value={def().label}
 							onInput={(e) => patch({ label: e.currentTarget.value })}
 						/>
 					</div>
-					<div class="stack gap-1">
-						<Label for={id('kind')}>{m.types_field_kind()}</Label>
+					<div class="stack">
+						<Label class="label-text" for={id('kind')}>
+							{m.types_field_kind()}
+						</Label>
 						<Combobox
 							id={id('kind')}
 							class="field-kind"
@@ -945,6 +1028,7 @@ function FieldEditor(props: {
 							options={editorKinds.map((k) => ({
 								value: k,
 								label: fieldKindLabel(k),
+								icon: iconOf(kindIcons[k]),
 								preview: () => <p class="small">{kindHelp[k]()}</p>,
 							}))}
 							onChange={(k) => k && changeKind(k as FieldKind)}
@@ -953,11 +1037,11 @@ function FieldEditor(props: {
 							{kindHelp[def().kind]()}
 						</p>
 					</div>
-				</div>
-				<Show when={!isText()}>{optionsBlock()}</Show>
-				<div class="field-columns">
-					<div class="stack gap-1">
-						<Label for={id('help')}>{m.types_field_help()}</Label>
+					{optionsBlock()}
+					<div class="stack">
+						<Label class="label-text" for={id('help')}>
+							{m.types_field_help()}
+						</Label>
 						<Input
 							id={id('help')}
 							value={def().help ?? ''}
@@ -966,75 +1050,110 @@ function FieldEditor(props: {
 							}
 						/>
 					</div>
-					<Show when={isText()}>{optionsBlock()}</Show>
+					<Show when={!props.readOnly || def().kind !== 'boolean'}>
+						<div class="field-indent split">
+							<Show when={def().kind !== 'boolean'}>
+								<div class="cluster field-flags">
+									<Checkbox
+										class="control-row"
+										label={m.types_field_required()}
+										checked={def().required === true}
+										onChange={(on: boolean) =>
+											patch({ required: on || undefined })
+										}
+									/>
+									<Show when={editorKind() === 'decimal'}>
+										<Checkbox
+											class="control-row"
+											label={m.types_field_integer_only()}
+											checked={def().kind === 'integer'}
+											onChange={setInteger}
+										/>
+									</Show>
+									<Show when={editorKind() === 'select'}>
+										<Checkbox
+											class="control-row"
+											label={m.field_kind_multiselect()}
+											checked={def().kind === 'multiselect'}
+											onChange={(on) =>
+												patch({ kind: on ? 'multiselect' : 'select' })
+											}
+										/>
+									</Show>
+									<Show when={MULTIPLE_KINDS.includes(def().kind)}>
+										<Checkbox
+											class="control-row"
+											label={m.types_field_multiple()}
+											checked={any().multiple === true}
+											onChange={(on: boolean) =>
+												patch({ multiple: on || undefined })
+											}
+										/>
+									</Show>
+									<Show when={def().kind === 'text'}>
+										<Checkbox
+											class="control-row"
+											label={m.types_field_suggest_values()}
+											checked={any().suggestValues === true}
+											onChange={(on: boolean) =>
+												patch({ suggestValues: on || undefined })
+											}
+										/>
+									</Show>
+								</div>
+							</Show>
+							<Show when={!props.readOnly}>
+								<div class="cluster gap-2 push-right">
+									<Show when={def().hidden && !props.builtin}>
+										<Button
+											variant="ghost"
+											size="sm"
+											class="danger"
+											onClick={() => props.onDelete(true)}
+										>
+											<Icon name="trash" size={16} />
+											{m.types_delete_field()}
+										</Button>
+									</Show>
+									<Show
+										when={props.field.saved}
+										fallback={
+											<Button
+												variant="ghost"
+												size="sm"
+												onClick={() => props.onRemove()}
+											>
+												<Icon name="trash" size={16} />
+												{m.types_remove_field()}
+											</Button>
+										}
+									>
+										<Button
+											variant={def().hidden ? 'outline' : 'ghost'}
+											size="sm"
+											onClick={() =>
+												patch({ hidden: def().hidden ? undefined : true })
+											}
+										>
+											<Icon
+												name={def().hidden ? 'eye' : 'eye-off'}
+												size={16}
+											/>
+											{def().hidden ? m.types_unhide() : m.types_hide()}
+										</Button>
+									</Show>
+								</div>
+							</Show>
+						</div>
+					</Show>
 				</div>
-				<Show when={!props.readOnly || def().kind !== 'boolean'}>
-					<div class="field-footer split">
-						<Show when={def().kind !== 'boolean'}>
-							<div class="cluster field-flags">
-								<Checkbox
-									class="control-row"
-									label={m.types_field_required()}
-									checked={def().required === true}
-									onChange={(on: boolean) => patch({ required: on || undefined })}
-								/>
-								<Show when={editorKind() === 'decimal'}>
-									<Checkbox
-										class="control-row"
-										label={m.types_field_integer_only()}
-										checked={def().kind === 'integer'}
-										onChange={setInteger}
-									/>
-								</Show>
-								<Show when={editorKind() === 'select'}>
-									<Checkbox
-										class="control-row"
-										label={m.field_kind_multiselect()}
-										checked={def().kind === 'multiselect'}
-										onChange={(on) =>
-											patch({ kind: on ? 'multiselect' : 'select' })
-										}
-									/>
-								</Show>
-								<Show when={MULTIPLE_KINDS.includes(def().kind)}>
-									<Checkbox
-										class="control-row"
-										label={m.types_field_multiple()}
-										checked={any().multiple === true}
-										onChange={(on: boolean) =>
-											patch({ multiple: on || undefined })
-										}
-									/>
-								</Show>
-								<Show when={def().kind === 'text'}>
-									<Checkbox
-										class="control-row"
-										label={m.types_field_suggest_values()}
-										checked={any().suggestValues === true}
-										onChange={(on: boolean) =>
-											patch({ suggestValues: on || undefined })
-										}
-									/>
-								</Show>
-							</div>
-						</Show>
-						<Show when={!props.readOnly}>
-							<Button
-								variant="ghost"
-								size="sm"
-								class="push-right"
-								onClick={() => props.onHide()}
-							>
-								{props.field.saved ? m.types_hide() : m.types_remove_field()}
-							</Button>
-						</Show>
-					</div>
-				</Show>
-				<Show when={props.errors?.length}>
-					<ul class="stack gap-1 error-text medium">
+			</Show>
+			<Show when={props.errors?.length}>
+				<div class="field-errors">
+					<ul class="field-indent stack gap-1 error-text medium">
 						<For each={props.errors}>{(e) => <li>{e}</li>}</For>
 					</ul>
-				</Show>
+				</div>
 			</Show>
 		</section>
 	)

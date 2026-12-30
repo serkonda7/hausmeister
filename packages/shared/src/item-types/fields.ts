@@ -207,7 +207,7 @@ export function blankField(kind: FieldKind, key: string, label: string): FieldDe
 			return { ...b, kind, units: ['cm'] }
 		case 'select':
 		case 'multiselect':
-			return { ...b, kind, options: [m.field_option_default()] }
+			return { ...b, kind, options: [] }
 		default:
 			return { ...b, kind } as FieldDefinition
 	}

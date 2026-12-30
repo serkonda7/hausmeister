@@ -19,6 +19,8 @@ export function itemTypeErrorMessage(err: unknown): string {
 			return m.types_error_has_items()
 		case 'HAS_CHILDREN':
 			return m.types_error_has_children()
+		case 'BUILTIN_FIELD':
+			return m.types_error_builtin_field()
 		case 'KEY_COLLISION':
 			return m.types_error_key_collision()
 		case 'CYCLE':

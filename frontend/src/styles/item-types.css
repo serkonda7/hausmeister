@@ -89,12 +89,17 @@
 	gap: var(--space-2);
 }
 .field-list {
-	row-gap: var(--space-1);
+	gap: 0;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
 	&:empty {
 		display: none;
 	}
+	> li + li {
+		border-top: 1px solid var(--border);
+	}
 }
-/* One line per inherited or hidden field. */
+/* One line per inherited field. */
 .field-summary {
 	display: flex;
 	flex-wrap: wrap;
@@ -108,27 +113,45 @@
 .field-summary-inherited {
 	border: 1px dashed var(--border);
 }
-.field-summary-hidden {
-	background: var(--muted);
-}
+/* One row per own field; the open one shows its settings below. */
 .field-editor {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: var(--space-1) var(--space-3);
-	border: 1px solid var(--border);
 	border-radius: var(--radius-lg);
-	padding: var(--space-1) var(--space-2);
+	&:has(> .field-body) {
+		background: var(--card);
+	}
+}
+.field-editor-hidden .field-name {
+	color: var(--muted-foreground);
+}
+.field-state {
+	flex: none;
+}
+/* No room for both on phones: the state matters more. */
+.field-editor-hidden .field-digest {
+	@media (width < 40rem) {
+		visibility: hidden;
+	}
 }
 .field-editor-invalid {
-	border-color: var(--destructive);
+	box-shadow: inset 0 0 0 1px var(--destructive);
 }
-.field-columns {
+.field-head {
+	display: flex;
+	align-items: center;
+	padding-inline: var(--space-1);
+}
+.field-body {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-	gap: var(--space-1) var(--space-3);
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-2);
+	padding: var(--space-1) var(--space-3) var(--space-3);
 }
-.field-editor .columns {
-	row-gap: var(--space-1);
+/* Starts at the control column of `.inline-fields`. */
+.field-indent {
+	margin-left: calc(clamp(6.75rem, 34%, 7.5rem) + var(--space-3));
+}
+.field-errors {
+	padding: 0 var(--space-3) var(--space-3);
 }
 .field-kind .combobox-preview {
 	max-width: min(19rem, 100vw - var(--space-6));
@@ -140,10 +163,6 @@
 			calc(100vw - var(--combobox-anchor-right, 0px) - 0.4rem - var(--space-3) - 100%)
 		)
 		0;
-}
-.field-footer {
-	border-top: 1px solid var(--border);
-	padding-top: var(--space-1);
 }
 .field-flags {
 	column-gap: var(--space-6);
@@ -193,19 +212,37 @@
 }
 
 .field-toggle {
-	min-height: var(--control-height);
-	& > svg {
-		flex: none;
-	}
-	& > .hint {
-		margin-left: auto;
-		text-align: right;
-	}
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
 	width: 100%;
+	min-height: var(--control-height);
+	padding-inline: var(--space-2);
 	text-align: left;
 	cursor: pointer;
-	&[aria-expanded="true"] > svg {
-		transform: rotate(90deg);
+	& > svg {
+		flex: none;
+		color: var(--muted-foreground);
+	}
+	&[aria-expanded="true"] > .field-chevron {
+		transform: rotate(180deg);
+	}
+}
+.field-name {
+	flex: 0 1 auto;
+	min-width: 5rem;
+	@media (min-width: 40rem) {
+		flex: 0 0 10rem;
+	}
+}
+.field-digest {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	@media (width < 40rem) {
+		text-align: right;
 	}
 }
 
@@ -226,6 +263,11 @@
 }
 .field-dragging {
 	opacity: 0.55;
+}
+.field-drop-before,
+.field-drop-after {
+	position: relative;
+	z-index: 1;
 }
 .field-drop-before {
 	box-shadow: 0 -3px var(--primary);
