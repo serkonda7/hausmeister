@@ -167,6 +167,9 @@ const valueList = (values: readonly (string | number)[]) =>
 const jsonPath = (key: string, sub = '') => `$."${key}"${sub}`
 const scalar = (v: string | number | boolean) => (typeof v === 'boolean' ? (v ? 1 : 0) : v)
 
+// json_each emits a single integer row for a legacy scalar rating.
+const ratingScore = sql`case when je.type = 'object' then json_extract(je.value, '$.score') else je.atom end`
+
 function attributeCondition(field: EffectiveField, f: AttributeFilter): SQL | undefined {
 	const parts: SQL[] = []
 	const values = (f.values ?? []).map(scalar)
@@ -183,7 +186,10 @@ function attributeCondition(field: EffectiveField, f: AttributeFilter): SQL | un
 		return parts.length ? and(...parts) : undefined
 	}
 	const sub = field.kind === 'measure' ? '.value' : ''
-	const ex = sql`json_extract(${items.attributes}, ${jsonPath(field.key, sub)})`
+	const ex =
+		field.kind === 'rating'
+			? ratingScore
+			: sql`json_extract(${items.attributes}, ${jsonPath(field.key, sub)})`
 	if (values.length) {
 		parts.push(
 			textual
@@ -193,6 +199,8 @@ function attributeCondition(field: EffectiveField, f: AttributeFilter): SQL | un
 	}
 	if (f.min !== undefined) parts.push(sql`${ex} >= ${f.min}`)
 	if (f.max !== undefined) parts.push(sql`${ex} <= ${f.max}`)
+	if (field.kind === 'rating' && parts.length)
+		return sql`exists (select 1 from json_each(${items.attributes}, ${jsonPath(field.key)}) je where ${and(...parts)})`
 	return parts.length ? and(...parts) : undefined
 }
 
@@ -792,9 +800,16 @@ function valueFacet(db: DbOrTx, field: EffectiveField, where: SQL): AttributeFac
 
 function rangeFacet(db: DbOrTx, field: EffectiveField, where: SQL): AttributeFacet {
 	const sub = field.kind === 'measure' ? '.value' : ''
-	const ex = sql`json_extract(${items.attributes}, ${jsonPath(field.key, sub)})`
+	const ex =
+		field.kind === 'rating'
+			? ratingScore
+			: sql`json_extract(${items.attributes}, ${jsonPath(field.key, sub)})`
+	const source =
+		field.kind === 'rating'
+			? sql`${items}, json_each(${items.attributes}, ${jsonPath(field.key)}) je`
+			: items
 	const row = db.all<{ lo: number | string | null; hi: number | string | null }>(sql`
-    select min(${ex}) as lo, max(${ex}) as hi from ${items} where ${where} and ${ex} is not null`)[0]
+    select min(${ex}) as lo, max(${ex}) as hi from ${source} where ${where} and ${ex} is not null`)[0]
 	return {
 		key: field.key,
 		label: field.label,

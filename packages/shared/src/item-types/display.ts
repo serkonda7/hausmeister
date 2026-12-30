@@ -11,6 +11,8 @@ import {
 	isValidIsbn,
 	listOf,
 	normalizeIsbn,
+	type Rating,
+	ratingsOf,
 } from './fields'
 
 export const fieldKindLabel = (kind: FieldKind): string =>
@@ -38,6 +40,17 @@ export type ValueResolvers = {
 	itemName?: (id: string) => string | undefined
 }
 
+export function ratingAuthor(rating: Rating, resolvers: ValueResolvers): string {
+	return rating.userId
+		? (resolvers.userName?.(rating.userId) ?? m.field_unknown_user())
+		: m.field_rating_legacy()
+}
+
+export function ratingStars(score: number): string {
+	if (!Number.isInteger(score) || score < 0 || score > 5) return ''
+	return `${'★'.repeat(score)}${'☆'.repeat(5 - score)} (${score}/5)`
+}
+
 /** Display text for one value of `field`; "" for empty. */
 export function formatAttributeValue(
 	field: FieldDefinition,
@@ -49,9 +62,18 @@ export function formatAttributeValue(
 		parts.map(fn).filter(Boolean).join(', ')
 	switch (field.kind) {
 		case 'rating':
-			return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 5
-				? `${'★'.repeat(value)}${'☆'.repeat(5 - value)} (${value}/5)`
-				: formatUnknown(value)
+			return ratingsOf(value)
+				.map((r) => {
+					return [
+						ratingAuthor(r, resolvers),
+						ratingStars(r.score),
+						r.date && formatIsoDay(r.date),
+						r.comment,
+					]
+						.filter(Boolean)
+						.join(' · ')
+				})
+				.join('\n')
 		case 'integer':
 		case 'decimal':
 			return typeof value === 'number'

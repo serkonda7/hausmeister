@@ -8,6 +8,12 @@ const serial: FieldDefinition = { key: 'serial', label: 'Seriennummer', kind: 't
 
 export const sampleItemTypes: Omit<StarterTemplate, 'key' | 'parentKey'>[] = [
 	{
+		name: 'Bier',
+		icon: 'bottle',
+		tracking: 'stock',
+		fields: [{ key: 'taste', label: 'Geschmack', kind: 'rating' }],
+	},
+	{
 		name: 'Verbrauchsmaterial',
 		icon: 'bottle',
 		tracking: 'stock',

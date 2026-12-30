@@ -22,7 +22,7 @@ import { shapeAnchor, type SiteShape, type SiteShapeKind } from 'shared/src/site
 import sharp from 'sharp'
 import { uploadAttachment } from '../src/attachments/service'
 import { getBlobStore } from '../src/attachments/storage'
-import { createUserWithPassword, storePasswordHash } from '../src/auth/users'
+import { createUserWithPassword, loadAuthCtx, storePasswordHash } from '../src/auth/users'
 import type { AuthCtx } from '../src/authz/ctx'
 import { enqueueFolder } from '../src/bibliography/documents'
 import { ensurePageIndex } from '../src/bibliography/page-index'
@@ -49,7 +49,7 @@ import { getEnv } from '../src/env'
 import { recordEvent } from '../src/history/record'
 import { syncBuiltinTypes } from '../src/item-types/builtin'
 import { getItemType, updateItemType } from '../src/item-types/service'
-import { createItem } from '../src/items/service'
+import { createItem, getItem, updateItem } from '../src/items/service'
 import { createLocation } from '../src/locations/service'
 import { addPart } from '../src/sites/parts'
 import { updatePhoto, uploadSitePhoto } from '../src/sites/photos'
@@ -477,6 +477,18 @@ async function seed(db: AppDb, force: boolean) {
 			},
 		},
 		{
+			key: 'pils',
+			type: 'Bier',
+			input: {
+				name: 'Kellerwald Pils',
+				locationId: basement,
+				quantity: 12,
+				unit: 'Flasche',
+				minQuantity: 4,
+				tags: ['Vorrat'],
+			},
+		},
+		{
 			key: 'toilettenpapier',
 			type: 'Verbrauchsmaterial',
 			input: {
@@ -727,6 +739,24 @@ async function seed(db: AppDb, force: boolean) {
 	]
 
 	for (const item of sampleItems) add(item)
+
+	// Each tasting is saved by its author, just like in the item form.
+	const pils = byKey.get('pils')!
+	for (const rating of [
+		{
+			userId: anna.id,
+			score: 5,
+			date: isoInDays(-3),
+			comment: 'Schön herb mit einer feinen Zitrusnote.',
+		},
+		{ userId: max.id, score: 3 },
+	]) {
+		const author = loadAuthCtx(db, rating.userId)
+		if (!author) continue
+		const { item, permissions } = getItem(db, author, pils)
+		if (!permissions.canEdit) continue
+		updateItem(db, author, { id: pils, version: item.version, attributes: { taste: [rating] } })
+	}
 
 	// --- Photos -----------------------------------------------------------------
 	// Generated placeholder pictures go through the real upload path (re-encode,

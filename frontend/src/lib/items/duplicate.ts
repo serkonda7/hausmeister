@@ -41,7 +41,8 @@ export function duplicateValues(
 	const attributes: Record<string, unknown> = {}
 	for (const f of activeFields(source.type.effectiveFields)) {
 		const v = it.attributes[f.key]
-		if (v !== undefined && !isSerial(f)) attributes[f.key] = structuredClone(v)
+		if (f.kind !== 'rating' && v !== undefined && !isSerial(f))
+			attributes[f.key] = structuredClone(v)
 	}
 
 	const notes: string[] = []

@@ -1,4 +1,4 @@
-// Read-only display of an item's attributes, with legacy values under "Alte Felder".
+// Item attributes and rating actions, with legacy values under "Alte Felder".
 // Highlight upcoming and past dates with reminders enabled.
 
 import { isoDayInBerlin } from 'shared/src/format'
@@ -10,38 +10,29 @@ import {
 	splitAttributes,
 } from 'shared/src/item-types/display'
 import { type FieldDefinition, isMultiple } from 'shared/src/item-types/fields'
+import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { reminderState } from 'shared/src/reminders'
 import { For, Show } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
-import { usePickerUsers } from './pickers'
+import { ItemRating } from './item-rating'
 
 const HIDDEN_MARK = '\u0000hidden:'
 
-export function AttributeList(props: {
-	/** Effective fields of the item's type (hidden ones included, for legacy labels). */
-	fields: readonly FieldDefinition[]
-	attributes: Record<string, unknown>
-	userName?: (id: string) => string | undefined
-	itemName?: (id: string) => string | undefined
-	/** Hide the "Alte Felder" section (e.g. in compact cards). */
-	hideLegacy?: boolean
-	/** ItemDetail.hiddenReferences: shown as "Unbekannter Gegenstand", like a deleted one. */
-	hiddenReferences?: Record<string, number>
-}) {
-	// Only fetch the user list when the caller gives no names (guests may not load it).
-	const users = usePickerUsers(() => !props.userName)
+export function AttributeList(props: { detail: ItemDetail; userId: string }) {
 	const resolvers = () => ({
-		userName: props.userName ?? users.nameOf,
-		itemName: (id: string) => (id.startsWith(HIDDEN_MARK) ? undefined : props.itemName?.(id)),
+		userName: (id: string) => props.detail.references.users[id],
+		itemName: (id: string) =>
+			id.startsWith(HIDDEN_MARK) ? undefined : props.detail.references.items[id],
 	})
 	// Placeholders for references the server left out; they resolve to no name.
 	const shown = () => {
-		const hidden = props.hiddenReferences ?? {}
-		if (!Object.keys(hidden).length) return props.attributes
-		const out = { ...props.attributes }
-		for (const f of props.fields) {
+		const hidden = props.detail.hiddenReferences
+		const out = { ...props.detail.item.attributes }
+		for (const f of props.detail.type.effectiveFields) {
+			if (f.kind === 'rating' && !f.hidden && props.detail.permissions.canEdit)
+				out[f.key] ??= []
 			const n = hidden[f.key]
 			if (f.kind !== 'item' || !n) continue
 			const marks = Array.from({ length: n }, (_, i) => `${HIDDEN_MARK}${i}`)
@@ -50,7 +41,7 @@ export function AttributeList(props: {
 		}
 		return out
 	}
-	const parts = () => splitAttributes(props.fields, shown())
+	const parts = () => splitAttributes(props.detail.type.effectiveFields, shown())
 	const text = (e: { field?: FieldDefinition; value: unknown }) =>
 		e.field ? formatAttributeValue(e.field, e.value, resolvers()) : formatUnknown(e.value)
 	const reminder = (e: { field?: FieldDefinition; value: unknown }) => {
@@ -76,35 +67,46 @@ export function AttributeList(props: {
 				{(e: DisplayEntry) => (
 					<>
 						<dt class="hint">{e.label}</dt>
-						<dd class="row pre-line">
-							<Show when={attributeHref(e.field, e.value)} fallback={text(e)}>
-								{(href) => (
-									<a
-										class="link-underlined"
-										href={href()}
-										rel="noopener noreferrer"
-										target="_blank"
-									>
-										{text(e)}
-										<Show when={e.field?.kind === 'isbn'}>
-											{' '}
-											<Icon
-												name="external-link"
-												size={14}
-												class="icon-inline"
-											/>
-										</Show>
-									</a>
-								)}
-							</Show>
-							<Show when={reminder(e)}>
-								{(w) => (
-									<Pill variant={w().urgent ? 'accent' : 'neutral'}>
-										{w().text}
-									</Pill>
-								)}
-							</Show>
-						</dd>
+						<Show
+							when={e.field?.kind === 'rating'}
+							fallback={
+								<dd class="row pre-line">
+									<Show when={attributeHref(e.field, e.value)} fallback={text(e)}>
+										{(href) => (
+											<a
+												class="link-underlined"
+												href={href()}
+												rel="noopener noreferrer"
+												target="_blank"
+											>
+												{text(e)}
+												<Show when={e.field?.kind === 'isbn'}>
+													{' '}
+													<Icon
+														name="external-link"
+														size={14}
+														class="icon-inline"
+													/>
+												</Show>
+											</a>
+										)}
+									</Show>
+									<Show when={reminder(e)}>
+										{(w) => (
+											<Pill variant={w().urgent ? 'accent' : 'neutral'}>
+												{w().text}
+											</Pill>
+										)}
+									</Show>
+								</dd>
+							}
+						>
+							<ItemRating
+								field={e.field!}
+								detail={props.detail}
+								userId={props.userId}
+							/>
+						</Show>
 					</>
 				)}
 			</For>
@@ -116,7 +118,7 @@ export function AttributeList(props: {
 			<Show when={parts().active.length} fallback={<p class="hint">{m.field_none()}</p>}>
 				<Entries entries={parts().active} />
 			</Show>
-			<Show when={!props.hideLegacy && parts().legacy.length}>
+			<Show when={parts().legacy.length}>
 				<section class="dashed-box" aria-labelledby="legacy-heading">
 					<h3 id="legacy-heading" class="subheading">
 						{m.field_legacy()}

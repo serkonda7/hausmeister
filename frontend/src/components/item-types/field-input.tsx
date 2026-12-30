@@ -2,8 +2,17 @@
 // packages/shared/src/item-types/fields.ts); text that isn't a valid number is passed on as
 // the raw string so the schema reports a German error instead of losing input.
 
+import { useRouteContext } from '@tanstack/solid-router'
 import { parseDecimalDe } from 'shared/src/format'
-import { type FieldDefinition, type FieldOf, isMultiple } from 'shared/src/item-types/fields'
+import {
+	type FieldDefinition,
+	type FieldOf,
+	isMultiple,
+	type Rating,
+	RATING_COMMENT_MAX,
+	ratingsOf,
+	withRating,
+} from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
 import {
 	createEffect,
@@ -18,7 +27,7 @@ import {
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
-import { Icon } from '~/components/ui/icons'
+import { Icon, iconOf } from '~/components/ui/icons'
 import { inputClass } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import { cn } from '~/lib/cn'
@@ -300,41 +309,7 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 				/>
 			</Match>
 			<Match when={f.kind === 'rating'}>
-				<div class="rating-input">
-					<For each={[0, 1, 2, 3, 4, 5]}>
-						{(score) => (
-							<label>
-								<input
-									{...common()}
-									id={`${props.id}-${score}`}
-									class="sr-only"
-									type="radio"
-									name={props.id}
-									value={score}
-									checked={props.value === score}
-									aria-label={m.field_rating_value({ count: score })}
-									onChange={() => props.onChange(score)}
-								/>
-								<span aria-hidden="true">
-									{score === 0
-										? score
-										: typeof props.value === 'number' && props.value >= score
-											? '★'
-											: '☆'}
-								</span>
-							</label>
-						)}
-					</For>
-					<Button
-						variant="ghost"
-						size="icon"
-						aria-label={m.field_rating_clear()}
-						disabled={props.disabled || props.value == null}
-						onClick={() => props.onChange(undefined)}
-					>
-						<Icon name="x" size={16} />
-					</Button>
-				</div>
+				<RatingInput {...props} />
 			</Match>
 			<Match when={f.kind === 'integer' || f.kind === 'decimal'}>
 				<div class="row">
@@ -437,5 +412,97 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 				/>
 			</Match>
 		</Switch>
+	)
+}
+
+const Star = iconOf('star')
+const StarFilled = iconOf('star-filled')
+const StarOff = iconOf('star-off')
+
+export function RatingInput(
+	props: Pick<FieldInputProps, 'id' | 'value' | 'onChange' | 'onBlur' | 'invalid' | 'disabled'>,
+) {
+	const context = useRouteContext({ from: '/_authed' })
+	const userId = () => context().user.id
+	const scoreLabel = (score: number) =>
+		score === 0 ? m.field_rating_zero() : m.field_rating_value({ count: score })
+	const ratings = () => ratingsOf(props.value)
+	const mine = () => ratings().find((r) => r.userId === userId())
+	function update(next?: Omit<Rating, 'userId'>) {
+		props.onChange(withRating(props.value, userId(), next))
+	}
+	return (
+		<>
+			<div class="rating-input">
+				<div class="rating-choices">
+					<For each={[0, 1, 2, 3, 4, 5]}>
+						{(score) => (
+							<label classList={{ 'rating-zero': score === 0 }}>
+								<input
+									disabled={props.disabled}
+									onBlur={props.onBlur}
+									aria-invalid={props.invalid || undefined}
+									id={`${props.id}-${score}`}
+									class="sr-only"
+									type="radio"
+									name={props.id}
+									value={score}
+									checked={mine()?.score === score}
+									aria-label={scoreLabel(score)}
+									onChange={() => update({ ...mine(), score })}
+								/>
+								<span aria-hidden="true" classList={{ 'rating-stars': score > 0 }}>
+									{score === 0 ? (
+										<StarOff size={21} />
+									) : (mine()?.score ?? 0) >= score ? (
+										<StarFilled size={22} />
+									) : (
+										<Star size={22} />
+									)}
+								</span>
+							</label>
+						)}
+					</For>
+				</div>
+				<Button
+					variant="ghost"
+					size="sm"
+					disabled={props.disabled || !mine()}
+					onClick={() => update()}
+				>
+					{m.field_rating_clear()}
+				</Button>
+			</div>
+			<Show when={mine()}>
+				{(rating) => (
+					<>
+						<label class="rating-label label-text" for={props.id + '-date'}>
+							{m.field_kind_date()}
+						</label>
+						<input
+							class={inputClass}
+							id={props.id + '-date'}
+							type="date"
+							disabled={props.disabled}
+							value={rating().date ?? ''}
+							onBlur={props.onBlur}
+							onInput={(e) => update({ ...rating(), date: e.currentTarget.value })}
+						/>
+						<label class="rating-label label-text" for={props.id + '-comment'}>
+							{m.field_rating_comment()}
+						</label>
+						<Textarea
+							id={props.id + '-comment'}
+							rows={2}
+							maxlength={RATING_COMMENT_MAX}
+							disabled={props.disabled}
+							value={rating().comment ?? ''}
+							onBlur={props.onBlur}
+							onInput={(e) => update({ ...rating(), comment: e.currentTarget.value })}
+						/>
+					</>
+				)}
+			</Show>
+		</>
 	)
 }

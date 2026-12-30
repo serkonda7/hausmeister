@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/solid-query'
 import { rpc, rpcGet } from '~/lib/rpc'
 
-/** The signed-in user (or null). Invalidate after sign-in/out. */
+/** The signed-in user (or null). Invalidate after sign-in/out. Keep it cheap: navigations wait for it when stale. */
 export const sessionQuery = () =>
 	queryOptions({
 		queryKey: ['session'],

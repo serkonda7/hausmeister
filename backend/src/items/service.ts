@@ -14,7 +14,14 @@
 // transaction. Invisible items are ITEM_NOT_FOUND, exactly like missing ones.
 import { and, asc, count, eq } from 'drizzle-orm'
 import { diffFields, type FieldDiff } from 'shared/src/diff'
-import { collectReferences, listOf, suggestsValues } from 'shared/src/item-types/fields'
+import {
+	checkField,
+	collectReferences,
+	listOf,
+	ratingsOf,
+	suggestsValues,
+	withRating,
+} from 'shared/src/item-types/fields'
 import { ITEM_TAGS_MAX, statusFitsLoan } from 'shared/src/items/constants'
 import {
 	type BulkMoveInput,
@@ -159,10 +166,31 @@ function validateAttributes(
 	previous: Record<string, unknown>,
 	carry: Record<string, unknown> = previous,
 ): Record<string, unknown> {
-	const r = prepareItemAttributes(db, { typeId, attributes, previous: carry })
-	if (!r.ok) throw new ItemsError(422, 'ATTRIBUTES_INVALID', JSON.stringify(r.errors))
 	const fields = effectiveFieldsForType(db, typeId)
 	const errors: Record<string, string> = {}
+	const merged = { ...attributes }
+	// Only the signed-in user's entry is writable. Restore everyone else from
+	// the versioned item, including when a client omits the entire field.
+	for (const field of fields) {
+		if (field.hidden || field.kind !== 'rating') continue
+		const key = field.key
+		const checked = checkField({ ...field, required: false }, attributes[key])
+		if (!checked.ok) {
+			errors[key] = checked.message
+			continue
+		}
+		const value = checked.value
+		if (typeof value === 'number' && value === carry[key]) continue
+		const mine =
+			typeof value === 'number'
+				? { userId: ctx.userId, score: value }
+				: ratingsOf(value).find((r) => r.userId === ctx.userId)
+		merged[key] = withRating(carry[key], ctx.userId, mine)
+	}
+	if (Object.keys(errors).length)
+		throw new ItemsError(422, 'ATTRIBUTES_INVALID', JSON.stringify(errors))
+	const r = prepareItemAttributes(db, { typeId, attributes: merged, previous: carry })
+	if (!r.ok) throw new ItemsError(422, 'ATTRIBUTES_INVALID', JSON.stringify(r.errors))
 	const before = collectReferences(fields, previous).itemIds
 	const fresh = collectReferences(fields, r.attributes).itemIds.filter(
 		(id) => !before.includes(id),
@@ -378,6 +406,8 @@ export function getItem(db: AppDb, ctx: AuthCtx, id: string): ItemDetail {
 	const kindOf = new Map(effectiveFields.map((f) => [f.key, f.kind]))
 	for (const [k, v] of Object.entries(item.attributes ?? {})) {
 		const kind = kindOf.get(k)
+		if (kind === 'rating')
+			for (const rating of ratingsOf(v)) if (rating.userId) refUsers.add(rating.userId)
 		if (kind !== 'user' && kind !== 'item') continue
 		for (const x of listOf(v))
 			if (typeof x === 'string') (kind === 'user' ? refUsers : refItems).add(x)

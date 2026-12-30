@@ -8,7 +8,7 @@
 //   integer     number (safe integer)
 //   decimal     number (finite); `unit` lives on the definition, not the value
 //   measure     { value: number, unit: string }    unit ∈ definition.units
-//   rating      integer from 0 to 5
+//   rating      Rating[] (legacy: integer from 0 to 5)
 //   boolean     boolean
 //   date        "YYYY-MM-DD" (valid calendar date)
 //   select      string ∈ options
@@ -336,6 +336,63 @@ function checkList(v: unknown, item: (v: unknown) => FieldCheck): FieldCheck {
 	return pass(out)
 }
 
+export type Rating = {
+	/** Only scores stored before per-user ratings have no author. */
+	userId: string | null
+	score: number
+	date?: string
+	comment?: string
+}
+
+export const RATING_COMMENT_MAX = 1000
+
+/** Read a checked attribute, including the original single-score format. */
+export function ratingsOf(value: unknown): Rating[] {
+	if (typeof value === 'number') return [{ userId: null, score: value }]
+	return Array.isArray(value) ? (value.filter(isPlainObject) as Rating[]) : []
+}
+
+/** Update only one author's entry, preserving display order and legacy scores. */
+export function withRating(value: unknown, userId: string, next?: Omit<Rating, 'userId'>) {
+	const entries = ratingsOf(value)
+	const index = entries.findIndex((r) => r.userId === userId)
+	if (next)
+		entries.splice(index < 0 ? entries.length : index, index < 0 ? 0 : 1, { ...next, userId })
+	else if (index >= 0) entries.splice(index, 1)
+	if (entries.length === 1 && entries[0]?.userId === null) return entries[0].score
+	return entries.length ? entries : undefined
+}
+
+function checkRatings(value: unknown): FieldCheck {
+	const score = (v: unknown) => checkNumber({ min: 0, max: 5 }, v, true, false)
+	if (!Array.isArray(value)) return score(value)
+	const users = new Set<string | null>()
+	const ratings: Rating[] = []
+	for (const entry of value) {
+		if (!isPlainObject(entry)) return fail(m.field_error_invalid())
+		const { userId, date, comment } = entry
+		if (userId !== null && (typeof userId !== 'string' || !checkId(userId).ok))
+			return fail(m.field_error_invalid())
+		if (users.has(userId)) return fail(m.field_error_duplicate())
+		users.add(userId)
+		const checked = score(entry.score)
+		if (!checked.ok) return checked
+		const rating: Rating = { userId, score: checked.value as number }
+		if (date !== undefined && date !== '') {
+			if (typeof date !== 'string' || !isValidIsoDate(date)) return fail(m.field_error_date())
+			rating.date = date
+		}
+		if (comment !== undefined) {
+			const text = checkString(comment, RATING_COMMENT_MAX, false)
+			if (!text.ok) return text
+			const trimmedComment = (text.value as string).trim()
+			if (trimmedComment) rating.comment = trimmedComment
+		}
+		ratings.push(rating)
+	}
+	return pass(ratings)
+}
+
 /** Checks a single, non-empty value of `field` (see the shape table on top). */
 function checkValue(field: FieldDefinition, v: unknown, lenient: boolean): FieldCheck {
 	const multi = (item: (v: unknown) => FieldCheck) =>
@@ -348,7 +405,7 @@ function checkValue(field: FieldDefinition, v: unknown, lenient: boolean): Field
 		case 'longtext':
 			return checkString(v, field.maxLength ?? LONGTEXT_MAX, lenient)
 		case 'rating':
-			return checkNumber({ min: 0, max: 5 }, v, true, false)
+			return checkRatings(v)
 		case 'integer':
 			return checkNumber(field, v, true, lenient)
 		case 'decimal':

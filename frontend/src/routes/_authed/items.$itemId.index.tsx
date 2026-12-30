@@ -163,7 +163,9 @@ function ItemView(props: { detail: ItemDetail }) {
 	const showQuantity = () =>
 		!isStock() && it().minQuantity == null && (it().quantity !== 1 || it().unit)
 	const hasAttributes = () =>
-		Object.keys(it().attributes).length || Object.keys(d().hiddenReferences).length
+		Object.keys(it().attributes).length ||
+		Object.keys(d().hiddenReferences).length ||
+		(perms().canEdit && d().type.effectiveFields.some((f) => f.kind === 'rating' && !f.hidden))
 	const [tab, setTab] = createSignal('overview')
 	const tabs = createMemo(() =>
 		[
@@ -342,13 +344,7 @@ function ItemView(props: { detail: ItemDetail }) {
 								</dl>
 							</Show>
 							<Show when={hasAttributes()}>
-								<AttributeList
-									fields={d().type.effectiveFields}
-									attributes={it().attributes}
-									userName={(id) => d().references.users[id]}
-									itemName={(id) => d().references.items[id]}
-									hiddenReferences={d().hiddenReferences}
-								/>
+								<AttributeList detail={d()} userId={ctx().user.id} />
 							</Show>
 						</Section>
 					</Show>

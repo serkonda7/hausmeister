@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword } from 'better-auth/crypto'
 import { and, asc, desc, eq, gt, lte } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
 import { attributeHref, formatAttributeValue, splitAttributes } from 'shared/src/item-types/display'
+import { ratingsOf } from 'shared/src/item-types/fields'
 import { addDays } from 'shared/src/reminders'
 import { SHARE_MAX_DAYS } from 'shared/src/shares/constants'
 import {
@@ -192,7 +193,12 @@ function sharedFields(db: DbOrTx, item: Item): SharedField[] {
 	)
 	for (const { field, label, value } of active) {
 		if (!field || field.kind === 'user' || field.kind === 'item') continue
-		const text = formatAttributeValue(field, value)
+		const text =
+			field.kind === 'rating'
+				? ratingsOf(value)
+						.map((r) => `${r.score}/5`)
+						.join(', ')
+				: formatAttributeValue(field, value)
 		if (!text) continue
 		out.push({ label, text, href: attributeHref(field, value) })
 	}
