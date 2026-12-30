@@ -17,7 +17,7 @@
         "better-auth": "catalog:",
         "drizzle-orm": "0.45.4",
         "entities": "9.0.0",
-        "hono": "5.0.6",
+        "hono": "5.0.7",
         "shared": "workspace:*",
         "sharp": "0.35.6",
       },
@@ -30,7 +30,7 @@
       "name": "frontend",
       "dependencies": {
         "@better-auth/passkey": "catalog:",
-        "@serkonda7/solid-components": "0.14.0",
+        "@serkonda7/solid-components": "0.15.1",
         "@tabler/icons-solidjs": "3.64.0",
         "@tanstack/solid-form": "1.33.6",
         "@tanstack/solid-query": "5.109.0",
@@ -505,7 +505,7 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.0", "", {}, "sha512-K+NU2HDCEem4sClgHH4ZZXwdJeNFkJo+hRk479DIwdIviAPN2hFJH1KHHwg8CxHQXvi0M5XY4deTXINfIiSG6w=="],
 
-    "@serkonda7/solid-components": ["@serkonda7/solid-components@0.14.0", "", { "dependencies": { "@tanstack/solid-table": "~9.3.3" }, "peerDependencies": { "solid-js": "^1.9.0", "vite": "^8.0.0" }, "optionalPeers": ["vite"] }, "sha512-Otbb7kWw4gbLxHrIoJ2TraaHnMT5qI0HNQgj4wfx1lCRpNQcMFuredy5otOn5F7nHtn/8Cy1KPeYaI+kHWTdqg=="],
+    "@serkonda7/solid-components": ["@serkonda7/solid-components@0.15.1", "", { "dependencies": { "@tanstack/solid-table": "~9.3.3" }, "peerDependencies": { "solid-js": "^1.9.0", "vite": "^8.0.0" }, "optionalPeers": ["vite"] }, "sha512-2QNesKdEvcE5QX7kKhKUrQSJgNOwiI7NQ2i5kk8uAKDIxhJ9sCS7mwDjqn7rah6jxo1eQEyAkxHI2bapKJMSLA=="],
 
     "@simplewebauthn/browser": ["@simplewebauthn/browser@13.3.0", "", {}, "sha512-BE/UWv6FOToAdVk0EokzkqQQDOWtNydYlY6+OrmiZ5SCNmb41VehttboTetUM3T/fr6EAFYVXjz4My2wg230rQ=="],
 
@@ -701,7 +701,7 @@
 
     "gl-matrix": ["gl-matrix@3.4.4", "", {}, "sha512-latSnyDNt/8zYUB6VIJ6PCh2jBjJX6gnDsoCZ7LyW7GkqrD51EWwa9qCoGixj8YqBtETQK/xY7OmpTF8xz1DdQ=="],
 
-    "hono": ["hono@5.0.6", "", {}, "sha512-1mYlei4WmYX7vg/+hN1Ok4MLmC2U6quQBOG4xBfwVIuAzmfWMckdF8N7oNqRNZrsGLF7iuhMvvxt660gf/C5SQ=="],
+    "hono": ["hono@5.0.7", "", {}, "sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ=="],
 
     "html-entities": ["html-entities@2.3.3", "", {}, "sha512-DV5Ln36z34NNTDgnz0EWGBLZENelNAtkiFA4kyNOG2tDI6Mz1uSWiq1wAKdyjnJwyDiDO7Fa2SO1CTxPXL8VxA=="],
 

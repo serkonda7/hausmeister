@@ -156,14 +156,6 @@
 .field-kind .combobox-preview {
 	max-width: min(19rem, 100vw - var(--space-6));
 }
-/* Shown from the keyboard: beside the list, shifted left as far as needed to stay in the viewport (the kind column sits at the right edge). */
-.field-kind .combobox-preview:not(.combobox-preview-cursor) {
-	translate: min(
-			0px,
-			calc(100vw - var(--combobox-anchor-right, 0px) - 0.4rem - var(--space-3) - 100%)
-		)
-		0;
-}
 .field-flags {
 	column-gap: var(--space-6);
 }

@@ -314,10 +314,6 @@
 	background: var(--primary-solid);
 	color: var(--primary-solid-foreground);
 }
-/* Apply, save and reset do not fit on one line on phones. */
-.filter-table-form-actions {
-	flex-wrap: wrap;
-}
 /* Labels stay beside their controls on phones too. */
 .filter-table-field {
 	grid-template-columns: var(--filter-table-label-width) minmax(0, 1fr);
