@@ -29,13 +29,12 @@ import {
 	Show,
 } from 'solid-js'
 import { AREA_LOGOS, AreaLogo } from '~/components/area-logo'
+import { CommandPalette, CommandPaletteButton } from '~/components/command-palette'
 import { buttonVariants } from '~/components/ui/button'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
-import { SearchBar } from '~/components/ui/search-bar'
 import { type Area, areaFor, hasSpurnase, markAppRunning, rememberArea } from '~/lib/area'
 import { cn } from '~/lib/cn'
-import { useQuickSearch } from '~/lib/items/use-quick-search'
 import { AREAS, canAdd, isActiveEntry, type NavEntry, navFor, navSearch } from '~/lib/nav'
 import { unreadNotificationsQuery } from '~/lib/notification-queries'
 import { steadyData } from '~/lib/steady-data'
@@ -200,31 +199,6 @@ function SidebarCorner(props: { user: SessionUser; area: Area }) {
 	)
 }
 
-/** Search field of the top bar (wide screens): opens the area's results page with `q`. */
-function QuickSearch(props: { area: Area }) {
-	const spurnase = () => props.area === 'spurnase'
-	const { q, setQ, onSubmit } = useQuickSearch(() => (spurnase() ? '/spurnase/search' : '/items'))
-	createEffect(
-		on(
-			() => props.area,
-			() => setQ(''),
-			{ defer: true },
-		),
-	)
-	return (
-		<form class="quick-search" onSubmit={onSubmit}>
-			<SearchBar
-				class="full-width"
-				value={q()}
-				onInput={setQ}
-				ariaLabel={m.nav_search()}
-				placeholder={spurnase() ? m.area_search_spurnase() : m.nav_search_placeholder()}
-				shortcutKey="k"
-			/>
-		</form>
-	)
-}
-
 /** The inbox with its unread count (polled every two minutes and on focus). */
 function InboxLink() {
 	const q = useQuery(() => unreadNotificationsQuery())
@@ -268,7 +242,7 @@ function AccountLink(props: { user: SessionUser }) {
 	)
 }
 
-function TopBar(props: { user: SessionUser; area: Area }) {
+function TopBar(props: { user: SessionUser; area: Area; onSearch: () => void }) {
 	return (
 		<header class="topbar">
 			<SidebarCorner user={props.user} area={props.area} />
@@ -288,7 +262,7 @@ function TopBar(props: { user: SessionUser; area: Area }) {
 			>
 				<AreaSwitcher area={props.area} logoSize={28} class="area-switcher-mobile" />
 			</Show>
-			<QuickSearch area={props.area} />
+			<CommandPaletteButton onOpen={props.onSearch} />
 			<div class="topbar-end">
 				<InboxLink />
 				<AccountLink user={props.user} />
@@ -386,6 +360,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	})
 	const menuId = createUniqueId()
 	const [menuOpen, setMenuOpen] = createSignal(false)
+	const [paletteOpen, setPaletteOpen] = createSignal(false)
 	// A tap on an entry navigates; the drawer then gets out of the way.
 	createEffect(
 		on(
@@ -400,7 +375,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 			<a href="#main" class="skip-link">
 				{m.nav_skip()}
 			</a>
-			<TopBar user={props.user} area={area()} />
+			<TopBar user={props.user} area={area()} onSearch={() => setPaletteOpen(true)} />
 			<div class="shell-body">
 				<MainNav
 					user={props.user}
@@ -434,6 +409,12 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 				area={area()}
 				open={menuOpen()}
 				onClose={() => setMenuOpen(false)}
+			/>
+			<CommandPalette
+				user={props.user}
+				area={area()}
+				open={paletteOpen()}
+				setOpen={setPaletteOpen}
 			/>
 		</div>
 	)

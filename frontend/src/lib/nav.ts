@@ -150,7 +150,7 @@ export const AREAS: Record<Area, AreaNav> = {
 }
 
 /** The part of the session user the navigation depends on. */
-type NavUser = Pick<SessionUser, 'admin' | 'rights'>
+export type NavUser = Pick<SessionUser, 'admin' | 'rights'>
 
 function allowed(e: Allowed, user: NavUser): boolean {
 	return !e.needs || can(user, e.needs)

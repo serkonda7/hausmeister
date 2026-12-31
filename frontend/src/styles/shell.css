@@ -202,16 +202,6 @@ body {
 	transform: translateY(-50%);
 }
 
-.quick-search {
-	display: none;
-	flex: 1;
-	min-width: 0;
-	max-width: 24rem;
-	@media (min-width: 48rem) {
-		display: flex;
-	}
-}
-
 .inbox-link {
 	position: relative;
 	display: inline-flex;

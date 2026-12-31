@@ -1,0 +1,205 @@
+/* Command palette and its top-bar button (src/components/command-palette.tsx). */
+
+/* Looks like a search field on wide screens, like the inbox link on phones. */
+.palette-trigger {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-3);
+	width: var(--control-height);
+	height: var(--control-height);
+	margin-left: auto;
+	border-radius: var(--radius-md);
+	color: var(--muted-foreground);
+	cursor: pointer;
+	&:hover {
+		background: var(--accent);
+		color: var(--foreground);
+	}
+	& + .topbar-end {
+		margin-left: calc(-1 * var(--space-2));
+	}
+	@media (min-width: 48rem) {
+		flex: 1;
+		justify-content: flex-start;
+		min-width: 0;
+		max-width: 24rem;
+		margin-left: 0;
+		border: 1px solid var(--input);
+		background: var(--input-bg);
+		padding-inline: var(--space-4);
+		& + .topbar-end {
+			margin-left: auto;
+		}
+	}
+}
+.palette-trigger-label,
+.palette-trigger-key {
+	display: none;
+	@media (min-width: 48rem) {
+		display: block;
+	}
+}
+.palette-trigger-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.palette-trigger-key {
+	margin-left: auto;
+	@media (pointer: coarse) {
+		display: none;
+	}
+}
+.palette-trigger-key,
+.command-palette-hints kbd {
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--card);
+	padding: 0 var(--space-1);
+	font-family: inherit;
+	font-size: var(--text-xs);
+	line-height: var(--leading-xs);
+	white-space: nowrap;
+}
+
+/* Near the top, like a launcher. The backdrop stays around it to close it by touch. */
+.command-palette {
+	--modal-width: 40rem;
+	--modal-bg: var(--card);
+	margin: var(--space-6) auto auto;
+	@media (min-width: 48rem) {
+		margin-top: 12vh;
+	}
+	& > .modal-panel:is(*) {
+		max-height: min(32rem, 70dvh);
+		@media (min-width: 48rem) {
+			max-height: min(32rem, 76dvh);
+		}
+	}
+	& .modal-body {
+		display: flex;
+		flex-direction: column;
+		gap: 0;
+		overflow: hidden;
+		padding: 0;
+	}
+}
+
+.command-palette-input-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	border-bottom: 1px solid var(--border);
+	padding: var(--space-2) var(--space-4);
+	color: var(--muted-foreground);
+}
+.command-palette-field {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+}
+/* 16px also with a mouse, and no smaller on touch, where phones would zoom in. */
+.command-palette-input,
+.command-palette-completion {
+	font-size: var(--text-base);
+	line-height: var(--leading-base);
+}
+.command-palette-input {
+	width: 100%;
+	height: var(--control-height);
+	color: var(--foreground);
+	&:focus-visible {
+		outline: none;
+	}
+}
+/* Lies exactly over the input's text, so the completion follows what is typed. */
+.command-palette-completion {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	overflow: hidden;
+	white-space: pre;
+	pointer-events: none;
+}
+.command-palette-typed {
+	visibility: hidden;
+}
+
+.command-palette-options {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: var(--space-1) var(--space-2) var(--space-2);
+}
+.command-palette-group {
+	padding: var(--space-3) var(--space-3) var(--space-1);
+	color: var(--muted-foreground);
+	font-size: var(--text-xs);
+	line-height: var(--leading-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+.command-palette-option {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-height: var(--control-height);
+	border-radius: var(--radius-md);
+	padding: var(--space-1) var(--space-3);
+	cursor: pointer;
+	> .icon {
+		flex-shrink: 0;
+	}
+}
+/* The ring says which is active without colour alone, as in the comboboxes. */
+.command-palette-option-active {
+	background: var(--accent);
+	box-shadow: inset 0 0 0 1px var(--primary);
+}
+.command-palette-label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+/* Takes the room the label leaves, keeping a readable rest. */
+.command-palette-detail {
+	flex: 1 1 0;
+	min-width: 4rem;
+	overflow: hidden;
+	padding-left: var(--space-3);
+	color: var(--muted-foreground);
+	font-size: var(--text-xs);
+	text-align: right;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.command-palette-status {
+	padding: var(--space-4);
+	color: var(--muted-foreground);
+}
+.command-palette-error {
+	color: var(--destructive);
+}
+.command-palette-hints {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2) var(--space-6);
+	border-top: 1px solid var(--border);
+	padding: var(--space-2) var(--space-4);
+	color: var(--muted-foreground);
+	font-size: var(--text-xs);
+	line-height: var(--leading-xs);
+	kbd + kbd {
+		margin-left: var(--space-1);
+	}
+	@media (pointer: coarse) {
+		display: none;
+	}
+}
