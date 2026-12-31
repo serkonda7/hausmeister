@@ -339,6 +339,8 @@ function MenuDrawer(props: {
 
 export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	const location = useLocation()
+	const home = useMatch({ from: '/_authed/', shouldThrow: false })
+	const spurnaseHome = useMatch({ from: '/_authed/spurnase/', shouldThrow: false })
 	const newType = useMatch({ from: '/_authed/admin/types/new', shouldThrow: false })
 	const editType = useMatch({ from: '/_authed/admin/types/$typeId', shouldThrow: false })
 	const bibliography = useMatch({ from: '/_authed/bibliography/', shouldThrow: false })
@@ -390,7 +392,12 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 					class="shell-main"
 					classList={{
 						'shell-main-wide':
-							!!newType() || !!editType() || !!bibliography() || !!document(),
+							!!home() ||
+							!!spurnaseHome() ||
+							!!newType() ||
+							!!editType() ||
+							!!bibliography() ||
+							!!document(),
 						'shell-main-full': !!map(),
 					}}
 				>

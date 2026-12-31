@@ -12,6 +12,7 @@
 @import "./shell.css" layer(app);
 @import "./palette.css" layer(app);
 @import "./pages.css" layer(app);
+@import "./home.css" layer(app);
 @import "./items.css" layer(app);
 @import "./item-types.css" layer(app);
 @import "./attachments.css" layer(app);

@@ -1,4 +1,4 @@
-// Ownership transfers in the UI: "Übergeben …" on the item page (manage), the pending offer on the item page, and offer cards for the loans page and home.
+// Ownership transfers in the UI: "Übergeben …" on the item page (manage), the pending offer on the item page, and offer cards for the loans page.
 // The server checks every rule again.
 import { useQuery } from '@tanstack/solid-query'
 import type { SessionUser } from 'backend/src/auth/rpc'
@@ -18,6 +18,7 @@ import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { itemTransferQuery } from '~/lib/transfers/queries'
+import { useTransferSteps } from './use-transfer-steps'
 
 /** Manage: offer the item to another user. Hidden while an offer is pending. */
 export function TransferForm(props: {
@@ -98,20 +99,15 @@ export function TransferForm(props: {
 }
 
 function TransferButtons(props: { t: TransferRow; itemName: string }) {
-	const { write } = useItemWrite({ inbox: true })
+	const steps = useTransferSteps(
+		() => props.t.id,
+		() => props.itemName,
+	)
 	const a = () => props.t.actions
-	const data = () => ({ transferId: props.t.id })
 	return (
 		<div class="cluster">
 			<Show when={a().accept}>
-				<Button
-					size="sm"
-					onClick={() =>
-						void write(() => rpc.transfers.accept(data()), {
-							success: m.transfers_accepted_toast({ name: props.itemName }),
-						})
-					}
-				>
+				<Button size="sm" onClick={() => void steps.accept()}>
 					{m.transfers_action_accept()}
 				</Button>
 			</Show>
@@ -119,22 +115,14 @@ function TransferButtons(props: { t: TransferRow; itemName: string }) {
 				<ConfirmButton
 					label={m.transfers_action_decline()}
 					question={m.transfers_decline_question({ name: props.itemName })}
-					onConfirm={() =>
-						write(() => rpc.transfers.decline(data()), {
-							success: m.transfers_declined_toast(),
-						})
-					}
+					onConfirm={steps.decline}
 				/>
 			</Show>
 			<Show when={a().cancel}>
 				<ConfirmButton
 					label={m.transfers_action_cancel()}
 					question={m.transfers_cancel_question({ name: props.itemName })}
-					onConfirm={() =>
-						write(() => rpc.transfers.cancel(data()), {
-							success: m.transfers_cancelled_toast(),
-						})
-					}
+					onConfirm={steps.cancel}
 				/>
 			</Show>
 			<Show when={a().force}>
@@ -144,11 +132,7 @@ function TransferButtons(props: { t: TransferRow; itemName: string }) {
 						name: props.itemName,
 						to: props.t.to.name,
 					})}
-					onConfirm={() =>
-						write(() => rpc.transfers.force(data()), {
-							success: m.transfers_accepted_toast({ name: props.itemName }),
-						})
-					}
+					onConfirm={steps.force}
 				/>
 			</Show>
 		</div>

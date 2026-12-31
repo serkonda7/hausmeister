@@ -23,7 +23,7 @@ import { itemListQuery } from '~/lib/items/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { createSelection, type Selection, SelectionBar } from './bulk-selection'
 
-function Thumb(props: { row: ItemListRow; class?: string }) {
+export function Thumb(props: { row: ItemListRow; class?: string }) {
 	return (
 		<Show
 			when={props.row.photoId}
@@ -49,13 +49,13 @@ function Thumb(props: { row: ItemListRow; class?: string }) {
 const price = (r: ItemListRow) =>
 	'priceCents' in r && r.priceCents != null ? formatCents(r.priceCents) : null
 
-function StatusPills(props: { row: ItemListRow; hideLowStock?: boolean }) {
+function StatusPills(props: { row: ItemListRow }) {
 	return (
 		<>
 			<Show when={props.row.status !== 'available'}>
 				<Pill variant="neutral">{statusLabel(props.row.status)}</Pill>
 			</Show>
-			<Show when={props.row.lowStock && !props.hideLowStock}>
+			<Show when={props.row.lowStock}>
 				<Pill tone="warning">{m.items_low_stock_badge()}</Pill>
 			</Show>
 		</>
@@ -119,11 +119,7 @@ function ItemCard(props: { row: ItemListRow; selection?: Selection }) {
 	)
 }
 
-export function ItemRowView(props: {
-	row: ItemListRow
-	hideLowStock?: boolean
-	selection?: Selection
-}) {
+export function ItemRowView(props: { row: ItemListRow; selection?: Selection }) {
 	const r = () => props.row
 	return (
 		<ItemFrame row={r()} selection={props.selection} class="item-row">
@@ -134,7 +130,7 @@ export function ItemRowView(props: {
 					{[r().typeName, meta(r())].filter(Boolean).join(' · ')}
 				</span>
 				<div class="cluster gap-1 hide-empty">
-					<StatusPills row={r()} hideLowStock={props.hideLowStock} />
+					<StatusPills row={r()} />
 					<Show when={r().quantity !== 1 || r().unit}>
 						<span class="fine-print">
 							{formatNumber(r().quantity)} {r().unit ?? ''}
@@ -153,7 +149,6 @@ function ItemGrid(props: {
 	pages: ItemPage[]
 	view: ItemView
 	label: string
-	hideLowStock?: boolean
 	selection?: Selection
 }) {
 	const list = () => props.view === 'list'
@@ -169,11 +164,7 @@ function ItemGrid(props: {
 						{(row) => (
 							<li>
 								{list() ? (
-									<ItemRowView
-										row={row}
-										hideLowStock={props.hideLowStock}
-										selection={props.selection}
-									/>
+									<ItemRowView row={row} selection={props.selection} />
 								) : (
 									<ItemCard row={row} selection={props.selection} />
 								)}
@@ -194,7 +185,6 @@ function ItemGrid(props: {
 export function ItemResults(props: {
 	input: Omit<SearchItemsInput, 'cursor'>
 	view?: ItemView
-	hideLowStock?: boolean
 	label: string
 	empty: JSX.Element
 	/** Show the result count above the list (announced politely). */
@@ -293,7 +283,6 @@ export function ItemResults(props: {
 				<ItemGrid
 					pages={q.data?.pages ?? []}
 					view={props.view ?? 'grid'}
-					hideLowStock={props.hideLowStock}
 					label={props.label}
 					selection={selection}
 				/>

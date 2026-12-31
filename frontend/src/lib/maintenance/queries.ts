@@ -14,6 +14,13 @@ export const openMaintenanceQuery = (mine: boolean) =>
 		queryFn: () => rpc.maintenance.open({ mine }),
 	})
 
+/** Announced or overdue tasks of the caller or of nobody (start page). */
+export const todoMaintenanceQuery = () =>
+	queryOptions({
+		queryKey: ['items', 'maintenance-todo'],
+		queryFn: () => rpc.maintenance.open({ todo: true }),
+	})
+
 export const maintenanceHistoryQuery = () =>
 	infiniteQueryOptions({
 		queryKey: ['items', 'maintenance-history'],

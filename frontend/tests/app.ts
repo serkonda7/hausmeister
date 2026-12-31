@@ -33,6 +33,8 @@ export function serveApp(user: SessionUser, more: Record<string, unknown> = {}) 
 		'notifications.unread': { unread: 0 },
 		'loans.overview': { mine: [], requests: [], lentOut: [] },
 		'transfers.overview': { incoming: [], outgoing: [] },
+		'maintenance.open': [],
+		'reminders.upcoming': [],
 		'search.items': { items: [], total: 0, nextCursor: null },
 		'search.facets': { types: [], locations: [], owners: [], statuses: [], tags: [] },
 		'savedFilters.list': [],

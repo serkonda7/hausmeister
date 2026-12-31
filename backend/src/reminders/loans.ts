@@ -11,7 +11,7 @@ import { and, eq, isNotNull, isNull, lte, notInArray, sql } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
 import { GONE_STATUSES } from 'shared/src/items/constants'
 import { m } from 'shared/src/paraglide/messages'
-import { addDays, daysBetween } from 'shared/src/reminders'
+import { addDays, daysBetween, LOAN_NOTICE_DAYS } from 'shared/src/reminders'
 import { userName } from '../auth/names'
 import type { AppDb, DbOrTx } from '../db/client'
 import { contacts, items, type Loan, loans, notifications, users } from '../db/schema'
@@ -21,8 +21,6 @@ import {
 	notify,
 	withdrawLoanNotices,
 } from '../notifications/service'
-
-const MAX_LEAD_DAYS = 3
 
 type Kind = (typeof LOAN_DUE_KINDS)[number]
 
@@ -71,7 +69,7 @@ export function sendLoanNotices(db: AppDb, today: string = isoDayInBerlin()): nu
 			and(
 				eq(loans.status, 'out'),
 				isNotNull(loans.dueOn),
-				lte(loans.dueOn, addDays(today, MAX_LEAD_DAYS)),
+				lte(loans.dueOn, addDays(today, LOAN_NOTICE_DAYS)),
 				notInArray(items.status, [...GONE_STATUSES]),
 			),
 		)
@@ -86,7 +84,7 @@ export function sendLoanNotices(db: AppDb, today: string = isoDayInBerlin()): nu
 		if (!overdue) {
 			const lead = Math.max(
 				1,
-				Math.min(MAX_LEAD_DAYS, Math.floor(daysBetween(outDay, dueOn) / 3)),
+				Math.min(LOAN_NOTICE_DAYS, Math.floor(daysBetween(outDay, dueOn) / 3)),
 			)
 			// Never on the day it went out: the borrower has just been told the date.
 			if (today <= outDay || today < addDays(dueOn, -lead)) continue

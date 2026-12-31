@@ -6,7 +6,11 @@ import { idSchema } from 'shared/src/items/inputs'
 const day = type('string').narrow((v) => isValidIsoDate(v))
 const title = type('string.trim').to('1 <= string <= 120')
 export const listInput = type({ itemId: idSchema })
-export const openInput = type({ 'mine?': 'boolean' })
+export const openInput = type({
+	'mine?': 'boolean',
+	/** Only what is announced or overdue, and assigned to the caller or nobody. */
+	'todo?': 'boolean',
+})
 export const historyInput = type({ 'cursor?': 'string <= 200' })
 const version = 'number.integer >= 1' as const
 const ref = { itemId: idSchema, taskId: idSchema, version } as const

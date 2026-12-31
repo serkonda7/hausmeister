@@ -55,7 +55,7 @@ function SpurnaseHome() {
 	}
 
 	return (
-		<div class="stack gap-4">
+		<div class="stack gap-4 start-page">
 			<header class="page-header stack gap-4">
 				<AreaTitle area="spurnase" />
 				<form class="row" onSubmit={search}>
@@ -91,77 +91,83 @@ function SpurnaseHome() {
 				</Show>
 			</header>
 
-			<Section
-				id="spurnase-recent"
-				title={m.home_recent()}
-				more={
-					<Show when={newest().length}>
-						<Link to="/sites" search={{ sort: 'updated' }} class="link small">
-							{m.home_show_all()}
-						</Link>
-					</Show>
-				}
-			>
-				<QueryStatus
-					pending={sitesQ.isPending}
-					error={sitesQ.isError ? actionErrorText(sitesQ.error) : undefined}
-					empty={
-						sites()?.length
-							? undefined
-							: writer()
-								? `${m.mappage_empty()} ${m.mappage_empty_hint()}`
-								: m.mappage_empty_guest()
-					}
-				/>
-				<Show when={newest().length}>
-					<SiteRows entries={newest().slice(0, MAX_ROWS)} label={m.home_recent()} />
-				</Show>
-			</Section>
-
-			<Show when={unconfirmed().length}>
-				<Section
-					id="spurnase-unconfirmed"
-					title={m.spurnase_unconfirmed()}
-					count={unconfirmed().length}
-					more={
-						<Link to="/sites" search={{ check: ['unconfirmed'] }} class="link small">
-							{m.home_show_all()}
-						</Link>
-					}
-				>
-					<SiteRows
-						entries={unconfirmed().slice(0, MAX_ROWS)}
-						label={m.spurnase_unconfirmed()}
-					/>
-				</Section>
-			</Show>
-
 			<Show when={entriesQ.isError}>
 				<QueryStatus pending={false} error={actionErrorText(entriesQ.error)} />
 			</Show>
-			<Show when={scans().length}>
+			<div class="start-columns">
 				<Section
-					id="spurnase-scans"
-					title={m.spurnase_scans()}
-					count={scans().length}
+					id="spurnase-recent"
+					title={m.home_recent()}
 					more={
-						<Show when={scans().length > MAX_ROWS && !allScans()}>
-							<Button
-								variant="link"
-								class="inline-link-button small"
-								onClick={() => setAllScans(true)}
-							>
+						<Show when={newest().length}>
+							<Link to="/sites" search={{ sort: 'updated' }} class="link small">
 								{m.home_show_all()}
-							</Button>
+							</Link>
 						</Show>
 					}
 				>
-					<ScanRows
-						entries={allScans() ? scans() : scans().slice(0, MAX_ROWS)}
-						label={m.spurnase_scans()}
+					<QueryStatus
+						pending={sitesQ.isPending}
+						error={sitesQ.isError ? actionErrorText(sitesQ.error) : undefined}
+						empty={
+							sites()?.length
+								? undefined
+								: writer()
+									? `${m.mappage_empty()} ${m.mappage_empty_hint()}`
+									: m.mappage_empty_guest()
+						}
 					/>
+					<Show when={newest().length}>
+						<SiteRows entries={newest().slice(0, MAX_ROWS)} label={m.home_recent()} />
+					</Show>
 				</Section>
-			</Show>
+
+				<Show when={unconfirmed().length}>
+					<Section
+						id="spurnase-unconfirmed"
+						title={m.spurnase_unconfirmed()}
+						count={unconfirmed().length}
+						more={
+							<Link
+								to="/sites"
+								search={{ check: ['unconfirmed'] }}
+								class="link small"
+							>
+								{m.home_show_all()}
+							</Link>
+						}
+					>
+						<SiteRows
+							entries={unconfirmed().slice(0, MAX_ROWS)}
+							label={m.spurnase_unconfirmed()}
+						/>
+					</Section>
+				</Show>
+
+				<Show when={scans().length}>
+					<Section
+						id="spurnase-scans"
+						title={m.spurnase_scans()}
+						count={scans().length}
+						more={
+							<Show when={scans().length > MAX_ROWS && !allScans()}>
+								<Button
+									variant="link"
+									class="inline-link-button small"
+									onClick={() => setAllScans(true)}
+								>
+									{m.home_show_all()}
+								</Button>
+							</Show>
+						}
+					>
+						<ScanRows
+							entries={allScans() ? scans() : scans().slice(0, MAX_ROWS)}
+							label={m.spurnase_scans()}
+						/>
+					</Section>
+				</Show>
+			</div>
 		</div>
 	)
 }

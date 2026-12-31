@@ -5,7 +5,7 @@
 // A repair recorded without a plan is a stopped one-off task with its single history entry, due the day it was done.
 // Correcting or deleting history never moves a task's next date and never deletes attachment files.
 // Maintenance writes no history events.
-import { and, desc, eq, inArray, ne, notInArray, type SQL, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, ne, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import { isoDayInBerlin } from 'shared/src/format'
 import { isValidIsoDate } from 'shared/src/iso-date'
 import { GONE_STATUSES } from 'shared/src/items/constants'
@@ -29,6 +29,7 @@ import {
 } from '../db/schema'
 import { conflict, ItemsError, notFound } from '../items/errors'
 import { DATE_REMINDER_KIND, maintenanceField, withdrawNotices } from '../notifications/service'
+import { maintenanceUpcomingWhere } from '../reminders/dates'
 import type { Change } from './inputs'
 
 const HISTORY_PAGE = 30
@@ -108,8 +109,16 @@ export function listMaintenance(db: AppDb, ctx: AuthCtx, itemId: string) {
 	}
 }
 
-/** Open tasks of every item the caller may edit and still has, the most overdue first. */
-export function listOpenMaintenance(db: AppDb, ctx: AuthCtx, input: { mine?: boolean }) {
+/**
+ * Open tasks of every item the caller may edit and still has, the most overdue first.
+ * `todo`: only those close enough to announce (or overdue) and assigned to the caller or nobody.
+ */
+export function listOpenMaintenance(
+	db: AppDb,
+	ctx: AuthCtx,
+	input: { mine?: boolean; todo?: boolean },
+	today: string = isoDayInBerlin(),
+) {
 	const rows = db
 		.select({
 			id: tasks.id,
@@ -141,6 +150,12 @@ export function listOpenMaintenance(db: AppDb, ctx: AuthCtx, input: { mine?: boo
 				notInArray(items.status, [...GONE_STATUSES]),
 				moneyVisibleWhere(ctx),
 				input.mine ? eq(tasks.assigneeId, ctx.userId) : undefined,
+				input.todo
+					? and(
+							maintenanceUpcomingWhere(today),
+							or(eq(tasks.assigneeId, ctx.userId), isNull(tasks.assigneeId)),
+						)
+					: undefined,
 			),
 		)
 		.orderBy(tasks.dueOn, items.nameSort, tasks.id)

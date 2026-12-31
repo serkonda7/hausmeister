@@ -17,6 +17,7 @@ import { Pill } from '~/components/ui/pill'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { loanStatusLabel, loanSummary } from '~/lib/loans/labels'
 import { rpc } from '~/lib/rpc'
+import { useLoanSteps } from './use-loan-steps'
 
 /** A date field for due dates ('YYYY-MM-DD'; empty = none). */
 export function DueField(props: {
@@ -82,8 +83,10 @@ function LoanDialogs(props: {
 	open: LoanDialog | undefined
 	onClose: () => void
 }) {
-	const { write } = useItemWrite({ inbox: true })
-	const id = () => props.loan.id
+	const { decline, cancel } = useLoanSteps(
+		() => props.loan,
+		() => props.itemName,
+	)
 	return (
 		<>
 			<Show when={props.open === 'due'}>
@@ -94,22 +97,14 @@ function LoanDialogs(props: {
 				question={m.loans_decline_question({ name: props.loan.borrower.name })}
 				open={props.open === 'decline'}
 				onClose={props.onClose}
-				onConfirm={() =>
-					write(() => rpc.loans.decline({ loanId: id() }), {
-						success: m.loans_declined_toast(),
-					})
-				}
+				onConfirm={decline}
 			/>
 			<ConfirmDialog
 				label={m.loans_action_cancel()}
 				question={m.loans_cancel_question({ name: props.itemName })}
 				open={props.open === 'cancel'}
 				onClose={props.onClose}
-				onConfirm={() =>
-					write(() => rpc.loans.cancel({ loanId: id() }), {
-						success: m.loans_cancelled_toast(),
-					})
-				}
+				onConfirm={cancel}
 			/>
 		</>
 	)
@@ -117,57 +112,28 @@ function LoanDialogs(props: {
 
 /** The next steps of a loan, then `extra` actions as plain buttons. */
 function LoanActionButtons(props: { loan: LoanRow; itemName: string; extra: DropdownMenuItem[] }) {
-	const { write } = useItemWrite({ inbox: true })
+	const steps = useLoanSteps(
+		() => props.loan,
+		() => props.itemName,
+	)
 	const a = () => props.loan.actions
-	const id = () => props.loan.id
 	return (
 		<div class="cluster">
 			<Show when={a().approve}>
-				<Button
-					size="sm"
-					onClick={() =>
-						void write(() => rpc.loans.approve({ loanId: id(), handOver: true }), {
-							success: m.loans_lent_toast({ name: props.itemName }),
-						})
-					}
-				>
+				<Button size="sm" onClick={() => void steps.approveAndHandOver()}>
 					{m.loans_action_approve_hand_over()}
 				</Button>
-				<Button
-					size="sm"
-					variant="outline"
-					onClick={() =>
-						void write(() => rpc.loans.approve({ loanId: id() }), {
-							success: m.loans_approved_toast(),
-						})
-					}
-				>
+				<Button size="sm" variant="outline" onClick={() => void steps.approve()}>
 					{m.loans_action_approve()}
 				</Button>
 			</Show>
 			<Show when={a().handOver}>
-				<Button
-					size="sm"
-					onClick={() =>
-						void write(() => rpc.loans.handOver({ loanId: id() }), {
-							success: props.loan.mine
-								? m.loans_borrowed_toast({ name: props.itemName })
-								: m.loans_lent_toast({ name: props.itemName }),
-						})
-					}
-				>
+				<Button size="sm" onClick={() => void steps.handOver()}>
 					{props.loan.mine ? m.loans_action_picked_up() : m.loans_action_hand_over()}
 				</Button>
 			</Show>
 			<Show when={a().return}>
-				<Button
-					size="sm"
-					onClick={() =>
-						void write(() => rpc.loans.return({ loanId: id() }), {
-							success: m.loans_returned_toast({ name: props.itemName }),
-						})
-					}
-				>
+				<Button size="sm" onClick={() => void steps.giveBack()}>
 					{m.loans_action_return()}
 				</Button>
 			</Show>

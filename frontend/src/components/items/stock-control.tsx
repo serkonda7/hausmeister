@@ -5,7 +5,7 @@ import { SegmentedControl } from '@serkonda7/solid-components'
 import { formatNumber, parseDecimalDe } from 'shared/src/format'
 import { isLowStock, STOCK_ADJUST_REASONS } from 'shared/src/items/constants'
 import { m } from 'shared/src/paraglide/messages'
-import { createSignal, Show } from 'solid-js'
+import { createSignal, type JSX, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 import { DialogActions } from '~/components/ui/dialog-actions'
 import { inputClass } from '~/components/ui/input'
@@ -24,7 +24,9 @@ type StockItem = {
 	minQuantity: number | null
 }
 
-const qty = (n: number, unit: string | null) => `${formatNumber(n, 3)}${unit ? ` ${unit}` : ''}`
+/** A quantity with its unit, e.g. "2,5 kg". */
+export const stockQuantity = (n: number, unit: string | null) =>
+	`${formatNumber(n, 3)}${unit ? ` ${unit}` : ''}`
 
 export function StockControl(props: { item: StockItem; canUse: boolean; compact?: boolean }) {
 	const { write, busy } = useItemWrite()
@@ -48,7 +50,7 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 			<div class="cluster stock-line">
 				<p class="stat-value" aria-live="polite" data-testid="stock-qty">
 					<span class="sr-only">{m.stock_current()}: </span>
-					{qty(props.item.quantity, props.item.unit)}
+					{stockQuantity(props.item.quantity, props.item.unit)}
 				</p>
 				<Show when={props.item.minQuantity !== null}>
 					<span class="hint">
@@ -88,14 +90,24 @@ export function StockControl(props: { item: StockItem; canUse: boolean; compact?
 	)
 }
 
-function StockDialog(props: { item: StockItem }) {
+type AdjustReason = (typeof STOCK_ADJUST_REASONS)[number]
+
+/** Asks what happened to the stock. Without `trigger` it brings its own button. */
+export function StockDialog(props: {
+	item: StockItem
+	/** Chosen when the dialog opens; the amount then has the focus. */
+	initialReason?: AdjustReason
+	/** The button that opens the dialog. */
+	trigger?: (open: () => void) => JSX.Element
+}) {
+	const initialReason = () => props.initialReason ?? 'used'
 	const { write, busy } = useItemWrite()
 	const [open, setOpen] = createSignal(false)
-	const [reason, setReason] = createSignal<(typeof STOCK_ADJUST_REASONS)[number]>('used')
+	const [reason, setReason] = createSignal<AdjustReason>(initialReason())
 	const [amount, setAmount] = createSignal('')
 	const [note, setNote] = createSignal('')
 	const discard = useUnsavedChanges(
-		() => open() && (reason() !== 'used' || !!amount() || !!note()),
+		() => open() && (reason() !== initialReason() || !!amount() || !!note()),
 	)
 	const requestClose = () => discard(() => setOpen(false))
 	const [error, setError] = createSignal<string>()
@@ -106,6 +118,14 @@ function StockDialog(props: { item: StockItem }) {
 			: reason() === 'used'
 				? m.stock_amount_used()
 				: m.stock_amount_added()
+
+	function openDialog() {
+		setReason(initialReason())
+		setAmount('')
+		setNote('')
+		setError(undefined)
+		setOpen(true)
+	}
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault()
@@ -133,18 +153,11 @@ function StockDialog(props: { item: StockItem }) {
 
 	return (
 		<>
-			<Button
-				variant="secondary"
-				onClick={() => {
-					setReason('used')
-					setAmount('')
-					setNote('')
-					setError(undefined)
-					setOpen(true)
-				}}
-			>
-				{m.stock_adjust()}
-			</Button>
+			{props.trigger?.(openDialog) ?? (
+				<Button variant="secondary" onClick={openDialog}>
+					{m.stock_adjust()}
+				</Button>
+			)}
 			<Modal
 				open={open()}
 				onClose={requestClose}
@@ -184,6 +197,7 @@ function StockDialog(props: { item: StockItem }) {
 							class={inputClass}
 							inputmode="decimal"
 							autocomplete="off"
+							autofocus={props.initialReason !== undefined}
 							value={amount()}
 							onInput={(e) => setAmount(e.currentTarget.value)}
 							aria-invalid={error() ? true : undefined}
@@ -194,7 +208,10 @@ function StockDialog(props: { item: StockItem }) {
 							fallback={
 								<p id="stock-amount-hint" class="hint">
 									{m.stock_now({
-										quantity: qty(props.item.quantity, props.item.unit),
+										quantity: stockQuantity(
+											props.item.quantity,
+											props.item.unit,
+										),
 									})}
 								</p>
 							}

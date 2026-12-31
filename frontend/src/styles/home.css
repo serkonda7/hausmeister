@@ -1,0 +1,110 @@
+/* Start pages of both areas: the shared columns, then the to-do list and the stock rows of Hausmeister (src/components/home). */
+
+.start-page {
+	container-type: inline-size;
+}
+/* Sections side by side, up to three. One line spans each row of them. */
+.start-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4) var(--space-6);
+	border-top: 1px solid var(--border);
+	padding-top: var(--space-4);
+	/* The header brings its own line. */
+	.page-header + & {
+		border-top: 0;
+		padding-top: 0;
+	}
+	> .page-section {
+		align-content: start;
+		border-top: 0;
+		padding-top: 0;
+	}
+	@container (width < 45rem) {
+		> .page-section + .page-section {
+			border-top: 1px solid var(--border);
+			padding-top: var(--space-4);
+		}
+	}
+	@container (45rem <= width < 62rem) {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		/* A section left alone in its row takes all of it. */
+		> .page-section:last-child:nth-child(odd) {
+			grid-column: 1 / -1;
+		}
+		> .page-section:nth-child(3) {
+			border-top: 1px solid var(--border);
+			padding-top: var(--space-4);
+		}
+	}
+	@container (width >= 62rem) {
+		grid-template-columns: none;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+	}
+}
+
+/* Low stock: the link and the restock button share one row. */
+.stock-row {
+	--gap: var(--space-2);
+}
+.stock-row-quantity {
+	display: grid;
+	max-width: 45%;
+	text-align: right;
+	overflow-wrap: anywhere;
+}
+.stock-row-left {
+	color: var(--warning);
+}
+@media (width < 40rem) {
+	.stock-row .item-row-thumb {
+		width: 2.25rem;
+		height: 2.25rem;
+	}
+}
+
+/* To-do list: from 40rem the rows share the list's columns, so pills and buttons line up. */
+.todo-list {
+	@media (min-width: 40rem) {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
+		column-gap: var(--space-3);
+	}
+}
+.todo-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	@media (min-width: 40rem) {
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+	}
+	padding-block: var(--space-2);
+	& + & {
+		border-top: 1px solid var(--border);
+	}
+}
+.todo-glyph {
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: var(--radius-md);
+}
+.todo-text {
+	overflow-wrap: anywhere;
+}
+.todo-pill {
+	justify-self: end;
+}
+.todo-actions {
+	--gap: var(--space-1);
+	justify-content: flex-end;
+	/* On phones the buttons share a line under the text. */
+	@media (width < 40rem) {
+		grid-column: 2 / -1;
+		> .btn {
+			flex: 1;
+		}
+	}
+}

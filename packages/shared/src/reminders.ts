@@ -1,5 +1,17 @@
 // Date reminders share a calendar window across the daily job, item detail and search.
 export const REMINDER_NOTICE_DAYS = 30
+/** A loan's return is announced at most this many days ahead. */
+export const LOAN_NOTICE_DAYS = 3
+
+/** A reminder date of an item (rpc.reminders.upcoming): warranty, inspection and the like. */
+export type UpcomingDate = {
+	item: { id: string; name: string; typeIcon: string | null }
+	/** Key and label of the date field. */
+	field: string
+	label: string
+	/** 'YYYY-MM-DD', today at the earliest. */
+	date: string
+}
 
 const DAY_MS = 86_400_000
 const utcDay = (day: string) => Date.parse(`${day}T00:00:00Z`)
