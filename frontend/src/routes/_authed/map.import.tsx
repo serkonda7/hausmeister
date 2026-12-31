@@ -5,7 +5,7 @@ import { createFileRoute, notFound } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { MAP_LINK_MAX } from 'shared/src/sites/constants'
-import { createSignal, Match, Show, Switch } from 'solid-js'
+import { createMemo, createSignal, Match, Show, Switch } from 'solid-js'
 import { CopyPrompt } from '~/components/ai-import/copy-prompt'
 import { BackButton } from '~/components/back-button'
 import { AddPage } from '~/components/sites/add-page'
@@ -237,27 +237,31 @@ function ImportPage() {
 	return (
 		<AddPage title={m.siteimport_title()}>
 			<Show when={found()} keyed fallback={sourceForm()}>
-				{({ rows, name }) => (
-					<ImportPreview
-						importer={importer}
-						rows={rows}
-						duplicates={findDuplicates(rows, sites.data ?? [])}
-						source={{ name, kind: kindOf(name), change }}
-						// Of a map only the category is guessed; an AI may have made up everything.
-						hint={fromMap() ? undefined : m.siteimport_check_hint()}
-						invalidText={(count) =>
-							fromMap()
-								? m.siteimport_invalid_file({ count })
-								: count === 1
-									? m.siteimport_invalid_one()
-									: m.siteimport_invalid({ count })
-						}
-						// Nobody has looked at the pins of a map yet.
-						check={fromMap() ? 'unconfirmed' : 'confirmed'}
-						preselect
-						cancel={{ to: '/map' }}
-					/>
-				)}
+				{({ rows, name }) => {
+					// Compares every pair, and each row asks for the result several times.
+					const duplicates = createMemo(() => findDuplicates(rows, sites.data ?? []))
+					return (
+						<ImportPreview
+							importer={importer}
+							rows={rows}
+							duplicates={duplicates()}
+							source={{ name, kind: kindOf(name), change }}
+							// Of a map only the category is guessed; an AI may have made up everything.
+							hint={fromMap() ? undefined : m.siteimport_check_hint()}
+							invalidText={(count) =>
+								fromMap()
+									? m.siteimport_invalid_file({ count })
+									: count === 1
+										? m.siteimport_invalid_one()
+										: m.siteimport_invalid({ count })
+							}
+							// Nobody has looked at the pins of a map yet.
+							check={fromMap() ? 'unconfirmed' : 'confirmed'}
+							preselect
+							cancel={{ to: '/map' }}
+						/>
+					)
+				}}
 			</Show>
 		</AddPage>
 	)
