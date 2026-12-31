@@ -274,6 +274,13 @@
       "when": 1798647796157,
       "tag": "0038_windy_gabe_jones",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1798710881391,
+      "tag": "0039_remove_unassigned_ratings",
+      "breakpoints": true
     }
   ]
 }
