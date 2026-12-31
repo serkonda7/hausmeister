@@ -110,6 +110,7 @@
   "filter_table_save_new": "Als neuen Filter speichern",
   "filter_table_save_name": "Name des Filters",
   "filter_table_saved_clear": "Gespeicherten Filter abwählen:",
+  "filter_table_delete": "Löschen",
   "filter_table_saved_delete": "Gespeicherten Filter löschen",
   "filter_table_saved_delete_question": "Filter „{name}“ wirklich löschen?",
   "attachments_photos": "Fotos",

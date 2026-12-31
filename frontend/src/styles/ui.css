@@ -314,6 +314,12 @@
 	background: var(--primary-solid);
 	color: var(--primary-solid-foreground);
 }
+.filter-table-button-danger,
+.filter-table-button-danger:hover {
+	border-color: transparent;
+	background: var(--destructive);
+	color: var(--destructive-foreground);
+}
 /* Labels stay beside their controls on phones too. */
 .filter-table-field {
 	grid-template-columns: var(--filter-table-label-width) minmax(0, 1fr);
