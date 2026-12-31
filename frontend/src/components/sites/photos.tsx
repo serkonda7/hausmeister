@@ -3,7 +3,7 @@
 import { SegmentedControl } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
 import { PHOTO_COMPARE, PHOTO_GROUP_MAX, sitePhotoUrl } from 'shared/src/sites/constants'
-import { groupPhotos } from 'shared/src/sites/photo-groups'
+import { groupPhotos, type PhotoGroups } from 'shared/src/sites/photo-groups'
 import type { SiteDetail, SitePhotoRow } from 'shared/src/sites/types'
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { PhotoPager } from '~/components/attachments/photo-pager'
@@ -27,16 +27,16 @@ import { useSiteWrite } from './use-site-write'
 const compareLabel = (role: (typeof PHOTO_COMPARE)[number]) =>
 	role === 'then' ? m.site_compare_then() : m.site_compare_now()
 
-/** The photos as the grid shows them; the viewer pages in this order. */
-const shownPhotos = (site: SiteDetail) => groupPhotos(site.photos).flatMap((g) => g.photos)
+type Album = PhotoGroups<SitePhotoRow>
 
-const photoAlt = (site: SiteDetail, p: SitePhotoRow) =>
+const photoAlt = (album: Album, p: SitePhotoRow) =>
 	p.caption ??
-	m.attachments_photo_alt({ n: shownPhotos(site).indexOf(p) + 1, total: site.photos.length })
+	m.attachments_photo_alt({ n: album.indexById.get(p.id)! + 1, total: album.shown.length })
 
-/** The groups already used at this site, to suggest them. */
-const groupOptions = (site: SiteDetail) =>
-	groupPhotos(site.photos).flatMap((g) => (g.group ? [{ value: g.group, label: g.group }] : []))
+const groupOptions = (album: Album) =>
+	Array.from(album.groups.keys()).flatMap((group) =>
+		group ? [{ value: group, label: group }] : [],
+	)
 
 export function SitePhotos(props: {
 	site: SiteDetail
@@ -47,8 +47,9 @@ export function SitePhotos(props: {
 	startAdding?: boolean
 }) {
 	const canEdit = () => props.site.level !== 'view'
-	const then = () => props.site.photos.find((p) => p.compare === 'then')
-	const now = () => props.site.photos.find((p) => p.compare === 'now')
+	const album = createMemo(() => groupPhotos(props.site.photos))
+	const then = createMemo(() => props.site.photos.find((p) => p.compare === 'then'))
+	const now = createMemo(() => props.site.photos.find((p) => p.compare === 'now'))
 	const cover = () => props.site.photos[0]
 	const [adding, setAdding] = createSignal(untrack(() => !!props.startAdding))
 	const [uploadGroup, setUploadGroup] = createSignal('')
@@ -68,10 +69,7 @@ export function SitePhotos(props: {
 									class="focus-ring"
 									onClick={() => props.onOpen(p().id)}
 								>
-									<img
-										src={sitePhotoUrl(p().id)}
-										alt={photoAlt(props.site, p())}
-									/>
+									<img src={sitePhotoUrl(p().id)} alt={photoAlt(album(), p())} />
 								</button>
 								<Credit photo={p()} />
 							</figure>
@@ -87,6 +85,7 @@ export function SitePhotos(props: {
 			</Show>
 
 			<PhotoStrip
+				album={album()}
 				photos={props.site.photos}
 				paired={!!(then() && now())}
 				actions={
@@ -111,7 +110,7 @@ export function SitePhotos(props: {
 						>
 							<img
 								src={sitePhotoUrl(p.id, 'thumb')}
-								alt={photoAlt(props.site, p)}
+								alt={photoAlt(album(), p)}
 								loading="lazy"
 								decoding="async"
 							/>
@@ -143,7 +142,7 @@ export function SitePhotos(props: {
 										freeText
 										id={a.id}
 										describedBy={a['aria-describedby']}
-										options={groupOptions(props.site)}
+										options={groupOptions(album())}
 										value={uploadGroup()}
 										maxLength={PHOTO_GROUP_MAX}
 										onChange={setUploadGroup}
@@ -171,7 +170,12 @@ export function SitePhotos(props: {
 				</div>
 			</Show>
 
-			<Viewer site={props.site} openId={props.openId} onOpen={props.onOpen} />
+			<Viewer
+				album={album()}
+				canEdit={canEdit()}
+				openId={props.openId}
+				onOpen={props.onOpen}
+			/>
 		</section>
 	)
 }
@@ -189,13 +193,16 @@ function Credit(props: { photo: SitePhotoRow; label?: string }) {
 }
 
 function Viewer(props: {
-	site: SiteDetail
+	album: Album
+	canEdit: boolean
 	openId: string | undefined
 	onOpen: (id: string | undefined) => void
 }) {
 	const { Scope, discard } = useChangeScope()
-	const shown = createMemo(() => shownPhotos(props.site))
-	const index = createMemo(() => shown().findIndex((p) => p.id === props.openId))
+	const shown = () => props.album.shown
+	const index = createMemo(() =>
+		props.openId ? (props.album.indexById.get(props.openId) ?? -1) : -1,
+	)
 	const photo = () => shown()[index()]
 	const title = () => m.attachments_photo_title({ n: index() + 1, total: shown().length })
 	const go = (id: string | undefined) => discard(() => props.onOpen(id))
@@ -208,23 +215,20 @@ function Viewer(props: {
 						<a href={sitePhotoUrl(photo()!.id)} target="_blank" rel="noopener">
 							<img
 								src={sitePhotoUrl(photo()!.id)}
-								alt={photoAlt(props.site, photo()!)}
+								alt={photoAlt(props.album, photo()!)}
 							/>
 						</a>
-						<Show when={props.site.photos.length > 1}>
+						<Show when={props.album.shown.length > 1}>
 							<PhotoPager
 								index={index()}
 								total={shown().length}
 								onGo={(i) => go(shown()[i]?.id)}
 							/>
 						</Show>
-						<Show
-							when={props.site.level !== 'view'}
-							fallback={<Details photo={photo()!} />}
-						>
+						<Show when={props.canEdit} fallback={<Details photo={photo()!} />}>
 							<Scope>
 								<PhotoForm
-									site={props.site}
+									album={props.album}
 									photo={photo()!}
 									index={index()}
 									onOpen={props.onOpen}
@@ -261,7 +265,7 @@ function Details(props: { photo: SitePhotoRow }) {
 }
 
 function PhotoForm(props: {
-	site: SiteDetail
+	album: Album
 	photo: SitePhotoRow
 	index: number
 	onOpen: (id: string | undefined) => void
@@ -292,13 +296,13 @@ function PhotoForm(props: {
 	const [group, setGroup] = createSignal(props.photo.group ?? '')
 
 	/** The photos it can change places with. */
-	const peers = () => props.site.photos.filter((p) => p.group === props.photo.group)
-	const place = () => peers().findIndex((p) => p.id === props.photo.id)
+	const peers = () => props.album.groups.get(props.photo.group)!
+	const place = createMemo(() => peers().findIndex((p) => p.id === props.photo.id))
 	const move = (direction: 'back' | 'forward') =>
 		void write(() => rpc.sites.movePhoto({ id: props.photo.id, direction }))
 
 	async function remove() {
-		const photos = shownPhotos(props.site)
+		const photos = props.album.shown
 		const next = photos[props.index + 1] ?? photos[props.index - 1]
 		const id = props.photo.id
 		await write(() => rpc.sites.deletePhoto({ id }), {
@@ -329,7 +333,7 @@ function PhotoForm(props: {
 						id={a.id}
 						describedBy={a['aria-describedby']}
 						name="group"
-						options={groupOptions(props.site)}
+						options={groupOptions(props.album)}
 						value={group()}
 						maxLength={PHOTO_GROUP_MAX}
 						onChange={setGroup}
@@ -363,7 +367,7 @@ function PhotoForm(props: {
 				/>
 				<p class="hint">{m.site_photo_compare_hint()}</p>
 			</div>
-			<Show when={props.site.photos.length > 1}>
+			<Show when={props.album.shown.length > 1}>
 				<div class="cluster">
 					<Button
 						variant="outline"

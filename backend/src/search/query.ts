@@ -31,6 +31,7 @@ import { isoDayInBerlin } from 'shared/src/format'
 import { activeFields, isMultiple } from 'shared/src/item-types/fields'
 import {
 	type EffectiveField,
+	indexTypes,
 	resolveFields,
 	subtreeTotals,
 	typeAndDescendantIds,
@@ -209,6 +210,7 @@ type BuildOptions = {
 	joined?: boolean
 	text?: PreparedText
 	types?: ReturnType<typeof loadTypes>
+	fields?: EffectiveField[]
 	excludeIds?: string[]
 }
 
@@ -272,7 +274,9 @@ function buildConditions(
 	}
 	if (f.attributes?.length) {
 		if (!f.typeId) throw new ItemsError(422, 'SEARCH_ATTRIBUTE_NEEDS_TYPE')
-		const fields = activeFields(resolveFields(opts.types ?? loadTypes(db), f.typeId))
+		const fields =
+			opts.fields ??
+			activeFields(resolveFields(indexTypes(opts.types ?? loadTypes(db)), f.typeId))
 		const parts: SQL[] = []
 		for (const af of f.attributes) {
 			const field = fields.find((x) => x.key === af.key)
@@ -611,7 +615,11 @@ const RANGE_KINDS = new Set(['integer', 'decimal', 'measure', 'rating', 'date'])
 export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): SearchFacets {
 	const input = parseInput(searchFiltersInput, raw)
 	const definitions = input.typeId ? loadTypes(db) : undefined
-	const { conds } = buildConditions(db, ctx, input, { types: definitions })
+	const fields =
+		input.typeId && definitions
+			? activeFields(resolveFields(indexTypes(definitions), input.typeId))
+			: undefined
+	const { conds } = buildConditions(db, ctx, input, { types: definitions, fields })
 
 	// Types
 	const typeCounts = new Map(
@@ -721,8 +729,7 @@ export function searchFacets(db: DbOrTx, ctx: AuthCtx, raw: SearchFilters): Sear
 
 	// Attributes of the chosen type
 	let attributeFacets: AttributeFacet[] | null = null
-	if (input.typeId && definitions) {
-		const fields = activeFields(resolveFields(definitions, input.typeId))
+	if (fields) {
 		const where = whereOf(ctx, conds, ['attributes'])
 		attributeFacets = []
 		for (const field of fields) {

@@ -10,7 +10,7 @@
 import { eq, inArray, sql } from 'drizzle-orm'
 import { flattenAttributesForSearch } from 'shared/src/item-types/display'
 import { parseStoredFields } from 'shared/src/item-types/fields'
-import { type EffectiveField, resolveFields } from 'shared/src/item-types/tree'
+import { type EffectiveField, indexTypes, resolveFields } from 'shared/src/item-types/tree'
 import { normalizeSearchText } from 'shared/src/normalize'
 import type { DbOrTx } from '../db/client'
 import { type Item, items, itemTags, itemTypes, tags, users } from '../db/schema'
@@ -48,6 +48,7 @@ function makeResolver(db: DbOrTx): Resolver {
 		.from(itemTypes)
 		.all()
 		.map((t) => ({ ...t, fields: parseStoredFields(t.fields) }))
+	const byId = indexTypes(types)
 	const cache = new Map<string, EffectiveField[]>()
 	const names = new Map(
 		db
@@ -60,7 +61,7 @@ function makeResolver(db: DbOrTx): Resolver {
 		fieldsOf: (typeId) => {
 			let f = cache.get(typeId)
 			if (!f) {
-				f = resolveFields(types, typeId)
+				f = resolveFields(byId, typeId)
 				cache.set(typeId, f)
 			}
 			return f

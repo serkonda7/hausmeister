@@ -11,7 +11,7 @@
 // Lossless conversions are migrated as on an admin's save, with an `item.attributes_migrated` event per item.
 // A new template becomes a new type.
 import { type } from 'arktype'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { deepEqual, diffFields } from 'shared/src/diff'
 import {
 	type FieldDefinition,
@@ -19,7 +19,12 @@ import {
 	parseStoredFields,
 } from 'shared/src/item-types/fields'
 import { planAttributes } from 'shared/src/item-types/migrate'
-import { resolveFields, typeAndDescendantIds, validateTypeTree } from 'shared/src/item-types/tree'
+import {
+	indexTypes,
+	resolveFields,
+	typeAndDescendantIds,
+	validateTypeTree,
+} from 'shared/src/item-types/tree'
 import type { TrackingMode } from 'shared/src/item-types/type-input'
 import type { AppDb, AppTx } from '../db/client'
 import { builtinTypeConflicts, builtinTypes, events, items, itemTypes } from '../db/schema'
@@ -391,23 +396,22 @@ function planItems(
 	const migrations: ItemMigration[] = []
 	if (changed.size === 0) return { removing, migrations }
 	const ids = typeAndDescendantIds(nextTypes, typeId)
-	const effective = new Map(ids.map((id) => [id, resolveFields(nextTypes, id)]))
-	for (const id of ids) {
-		const rows = tx
-			.select({ id: items.id, attributes: items.attributes })
-			.from(items)
-			.where(eq(items.typeId, id))
-			.all()
-		for (const row of rows) {
-			const before = (row.attributes ?? {}) as Record<string, unknown>
-			const plan = planAttributes(effective.get(id) ?? [], before)
-			for (const k of plan.removed) if (changed.has(k)) removing.add(k)
-			const converted = plan.converted.filter((k) => changed.has(k))
-			if (converted.length === 0) continue
-			const after = { ...before }
-			for (const k of converted) after[k] = plan.attributes[k]
-			migrations.push({ id: row.id, before, after, converted, removed: [] })
-		}
+	const byId = indexTypes(nextTypes)
+	const effective = new Map(ids.map((id) => [id, resolveFields(byId, id)]))
+	const rows = tx
+		.select({ id: items.id, typeId: items.typeId, attributes: items.attributes })
+		.from(items)
+		.where(inArray(items.typeId, ids))
+		.all()
+	for (const row of rows) {
+		const before = (row.attributes ?? {}) as Record<string, unknown>
+		const plan = planAttributes(effective.get(row.typeId) ?? [], before)
+		for (const k of plan.removed) if (changed.has(k)) removing.add(k)
+		const converted = plan.converted.filter((k) => changed.has(k))
+		if (converted.length === 0) continue
+		const after = { ...before }
+		for (const k of converted) after[k] = plan.attributes[k]
+		migrations.push({ id: row.id, before, after, converted, removed: [] })
 	}
 	return { removing, migrations }
 }

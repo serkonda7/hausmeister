@@ -29,11 +29,17 @@ export function SiteSources(props: {
 	const { Scope, discard } = useChangeScope()
 	const edit = (id: string | undefined) => discard(() => setEditing(id))
 	/** By id: every reload brings new rows, and a new row would lose the form open in it. */
-	const ids = createMemo(() => props.site.sources.map((s) => s.id))
-	const cited = (n: number) =>
-		[props.site.article, ...props.site.timeline.map((e) => e.text)].some((text) =>
-			text.includes(`[^${n}]`),
-		)
+	const sources = createMemo(() => new Map(props.site.sources.map((s) => [s.id, s])))
+	const cited = createMemo(() => {
+		const numbers = new Set<string>()
+		if (!props.site.sources.length) return numbers
+		const collect = (text: string) => {
+			for (const match of text.matchAll(/\[\^(\d+)\]/g)) numbers.add(match[1]!)
+		}
+		collect(props.site.article)
+		for (const event of props.site.timeline) collect(event.text)
+		return numbers
+	})
 
 	return (
 		<Show when={props.site.sources.length || canEdit()}>
@@ -65,11 +71,11 @@ export function SiteSources(props: {
 				</Show>
 				<Show when={props.site.sources.length}>
 					<ol>
-						<For each={ids()}>
+						<For each={Array.from(sources().keys())}>
 							{(id) => {
 								const s = createMemo<SiteSourceRow>(
-									(old) => props.site.sources.find((x) => x.id === id) ?? old,
-									props.site.sources.find((x) => x.id === id)!,
+									(old) => sources().get(id) ?? old,
+									sources().get(id)!,
 								)
 								return (
 									<li id={sourceAnchor(s().number)} tabindex={-1} class="source">
@@ -90,7 +96,7 @@ export function SiteSources(props: {
 											<div class="source-entry">
 												<p class="source-text break">{s().text}</p>
 												<div class="source-actions">
-													<Show when={cited(s().number)}>
+													<Show when={cited().has(String(s().number))}>
 														<Button
 															variant="ghost"
 															size="icon"

@@ -22,17 +22,14 @@ export type EffectiveField = FieldDefinition & {
 	inherited: boolean
 }
 
-const byId = <T extends TypeNodeLike>(types: readonly T[]) => new Map(types.map((t) => [t.id, t]))
+export const indexTypes = <T extends TypeNodeLike>(types: readonly T[]) =>
+	new Map(types.map((t) => [t.id, t]))
 
 /**
  * Ancestors from the root down to the direct parent (excluding `typeId`).
  * Stops at missing parents and at cycles instead of looping forever.
  */
-export function ancestorIds(types: readonly TypeNodeLike[], typeId: string): string[] {
-	return ancestorsOf(byId(types), typeId)
-}
-
-function ancestorsOf(map: ReadonlyMap<string, TypeNodeLike>, typeId: string): string[] {
+export function ancestorIds(map: ReadonlyMap<string, TypeNodeLike>, typeId: string): string[] {
 	const chain: string[] = []
 	const seen = new Set([typeId])
 	let cur = map.get(typeId)?.parentId ?? null
@@ -45,10 +42,12 @@ function ancestorsOf(map: ReadonlyMap<string, TypeNodeLike>, typeId: string): st
 }
 
 /** All fields of a type, ancestors' first (root first), then its own; hidden ones included. */
-export function resolveFields(types: readonly TypeNodeLike[], typeId: string): EffectiveField[] {
-	const map = byId(types)
+export function resolveFields(
+	map: ReadonlyMap<string, TypeNodeLike>,
+	typeId: string,
+): EffectiveField[] {
 	const out: EffectiveField[] = []
-	for (const id of [...ancestorsOf(map, typeId), typeId]) {
+	for (const id of [...ancestorIds(map, typeId), typeId]) {
 		const t = map.get(id)
 		if (!t) continue
 		for (const f of t.fields) out.push({ ...f, sourceTypeId: id, inherited: id !== typeId })
@@ -86,6 +85,13 @@ export function subtreeTotals(
 
 /** `typeId` plus every descendant id (item filters by "Tool" include subtypes). */
 export function typeAndDescendantIds(types: readonly ParentLink[], typeId: string): string[] {
+	return [...subtreeIds(types, [typeId])]
+}
+
+/** Visit overlapping subtrees only once, even when several roots were selected. */
+export function subtreeIds(types: readonly ParentLink[], roots: readonly string[]): Set<string> {
+	const seen = new Set<string>()
+	if (!roots.length) return seen
 	const children = new Map<string, string[]>()
 	for (const t of types) {
 		if (!t.parentId) continue
@@ -93,17 +99,14 @@ export function typeAndDescendantIds(types: readonly ParentLink[], typeId: strin
 		list.push(t.id)
 		children.set(t.parentId, list)
 	}
-	const out: string[] = []
-	const seen = new Set<string>()
-	const stack = [typeId]
+	const stack = [...roots]
 	while (stack.length) {
 		const id = stack.pop()!
 		if (seen.has(id)) continue
 		seen.add(id)
-		out.push(id)
 		stack.push(...(children.get(id) ?? []))
 	}
-	return out
+	return seen
 }
 
 /** True if making `parentId` the parent of `typeId` would create a cycle. */
@@ -122,7 +125,7 @@ export type TreeProblem =
 
 /** Checks the whole forest for cycles and inherited key collisions. */
 export function validateTypeTree(types: readonly TypeNodeLike[]): TreeProblem[] {
-	const map = byId(types)
+	const map = indexTypes(types)
 	const problems: TreeProblem[] = []
 	for (const t of types) {
 		// cycle: walking up from t reaches t again
@@ -143,7 +146,7 @@ export function validateTypeTree(types: readonly TypeNodeLike[]): TreeProblem[] 
 			continue
 		}
 		const ancestorKeys = new Map<string, string>()
-		for (const aid of ancestorsOf(map, t.id))
+		for (const aid of ancestorIds(map, t.id))
 			for (const f of map.get(aid)?.fields ?? []) ancestorKeys.set(f.key, aid)
 		for (const f of t.fields) {
 			const owner = ancestorKeys.get(f.key)

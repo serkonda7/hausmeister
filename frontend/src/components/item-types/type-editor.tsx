@@ -127,7 +127,7 @@ export function TypeEditor(props: {
 		])
 	const [saved, setSaved] = createSignal(snapshot())
 	const [pendingInput, setPendingInput] = createSignal(false)
-	const dirty = () => !props.readOnly && (pendingInput() || snapshot() !== saved())
+	const dirty = createMemo(() => !props.readOnly && (pendingInput() || snapshot() !== saved()))
 	useUnsavedChanges(dirty)
 	const parentQuery = useQuery(() => ({
 		...itemTypeQuery(draft.parentId ?? ''),
@@ -137,6 +137,7 @@ export function TypeEditor(props: {
 	const defs = () => draft.fields.map((f) => f.def)
 	const effective = createMemo(() => [...inherited(), ...defs()])
 
+	const typesById = createMemo(() => new Map(flattenTree(props.tree).map((n) => [n.id, n])))
 	// Possible parents: every type except this one and its descendants.
 	const parentOptions = createMemo(() => {
 		const banned = new Set<string>()
@@ -144,12 +145,11 @@ export function TypeEditor(props: {
 			banned.add(n.id)
 			for (const c of n.children) mark(c)
 		}
-		const self = flattenTree(props.tree).find((n) => n.id === props.typeId)
+		const self = props.typeId && typesById().get(props.typeId)
 		if (self) mark(self)
 		return typeOptions(props.tree, (n) => !banned.has(n.id))
 	})
 
-	const typesById = createMemo(() => new Map(flattenTree(props.tree).map((n) => [n.id, n])))
 	const builtin = (key: string, typeId = props.typeId) =>
 		!!typeId && !!typesById().get(typeId)?.builtinFieldKeys.includes(key)
 

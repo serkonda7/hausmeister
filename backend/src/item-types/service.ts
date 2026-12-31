@@ -30,7 +30,9 @@ import {
 	ancestorIds,
 	buildTree,
 	type EffectiveField,
+	indexTypes,
 	resolveFields,
+	subtreeIds,
 	subtreeTotals,
 	type TreeNode,
 	typeAndDescendantIds,
@@ -118,7 +120,7 @@ function findType(types: TypeRecord[], id: string): TypeRecord {
 export function effectiveFieldsForType(db: DbOrTx, typeId: string): EffectiveField[] {
 	const types = loadTypes(db)
 	findType(types, typeId)
-	return resolveFields(types, typeId)
+	return resolveFields(indexTypes(types), typeId)
 }
 
 // --- Permissions -------------------------------------------------------------------
@@ -218,9 +220,11 @@ function builtinFieldKeys(db: DbOrTx): Map<string, string[]> {
 	return out
 }
 
+const isActiveIsbn = (f: FieldDefinition) => !f.hidden && f.kind === 'isbn'
+
 function summary(
 	t: TypeRecord,
-	types: TypeRecord[],
+	hasIsbn: boolean,
 	builtin: ReadonlyMap<string, string[]>,
 	itemCount: number | null,
 	canEdit: boolean,
@@ -235,7 +239,7 @@ function summary(
 		createdBy: t.createdBy,
 		builtinFieldKeys: builtin.get(t.id) ?? [],
 		fieldCount: t.fields.filter((f) => !f.hidden).length,
-		hasIsbn: resolveFields(types, t.id).some((f) => !f.hidden && f.kind === 'isbn'),
+		hasIsbn,
 		itemCount,
 		canEdit,
 	}
@@ -254,11 +258,16 @@ export function listItemTypes(
 			? subtreeTotals(types, blockingCountsByType(db, ctx.userId))
 			: null
 	const builtin = builtinFieldKeys(db)
+	// Include archived parents in inheritance even when omitted from the result.
+	const isbn = subtreeIds(
+		types,
+		types.filter((t) => t.fields.some(isActiveIsbn)).map((t) => t.id),
+	)
 	let list = types.map((t) => {
 		const canEdit =
 			ctx.rights.types === 'all' ||
 			(blocking !== null && t.createdBy === ctx.userId && blocking.get(t.id) === 0)
-		return summary(t, types, builtin, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
+		return summary(t, isbn.has(t.id), builtin, counts ? (counts.get(t.id) ?? 0) : null, canEdit)
 	})
 	if (opts.includeArchived === false) list = list.filter((t) => !t.archivedAt)
 	return buildTree(list)
@@ -283,14 +292,22 @@ export function getItemType(db: AppDb, ctx: AuthCtx, id: string): ItemTypeDetail
 		? (db.select({ n: count() }).from(items).where(eq(items.typeId, id)).get()?.n ?? 0)
 		: null
 	const block = editBlock(db, ctx, types, t)
+	const byId = indexTypes(types)
+	const effectiveFields = resolveFields(byId, id)
 	return {
-		...summary(t, types, builtinFieldKeys(db), itemCount, block === null),
+		...summary(
+			t,
+			effectiveFields.some(isActiveIsbn),
+			builtinFieldKeys(db),
+			itemCount,
+			block === null,
+		),
 		editBlock: block,
 		fields: t.fields,
-		effectiveFields: resolveFields(types, id),
-		ancestors: ancestorIds(types, id).map((aid) => ({
+		effectiveFields,
+		ancestors: ancestorIds(byId, id).map((aid) => ({
 			id: aid,
-			name: types.find((x) => x.id === aid)?.name ?? '',
+			name: byId.get(aid)!.name,
 		})),
 		childIds: types.filter((x) => x.parentId === id).map((x) => x.id),
 		createdAt: t.createdAt,
@@ -490,7 +507,8 @@ function planUpdate(db: DbOrTx, ctx: AuthCtx, input: UpdateItemTypeInput): Plann
 	assertTreeValid(nextTypes)
 
 	const affectedTypeIds = typeAndDescendantIds(nextTypes, type.id)
-	const effective = new Map(affectedTypeIds.map((id) => [id, resolveFields(nextTypes, id)]))
+	const byId = indexTypes(nextTypes)
+	const effective = new Map(affectedTypeIds.map((id) => [id, resolveFields(byId, id)]))
 	const rows = db
 		.select({ id: items.id, typeId: items.typeId, attributes: items.attributes })
 		.from(items)

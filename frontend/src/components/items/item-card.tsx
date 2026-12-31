@@ -216,7 +216,7 @@ export function ItemResults(props: {
 	const canLoadMore = () => !props.firstPageOnly && q.hasNextPage
 	const selection = props.selectable
 		? createSelection(
-				createMemo(() => q.data?.pages.flatMap((p) => p.items) ?? []),
+				() => q.data?.pages ?? [],
 				createMemo(() => JSON.stringify(props.input)),
 				() => q.isSuccess && !q.isFetching,
 			)

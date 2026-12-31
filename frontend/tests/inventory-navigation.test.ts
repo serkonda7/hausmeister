@@ -92,3 +92,40 @@ test('applying saved filters replaces previous filters and keeps the inventory v
 		},
 	)
 }, 60_000)
+
+for (const width of [360, 1280]) {
+	test(`bulk selection starts empty and resets after closing at ${width}px`, async () => {
+		const items = ['A', 'B'].map((id) => ({
+			id,
+			name: id,
+			typeName: type.name,
+			status: 'available',
+			quantity: 1,
+			level: 'edit',
+			owner: { name: 'Test' },
+			tags: [],
+		}))
+		await using app = serveApp(ADMIN, {
+			...data,
+			'search.items': { items, total: items.length, nextCursor: null },
+		})
+		await using view = await openView({ width, height: 800, phone: width < 600 })
+		await view.navigate(app.url('/items?view=grid'))
+		const start = 'document.querySelector(".result-count button[aria-pressed]")'
+		await until(view, `!!${start}`)
+		const checked = "document.querySelectorAll('.item-selectable input:checked').length"
+		await view.evaluate(`${start}.click()`)
+		expect(await view.evaluate(checked)).toBe(0)
+		await view.evaluate("document.querySelector('.item-selectable input').click()")
+		expect(await view.evaluate(checked)).toBe(1)
+		const click = (text: string) =>
+			view.evaluate(
+				`[...document.querySelectorAll('.selection-bar button')].find(b => b.textContent.trim() === '${text}').click()`,
+			)
+		await click(messages.items_bulk_select_all)
+		expect(await view.evaluate(checked)).toBe(2)
+		await click(messages.items_bulk_done)
+		await view.evaluate(`${start}.click()`)
+		expect(await view.evaluate(checked)).toBe(0)
+	}, 60_000)
+}

@@ -5,7 +5,7 @@
 import { useNavigate, useRouteContext } from '@tanstack/solid-router'
 import { BULK_ITEMS_MAX } from 'shared/src/items/constants'
 import { itemsErrorText, parseItemsError } from 'shared/src/items/errors'
-import type { ItemListRow } from 'shared/src/items/types'
+import type { ItemListRow, ItemPage } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createEffect, createMemo, createSignal, type JSX, on, Show, Suspense } from 'solid-js'
@@ -29,29 +29,38 @@ const LABELS_MAX = 400
 export type Selection = ReturnType<typeof createSelection>
 
 /**
- * `rows`: every loaded row. `resetKey`: the list's filters; a change clears the
+ * `pages`: the loaded pages. `resetKey`: the list's filters; a change clears the
  * selection. `settled`: the rows are complete, so ids not among them are dropped.
  */
 export function createSelection(
-	rows: () => ItemListRow[],
+	pages: () => ItemPage[],
 	resetKey: () => string,
 	settled: () => boolean,
 ) {
 	const context = useRouteContext({ from: '/_authed' })
 	const [active, setActive] = createSignal(false)
 	const [ids, setIds] = createSignal<ReadonlySet<string>>(new Set())
-	const selected = createMemo(() => rows().filter((r) => ids().has(r.id)))
+	// Browsing and loading more pages needs no flattened copy of the inventory.
+	const rows = createMemo(() => (active() ? pages().flatMap((p) => p.items) : []))
+	const selected = createMemo(() => {
+		const picked = ids()
+		return picked.size ? rows().filter((r) => picked.has(r.id)) : []
+	})
 	createEffect(on(resetKey, () => setIds(new Set<string>()), { defer: true }))
 	createEffect(() => {
-		if (!settled()) return
-		const loaded = new Set(rows().map((r) => r.id))
+		if (!active() || !settled()) return
+		const current = rows()
 		setIds((previous) => {
+			if (!previous.size) return previous
+			const loaded = new Set(current.map((r) => r.id))
 			const kept = [...previous].filter((id) => loaded.has(id))
 			return kept.length === previous.size ? previous : new Set(kept)
 		})
 	})
 	const writes = () => can(context().user, 'items.write')
-	const canMove = () => writes() || rows().some((r) => r.level !== 'view')
+	const canMove = createMemo(
+		() => writes() || pages().some((p) => p.items.some((r) => r.level !== 'view')),
+	)
 	return {
 		active,
 		selected,
@@ -256,7 +265,7 @@ function MoveDialog(props: DialogProps) {
 	const [chosen, setChosen] = createSignal(false)
 	const { run, busy } = createBulkWrite(props.selection)
 	const rows = () => props.selection.selected()
-	const blocked = () => rows().filter((r) => r.level === 'view')
+	const blocked = createMemo(() => rows().filter((r) => r.level === 'view'))
 	const submit = () =>
 		run(
 			(items) => rpc.items.bulkMove({ items, ...placementInput(place()) }),
@@ -304,7 +313,9 @@ function TagDialog(props: DialogProps) {
 	const [remove, setRemove] = createSignal<string[]>([])
 	const { run, busy } = createBulkWrite(props.selection)
 	const rows = () => props.selection.selected()
-	const blocked = () => rows().filter((r) => r.level !== 'edit' && r.level !== 'manage')
+	const blocked = createMemo(() =>
+		rows().filter((r) => r.level !== 'edit' && r.level !== 'manage'),
+	)
 	const present = createMemo(() => {
 		const names = new Set(rows().flatMap((r) => r.tags.map((t) => t.name)))
 		return [...names]

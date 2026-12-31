@@ -4,7 +4,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { sharedPhotoUrl } from 'shared/src/shares/constants'
 import { groupPhotos } from 'shared/src/sites/photo-groups'
 import type { SitePhotoRow } from 'shared/src/sites/types'
-import { createSignal, type JSX, Show } from 'solid-js'
+import { createMemo, createSignal, type JSX, Show } from 'solid-js'
 import { PhotoPager } from '~/components/attachments/photo-pager'
 import { CompareSlider } from '~/components/sites/compare-slider'
 import { PhotoGrid, PhotoStrip } from '~/components/sites/photo-grid'
@@ -23,33 +23,33 @@ export function SharedPhotos(props: {
 	const [open, setOpen] = createSignal<number>()
 	const total = () => props.photos.length
 	/** The order of the grid, in which the viewer pages. Item photos have no groups. */
-	const shown = () => groupPhotos(props.photos).flatMap((g) => g.photos)
+	const album = createMemo(() => groupPhotos(props.photos))
 	const alt = (i: number) =>
-		shown()[i]?.caption ?? m.attachments_photo_alt({ n: i + 1, total: total() })
+		album().shown[i]?.caption ?? m.attachments_photo_alt({ n: i + 1, total: total() })
 	const text = (p: SharedPhoto) => [p.caption, p.credit, p.dated].filter(Boolean).join(' · ')
 	const side = (role: 'then' | 'now') => {
 		const p = props.photos.find((x) => x.compare === role)
 		return p && { id: p.id, dated: p.dated ?? null }
 	}
-	const pair = () => {
+	const pair = createMemo(() => {
 		const then = side('then')
 		const now = side('now')
 		return then && now ? { then, now } : undefined
-	}
+	})
 	const current = () => {
 		const i = open()
-		return i === undefined ? undefined : shown()[i]
+		return i === undefined ? undefined : album().shown[i]
 	}
 
 	const tile = (p: SharedPhoto): JSX.Element => (
 		<button
 			type="button"
 			class="photo-tile focus-ring"
-			onClick={() => setOpen(shown().indexOf(p))}
+			onClick={() => setOpen(album().indexById.get(p.id)!)}
 		>
 			<img
 				src={sharedPhotoUrl(props.token, p.id, 'thumb')}
-				alt={alt(shown().indexOf(p))}
+				alt={alt(album().indexById.get(p.id)!)}
 				loading="lazy"
 				decoding="async"
 			/>
@@ -88,11 +88,11 @@ export function SharedPhotos(props: {
 					when={props.strip}
 					fallback={
 						<Show when={total() > 1}>
-							<PhotoGrid photos={props.photos}>{tile}</PhotoGrid>
+							<PhotoGrid album={album()}>{tile}</PhotoGrid>
 						</Show>
 					}
 				>
-					<PhotoStrip photos={props.photos} paired={!!pair()}>
+					<PhotoStrip album={album()} photos={props.photos} paired={!!pair()}>
 						{tile}
 					</PhotoStrip>
 				</Show>

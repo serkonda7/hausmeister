@@ -1,6 +1,6 @@
 // The thumbnails of a site, by group, each with its caption. Also on the public page.
 import { m } from 'shared/src/paraglide/messages'
-import { groupPhotos } from 'shared/src/sites/photo-groups'
+import type { PhotoGroups } from 'shared/src/sites/photo-groups'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
 
@@ -12,13 +12,12 @@ type Photo = {
 }
 
 export function PhotoGrid<T extends Photo>(props: {
-	photos: T[]
+	album: PhotoGroups<T>
 	/** The tile of one photo. */
 	children: (photo: T) => JSX.Element
 }) {
-	const groups = createMemo(() => groupPhotos(props.photos))
 	// By name, so that a reload keeps the tiles (and the focus on them).
-	const names = () => groups().map((g) => g.group)
+	const names = () => Array.from(props.album.groups.keys())
 	return (
 		<For each={names()}>
 			{(name) => (
@@ -27,7 +26,7 @@ export function PhotoGrid<T extends Photo>(props: {
 						<h2 class="section-title break">{name}</h2>
 					</Show>
 					<ul class="photo-grid">
-						<For each={groups().find((g) => g.group === name)?.photos}>
+						<For each={props.album.groups.get(name)}>
 							{(p) => (
 								<li>
 									{props.children(p)}
@@ -49,6 +48,7 @@ const STRIP_MAX = 4
 /** A few of the photos that are not shown large above it; a button shows all in their groups. */
 export function PhotoStrip<T extends Photo>(props: {
 	photos: T[]
+	album: PhotoGroups<T>
 	/** Then and now are shown large, else the first photo. */
 	paired: boolean
 	/** The tile of one photo. */
@@ -89,7 +89,7 @@ export function PhotoStrip<T extends Photo>(props: {
 					</Show>
 				}
 			>
-				<PhotoGrid photos={props.photos}>{props.children}</PhotoGrid>
+				<PhotoGrid album={props.album}>{props.children}</PhotoGrid>
 			</Show>
 			<div class="cluster photo-strip-actions">
 				<Show when={hasMore()}>
