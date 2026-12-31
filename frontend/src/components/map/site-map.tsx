@@ -31,7 +31,9 @@ export type SiteMapProps = {
 	drawing?: SiteShape
 	/** Points were added or moved. Pass them back in `drawing`. */
 	onDraw?: (points: MapPoint[]) => void
-	/** Whether distances are being measured (the caller passes the line as `drawing`). */
+	/** The points while one of them is being dragged; `onDraw` follows at the end. */
+	onDrawing?: (points: MapPoint[]) => void
+	/** Whether `drawing` is a distance being measured: its lengths are written along it. */
 	measuring?: boolean
 	/** Shows the measure button. */
 	onToggleMeasure?: () => void
@@ -44,6 +46,8 @@ export type SiteMapProps = {
 	onView?: (view: MapPoint & { zoom: number }) => void
 	/** Whenever this changes and no marker is in view, the map moves to all of them. */
 	reveal?: string
+	/** Whenever this changes to another value, the map moves to all markers. */
+	fitTo?: string
 	/** The markers are a place and its numbered parts (see engine.tsx); read once. */
 	parts?: boolean
 	/** Lets the page scroll past it (see engine.tsx); read once. */
@@ -84,6 +88,7 @@ export function SiteMap(props: SiteMapProps) {
 						onContextMenu: (point) => props.onContextMenu?.(point),
 						onPick: (point) => props.onPick?.(point),
 						onDraw: (points) => props.onDraw?.(points),
+						onDrawing: (points) => props.onDrawing?.(points),
 						onView: (view) => props.onView?.(view),
 						onFailed: setFailed,
 					}),
@@ -99,9 +104,15 @@ export function SiteMap(props: SiteMapProps) {
 		engine()?.destroy()
 	})
 
-	createEffect(() => engine()?.setMarkers(props.markers ?? []))
+	// In one effect: the fit needs the markers that came with it.
+	createEffect(
+		on([engine, () => props.markers, () => props.fitTo], ([map, markers, key], previous) => {
+			map?.setMarkers(markers ?? [])
+			if (key && previous?.[0] && key !== previous[2]) map?.fit()
+		}),
+	)
 	createEffect(() => engine()?.setPicker(props.picker))
-	createEffect(() => engine()?.setDrawing(props.drawing))
+	createEffect(() => engine()?.setDrawing(props.drawing, props.measuring))
 	createEffect(() => {
 		if (props.focus) engine()?.focus(props.focus)
 	})
@@ -118,8 +129,6 @@ export function SiteMap(props: SiteMapProps) {
 			if (key && previous?.[0]) map?.reveal()
 		}),
 	)
-
-	const canFit = () => (props.markers?.length ?? 0) > 1 || (props.drawing?.points.length ?? 0) > 1
 
 	const locate = () => {
 		setNoPosition(false)
@@ -151,34 +160,22 @@ export function SiteMap(props: SiteMapProps) {
 					</Show>
 				</div>
 				<Show when={interactive() && engine()}>
-					{(map) => (
-						<div class="site-map-controls">
-							<Show when={props.onToggleMeasure}>
-								<button
-									type="button"
-									aria-label={m.map_measure()}
-									title={m.map_measure()}
-									aria-pressed={!!props.measuring}
-									onClick={() => props.onToggleMeasure?.()}
-								>
-									<Icon name="ruler" />
-								</button>
-							</Show>
-							<Show when={canFit()}>
-								<button
-									type="button"
-									aria-label={m.map_fit()}
-									title={m.map_fit()}
-									onClick={() => map().fitAll()}
-								>
-									<Icon name="arrows-maximize" />
-								</button>
-							</Show>
-							<button type="button" aria-label={m.map_locate()} onClick={locate}>
-								<Icon name="current-location" />
+					<div class="site-map-controls">
+						<Show when={props.onToggleMeasure}>
+							<button
+								type="button"
+								aria-label={m.map_measure()}
+								title={m.map_measure()}
+								aria-pressed={!!props.measuring}
+								onClick={() => props.onToggleMeasure?.()}
+							>
+								<Icon name="ruler" />
 							</button>
-						</div>
-					)}
+						</Show>
+						<button type="button" aria-label={m.map_locate()} onClick={locate}>
+							<Icon name="current-location" />
+						</button>
+					</div>
 				</Show>
 			</Show>
 			<p class="site-map-attribution">

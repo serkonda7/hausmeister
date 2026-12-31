@@ -22,4 +22,8 @@ export type MapMarker = MapPoint & {
 	personal?: boolean
 	/** Not checked yet: amber, with a question mark on the corner. */
 	unconfirmed?: boolean
+	/** The others' distances are from here: ringed, always named and never grouped. */
+	center?: boolean
+	/** Written above the pin, e.g. "3,2 km". */
+	distance?: string
 }

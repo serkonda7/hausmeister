@@ -3,20 +3,13 @@ import { m } from 'shared/src/paraglide/messages'
 import { lineMeters, SITE_SHAPE_POINTS_MAX } from 'shared/src/sites/shape'
 import { Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
+import { measureText } from './measure-text'
 import type { MapPoint } from './types'
-
-const km = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-
-/** Finer than `distanceText`: whole metres, then kilometres with two decimals. */
-function measureText(meters: number) {
-	const whole = Math.round(meters)
-	return whole < 1000
-		? m.mappage_distance_m({ value: whole })
-		: m.mappage_distance_km({ value: km.format(meters / 1000) })
-}
 
 export function MeasureCard(props: {
 	points: MapPoint[]
+	/** Where they are while one is being dragged. */
+	dragged?: MapPoint[]
 	onChange: (points: MapPoint[]) => void
 	onDone: () => void
 }) {
@@ -24,7 +17,7 @@ export function MeasureCard(props: {
 	return (
 		<section class="mappage-card mappage-card-plain" aria-label={m.map_measure()}>
 			<div class="cluster" role="status">
-				<p class="semibold">{measureText(lineMeters(props.points))}</p>
+				<p class="semibold">{measureText(lineMeters(props.dragged ?? props.points))}</p>
 				<Show when={count() < 2}>
 					<p class="hint">{m.map_measure_hint()}</p>
 				</Show>

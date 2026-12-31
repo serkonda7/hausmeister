@@ -221,7 +221,6 @@ export function SitesToolbar(props: {
 						<span>({chips().length})</span>
 					</Show>
 				</Button>
-				<SiteFilterPresets search={props.search} onChange={props.onChange} />
 				<Show when={props.canAdd}>
 					<Link
 						to="/map/new"
@@ -282,7 +281,7 @@ export function SitesToolbar(props: {
 					</>
 				}
 			>
-				<div class="stack gap-3 inline-fields">
+				<SiteFilterPresets search={props.search} onChange={props.onChange}>
 					<For each={FILTERS}>
 						{(filter) => (
 							<FormRow id={`sitefilter-${filter.key}`} label={filter.label()}>
@@ -321,7 +320,7 @@ export function SitesToolbar(props: {
 						open={open()}
 						onChange={(radius) => props.onChange({ radius })}
 					/>
-				</div>
+				</SiteFilterPresets>
 			</Modal>
 		</div>
 	)

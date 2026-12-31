@@ -14,6 +14,7 @@ import { render } from 'solid-js/web'
 import { Icon } from '~/components/ui/icons'
 import './maplibre.css'
 import { cluster } from './cluster'
+import { createSegmentLabels } from './segment-labels'
 import { BASE_SOURCE, mapStyle, SHAPE_FILL, SHAPE_LINE, SHAPE_SOURCE } from './style'
 import type { MapMarker, MapPoint } from './types'
 
@@ -39,6 +40,8 @@ export type EngineOptions = {
 	onPick: (point: MapPoint) => void
 	/** Points of the drawing were added or moved. */
 	onDraw: (points: MapPoint[]) => void
+	/** Where the points are while one is being dragged, at most once per frame. */
+	onDrawing: (points: MapPoint[]) => void
 	/** The map came to rest somewhere. */
 	onView: (view: MapPoint & { zoom: number }) => void
 	/** Whether the last request for map data failed; tiles load again once the connection is back. */
@@ -53,6 +56,8 @@ const UNCLUSTERED_ZOOM = 16
 const NAMES_ZOOM = 14
 /** How far the middle of a pin's head is above its foot (see .map-pin in map.css). */
 const HEAD_OFFSET = 26
+/** How much a distance adds to a pin's height. */
+const DISTANCE_HEIGHT = 20
 
 /** How far beside a line a tap still counts. */
 const SHAPE_REACH = 8
@@ -122,7 +127,9 @@ const stateClass = (d: MapMarker) =>
 
 function markerLabel(d: MapMarker) {
 	const label = d.gone ? m.map_marker_gone({ label: d.label }) : d.label
-	return d.unconfirmed ? m.map_marker_unconfirmed({ label }) : label
+	const checked = d.unconfirmed ? m.map_marker_unconfirmed({ label }) : label
+	if (d.center) return m.map_marker_center({ label: checked })
+	return d.distance ? m.map_marker_distance({ label: checked, distance: d.distance }) : checked
 }
 
 /** A pin stands on its place with the needle's foot, a part is centred on it. */
@@ -138,6 +145,7 @@ type Entry = {
 	el: HTMLElement
 	dot: HTMLElement
 	name: HTMLElement
+	distance: HTMLElement
 	off: () => void
 }
 
@@ -177,6 +185,11 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	let drawing: SiteShape | undefined
 	/** The draggable points of the drawing, in its order. */
 	const corners: Marker[] = []
+	const segmentLabels = createSegmentLabels(map)
+	/** Whether the drawing's lengths are written along it. */
+	let measuring = false
+	/** The next repaint while a corner is dragged. */
+	let dragFrame: number | undefined
 	let styleReady = false
 	/** `view: 'fit'` waits for the first points, unless the map was moved before. */
 	let fitPending = options.view === 'fit'
@@ -261,8 +274,9 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		)
 		if (drawing) {
 			// Where the markers are now, also in the middle of a drag.
-			const points = corners.map((c) => drawnPoint(c.getLngLat()))
-			shapes.push(...shapeFeature('drawing', { kind: drawing.kind, points }, false))
+			shapes.push(
+				...shapeFeature('drawing', { kind: drawing.kind, points: drawnPoints() }, false),
+			)
 		}
 		map.getSource<GeoJSONSource>(SHAPE_SOURCE)?.setData({
 			type: 'FeatureCollection',
@@ -291,7 +305,8 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		const right = interactive && container.clientWidth > 320 ? padding + 40 : padding
 		const bottom = options.parts ? padding + 28 : padding
 		// Pins stand above their point.
-		const top = padding + HEAD_OFFSET
+		const distances = [...entries.values()].some((e) => e.data.distance)
+		const top = padding + HEAD_OFFSET + (distances ? DISTANCE_HEIGHT : 0)
 		map.fitBounds(bounds, {
 			padding: { top, bottom, left: padding, right },
 			maxZoom: options.parts ? UNCLUSTERED_ZOOM : 14,
@@ -305,14 +320,15 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		for (const g of groups) g.remove()
 		groups = []
 		const zoom = map.getZoom()
-		const rest = [...entries.values()].map((e) => e.data).filter((d) => d.id !== selected)
+		const single = (d: MapMarker) => d.id === selected || !!d.center
+		const rest = [...entries.values()].map((e) => e.data).filter((d) => !single(d))
 		const clustered =
 			interactive && !options.parts && zoom < UNCLUSTERED_ZOOM
 				? cluster(rest, zoom, CLUSTER_RADIUS)
 				: rest.map((d) => [d])
 		const alone = new Set(clustered.filter((g) => g.length === 1).map((g) => g[0]?.id))
 		for (const [id, entry] of entries) {
-			if (id === selected || alone.has(id)) entry.marker.addTo(map)
+			if (single(entry.data) || alone.has(id)) entry.marker.addTo(map)
 			else entry.marker.remove()
 		}
 		for (const group of clustered) {
@@ -351,17 +367,23 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	}
 	map.on('zoomend', layout)
 
-	/** Shows the selected name, and close up all others that cover nothing. */
+	/** Shows the selected name, and the centre's and close up all others that cover nothing. */
 	function layoutNames() {
 		if (!interactive) return
 		const all = map.getZoom() >= NAMES_ZOOM
 		const shown = [...entries.values()].filter((e) => e.el.isConnected)
 		const first = shown.find((e) => e.data.id === selected)
+		const rank = (e: Entry) => (e === first ? 2 : e.data.center ? 1 : 0)
 		// Measure everything before the first change.
-		const candidates = (all ? shown : first ? [first] : [])
+		const candidates = shown
+			.filter((e) => all || rank(e))
 			.map((entry) => ({ entry, rect: entry.name.getBoundingClientRect() }))
-			.sort((a, b) => Number(b.entry === first) - Number(a.entry === first))
-		const taken = candidates.length ? shown.map((e) => e.dot.getBoundingClientRect()) : []
+			.sort((a, b) => rank(b.entry) - rank(a.entry))
+		const taken = candidates.length
+			? shown
+					.flatMap((e) => (e.data.distance ? [e.dot, e.distance] : [e.dot]))
+					.map((el) => el.getBoundingClientRect())
+			: []
 		const named = new Set<Entry>()
 		for (const { entry, rect } of candidates) {
 			if (entry !== first && taken.some((t) => overlaps(t, rect))) continue
@@ -377,6 +399,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		const { data, el } = entry
 		const isSelected = data.id === selected
 		el.classList.toggle('selected', isSelected)
+		el.classList.toggle('center', !!data.center)
 		if (interactive) el.setAttribute('aria-pressed', String(isSelected))
 	}
 
@@ -401,8 +424,11 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 				)
 				const name = el.appendChild(document.createElement('span'))
 				name.className = 'map-name'
+				// In the head, to grow along with it.
+				const distance = dot.appendChild(document.createElement('span'))
+				distance.className = 'map-distance'
 				el.addEventListener('click', () => options.onSelect(data.id))
-				entry = { data, marker: createMarker(el, data), el, dot, name, off }
+				entry = { data, marker: createMarker(el, data), el, dot, name, distance, off }
 				entries.set(data.id, entry)
 			}
 			entry.data = data
@@ -410,6 +436,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			entry.el.setAttribute('aria-label', markerLabel(data))
 			entry.el.title = data.label
 			entry.name.textContent = data.label
+			entry.distance.textContent = data.distance ?? ''
 			paint(entry)
 		}
 		for (const [id, entry] of entries) if (!seen.has(id)) remove(id, entry)
@@ -472,6 +499,13 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		if (fitPending) fit()
 	}
 
+	const drawnPoints = () => corners.map((c) => drawnPoint(c.getLngLat()))
+
+	function stopDragFrame() {
+		if (dragFrame !== undefined) cancelAnimationFrame(dragFrame)
+		dragFrame = undefined
+	}
+
 	function addCorner(at: MapPoint) {
 		const el = document.createElement('button')
 		el.type = 'button'
@@ -481,15 +515,30 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		const marker = new Marker({ element: el, draggable: true })
 			.setLngLat([at.lng, at.lat])
 			.addTo(map)
-		const report = () => options.onDraw(corners.map((c) => drawnPoint(c.getLngLat())))
-		marker.on('drag', paintShapes)
+		const report = () => {
+			stopDragFrame()
+			options.onDraw(drawnPoints())
+		}
+		marker.on('drag', () => {
+			// Fast mice report several moves per frame.
+			dragFrame ??= requestAnimationFrame(() => {
+				dragFrame = undefined
+				if (!drawing) return
+				paintShapes()
+				const points = drawnPoints()
+				if (measuring) segmentLabels.set(points)
+				options.onDrawing(points)
+			})
+		})
 		marker.on('dragend', report)
 		moveByKeys(map, el, marker, report)
 		corners.push(marker)
 	}
 
-	function setDrawing(shape: SiteShape | undefined) {
+	/** `lengths`: writes the length of each part along the line. */
+	function setDrawing(shape: SiteShape | undefined, lengths = false) {
 		drawing = shape
+		measuring = lengths
 		// Two quick taps are two points.
 		if (shape) map.doubleClickZoom.disable()
 		else if (interactive) map.doubleClickZoom.enable()
@@ -501,6 +550,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			if (corner) corner.setLngLat([p.lng, p.lat])
 			else addCorner(p)
 		})
+		segmentLabels.set(lengths ? points : [])
 		paintShapes()
 		if (fitPending) fit()
 	}
@@ -510,12 +560,12 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		setDrawing,
 		select,
 		setPicker,
-		/** Shows all points. */
-		fitAll: () => fit(true),
 		/** Shows all points if none is in view. */
 		reveal() {
 			if (![...entries.values()].some(({ data }) => inView(data))) fit(true)
 		},
+		/** Shows all points; at once, as a resize (a card closing) would stop an animation. */
+		fit: () => fit(),
 		/** Brings a point into view, close enough to place a pin. */
 		focus(point: MapPoint) {
 			fitPending = false
@@ -536,6 +586,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		},
 		destroy() {
 			release()
+			stopDragFrame()
 			for (const [id, entry] of entries) remove(id, entry)
 			map.remove()
 		},

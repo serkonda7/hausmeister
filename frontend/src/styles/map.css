@@ -236,6 +236,22 @@ button.map-marker {
 	text-align: center;
 }
 
+/* Text on the map itself. */
+.map-name,
+.map-distance,
+.map-length > span {
+	color: #f5f5f5;
+	font-size: var(--text-xs);
+	font-weight: 600;
+	line-height: 1.125rem;
+	text-shadow:
+		0 0 2px #1b1c1f,
+		0 0 3px #1b1c1f,
+		0 0 4px #1b1c1f;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
 /* Always laid out, so that the engine can measure it. */
 .map-name {
 	position: absolute;
@@ -246,23 +262,40 @@ button.map-marker {
 	max-width: 9rem;
 	overflow: hidden;
 	padding: 0 0.1875rem;
-	color: #f5f5f5;
-	font-size: var(--text-xs);
-	font-weight: 600;
-	line-height: 1.125rem;
 	text-overflow: ellipsis;
-	text-shadow:
-		0 0 2px #1b1c1f,
-		0 0 3px #1b1c1f,
-		0 0 4px #1b1c1f;
-	white-space: nowrap;
-	pointer-events: none;
 
 	.map-part & {
 		top: calc(50% + 0.875rem);
 	}
 	.named & {
 		visibility: visible;
+	}
+}
+
+/* How far a pin is from the centre of the radius; above the badge, if there is one. */
+.map-distance {
+	position: absolute;
+	bottom: 100%;
+	left: 50%;
+	translate: -50%;
+
+	.unconfirmed & {
+		bottom: calc(100% + 0.5rem);
+	}
+}
+
+/* The centre of the radius: filled and ringed, but not grown like the selected one. */
+.map-marker.center {
+	z-index: 2;
+
+	& .map-dot {
+		border-style: solid;
+		background: var(--pin);
+		box-shadow:
+			0 0 0 2px var(--background),
+			0 0 0 4.5px var(--foreground),
+			0 2px 6px 4px rgb(0 0 0 / 55%);
+		color: var(--background);
 	}
 }
 
@@ -301,6 +334,25 @@ button.map-marker {
 		width: 0.875rem;
 		height: 0.875rem;
 		background: var(--foreground);
+	}
+}
+
+/* The length of a measured line's part, turned along it by the engine. The element is
+   the middle of the line, the text stands above it. */
+.map-length {
+	z-index: 1;
+	width: 0;
+	height: 0;
+	pointer-events: none;
+
+	& > span {
+		position: absolute;
+		bottom: 0.25rem;
+		left: 0;
+		translate: -50%;
+	}
+	&.too-long {
+		visibility: hidden;
 	}
 }
 

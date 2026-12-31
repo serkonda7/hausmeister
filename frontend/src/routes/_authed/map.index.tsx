@@ -14,7 +14,7 @@ import { type MapPoint, SiteMap } from '~/components/map/site-map'
 import { createEntryList } from '~/components/sites/entry-list'
 import { MapCard } from '~/components/sites/map-card'
 import { createDevicePosition } from '~/components/sites/map-position'
-import { isPin, type MapEntry } from '~/components/sites/map-text'
+import { distanceText, isPin, type MapEntry } from '~/components/sites/map-text'
 import { SitesToolbar } from '~/components/sites/sites-toolbar'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -73,7 +73,12 @@ function MapPage() {
 	}
 	const pinWrite = useSiteWrite(invalidateMapPins)
 	const writer = () => can(ctx().user, 'map.write')
-	const selected = createMemo(() => shown().find((s) => s.id === search().site))
+	/** The radius' centre is on the map even if the other filters leave it out. */
+	const onMap = createMemo((): MapEntry[] => {
+		const center = list.reference()
+		return !center || shown().includes(center) ? shown() : [center, ...shown()]
+	})
+	const selected = createMemo(() => onMap().find((s) => s.id === search().site))
 	const selectedSite = () => {
 		const s = selected()
 		return s && !isPin(s) ? s : undefined
@@ -89,6 +94,10 @@ function MapPage() {
 			replace: true,
 			resetScroll: false,
 		})
+
+	/** Shows what is around an entry; its card makes room for that. */
+	const nearSearch = (id: string) =>
+		id === search().near ? undefined : () => void go({ near: id, site: undefined })
 
 	/** The filters as text; selecting an entry doesn't change it. */
 	const filters = createMemo(() => {
@@ -109,7 +118,12 @@ function MapPage() {
 		if (at) rememberMapView({ at, filters: filters(), site: search().site })
 	})
 	const markers = createMemo(() =>
-		shown().map((s) => (isPin(s) ? pinMarker(s) : siteMarker(s.id, s.name, s))),
+		onMap().map((s) => {
+			const marker = isPin(s) ? pinMarker(s) : siteMarker(s.id, s.name, s)
+			if (s.id === list.reference()?.id) return { ...marker, center: true }
+			const meters = list.distance(s)
+			return meters === undefined ? marker : { ...marker, distance: distanceText(meters) }
+		}),
 	)
 
 	// Right click or long press: a pin to adjust, then "new entry here".
@@ -119,6 +133,8 @@ function MapPage() {
 
 	// The points of the distance being measured; undefined: not measuring.
 	const [measure, setMeasure] = createSignal<MapPoint[]>()
+	/** The same while one of them is being dragged. */
+	const [dragged, setDragged] = createSignal<MapPoint[]>()
 	const toggleMeasure = () => {
 		if (measure()) return setMeasure(undefined)
 		setSpot(undefined)
@@ -131,7 +147,7 @@ function MapPage() {
 	})
 	/** An entry tapped while measuring is the next point, at its exact position. */
 	const measureTo = (points: MapPoint[], id: string) => {
-		const at = shown().find((s) => s.id === id)
+		const at = onMap().find((s) => s.id === id)
 		if (at && points.length < SITE_SHAPE_POINTS_MAX)
 			setMeasure([...points, { lat: at.lat, lng: at.lng }])
 	}
@@ -206,13 +222,19 @@ function MapPage() {
 					}}
 					onContextMenu={writer() && !measure() ? setSpot : undefined}
 					drawing={measureLine()}
-					onDraw={setMeasure}
+					onDraw={(points) => {
+						setDragged(undefined)
+						setMeasure(points)
+					}}
+					onDrawing={setDragged}
 					measuring={!!measure()}
 					onToggleMeasure={toggleMeasure}
 					picker={spot()}
 					onPick={setSpot}
 					onLocate={device.setPosition}
 					onView={setView}
+					// A new centre or radius: everything within it.
+					fitTo={list.reference() && `${search().near} ${search().radius}`}
 					// Without a list beside it, matches elsewhere would go unnoticed.
 					reveal={
 						isNarrowed(search())
@@ -252,6 +274,7 @@ function MapPage() {
 											// Whoever may write the map may edit every site they see.
 											canEdit={writer()}
 											distance={distance(site())}
+											onNear={nearSearch(site().id)}
 											onClose={() => void go({ site: undefined })}
 										/>
 									)}
@@ -261,6 +284,7 @@ function MapPage() {
 										<PinCard
 											pin={pin()}
 											distance={distance(pin())}
+											onNear={nearSearch(pin().id)}
 											canEdit={writer()}
 											onEdit={() => setEditedPin(pin())}
 											onDelete={() => {
@@ -304,6 +328,7 @@ function MapPage() {
 				{(points) => (
 					<MeasureCard
 						points={points()}
+						dragged={dragged()}
 						onChange={setMeasure}
 						onDone={() => setMeasure(undefined)}
 					/>

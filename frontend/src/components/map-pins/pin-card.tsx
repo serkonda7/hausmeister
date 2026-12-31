@@ -15,6 +15,8 @@ export function PinCard(props: {
 	canEdit: boolean
 	onEdit: () => void
 	onDelete: () => Promise<unknown>
+	/** Starts the search around it; left out if that is on already. */
+	onNear?: () => void
 	onClose: () => void
 }) {
 	return (
@@ -59,6 +61,17 @@ export function PinCard(props: {
 				>
 					<Icon name="route" size={18} /> {m.site_route()}
 				</a>
+				<Show when={props.onNear}>
+					<Button
+						variant="outline"
+						size="icon"
+						aria-label={m.sites_near_search()}
+						title={m.sites_near_search()}
+						onClick={() => props.onNear?.()}
+					>
+						<Icon name="radar" size={18} />
+					</Button>
+				</Show>
 				<Show when={props.canEdit}>
 					<Button
 						variant="outline"

@@ -69,6 +69,30 @@ test('measuring takes points from the map and from pins, without zoom buttons', 
 	await until(view, `${corners} === 2 && ${LENGTH} !== '0 m'`)
 	expect(await view.evaluate(LENGTH)).toMatch(/^(\d+ m|[\d.]+,\d\d km)$/)
 
+	// The part's length stands along it, and both follow a drag before it ends.
+	const labels = `[...document.querySelectorAll('.map-length')].map((e) => e.textContent).join('|')`
+	const before = String(await view.evaluate(LENGTH))
+	expect(await view.evaluate(labels)).toBe(before)
+	const mouse = (type: string, x: number, y: number) =>
+		view.cdp('Input.dispatchMouseEvent', {
+			type,
+			x,
+			y,
+			button: 'left',
+			buttons: 1,
+			clickCount: 1,
+		})
+	const [x, y] = [box.x + box.width * 0.75, box.y + box.height * 0.3]
+	await mouse('mousePressed', x, y)
+	await mouse('mouseMoved', x - 50, y + 50)
+	await mouse('mouseMoved', x - 200, y + 150)
+	await until(view, `${LENGTH} !== '${before}' && ${labels} === ${LENGTH}`)
+	const during = await view.evaluate(LENGTH)
+	await mouse('mouseReleased', x - 200, y + 150)
+	await Bun.sleep(100)
+	expect(await view.evaluate(LENGTH)).toBe(during)
+	expect(await view.evaluate(corners)).toBe(2)
+
 	// A pin is the next point and doesn't get selected.
 	await view.evaluate(`document.querySelector('.map-marker.map-pin').click()`)
 	await until(view, `${corners} === 3`)

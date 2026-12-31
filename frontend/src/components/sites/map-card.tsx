@@ -4,7 +4,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { sitePhotoUrl } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { Show } from 'solid-js'
-import { buttonVariants } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { SITE_CATEGORY_ICONS, siteAccessLabel } from '~/lib/sites/labels'
 import { siteMeta } from './map-text'
@@ -14,6 +14,8 @@ export function MapCard(props: {
 	site: SiteListRow
 	distance?: number
 	canEdit: boolean
+	/** Starts the search around it; left out if that is on already. */
+	onNear?: () => void
 	onClose: () => void
 }) {
 	return (
@@ -70,6 +72,17 @@ export function MapCard(props: {
 				>
 					<Icon name="route" size={18} />
 				</a>
+				<Show when={props.onNear}>
+					<Button
+						variant="outline"
+						size="icon"
+						aria-label={m.sites_near_search()}
+						title={m.sites_near_search()}
+						onClick={() => props.onNear?.()}
+					>
+						<Icon name="radar" size={18} />
+					</Button>
+				</Show>
 				<Show when={props.canEdit}>
 					<Link
 						to="/sites/$siteId/edit"
