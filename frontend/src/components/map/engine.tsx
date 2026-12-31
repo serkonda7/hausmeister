@@ -4,6 +4,7 @@ import {
 	LngLatBounds,
 	Map as MapLibre,
 	Marker,
+	ScaleControl,
 	setWorkerUrl,
 } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
@@ -165,6 +166,8 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	})
 	map.touchZoomRotate.disableRotation()
 	map.keyboard.disableRotation()
+	// Placed above the attribution line (map.css).
+	if (interactive) map.addControl(new ScaleControl({ maxWidth: 80 }), 'bottom-left')
 
 	const entries = new Map<string, Entry>()
 	let selected: string | undefined
@@ -202,6 +205,8 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		if (target instanceof Element && target.closest('.map-marker')) return
 		if (drawing) {
 			if (drawing.points.length < SITE_SHAPE_POINTS_MAX) {
+				// A map still waiting to fit must not jump to the first point.
+				fitPending = false
 				options.onDraw([...drawing.points, drawnPoint(e.lngLat)])
 			}
 			return
@@ -282,7 +287,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		const bounds = new LngLatBounds()
 		for (const p of points) bounds.extend([p.lng, p.lat])
 		const padding = Math.min(56, container.clientWidth / 6, container.clientHeight / 6)
-		// The zoom buttons sit on the right: keep pins out from under them.
+		// The buttons sit on the right: keep pins out from under them.
 		const right = interactive && container.clientWidth > 320 ? padding + 40 : padding
 		const bottom = options.parts ? padding + 28 : padding
 		// Pins stand above their point.
@@ -391,7 +396,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 				const { el, dot } = markerElement(interactive, stateClass(data))
 				const icon = data.icon
 				const off = render(
-					() => (typeof icon === 'string' ? <Icon name={icon} size={15} /> : icon),
+					() => (typeof icon === 'string' ? <Icon name={icon} size={19} /> : icon),
 					dot,
 				)
 				const name = el.appendChild(document.createElement('span'))
@@ -448,7 +453,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		}
 		if (!picker) {
 			const { el, dot } = markerElement(true, 'map-pin map-picker')
-			render(() => <Icon name="arrows-move" size={16} />, dot)
+			render(() => <Icon name="arrows-move" size={19} />, dot)
 			el.setAttribute('aria-label', m.map_picker())
 			const marker = new Marker({
 				element: el,
@@ -511,7 +516,6 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		reveal() {
 			if (![...entries.values()].some(({ data }) => inView(data))) fit(true)
 		},
-		zoomBy: (delta: number) => void map.easeTo({ zoom: map.getZoom() + delta }),
 		/** Brings a point into view, close enough to place a pin. */
 		focus(point: MapPoint) {
 			fitPending = false

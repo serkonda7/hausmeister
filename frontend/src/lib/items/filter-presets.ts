@@ -1,6 +1,6 @@
 // The items list's saved filters: ItemsSearch <-> the string values stored on the server
 // (shared/src/saved-filters.ts). Sorting and view are not part of a preset.
-import type { SavedFilterValues } from 'shared/src/saved-filters'
+import { sameSavedValues, type SavedFilterValues } from 'shared/src/saved-filters'
 import { type ItemsSearch, parseItemsSearch, patchSearch } from './list-search'
 
 /** The search text and filters of `s`. Attribute filters are JSON, which keeps numbers and booleans apart from text. */
@@ -31,13 +31,7 @@ export function fromPresetValues(values: SavedFilterValues): ItemsSearch {
 
 /** Same search text and filters, in whatever order they were picked. */
 export function samePreset(a: ItemsSearch, b: ItemsSearch): boolean {
-	const key = (s: ItemsSearch) =>
-		JSON.stringify(
-			Object.entries(toPresetValues(s))
-				.map(([k, v]) => [k, Array.isArray(v) ? [...v].sort() : v] as const)
-				.sort(([x], [y]) => (x < y ? -1 : 1)),
-		)
-	return key(a) === key(b)
+	return sameSavedValues(toPresetValues(a), toPresetValues(b))
 }
 
 /**

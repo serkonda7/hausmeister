@@ -25,7 +25,14 @@ export type MapSearch = {
 	cond?: SiteCondition[]
 	check?: SiteCheck[]
 	q?: string
-	/** By name unless given. `updated`: newest first. The map only keeps it for the list. */
+	/** Id of a site or pin: only the entries within `radius` of it. */
+	near?: string
+	/** In km; always given with `near`. */
+	radius?: number
+	/**
+	 * By name unless given. `distance`: from `near`, only with it. `updated`: newest first.
+	 * The map only keeps it for the list.
+	 */
 	sort?: 'distance' | 'updated'
 	/** The selected entry or pin. */
 	site?: string
@@ -37,20 +44,36 @@ function choices<T extends string>(values: readonly T[], raw: unknown): T[] | un
 	return out.length ? out : undefined
 }
 
+export const DEFAULT_RADIUS_KM = 10
+export const MAX_RADIUS_KM = 1000
+
+/** A number of km above 0, up to the maximum; also as text with a decimal point or comma. */
+export function parseRadius(raw: unknown): number | undefined {
+	const n = typeof raw === 'string' ? Number(raw.trim().replace(',', '.')) : raw
+	return typeof n === 'number' && n > 0 && n <= MAX_RADIUS_KM ? n : undefined
+}
+
 export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
+	const near = id(raw.near)
+	const sort = oneOf(['distance', 'updated'] as const, raw.sort)
 	return {
 		cat: choices(SITE_KINDS, raw.cat),
 		access: choices(SITE_ACCESS, raw.access),
 		cond: choices(SITE_CONDITIONS, raw.cond),
 		check: choices(SITE_CHECKS, raw.check),
 		q: str(raw.q, 100, 1),
-		sort: oneOf(['distance', 'updated'] as const, raw.sort),
+		near,
+		radius: near ? (parseRadius(raw.radius) ?? DEFAULT_RADIUS_KM) : undefined,
+		sort: sort === 'distance' && !near ? undefined : sort,
 		site: id(raw.site),
 	}
 }
 
 /** What narrows the list down; `/map` and `/sites` have it in common. */
-export type SiteFilterSearch = Pick<MapSearch, 'q' | 'cat' | 'access' | 'cond' | 'check'>
+export type SiteFilterSearch = Pick<
+	MapSearch,
+	'q' | 'cat' | 'access' | 'cond' | 'check' | 'near' | 'radius'
+>
 
 export const NO_FILTERS = {
 	q: undefined,
@@ -58,9 +81,12 @@ export const NO_FILTERS = {
 	access: undefined,
 	cond: undefined,
 	check: undefined,
+	near: undefined,
+	radius: undefined,
 } satisfies SiteFilterSearch
 
-export const isNarrowed = (s: SiteFilterSearch) => !!(s.q || s.cat || s.access || s.cond || s.check)
+export const isNarrowed = (s: SiteFilterSearch) =>
+	!!(s.q || s.cat || s.access || s.cond || s.check || s.near)
 
 /** The map and the list take this along to each other (lib/nav.ts). */
 export type SiteListSearch = SiteFilterSearch & Pick<MapSearch, 'sort'>
@@ -68,6 +94,17 @@ export type SiteListSearch = SiteFilterSearch & Pick<MapSearch, 'sort'>
 export function parseSiteListSearch(raw: Record<string, unknown>): SiteListSearch {
 	const { site: _site, ...search } = parseMapSearch(raw)
 	return search
+}
+
+/** `patch` applied to `s`, keeping radius and sorting in line with the reference. */
+export function patchSiteSearch<T extends SiteListSearch>(s: T, patch: Partial<T>): T {
+	const next = { ...s, ...patch }
+	if (next.near) return { ...next, radius: next.radius ?? DEFAULT_RADIUS_KM }
+	return {
+		...next,
+		radius: undefined,
+		sort: next.sort === 'distance' ? undefined : next.sort,
+	}
 }
 
 export type NewSiteSearch = { lat?: number; lng?: number }

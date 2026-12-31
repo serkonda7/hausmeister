@@ -1,14 +1,15 @@
 // The head of the map and of the list of entries, the same on both: title, search,
 // filters and "new", then the number of entries and the active filters.
 import { Link } from '@tanstack/solid-router'
-import { formatNumber } from 'shared/src/format'
+import { formatNumber, parseDecimalDe } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { SITE_ACCESS, SITE_CHECKS, SITE_CONDITIONS } from 'shared/src/sites/constants'
-import { children, createMemo, createSignal, For, type JSX, Show } from 'solid-js'
+import { children, createEffect, createMemo, createSignal, For, type JSX, on, Show } from 'solid-js'
 import { Button, buttonVariants } from '~/components/ui/button'
-import { MultiCombobox } from '~/components/ui/combobox'
+import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon, type IconName, iconOf } from '~/components/ui/icons'
+import { Input } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
@@ -22,13 +23,16 @@ import {
 import {
 	isNarrowed,
 	NO_FILTERS,
+	parseRadius,
 	SITE_KINDS,
 	type SiteFilterSearch,
 	type SiteKind,
 } from '~/lib/sites/list-search'
 import { createSearchText } from '~/lib/sites/search-text'
+import { isPin, type MapEntry } from './map-text'
+import { SiteFilterPresets } from './site-filter-presets'
 
-type FilterKey = Exclude<keyof SiteFilterSearch, 'q'>
+type FilterKey = Exclude<keyof SiteFilterSearch, 'q' | 'near' | 'radius'>
 type Filter = {
 	key: FilterKey
 	label: () => string
@@ -63,10 +67,62 @@ const FILTERS: Filter[] = [
 	},
 ]
 
+const radiusText = (km: number) => formatNumber(km, 6)
+
+/** Applies a valid number of km; German decimals. */
+function RadiusRow(props: {
+	radius: number | undefined
+	/** Reopening drops what wasn't applied. */
+	open: boolean
+	onChange: (radius: number) => void
+}) {
+	const [text, setText] = createSignal('')
+	const [invalid, setInvalid] = createSignal(false)
+	createEffect(
+		on([() => props.radius, () => props.open], ([radius]) => {
+			setText(radius === undefined ? '' : radiusText(radius))
+			setInvalid(false)
+		}),
+	)
+	const apply = () => {
+		const radius = parseRadius(parseDecimalDe(text()))
+		setInvalid(radius === undefined)
+		if (radius !== undefined) props.onChange(radius)
+	}
+	return (
+		<FormRow
+			id="sitefilter-radius"
+			label={m.sites_near_radius()}
+			error={invalid() ? m.sites_near_radius_invalid() : undefined}
+		>
+			{(a) => (
+				<Input
+					{...a}
+					inputmode="decimal"
+					autocomplete="off"
+					value={text()}
+					disabled={props.radius === undefined}
+					onInput={(e) => setText(e.currentTarget.value)}
+					onChange={apply}
+				/>
+			)}
+		</FormRow>
+	)
+}
+
 export function SitesToolbar(props: {
 	title: string
 	search: SiteFilterSearch
 	onChange: (patch: SiteFilterSearch) => void
+	/** All sites and pins, to pick the reference of the radius from. */
+	entries: readonly MapEntry[]
+	/** The entry of `near`. */
+	reference: MapEntry | undefined
+	referenceMissing: boolean
+	/** Opens the filters with the reference picker focused. */
+	pickReference?: boolean
+	/** The filters opened by `pickReference` were closed. */
+	onPickClose?: () => void
 	/** The number of entries shown. */
 	count: number
 	canAdd: boolean
@@ -74,7 +130,27 @@ export function SitesToolbar(props: {
 	children?: JSX.Element
 }) {
 	const extra = children(() => props.children)
-	const [open, setOpen] = createSignal(false)
+	const [opened, setOpened] = createSignal(false)
+	const open = () => opened() || !!props.pickReference
+	const close = () => {
+		setOpened(false)
+		props.onPickClose?.()
+	}
+	createEffect(() => {
+		// After the dialog has focused its first field.
+		if (props.pickReference)
+			requestAnimationFrame(() => document.getElementById('sitefilter-near')?.focus())
+	})
+	const referenceOptions = createMemo(() =>
+		[...props.entries]
+			.sort((a, b) => a.name.localeCompare(b.name, 'de'))
+			.map((e) => ({
+				value: e.id,
+				label: e.name,
+				icon: iconOf(isPin(e) ? e.icon : SITE_CATEGORY_ICONS[e.category]),
+			})),
+	)
+	const clearReference = () => props.onChange({ near: undefined, radius: undefined })
 	const box = createSearchText(
 		() => props.search.q,
 		(q) => props.onChange({ q }),
@@ -83,13 +159,34 @@ export function SitesToolbar(props: {
 	// The options offer only known values.
 	const pick = (key: FilterKey, values: readonly string[]) =>
 		props.onChange({ [key]: values.length ? [...values] : undefined } as SiteFilterSearch)
-	const chips = createMemo(() =>
-		FILTERS.flatMap(({ key, options }) =>
+	const nearLabel = () => {
+		const { radius } = props.search
+		if (props.referenceMissing) return m.sites_near_chip_missing()
+		return props.reference && radius !== undefined
+			? m.sites_near_chip({ radius: radiusText(radius), name: props.reference.name })
+			: undefined
+	}
+	const chips = createMemo(() => {
+		const list = FILTERS.flatMap(({ key, options }) =>
 			options()
 				.filter((o) => picked(key).includes(o.value))
-				.map((o) => ({ key, value: o.value, label: o.label })),
-		),
-	)
+				.map((o) => ({
+					label: o.label,
+					remove: () =>
+						pick(
+							key,
+							picked(key).filter((v) => v !== o.value),
+						),
+				})),
+		)
+		const near = nearLabel()
+		if (near) list.push({ label: near, remove: clearReference })
+		return list
+	})
+	const filterLabel = () =>
+		chips().length
+			? m.items_filter_button_count({ count: chips().length })
+			: m.items_filter_button()
 
 	return (
 		<div class="sitebar stack">
@@ -110,12 +207,21 @@ export function SitesToolbar(props: {
 						onInput={box.input}
 					/>
 				</form>
-				<Button variant="outline" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+				<Button
+					variant="outline"
+					aria-haspopup="dialog"
+					aria-label={filterLabel()}
+					title={filterLabel()}
+					onClick={() => setOpened(true)}
+				>
 					<Icon name="filter" size={18} />
-					{chips().length
-						? m.items_filter_button_count({ count: chips().length })
-						: m.items_filter_button()}
+					{/* Phones need the room for the search. */}
+					<span class="wide-only">{m.items_filter_button()}</span>
+					<Show when={chips().length}>
+						<span>({chips().length})</span>
+					</Show>
 				</Button>
+				<SiteFilterPresets search={props.search} onChange={props.onChange} />
 				<Show when={props.canAdd}>
 					<Link
 						to="/map/new"
@@ -143,14 +249,7 @@ export function SitesToolbar(props: {
 										<Pill
 											variant="neutral"
 											title={chip.label}
-											onRemove={() =>
-												pick(
-													chip.key,
-													picked(chip.key).filter(
-														(v) => v !== chip.value,
-													),
-												)
-											}
+											onRemove={chip.remove}
 										>
 											{chip.label}
 										</Pill>
@@ -165,7 +264,7 @@ export function SitesToolbar(props: {
 
 			<Modal
 				open={open()}
-				onClose={() => setOpen(false)}
+				onClose={close}
 				title={m.items_filter_title()}
 				footer={
 					<>
@@ -177,7 +276,7 @@ export function SitesToolbar(props: {
 								{m.items_filter_reset()}
 							</Button>
 						</Show>
-						<Button onClick={() => setOpen(false)}>
+						<Button onClick={close}>
 							{m.items_filter_show({ count: formatNumber(props.count) })}
 						</Button>
 					</>
@@ -199,6 +298,29 @@ export function SitesToolbar(props: {
 							</FormRow>
 						)}
 					</For>
+					<FormRow id="sitefilter-near" label={m.sites_near()}>
+						{(a) => (
+							<Combobox
+								id={a.id}
+								emptyLabel={m.items_filter_any()}
+								placeholder={
+									props.referenceMissing
+										? m.sites_near_missing()
+										: m.items_filter_any()
+								}
+								options={referenceOptions()}
+								value={props.search.near ?? ''}
+								onChange={(near) =>
+									near ? props.onChange({ near }) : clearReference()
+								}
+							/>
+						)}
+					</FormRow>
+					<RadiusRow
+						radius={props.search.radius}
+						open={open()}
+						onChange={(radius) => props.onChange({ radius })}
+					/>
 				</div>
 			</Modal>
 		</div>

@@ -4,7 +4,7 @@ import { SegmentedControl } from '@serkonda7/solid-components'
 import { createFileRoute, notFound, useNavigate } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
-import { createEffect, Show, untrack } from 'solid-js'
+import { createSignal, Show } from 'solid-js'
 import { createEntryList } from '~/components/sites/entry-list'
 import { SiteRows } from '~/components/sites/site-row'
 import { SitesToolbar } from '~/components/sites/sites-toolbar'
@@ -12,7 +12,13 @@ import { Button } from '~/components/ui/button'
 import { QueryStatus } from '~/components/ui/query-status'
 import { mapPinsQuery } from '~/lib/map-pins/queries'
 import { actionErrorText } from '~/lib/run-action'
-import { NO_FILTERS, parseSiteListSearch, type SiteListSearch } from '~/lib/sites/list-search'
+import { savedFiltersQuery } from '~/lib/saved-filters'
+import {
+	NO_FILTERS,
+	parseSiteListSearch,
+	patchSiteSearch,
+	type SiteListSearch,
+} from '~/lib/sites/list-search'
 import { sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/sites/')({
@@ -22,6 +28,7 @@ export const Route = createFileRoute('/_authed/sites/')({
 	},
 	loader: async ({ context }) => {
 		const qc = context.queryClient
+		void qc.prefetchQuery(savedFiltersQuery('sites'))
 		await Promise.all([qc.ensureQueryData(sitesQuery()), qc.ensureQueryData(mapPinsQuery())])
 	},
 	head: () => ({ meta: [{ title: `${m.nav_sites()} · ${m.area_spurnase()}` }] }),
@@ -33,27 +40,31 @@ function SitesPage() {
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/sites/' })
 	const list = createEntryList(search)
-	const { shown, device } = list
+	const { shown } = list
+	/** "Nähe" was chosen without a reference: the filters ask for one. */
+	const [picking, setPicking] = createSignal(false)
 	const writer = () => can(ctx().user, 'map.write')
 
 	const go = (patch: Partial<SiteListSearch>) =>
 		navigate({
-			search: ((prev: SiteListSearch) => ({ ...prev, ...patch })) as never,
+			search: ((prev: SiteListSearch) => patchSiteSearch(prev, patch)) as never,
 			replace: true,
 			resetScroll: false,
 		})
-
-	// `?sort=distance` from a link or a reload asks for the position, too.
-	createEffect(() => {
-		if (search().sort === 'distance' && !device.position()) untrack(device.request)
-	})
 
 	return (
 		<div class="stack">
 			<SitesToolbar
 				title={m.nav_sites()}
 				search={search()}
-				onChange={(patch) => void go(patch)}
+				onChange={(patch) =>
+					void go(picking() && patch.near ? { ...patch, sort: 'distance' } : patch)
+				}
+				entries={list.all()}
+				reference={list.reference()}
+				referenceMissing={list.referenceMissing()}
+				pickReference={picking()}
+				onPickClose={() => setPicking(false)}
 				count={shown().length}
 				canAdd={writer()}
 			>
@@ -66,20 +77,14 @@ function SitesPage() {
 					]}
 					value={search().sort ?? 'name'}
 					onChange={(v) => {
-						if (v === 'distance') device.request()
-						void go({ sort: v === 'name' ? undefined : (v as SiteListSearch['sort']) })
+						if (v === 'distance' && !list.reference()) setPicking(true)
+						else
+							void go({
+								sort: v === 'name' ? undefined : (v as SiteListSearch['sort']),
+							})
 					}}
 				/>
 			</SitesToolbar>
-			<Show when={search().sort === 'distance' && device.error()}>
-				{(error) => (
-					<p role="alert" class="error-text">
-						{error() === 'denied'
-							? m.mappage_position_denied()
-							: m.mappage_position_unavailable()}
-					</p>
-				)}
-			</Show>
 
 			{/* "Nothing found" only once the server has answered, too. */}
 			<QueryStatus

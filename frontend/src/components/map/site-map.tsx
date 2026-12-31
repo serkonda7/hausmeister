@@ -31,6 +31,10 @@ export type SiteMapProps = {
 	drawing?: SiteShape
 	/** Points were added or moved. Pass them back in `drawing`. */
 	onDraw?: (points: MapPoint[]) => void
+	/** Whether distances are being measured (the caller passes the line as `drawing`). */
+	measuring?: boolean
+	/** Shows the measure button. */
+	onToggleMeasure?: () => void
 	/**
 	 * Initial view, read once: `'fit'` shows all points (as soon as there are some),
 	 * or a centre with zoom. Default: southern Germany.
@@ -149,20 +153,17 @@ export function SiteMap(props: SiteMapProps) {
 				<Show when={interactive() && engine()}>
 					{(map) => (
 						<div class="site-map-controls">
-							<button
-								type="button"
-								aria-label={m.map_zoom_in()}
-								onClick={() => map().zoomBy(1)}
-							>
-								<Icon name="plus" />
-							</button>
-							<button
-								type="button"
-								aria-label={m.map_zoom_out()}
-								onClick={() => map().zoomBy(-1)}
-							>
-								<Icon name="minus" />
-							</button>
+							<Show when={props.onToggleMeasure}>
+								<button
+									type="button"
+									aria-label={m.map_measure()}
+									title={m.map_measure()}
+									aria-pressed={!!props.measuring}
+									onClick={() => props.onToggleMeasure?.()}
+								>
+									<Icon name="ruler" />
+								</button>
+							</Show>
 							<Show when={canFit()}>
 								<button
 									type="button"

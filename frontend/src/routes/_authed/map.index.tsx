@@ -4,13 +4,17 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-ro
 import type { MapPinRow } from 'shared/src/map-pins/types'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
+import { distanceMeters } from 'shared/src/sites/distance'
+import { SITE_SHAPE_POINTS_MAX } from 'shared/src/sites/shape'
 import { createEffect, createMemo, createSignal, Show, untrack } from 'solid-js'
 import { PinCard } from '~/components/map-pins/pin-card'
 import { PinDialog } from '~/components/map-pins/pin-dialog'
+import { MeasureCard } from '~/components/map/measure-card'
 import { type MapPoint, SiteMap } from '~/components/map/site-map'
 import { createEntryList } from '~/components/sites/entry-list'
 import { MapCard } from '~/components/sites/map-card'
-import { isPin } from '~/components/sites/map-text'
+import { createDevicePosition } from '~/components/sites/map-position'
+import { isPin, type MapEntry } from '~/components/sites/map-text'
 import { SitesToolbar } from '~/components/sites/sites-toolbar'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -21,8 +25,15 @@ import { pinMarker } from '~/lib/map-pins/labels'
 import { invalidateMapPins, mapPinsQuery } from '~/lib/map-pins/queries'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
+import { savedFiltersQuery } from '~/lib/saved-filters'
 import { siteMarker } from '~/lib/sites/labels'
-import { isNarrowed, type MapSearch, NO_FILTERS, parseMapSearch } from '~/lib/sites/list-search'
+import {
+	isNarrowed,
+	type MapSearch,
+	NO_FILTERS,
+	parseMapSearch,
+	patchSiteSearch,
+} from '~/lib/sites/list-search'
 import { lastMapView, rememberMapView } from '~/lib/sites/map-view'
 import { sitesQuery } from '~/lib/sites/queries'
 
@@ -33,6 +44,7 @@ export const Route = createFileRoute('/_authed/map/')({
 	},
 	loader: async ({ context }) => {
 		const qc = context.queryClient
+		void qc.prefetchQuery(savedFiltersQuery('sites'))
 		// For the pin dialog.
 		if (can(context.user, 'map.write')) void qc.prefetchQuery(locationsQuery())
 		await Promise.all([qc.ensureQueryData(sitesQuery()), qc.ensureQueryData(mapPinsQuery())])
@@ -52,7 +64,13 @@ function MapPage() {
 	const search = Route.useSearch()
 	const navigate = useNavigate({ from: '/map/' })
 	const list = createEntryList(search)
-	const { shown, distance } = list
+	const { shown } = list
+	// The selected entry's card says how far away it is from here.
+	const device = createDevicePosition()
+	const distance = (entry: MapEntry) => {
+		const at = device.position()
+		return at ? distanceMeters(at, entry) : undefined
+	}
 	const pinWrite = useSiteWrite(invalidateMapPins)
 	const writer = () => can(ctx().user, 'map.write')
 	const selected = createMemo(() => shown().find((s) => s.id === search().site))
@@ -67,15 +85,15 @@ function MapPage() {
 
 	const go = (patch: Partial<MapSearch>) =>
 		navigate({
-			search: ((prev: MapSearch) => ({ ...prev, ...patch })) as never,
+			search: ((prev: MapSearch) => patchSiteSearch(prev, patch)) as never,
 			replace: true,
 			resetScroll: false,
 		})
 
 	/** The filters as text; selecting an entry doesn't change it. */
 	const filters = createMemo(() => {
-		const { q, cat, access, cond, check } = search()
-		return JSON.stringify([q, cat, access, cond, check])
+		const { q, cat, access, cond, check, near, radius } = search()
+		return JSON.stringify([q, cat, access, cond, check, near, radius])
 	})
 	// Read once: where the map was left, or the linked entry, otherwise everything.
 	const initialView = untrack(() => {
@@ -98,6 +116,25 @@ function MapPage() {
 	const [spot, setSpot] = createSignal<MapPoint>()
 
 	const [editedPin, setEditedPin] = createSignal<MapPinRow>()
+
+	// The points of the distance being measured; undefined: not measuring.
+	const [measure, setMeasure] = createSignal<MapPoint[]>()
+	const toggleMeasure = () => {
+		if (measure()) return setMeasure(undefined)
+		setSpot(undefined)
+		if (search().site) void go({ site: undefined })
+		setMeasure([])
+	}
+	const measureLine = createMemo(() => {
+		const points = measure()
+		return points && { kind: 'line' as const, points }
+	})
+	/** An entry tapped while measuring is the next point, at its exact position. */
+	const measureTo = (points: MapPoint[], id: string) => {
+		const at = shown().find((s) => s.id === id)
+		if (at && points.length < SITE_SHAPE_POINTS_MAX)
+			setMeasure([...points, { lat: at.lat, lng: at.lng }])
+	}
 
 	// "Nothing found" only once the server has answered, too.
 	const emptyState = () => (
@@ -141,6 +178,9 @@ function MapPage() {
 					title={m.nav_map()}
 					search={search()}
 					onChange={(patch) => void go(patch)}
+					entries={list.all()}
+					reference={list.reference()}
+					referenceMissing={list.referenceMissing()}
 					count={shown().length}
 					canAdd={writer()}
 				/>
@@ -156,16 +196,22 @@ function MapPage() {
 					markers={markers()}
 					selectedId={selected()?.id}
 					onSelect={(id) => {
+						const points = measure()
+						if (points) return measureTo(points, id)
 						setSpot(undefined)
 						void go({ site: id })
 					}}
 					onMapClick={() => {
 						if (search().site) void go({ site: undefined })
 					}}
-					onContextMenu={writer() ? setSpot : undefined}
+					onContextMenu={writer() && !measure() ? setSpot : undefined}
+					drawing={measureLine()}
+					onDraw={setMeasure}
+					measuring={!!measure()}
+					onToggleMeasure={toggleMeasure}
 					picker={spot()}
 					onPick={setSpot}
-					onLocate={list.device.setPosition}
+					onLocate={device.setPosition}
 					onView={setView}
 					// Without a list beside it, matches elsewhere would go unnoticed.
 					reveal={
@@ -182,10 +228,17 @@ function MapPage() {
 				when={spot()}
 				fallback={
 					<Show
-						when={selected()?.id}
+						when={!measure() && selected()?.id}
 						keyed
 						fallback={
-							<Show when={!shown().length && !list.loading() && !list.error()}>
+							<Show
+								when={
+									!measure() &&
+									!shown().length &&
+									!list.loading() &&
+									!list.error()
+								}
+							>
 								<div class="mappage-card mappage-card-plain">{emptyState()}</div>
 							</Show>
 						}
@@ -196,6 +249,8 @@ function MapPage() {
 									{(site) => (
 										<MapCard
 											site={site()}
+											// Whoever may write the map may edit every site they see.
+											canEdit={writer()}
 											distance={distance(site())}
 											onClose={() => void go({ site: undefined })}
 										/>
@@ -242,6 +297,16 @@ function MapPage() {
 							</Button>
 						</div>
 					</div>
+				)}
+			</Show>
+
+			<Show when={measure()}>
+				{(points) => (
+					<MeasureCard
+						points={points()}
+						onChange={setMeasure}
+						onDone={() => setMeasure(undefined)}
+					/>
 				)}
 			</Show>
 

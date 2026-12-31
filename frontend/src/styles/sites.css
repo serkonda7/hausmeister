@@ -569,8 +569,19 @@
 }
 
 /* The list of all sites (src/routes/_authed/sites.index.tsx). */
+/* The second column holds a site's map button; pins leave it empty, so all align. */
+.sitelist-rows li {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 2.75rem;
+	align-items: center;
+	gap: var(--space-1);
+}
 .sitelist-rows li + li {
 	border-top: 1px solid var(--border);
+}
+.sitelist-rows .sitelist-map {
+	width: 2.75rem;
+	height: 2.75rem;
 }
 .sitelist-row {
 	display: flex;

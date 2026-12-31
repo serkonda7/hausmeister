@@ -1,0 +1,106 @@
+// The tools on the map page: editing the chosen site and measuring distances (tests/app.ts).
+// The map needs WebGL2, which tests/app.ts turns on in software.
+import { expect, test } from 'bun:test'
+import messages from 'shared/messages/de.json'
+import type { SiteListRow } from 'shared/src/sites/types'
+import { ADMIN, openView, serveApp, until } from './app'
+
+const SITE: SiteListRow = {
+	id: '01900000-0000-7000-8000-000000000011',
+	name: 'Alte Mühle',
+	aliases: null,
+	coverPhotoId: null,
+	category: 'mill',
+	lat: 48,
+	lng: 11,
+	summary: null,
+	condition: null,
+	access: null,
+	unconfirmed: false,
+	updatedAt: new Date(0),
+}
+const DATA = { 'sites.list': [SITE], 'sites.search': [] }
+const READER = {
+	...ADMIN,
+	admin: false,
+	rights: { ...ADMIN.rights, map: 'read' as const },
+}
+const CARD = `document.querySelector('.mappage-card[aria-label="Alte Mühle"]')`
+const EDIT = `${CARD}?.querySelector('a[href="/sites/${SITE.id}/edit"]')`
+const CONTROLS = `[...document.querySelectorAll('.site-map-controls button')].map((b) => b.getAttribute('aria-label')).join()`
+const PANEL = `document.querySelector('.mappage-card[aria-label="${messages.map_measure}"]')`
+const LENGTH = `${PANEL}?.querySelector('[role="status"] p').textContent`
+const TOGGLE = `.site-map-controls button[aria-label="${messages.map_measure}"]`
+
+test('the card of a site links to its form for those who may edit it', async () => {
+	for (const [user, editable] of [
+		[ADMIN, true],
+		[READER, false],
+	] as const) {
+		await using app = serveApp(user, DATA)
+		await using view = await openView({ width: 390, height: 844, phone: true })
+		await view.navigate(app.url(`/map?site=${SITE.id}`))
+		await until(view, `!!${CARD}`)
+		expect(await view.evaluate(`!!${EDIT}`)).toBe(editable)
+	}
+}, 60_000)
+
+test('measuring takes points from the map and from pins, without zoom buttons', async () => {
+	await using app = serveApp(ADMIN, DATA)
+	await using view = await openView({ width: 1280, height: 800 })
+	await view.navigate(app.url(`/map?site=${SITE.id}`))
+	await until(view, `!!document.querySelector('.site-map-controls')`)
+	expect(await view.evaluate(CONTROLS)).toBe(`${messages.map_measure},${messages.map_locate}`)
+	await until(view, `!!document.querySelector('.maplibregl-ctrl-scale')`)
+
+	// It takes the place of the selected site's card.
+	await view.click(TOGGLE)
+	await until(view, `!!${PANEL} && !${CARD}`)
+	expect(await view.evaluate(LENGTH)).toBe('0 m')
+	expect(await view.evaluate(`document.querySelector('${TOGGLE}').ariaPressed`)).toBe('true')
+
+	const box = (await view.evaluate(
+		`document.querySelector('.site-map-canvas').getBoundingClientRect().toJSON()`,
+	)) as DOMRect
+	const corners = `document.querySelectorAll('.map-corner').length`
+	await view.click(box.x + box.width * 0.25, box.y + box.height * 0.3)
+	await until(view, `${corners} === 1`)
+	await view.click(box.x + box.width * 0.75, box.y + box.height * 0.3)
+	await until(view, `${corners} === 2 && ${LENGTH} !== '0 m'`)
+	expect(await view.evaluate(LENGTH)).toMatch(/^(\d+ m|[\d.]+,\d\d km)$/)
+
+	// A pin is the next point and doesn't get selected.
+	await view.evaluate(`document.querySelector('.map-marker.map-pin').click()`)
+	await until(view, `${corners} === 3`)
+	expect(await view.evaluate(`location.search`)).not.toContain('site=')
+
+	await view.evaluate(
+		`[...${PANEL}.querySelectorAll('button')].find((b) => b.textContent.trim() === '${messages.map_measure_done}').click()`,
+	)
+	await until(view, `!${PANEL} && ${corners} === 0`)
+}, 60_000)
+
+test('a right click offers a new entry, but not while measuring', async () => {
+	await using app = serveApp(ADMIN, DATA)
+	await using view = await openView({ width: 1280, height: 800 })
+	await view.navigate(app.url('/map'))
+	await until(view, `!!document.querySelector('.site-map-controls')`)
+	const box = (await view.evaluate(
+		`document.querySelector('.site-map-canvas').getBoundingClientRect().toJSON()`,
+	)) as DOMRect
+	const rightClick = async () => {
+		const at = { x: box.x + 200, y: box.y + 200, button: 'right', clickCount: 1 }
+		await view.cdp('Input.dispatchMouseEvent', { ...at, type: 'mousePressed', buttons: 2 })
+		await view.cdp('Input.dispatchMouseEvent', { ...at, type: 'mouseReleased', buttons: 0 })
+	}
+	const picker = `!!document.querySelector('.map-picker')`
+	await rightClick()
+	await until(view, picker)
+
+	// Measuring drops the spot and keeps new ones away.
+	await view.click(TOGGLE)
+	await until(view, `!!${PANEL} && !${picker}`)
+	await rightClick()
+	await Bun.sleep(300)
+	expect(await view.evaluate(`!!${PANEL} && !${picker}`)).toBe(true)
+}, 60_000)

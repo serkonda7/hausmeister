@@ -71,6 +71,29 @@
 		color: var(--foreground);
 		cursor: pointer;
 	}
+	/* Also a heavier border: not told by colour alone. */
+	& button[aria-pressed="true"] {
+		border: 2px solid var(--primary);
+		background: var(--primary-tint);
+		color: var(--primary);
+	}
+}
+
+/* The scale sits above the attribution line, which takes most of a phone's width. */
+.site-map .maplibregl-ctrl-bottom-left {
+	left: var(--space-2);
+	bottom: calc(var(--leading-xs) + var(--space-2));
+
+	& .maplibregl-ctrl-scale {
+		margin: 0;
+		padding: 0 var(--space-2);
+		border-color: var(--foreground);
+		background: rgb(27 28 31 / 80%);
+		color: var(--foreground);
+		font-family: inherit;
+		font-size: var(--text-xs);
+		line-height: var(--leading-xs);
+	}
 }
 
 .site-map-attribution {

@@ -81,7 +81,14 @@ const chromePath = playwrightChrome()
 export async function openView(size: { width: number; height: number; phone?: boolean }) {
 	const { width, height, phone = false } = size
 	const view = new Bun.WebView({
-		backend: { type: 'chrome', url: false, ...(chromePath && { path: chromePath }) },
+		backend: {
+			type: 'chrome',
+			url: false,
+			...(chromePath && { path: chromePath }),
+			// Maps need WebGL2, which headless Chrome only has in software. For every view:
+			// they share one browser, started with the first one's flags.
+			argv: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+		},
 		width,
 		height,
 	})

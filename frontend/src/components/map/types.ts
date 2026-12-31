@@ -8,7 +8,7 @@ export type MapMarker = MapPoint & {
 	id: string
 	/** Accessible name (`gone` and `unconfirmed` are added to it). */
 	label: string
-	/** A registered icon name, or any other element of about 16px. */
+	/** A registered icon name, or any other element of about 19px. */
 	icon: IconName | Exclude<JSX.Element, string>
 	/** A numbered part of a place: a small square instead of a pin. */
 	part?: boolean

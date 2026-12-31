@@ -10,7 +10,12 @@ import { SITE_CATEGORY_ICONS, siteAccessLabel } from '~/lib/sites/labels'
 import { siteMeta } from './map-text'
 import { routeUrl } from './position-parse'
 
-export function MapCard(props: { site: SiteListRow; distance?: number; onClose: () => void }) {
+export function MapCard(props: {
+	site: SiteListRow
+	distance?: number
+	canEdit: boolean
+	onClose: () => void
+}) {
 	return (
 		<section class="mappage-card" aria-label={props.site.name}>
 			<Show
@@ -65,6 +70,17 @@ export function MapCard(props: { site: SiteListRow; distance?: number; onClose: 
 				>
 					<Icon name="route" size={18} />
 				</a>
+				<Show when={props.canEdit}>
+					<Link
+						to="/sites/$siteId/edit"
+						params={{ siteId: props.site.id }}
+						class={buttonVariants({ variant: 'outline', size: 'icon' })}
+						aria-label={m.item_action_edit()}
+						title={m.item_action_edit()}
+					>
+						<Icon name="pencil" size={18} />
+					</Link>
+				</Show>
 			</div>
 		</section>
 	)
