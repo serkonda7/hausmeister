@@ -88,6 +88,13 @@ const SAVED: SavedFilter[] = [
 ]
 const button = (text: string) =>
 	`[...document.querySelectorAll('dialog:modal button')].find((b) => b.textContent.trim() === '${text}')`
+const iconButton = (label: string) =>
+	`document.querySelector('dialog:modal button[aria-label="${label}"]')`
+/** Opens the list of all saved filters. */
+async function openSavedList(view: Bun.WebView) {
+	await view.evaluate(`document.querySelector('.saved-filter-more').click()`)
+	await until(view, `!!document.querySelector('.saved-filter-rows')`)
+}
 
 for (const width of [360, 1280]) {
 	test(`saved filters are applied, saved and deleted at ${width}px`, async () => {
@@ -115,7 +122,9 @@ for (const width of [360, 1280]) {
 		const state = (name: string) => `${savedFilter(name)}?.getAttribute('aria-pressed')`
 		await until(view, `!!${savedFilter('Akku')}`)
 		// Nothing is filtered, so there is nothing to save.
-		expect(await view.evaluate(`!!${button(messages.filter_table_save_current)}`)).toBe(false)
+		expect(await view.evaluate(`!!${iconButton(messages.filter_table_save_current)}`)).toBe(
+			false,
+		)
 		await pickSavedFilter(view, 'Akku')
 		// The deleted field is left out, the sorting stays.
 		await until(view, `new URLSearchParams(location.search).get('type') === 'tool'`)
@@ -128,10 +137,11 @@ for (const width of [360, 1280]) {
 		await until(view, `!!document.querySelector('.toast')`)
 
 		// The dialog stays and offers to replace the outdated filter or to save a new one.
-		await until(view, `!!${button(messages.filter_table_save_changes)}`)
+		await until(view, `!!${iconButton(messages.filter_table_save_changes)}`)
 		expect(await view.evaluate(`${savedFilter('Akku')}.textContent`)).toContain(
 			messages.filter_table_saved_changed,
 		)
+		await openSavedList(view)
 		await view.evaluate(`${button(messages.filter_table_save_new)}.click()`)
 		await until(view, `document.activeElement?.id === 'filter-name'`)
 		expect(
@@ -155,7 +165,7 @@ for (const width of [360, 1280]) {
 		await until(view, `${state('Garage')} === 'false'`)
 		expect(await view.evaluate(params)).toEqual({ sort: 'updated_desc' })
 
-		await view.evaluate(`${button(messages.filter_table_saved_edit)}.click()`)
+		await openSavedList(view)
 		const remove = messages.items_presets_delete.replace('{name}', 'Garage')
 		const trash = `document.querySelector('[aria-label="${remove}"]')`
 		await until(view, `!!${trash}`)
@@ -171,18 +181,50 @@ for (const width of [360, 1280]) {
 	}, 60_000)
 }
 
-test('many saved filters are collapsed, but not the one in effect', async () => {
-	const names = Array.from({ length: 9 }, (_, i) => `Preis ${i + 1}`)
-	await using app = serveApp(ADMIN, {
-		'savedFilters.list': names.map((name, i) => ({ name, values: { pmin: String(i + 1) } })),
-	})
-	await using view = await openView({ width: 1280, height: 800 })
-	await view.navigate(app.url('/items?pmin=9'))
-	await openFilters(view)
-	const shown = `[...document.querySelectorAll('.saved-filter')].map((b) => b.title).join()`
-	await until(view, `${shown} === '${[...names.slice(0, 6), 'Preis 9'].join()}'`)
-	await view.evaluate(
-		`${button(messages.filter_table_saved_all.replace('{count}', '9'))}.click()`,
-	)
-	await until(view, `${shown} === '${names.join()}'`)
-})
+for (const width of [360, 1280]) {
+	test(`many saved filters stay on one line and are found in the list at ${width}px`, async () => {
+		const names = Array.from({ length: 20 }, (_, i) => `Preis ab ${i + 10} €`)
+		await using app = serveApp(ADMIN, {
+			'savedFilters.list': names.map((name, i) => ({
+				name,
+				values: { pmin: String(i + 10) },
+			})),
+		})
+		await using view = await openView({ width, height: 800, phone: width < 600 })
+		await view.navigate(app.url('/items?pmin=25'))
+		await openFilters(view)
+		const chips = `[...document.querySelectorAll('.saved-filter')].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.title)`
+		const first = (name: string) => `${chips}[0] === '${name}'`
+		// The one in effect comes first, and the button counts what has no chip.
+		await until(view, first('Preis ab 25 €'))
+		await until(
+			view,
+			`document.querySelector('.saved-filter-more').innerText.startsWith('+' + (20 - ${chips}.length))`,
+		)
+		expect(await view.evaluate(`${chips}.length`)).toBeGreaterThan(1)
+		const height = `document.querySelector('.saved-filters').offsetHeight`
+		expect(await view.evaluate(height)).toBeLessThan(60)
+
+		await openSavedList(view)
+		const rows = `[...document.querySelectorAll('button.saved-filter-row')].map((b) => b.title)`
+		expect(await view.evaluate(rows)).toEqual(names)
+		await view.evaluate(`document.querySelector('.saved-filter-search input').focus()`)
+		await view.type('preis 28')
+		await until(view, `${rows}.join() === 'Preis ab 28 €'`)
+		await view.press('Enter')
+		await until(view, `new URLSearchParams(location.search).get('pmin') === '28'`)
+		await until(view, first('Preis ab 28 €'))
+		expect(await view.evaluate(`!!document.querySelector('.saved-filter-rows')`)).toBe(false)
+
+		// Escape closes only the list.
+		await openSavedList(view)
+		await view.press('Escape')
+		await until(view, `!document.querySelector('.saved-filter-rows')`)
+		expect(await view.evaluate(`!!document.querySelector('dialog:modal')`)).toBe(true)
+
+		// The next time the last one used comes first, although nothing is filtered.
+		await view.navigate(app.url('/items'))
+		await openFilters(view)
+		await until(view, first('Preis ab 28 €'))
+	}, 60_000)
+}

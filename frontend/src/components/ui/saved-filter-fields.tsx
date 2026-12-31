@@ -1,5 +1,6 @@
-// The user's saved filters in a band above the fields of a filter dialog: apply, save,
-// replace and delete them. Render it inside the dialog, so closing drops what was typed.
+// The user's saved filters in one line above the fields of a filter dialog: the ones used
+// last as chips, all of them in a list. Render it inside the dialog, so closing drops what
+// was typed.
 import { useQuery } from '@tanstack/solid-query'
 import { m } from 'shared/src/paraglide/messages'
 import {
@@ -8,19 +9,21 @@ import {
 	type SavedFilterTable,
 	type SavedFilterValues,
 } from 'shared/src/saved-filters'
-import { createComputed, createMemo, createSignal, For, type JSX, Show, untrack } from 'solid-js'
+import { createComputed, createMemo, createSignal, type JSX, Show, untrack } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
-import { FormRow } from '~/components/ui/form-row'
 import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { focusFirstField } from '~/components/ui/modal'
-import { cn } from '~/lib/cn'
+import { SavedFilterChips } from '~/components/ui/saved-filter-chips'
+import { SavedFilterList } from '~/components/ui/saved-filter-list'
 import { actionErrorText } from '~/lib/run-action'
-import { savedFiltersQuery, useSavedFilters } from '~/lib/saved-filters'
-
-/** About two rows; the others show on request. */
-const COLLAPSED = 6
+import {
+	recentSavedFilters,
+	rememberSavedFilter,
+	savedFiltersQuery,
+	useSavedFilters,
+} from '~/lib/saved-filters'
 
 export function SavedFilterFields(props: {
 	table: SavedFilterTable
@@ -45,8 +48,10 @@ export function SavedFilterFields(props: {
 	const [busy, setBusy] = createSignal(false)
 	const [naming, setNaming] = createSignal(false)
 	const [name, setName] = createSignal('')
-	const [editing, setEditing] = createSignal(false)
-	const [expanded, setExpanded] = createSignal(false)
+	/** The names of the first chips. Stays while the dialog is open, so chips don't move when tapped. */
+	const [front, setFront] = createSignal(recentSavedFilters(props.table))
+	/** How many saved filters have no chip in view. */
+	const [hidden, setHidden] = createSignal(0)
 	/**
 	 * The filter picked last and what it applied, which may be less than it stores.
 	 * `landed` once that was in effect: the page takes a moment to follow.
@@ -95,13 +100,23 @@ export function SavedFilterFields(props: {
 	}
 	const canSave = () => q.isSuccess && props.narrowed && !applied()
 	const replaces = () => savedFilters().some((f) => f.name === name().trim())
-	const edit = () => editing() && savedFilters().length > 0
-	const showAll = () => expanded() || edit() || savedFilters().length <= COLLAPSED
-	const shown = createMemo(() =>
-		savedFilters().filter(
-			(f, i) => showAll() || i < COLLAPSED || f.name === applied() || f.name === changed(),
-		),
-	)
+	const active = () => applied() ?? changed()
+	const toFront = (name: string) =>
+		setFront((names) => [name, ...names.filter((n) => n !== name)])
+	const ordered = createMemo(() => {
+		const rank = new Map(front().map((n, i) => [n, i]))
+		const of = (f: { name: string }) => rank.get(f.name) ?? rank.size
+		return [...savedFilters()].sort((a, b) => of(a) - of(b))
+	})
+	// The one in effect when the dialog opens comes first.
+	let opened = false
+	createComputed(() => {
+		if (opened || !q.isSuccess) return
+		opened = true
+		const name = untrack(active)
+		if (name) toFront(name)
+	})
+	const visible = () => q.isError || savedFilters().length > 0 || canSave()
 
 	async function toggle(filter: { name: string; values: SavedFilterValues }) {
 		setNaming(false)
@@ -111,7 +126,9 @@ export function SavedFilterFields(props: {
 			return
 		}
 		const next = await props.onApply(filter.values)
-		if (next) setPicked({ name: filter.name, values: next })
+		if (!next) return
+		rememberSavedFilter(props.table, filter.name)
+		setPicked({ name: filter.name, values: next })
 	}
 
 	async function save(as: string) {
@@ -125,6 +142,7 @@ export function SavedFilterFields(props: {
 			entry,
 		])
 		setBusy(false)
+		if (done) rememberSavedFilter(props.table, entry.name)
 		// Another one may have been applied in the meantime.
 		if (!done || !sameSavedValues(entry.values, values())) return
 		setPicked({ ...entry, landed: true })
@@ -137,143 +155,81 @@ export function SavedFilterFields(props: {
 		focusFirstField(band)
 	}
 
+	/** Replaces the filter that was changed, otherwise asks for a name. */
+	const saveOrName = () => {
+		const name = changed()
+		if (name) void save(name)
+		else startNaming()
+	}
+	const saveLabel = () =>
+		changed() ? m.filter_table_save_changes() : m.filter_table_save_current()
+
+	const bar = () => (
+		<Show
+			when={savedFilters().length}
+			fallback={
+				<Show when={canSave()}>
+					<div class="row">
+						<Button variant="outline" disabled={busy()} onClick={startNaming}>
+							<Icon name="bookmark" size={18} />
+							{m.filter_table_save_current()}
+						</Button>
+					</div>
+				</Show>
+			}
+		>
+			<div class="row">
+				<Icon name="bookmark" size={18} class="wide-only" />
+				<SavedFilterChips
+					filters={ordered()}
+					applied={applied()}
+					changed={changed()}
+					onPick={(f) => void toggle(f)}
+					onHidden={setHidden}
+					onActiveHidden={toFront}
+				/>
+				<Show when={canSave()}>
+					<Button
+						variant="outline"
+						size="icon"
+						class="no-shrink"
+						aria-label={saveLabel()}
+						title={saveLabel()}
+						disabled={busy()}
+						onClick={saveOrName}
+					>
+						<Icon name="bookmark" size={18} />
+					</Button>
+				</Show>
+				<SavedFilterList
+					filters={savedFilters()}
+					hidden={hidden()}
+					applied={applied()}
+					changed={changed()}
+					busy={busy()}
+					onPick={(f) => void toggle(f)}
+					onDelete={setDeleting}
+					onSaveNew={canSave() ? startNaming : undefined}
+				/>
+			</div>
+		</Show>
+	)
+
 	return (
 		<div class="stack gap-3 inline-fields">
-			<section
-				ref={band}
-				class={cn('saved-filters stack', !(expanded() || edit()) && 'saved-filters-sticky')}
-				aria-label={m.filter_table_saved()}
-				tabIndex={-1}
-			>
-				<div class="row">
-					<Icon name="bookmark" size={18} />
-					<h3 class="label-text grow">{m.filter_table_saved()}</h3>
-					<Show when={savedFilters().length}>
-						<Button
-							variant="ghost"
-							aria-pressed={edit()}
-							onClick={() => {
-								setNaming(false)
-								setEditing(!edit())
-							}}
-						>
-							{edit() ? m.filter_table_saved_done() : m.filter_table_saved_edit()}
-						</Button>
-					</Show>
-				</div>
-				<Show when={q.isError}>
-					<p role="alert" class="error-text">
-						{actionErrorText(q.error)}
-					</p>
-				</Show>
-				<Show when={savedFilters().length}>
-					<ul class="cluster">
-						<For each={shown()}>
-							{(f) => (
-								<li class="chip-item">
-									<Show
-										when={edit()}
-										fallback={
-											<Button
-												variant="outline"
-												class={cn(
-													'saved-filter',
-													f.name === changed() && 'saved-filter-changed',
-												)}
-												aria-pressed={f.name === applied()}
-												title={f.name}
-												onClick={() => void toggle(f)}
-											>
-												<Show when={f.name === applied()}>
-													<Icon name="check" size={16} />
-												</Show>
-												<span class="truncate">{f.name}</span>
-												<Show when={f.name === changed()}>
-													<span class="no-shrink">
-														· {m.filter_table_saved_changed()}
-													</span>
-												</Show>
-											</Button>
-										}
-									>
-										<Button
-											variant="outline"
-											class="saved-filter danger"
-											aria-label={m.items_presets_delete({ name: f.name })}
-											title={m.items_presets_delete({ name: f.name })}
-											disabled={busy()}
-											onClick={() => setDeleting(f.name)}
-										>
-											<span class="truncate">{f.name}</span>
-											<Icon name="trash" size={16} />
-										</Button>
-									</Show>
-								</li>
-							)}
-						</For>
-						<Show when={!edit() && savedFilters().length > COLLAPSED}>
-							<li>
-								<Button
-									variant="ghost"
-									aria-expanded={expanded()}
-									onClick={() => setExpanded(!expanded())}
-								>
-									{expanded()
-										? m.filter_table_saved_less()
-										: m.filter_table_saved_all({
-												count: savedFilters().length,
-											})}
-								</Button>
-							</li>
-						</Show>
-					</ul>
-				</Show>
-				<Show when={!edit()}>
-					<Show when={q.isSuccess && !props.narrowed}>
-						<p class="hint">
-							{savedFilters().length
-								? m.filter_table_saved_hint()
-								: m.filter_table_saved_empty()}
+			<Show when={visible()}>
+				<section
+					ref={band}
+					class="saved-filters stack"
+					aria-label={m.filter_table_saved()}
+					tabIndex={-1}
+				>
+					<Show when={q.isError}>
+						<p role="alert" class="error-text">
+							{actionErrorText(q.error)}
 						</p>
 					</Show>
-					<Show when={canSave() && !naming()}>
-						<div class="cluster">
-							<Show
-								when={changed()}
-								fallback={
-									<Button
-										variant="outline"
-										disabled={busy()}
-										onClick={startNaming}
-									>
-										<Icon name="bookmark" size={18} />
-										{m.filter_table_save_current()}
-									</Button>
-								}
-							>
-								{(current) => (
-									<>
-										<Button
-											variant="outline"
-											disabled={busy()}
-											onClick={() => void save(current())}
-										>
-											<Icon name="bookmark" size={18} />
-											{m.filter_table_save_changes()}
-										</Button>
-										<Button
-											variant="ghost"
-											disabled={busy()}
-											onClick={startNaming}
-										>
-											{m.filter_table_save_new()}
-										</Button>
-									</>
-								)}
-							</Show>
-						</div>
-					</Show>
-					<Show when={canSave() && naming()}>
+					<Show when={canSave() && naming()} fallback={bar()}>
 						<form
 							class="stack"
 							onSubmit={(e) => {
@@ -281,35 +237,18 @@ export function SavedFilterFields(props: {
 								void save(name().trim())
 							}}
 						>
-							<FormRow
-								id={`${props.idPrefix}-name`}
-								label={m.filter_table_save_name()}
-								hint={
-									replaces()
-										? m.items_presets_replace_hint()
-										: m.items_presets_save_hint()
-								}
-							>
-								{(a) => (
-									<Input
-										{...a}
-										value={name()}
-										maxlength={SAVED_FILTER_NAME_MAX}
-										autocomplete="off"
-										onInput={(e) => setName(e.currentTarget.value)}
-									/>
-								)}
-							</FormRow>
-							<div class="cluster push-right">
-								<Button
-									variant="ghost"
-									onClick={() => {
-										setNaming(false)
-										band.focus()
-									}}
-								>
-									{m.common_cancel()}
-								</Button>
+							<div class="row">
+								<Input
+									id={`${props.idPrefix}-name`}
+									class="grow"
+									aria-label={m.filter_table_save_name()}
+									aria-describedby={`${props.idPrefix}-name-hint`}
+									placeholder={m.filter_table_save_name()}
+									value={name()}
+									maxlength={SAVED_FILTER_NAME_MAX}
+									autocomplete="off"
+									onInput={(e) => setName(e.currentTarget.value)}
+								/>
 								<Button
 									type="submit"
 									variant="outline"
@@ -317,11 +256,30 @@ export function SavedFilterFields(props: {
 								>
 									{m.common_save()}
 								</Button>
+								<Button
+									variant="ghost"
+									size="icon"
+									aria-label={m.common_cancel()}
+									title={m.common_cancel()}
+									onClick={() => {
+										setNaming(false)
+										band.focus()
+									}}
+								>
+									<Icon name="x" size={18} />
+								</Button>
 							</div>
+							<p
+								id={`${props.idPrefix}-name-hint`}
+								class="hint hide-empty"
+								role="status"
+							>
+								{replaces() ? m.items_presets_replace_hint() : ''}
+							</p>
 						</form>
 					</Show>
-				</Show>
-			</section>
+				</section>
+			</Show>
 			{props.children}
 			<ConfirmDialog
 				open={deleting() !== undefined}

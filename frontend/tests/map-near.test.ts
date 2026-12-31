@@ -164,7 +164,7 @@ test('the filter dialog applies and saves filters, and keeps the sorting', async
 	expect(await view.evaluate(PARAMS)).toEqual({ near: PIN.id, radius: '12', sort: 'updated' })
 	// The dialog stays, and its fields show what was applied.
 	expect(await view.evaluate(`document.querySelector('#sitefilter-radius').value`)).toBe('12')
-	const save = `[...document.querySelectorAll('.saved-filters button')].find((b) => b.textContent.trim() === '${messages.filter_table_save_changes}')`
+	const save = `document.querySelector('.saved-filters button[aria-label="${messages.filter_table_save_changes}"]')`
 	await until(view, `${savedFilter('Bei Oma')}.getAttribute('aria-pressed') === 'true'`)
 	expect(await view.evaluate(`!!${save}`)).toBe(false)
 

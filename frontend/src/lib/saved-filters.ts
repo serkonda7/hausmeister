@@ -51,3 +51,25 @@ export function useSavedFilters(
 	}
 	return { savedFilters, onSavedFiltersChange }
 }
+
+const recentKey = (table: SavedFilterTable) => `hm.recentFilters.${table}`
+
+/** The names of the saved filters used last on this device, the latest first. */
+export function recentSavedFilters(table: SavedFilterTable): string[] {
+	try {
+		const names: unknown = JSON.parse(localStorage.getItem(recentKey(table)) ?? '[]')
+		if (Array.isArray(names)) return names.filter((n) => typeof n === 'string')
+	} catch {
+		// Storage may be unavailable or contain invalid JSON.
+	}
+	return []
+}
+
+export function rememberSavedFilter(table: SavedFilterTable, name: string) {
+	const names = [name, ...recentSavedFilters(table).filter((n) => n !== name)].slice(0, 20)
+	try {
+		localStorage.setItem(recentKey(table), JSON.stringify(names))
+	} catch {
+		// The chips are then in alphabetical order.
+	}
+}
