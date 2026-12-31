@@ -527,7 +527,7 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 	}
 }
 
-/* Users and roles (src/components/admin/user-tabs.tsx). */
+/* Links between sibling pages, e.g. components/sites/add-page.tsx. */
 .page-tabs {
 	display: flex;
 	gap: var(--space-4);
@@ -545,6 +545,31 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 		}
 	}
 }
+/* The tabs are the title and share the header's line (components/admin/users-header.tsx). */
+.users-header {
+	/* Without room for both, the button goes above, so the tabs stay on the line. */
+	flex-wrap: wrap-reverse;
+	align-items: stretch;
+	padding-bottom: 0;
+	> .btn {
+		margin-left: auto;
+		margin-bottom: var(--space-3);
+	}
+	.page-tabs {
+		border-bottom: 0;
+		> a {
+			display: flex;
+			align-items: center;
+			gap: var(--space-2);
+			padding-top: 0;
+			padding-bottom: var(--space-3);
+			font-size: var(--text-xl);
+			line-height: var(--leading-xl);
+			font-weight: 600;
+			overflow-wrap: normal;
+		}
+	}
+}
 .role-rights {
 	display: flex;
 	flex-wrap: wrap;
@@ -554,8 +579,18 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 
 /* Keep sorting and all account actions within reach without sideways scrolling. */
 @media (width < 40rem) {
-	.users-header .btn {
-		padding-inline: var(--space-2);
+	.users-header {
+		.btn {
+			padding-inline: var(--space-2);
+		}
+		.page-tabs {
+			gap: var(--space-3);
+			> a {
+				gap: var(--space-1);
+				font-size: var(--text-base);
+				line-height: var(--leading-base);
+			}
+		}
 	}
 	.user-toolbar {
 		padding-top: 0;

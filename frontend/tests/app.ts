@@ -111,3 +111,20 @@ export async function until(view: Bun.WebView, expression: string) {
 		await Bun.sleep(50)
 	}
 }
+
+/** Opens the filter dialog of the items list. */
+export async function openFilters(view: Bun.WebView) {
+	const button = `document.querySelector('.items-index button[aria-haspopup="dialog"]')`
+	await until(view, `!!${button}`)
+	await view.evaluate(`${button}.click()`)
+	await until(view, `!!document.querySelector('dialog:modal #filter-save')`)
+}
+
+/** Picks a saved filter in the open filter dialog of the items list. */
+export async function pickSavedFilter(view: Bun.WebView, name: string) {
+	await until(view, `!!document.querySelector('#filter-saved')`)
+	await view.click('#filter-saved')
+	const option = `[...document.querySelectorAll('[role="option"]')].find((e) => e.checkVisibility() && e.textContent.trim() === '${name}')`
+	await until(view, `!!${option}`)
+	await view.evaluate(`${option}.click()`)
+}

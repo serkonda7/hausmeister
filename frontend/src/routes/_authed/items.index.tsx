@@ -9,7 +9,6 @@ import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js'
 import { ItemResults } from '~/components/items/item-card'
-import { ItemFilterPresets } from '~/components/items/item-filter-presets'
 import { ActiveFilterChips, ItemFilterSheet } from '~/components/items/item-filters'
 import { createSiteMatches, SiteMatchCount, SiteMatches } from '~/components/sites/search-matches'
 import { buttonVariants } from '~/components/ui/button'
@@ -175,7 +174,6 @@ function ItemsPage() {
 					</Show>
 				</div>
 				<div class="cluster">
-					<ItemFilterPresets search={search()} onChange={(s) => void go(s, true)} />
 					<Combobox
 						id="items-sort"
 						class="items-sort"

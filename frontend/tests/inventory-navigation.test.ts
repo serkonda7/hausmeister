@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import messages from 'shared/messages/de.json'
-import { ADMIN, openView, serveApp, until } from './app'
+import { ADMIN, openFilters, openView, pickSavedFilter, serveApp, until } from './app'
 
 const type = { id: 'tool', name: 'Werkzeug', parentId: null, children: [] }
 const location = { id: 'garage', name: 'Garage', parentId: null, children: [] }
@@ -73,16 +73,9 @@ test('applying saved filters replaces previous filters and keeps the inventory v
 	})
 	await using view = await openView({ width: 390, height: 844, phone: true })
 	await view.navigate(app.url('/items?view=grid&low=true&sort=created_desc'))
-	const saved = `document.querySelector('.items-index [aria-label="${messages.filter_table_saved}"]')`
-	await until(view, `!!${saved}`)
-	await view.evaluate(`${saved}.click()`)
-	const preset = `document.querySelector('dialog:modal button[title="Werkstatt"]')`
-	await until(view, `!!${preset}`)
-	await view.evaluate(`${preset}.click()`)
-	await until(
-		view,
-		`!document.querySelector('dialog:modal') && location.search.includes('type=tool')`,
-	)
+	await openFilters(view)
+	await pickSavedFilter(view, 'Werkstatt')
+	await until(view, `location.search.includes('type=tool')`)
 	expect(await view.evaluate('Object.fromEntries(new URLSearchParams(location.search))')).toEqual(
 		{
 			type: 'tool',

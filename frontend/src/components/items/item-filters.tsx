@@ -25,6 +25,7 @@ import {
 	patchSearch,
 	setAttributeFilter,
 } from '~/lib/items/list-search'
+import { ItemFilterPresets } from './item-filter-presets'
 
 type Props = {
 	search: ItemsSearch
@@ -175,7 +176,7 @@ function ItemFilterControls(props: Props) {
 	const tags = () => props.facets?.tags ?? []
 
 	return (
-		<div class="stack gap-3 inline-fields">
+		<>
 			<FormRow id="filter-type" label={m.item_field_type()} hint={m.items_filter_type_hint()}>
 				{(a) => (
 					<Combobox
@@ -333,7 +334,7 @@ function ItemFilterControls(props: Props) {
 					onChange={(on: boolean) => set({ upcomingDates: on || undefined })}
 				/>
 			</div>
-		</div>
+		</>
 	)
 }
 
@@ -433,7 +434,7 @@ function RangeFilter(props: {
 	)
 }
 
-/** The "Filter (n)" button with the controls in a sheet. */
+/** The "Filter (n)" button with the saved filters and the controls in a sheet. */
 export function ItemFilterSheet(props: Props & { total?: number }) {
 	const [open, setOpen] = createSignal(false)
 	const n = () => activeFilterCount(props.search)
@@ -472,7 +473,9 @@ export function ItemFilterSheet(props: Props & { total?: number }) {
 					</>
 				}
 			>
-				<ItemFilterControls {...props} />
+				<ItemFilterPresets search={props.search} onChange={props.onChange}>
+					<ItemFilterControls {...props} />
+				</ItemFilterPresets>
 			</Modal>
 		</>
 	)

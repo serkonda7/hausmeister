@@ -5,7 +5,7 @@ import type { RoleRow } from 'backend/src/admin/roles'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
 import { RoleDialog } from '~/components/admin/role-dialog'
-import { UserTabs } from '~/components/admin/user-tabs'
+import { UsersHeader } from '~/components/admin/users-header'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
@@ -90,16 +90,12 @@ function RolesPage() {
 	]
 	return (
 		<div class="stack gap-4">
-			<header class="page-header split users-header">
-				<h1 class="page-title row">
-					{m.roles_title()} <Pill variant="neutral">{roles.data?.length}</Pill>
-				</h1>
+			<UsersHeader title={m.roles_title()}>
 				<Button onClick={() => setDialog({})}>
 					<Icon name="plus" size={18} />
 					{m.roles_add()}
 				</Button>
-			</header>
-			<UserTabs />
+			</UsersHeader>
 			<DataTable
 				class="admin-table users-table roles-table"
 				{...persistedTableWidths('admin.roles')}

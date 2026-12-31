@@ -14,7 +14,7 @@ import type { ReassignItemsInput } from 'shared/src/items/inputs'
 import { m } from 'shared/src/paraglide/messages'
 import { createMemo, createSignal, Show } from 'solid-js'
 import { InviteButton, PendingInvites } from '~/components/admin/invites'
-import { UserTabs } from '~/components/admin/user-tabs'
+import { UsersHeader } from '~/components/admin/users-header'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Combobox } from '~/components/ui/combobox'
@@ -134,13 +134,9 @@ function UsersPage() {
 	]
 	return (
 		<div class="stack gap-4">
-			<header class="page-header split users-header">
-				<h1 class="page-title row">
-					{m.admin_nav_users()} <Pill variant="neutral">{users.data?.length}</Pill>
-				</h1>
+			<UsersHeader title={m.admin_nav_users()}>
 				<InviteButton />
-			</header>
-			<UserTabs />
+			</UsersHeader>
 			<div>
 				<div class="user-toolbar split gap-3">
 					<SearchBar

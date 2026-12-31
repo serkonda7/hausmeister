@@ -176,7 +176,8 @@ test('the upload queue of a location asks while files are missing', async () => 
 	await view.evaluate(leave)
 	await until(view, `!!${DIALOG}`)
 	await view.evaluate(answer(messages.hm_upload_leave))
-	await until(view, at('/items'))
+	// The address changes first; the queue stays until the next page has loaded.
+	await until(view, `${at('/items')} && !document.querySelector('${input}')`)
 	// The file still waiting is not sent any more.
 	await view.evaluate(`window.uploads[0].end(201, { photo: { id: 'p' } })`)
 	await Bun.sleep(200)

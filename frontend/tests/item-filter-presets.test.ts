@@ -9,7 +9,7 @@ import {
 	toPresetValues,
 } from '../src/lib/items/filter-presets'
 import type { ItemsSearch } from '../src/lib/items/list-search'
-import { ADMIN, openView, serveApp, until } from './app'
+import { ADMIN, openFilters, openView, pickSavedFilter, serveApp, until } from './app'
 
 const FULL: ItemsSearch = {
 	q: '12',
@@ -86,7 +86,6 @@ const SAVED: SavedFilter[] = [
 	},
 	{ name: 'Garage', values: { loc: 'garage', low: 'true' } },
 ]
-const DIALOG = `document.querySelector('dialog:modal')`
 const button = (text: string) =>
 	`[...document.querySelectorAll('dialog:modal button')].find((b) => b.textContent.trim() === '${text}')`
 
@@ -102,8 +101,7 @@ for (const width of [360, 1280]) {
 		})
 		await using view = await openView({ width, height: 800, phone: width < 600 })
 		await view.navigate(app.url('/items?sort=updated_desc'))
-		const trigger = `document.querySelector('.items-index button[aria-label="${messages.filter_table_saved}"]')`
-		await until(view, `!!${trigger}`)
+		await openFilters(view)
 		// Records what the page sends.
 		await view.evaluate(`(() => {
 			const send = window.fetch
@@ -114,12 +112,10 @@ for (const width of [360, 1280]) {
 			}
 		})()`)
 
-		await view.evaluate(`${trigger}.click()`)
-		await until(view, `!!${button('Akku')}`)
-		expect(await view.evaluate(`document.querySelector('#filter-preset-name').disabled`)).toBe(
-			true,
-		)
-		await view.evaluate(`${button('Akku')}.click()`)
+		const name = `document.querySelector('#filter-save')`
+		const field = `document.querySelector('#filter-saved')`
+		expect(await view.evaluate(`${name}.disabled`)).toBe(true)
+		await pickSavedFilter(view, 'Akku')
 		// The deleted field is left out, the sorting stays.
 		await until(view, `new URLSearchParams(location.search).get('type') === 'tool'`)
 		const params = `Object.fromEntries(new URLSearchParams(location.search))`
@@ -130,26 +126,37 @@ for (const width of [360, 1280]) {
 		})
 		await until(view, `!!document.querySelector('.toast')`)
 
-		await until(view, `!${DIALOG}`)
-		await view.evaluate(`${trigger}.click()`)
-		await until(view, `!!${button('Akku')}`)
-		await view.click('#filter-preset-name')
+		// The dialog stays, shows what was applied and offers to replace it.
+		await until(view, `${field}.value === 'Akku' && ${name}.value === 'Akku'`)
+		const submit = `document.querySelector('dialog:modal button[type="submit"]')`
+		expect(await view.evaluate(`${submit}.disabled`)).toBe(false)
+		expect(
+			await view.evaluate(
+				`(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector('dialog:modal .inline-fields'))`,
+			),
+		).toBe(true)
+
+		await view.evaluate(`${name}.select()`)
+		await view.click('#filter-save')
+		await view.evaluate(`${name}.select()`)
 		await view.type('Neu')
 		saved.push({ name: 'Neu', values: { type: 'tool', attr: ['{"key":"power","min":5}'] } })
-		await view.evaluate(`${button(messages.common_save)}.click()`)
-		await until(view, `${button('Neu')}?.getAttribute('aria-current') === 'true'`)
-		await until(view, `document.querySelector('#filter-preset-name').value === ''`)
+		await view.evaluate(`${submit}.click()`)
+		await until(view, `${field}.value === 'Neu' && ${submit}.disabled`)
 		expect(JSON.parse(await view.evaluate(`window.sent[0]`))).toEqual({
 			table: 'items',
 			...saved[2],
 		})
 
+		await pickSavedFilter(view, 'Garage')
 		const remove = messages.items_presets_delete.replace('{name}', 'Garage')
-		await view.evaluate(`document.querySelector('[aria-label="${remove}"]').click()`)
+		const trash = `document.querySelector('[aria-label="${remove}"]')`
+		await until(view, `!!${trash}`)
+		await view.evaluate(`${trash}.click()`)
 		await until(view, `!!${button(messages.filter_table_saved_delete)}`)
 		saved.splice(1, 1)
 		await view.evaluate(`${button(messages.filter_table_saved_delete)}.click()`)
-		await until(view, `!!${button('Akku')} && !${button('Garage')}`)
+		await until(view, `!${trash} && ${field}.value === ''`)
 		expect(JSON.parse(await view.evaluate(`window.sent[1]`))).toEqual({
 			table: 'items',
 			name: 'Garage',
