@@ -374,6 +374,40 @@
 	--pill-color: var(--success);
 }
 
+/* Saved filters above the fields of a filter dialog (src/components/ui/saved-filter-fields.tsx), as wide as the dialog. */
+.saved-filters {
+	margin-inline: calc(-1 * var(--space-4));
+	padding: var(--space-3) var(--space-4) var(--space-4);
+	border-block: 1px solid var(--border);
+	background: var(--card);
+	outline: none;
+}
+/* Stays in view where there is room for it and the fields. */
+@media (min-width: 48rem) and (min-height: 40rem) {
+	.saved-filters-sticky {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+	}
+	/* Fields reached with the keyboard stop below it. */
+	.modal-body:has(.saved-filters-sticky) {
+		scroll-padding-top: 11rem;
+	}
+}
+.saved-filter {
+	max-width: 100%;
+	border-radius: 999px;
+	&[aria-pressed="true"] {
+		border-color: var(--primary);
+		background: var(--primary-tint);
+		color: var(--primary);
+	}
+}
+.saved-filter-changed {
+	border-color: var(--primary);
+	border-style: dashed;
+}
+
 /* Entry animations for menus and toasts; keep them subtle. */
 @keyframes hm-fade-in {
 	from {

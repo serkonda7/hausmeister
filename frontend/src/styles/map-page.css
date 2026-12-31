@@ -184,12 +184,6 @@
 	margin-inline: auto;
 	width: 100%;
 }
-/* The tabs of the pages that add something (components/sites/add-page.tsx) bring their own line. */
-.siteform > .page-header:has(+ .page-tabs) {
-	border-bottom: 0;
-	padding-bottom: 0;
-	margin-bottom: calc(-1 * var(--space-3));
-}
 /* The button sits inside the input, so full coordinates fit on phones. */
 .siteform-position {
 	position: relative;

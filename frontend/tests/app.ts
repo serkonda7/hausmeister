@@ -117,14 +117,15 @@ export async function openFilters(view: Bun.WebView) {
 	const button = `document.querySelector('.items-index button[aria-haspopup="dialog"]')`
 	await until(view, `!!${button}`)
 	await view.evaluate(`${button}.click()`)
-	await until(view, `!!document.querySelector('dialog:modal #filter-save')`)
+	await until(view, `!!document.querySelector('dialog:modal .saved-filters')`)
 }
 
-/** Picks a saved filter in the open filter dialog of the items list. */
+/** The button of a saved filter in the open filter dialog. */
+export const savedFilter = (name: string) =>
+	`document.querySelector('dialog:modal .saved-filter[title="${name}"]')`
+
+/** Picks a saved filter in the open filter dialog. */
 export async function pickSavedFilter(view: Bun.WebView, name: string) {
-	await until(view, `!!document.querySelector('#filter-saved')`)
-	await view.click('#filter-saved')
-	const option = `[...document.querySelectorAll('[role="option"]')].find((e) => e.checkVisibility() && e.textContent.trim() === '${name}')`
-	await until(view, `!!${option}`)
-	await view.evaluate(`${option}.click()`)
+	await until(view, `!!${savedFilter(name)}`)
+	await view.evaluate(`${savedFilter(name)}.click()`)
 }

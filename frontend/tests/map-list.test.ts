@@ -69,7 +69,7 @@ test('cancelling a new entry leads back to the page before, whatever tab is open
 	await until(view, `${NAMES} === 'Burg Fels'`)
 	await view.evaluate(`document.querySelector('.sitebar a[href="/map/new"]').click()`)
 	await until(view, `!!document.querySelector('#site-position')`)
-	await view.evaluate(clickText('.page-tabs a', messages.mappin_kind))
+	await view.evaluate(clickText('.page-tabs a', messages.mapadd_pin))
 	await until(view, `!!document.querySelector('#pin-name')`)
 
 	// Something entered: it asks first, and staying keeps the page.

@@ -48,7 +48,7 @@ for (const width of [320, 1280]) {
 		await until(view, `!!document.querySelector('dialog:modal #filter-type')`)
 		expect(
 			await view.evaluate(
-				`[...document.querySelectorAll('dialog:modal .inline-fields')].some(e => e.scrollWidth <= e.clientWidth)`,
+				`(e => e.scrollWidth <= e.clientWidth)(document.querySelector('dialog:modal .modal-body'))`,
 			),
 		).toBe(true)
 		await view.evaluate(`document.querySelector('dialog:modal').requestClose()`)

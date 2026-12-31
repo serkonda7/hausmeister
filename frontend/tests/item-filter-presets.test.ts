@@ -9,7 +9,7 @@ import {
 	toPresetValues,
 } from '../src/lib/items/filter-presets'
 import type { ItemsSearch } from '../src/lib/items/list-search'
-import { ADMIN, openFilters, openView, pickSavedFilter, serveApp, until } from './app'
+import { ADMIN, openFilters, openView, pickSavedFilter, savedFilter, serveApp, until } from './app'
 
 const FULL: ItemsSearch = {
 	q: '12',
@@ -112,9 +112,10 @@ for (const width of [360, 1280]) {
 			}
 		})()`)
 
-		const name = `document.querySelector('#filter-save')`
-		const field = `document.querySelector('#filter-saved')`
-		expect(await view.evaluate(`${name}.disabled`)).toBe(true)
+		const state = (name: string) => `${savedFilter(name)}?.getAttribute('aria-pressed')`
+		await until(view, `!!${savedFilter('Akku')}`)
+		// Nothing is filtered, so there is nothing to save.
+		expect(await view.evaluate(`!!${button(messages.filter_table_save_current)}`)).toBe(false)
 		await pickSavedFilter(view, 'Akku')
 		// The deleted field is left out, the sorting stays.
 		await until(view, `new URLSearchParams(location.search).get('type') === 'tool'`)
@@ -126,29 +127,35 @@ for (const width of [360, 1280]) {
 		})
 		await until(view, `!!document.querySelector('.toast')`)
 
-		// The dialog stays, shows what was applied and offers to replace it.
-		await until(view, `${field}.value === 'Akku' && ${name}.value === 'Akku'`)
-		const submit = `document.querySelector('dialog:modal button[type="submit"]')`
-		expect(await view.evaluate(`${submit}.disabled`)).toBe(false)
+		// The dialog stays and offers to replace the outdated filter or to save a new one.
+		await until(view, `!!${button(messages.filter_table_save_changes)}`)
+		expect(await view.evaluate(`${savedFilter('Akku')}.textContent`)).toContain(
+			messages.filter_table_saved_changed,
+		)
+		await view.evaluate(`${button(messages.filter_table_save_new)}.click()`)
+		await until(view, `document.activeElement?.id === 'filter-name'`)
 		expect(
 			await view.evaluate(
-				`(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector('dialog:modal .inline-fields'))`,
+				`(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector('dialog:modal .modal-body'))`,
 			),
 		).toBe(true)
-
-		await view.evaluate(`${name}.select()`)
-		await view.click('#filter-save')
-		await view.evaluate(`${name}.select()`)
 		await view.type('Neu')
 		saved.push({ name: 'Neu', values: { type: 'tool', attr: ['{"key":"power","min":5}'] } })
-		await view.evaluate(`${submit}.click()`)
-		await until(view, `${field}.value === 'Neu' && ${submit}.disabled`)
+		await view.evaluate(`${button(messages.common_save)}.click()`)
+		await until(view, `${state('Neu')} === 'true' && !document.querySelector('#filter-name')`)
 		expect(JSON.parse(await view.evaluate(`window.sent[0]`))).toEqual({
 			table: 'items',
 			...saved[2],
 		})
 
 		await pickSavedFilter(view, 'Garage')
+		await until(view, `${state('Garage')} === 'true'`)
+		// A second tap takes its filters back, and keeps the sorting.
+		await pickSavedFilter(view, 'Garage')
+		await until(view, `${state('Garage')} === 'false'`)
+		expect(await view.evaluate(params)).toEqual({ sort: 'updated_desc' })
+
+		await view.evaluate(`${button(messages.filter_table_saved_edit)}.click()`)
 		const remove = messages.items_presets_delete.replace('{name}', 'Garage')
 		const trash = `document.querySelector('[aria-label="${remove}"]')`
 		await until(view, `!!${trash}`)
@@ -156,10 +163,26 @@ for (const width of [360, 1280]) {
 		await until(view, `!!${button(messages.filter_table_saved_delete)}`)
 		saved.splice(1, 1)
 		await view.evaluate(`${button(messages.filter_table_saved_delete)}.click()`)
-		await until(view, `!${trash} && ${field}.value === ''`)
+		await until(view, `!${trash}`)
 		expect(JSON.parse(await view.evaluate(`window.sent[1]`))).toEqual({
 			table: 'items',
 			name: 'Garage',
 		})
 	}, 60_000)
 }
+
+test('many saved filters are collapsed, but not the one in effect', async () => {
+	const names = Array.from({ length: 9 }, (_, i) => `Preis ${i + 1}`)
+	await using app = serveApp(ADMIN, {
+		'savedFilters.list': names.map((name, i) => ({ name, values: { pmin: String(i + 1) } })),
+	})
+	await using view = await openView({ width: 1280, height: 800 })
+	await view.navigate(app.url('/items?pmin=9'))
+	await openFilters(view)
+	const shown = `[...document.querySelectorAll('.saved-filter')].map((b) => b.title).join()`
+	await until(view, `${shown} === '${[...names.slice(0, 6), 'Preis 9'].join()}'`)
+	await view.evaluate(
+		`${button(messages.filter_table_saved_all.replace('{count}', '9'))}.click()`,
+	)
+	await until(view, `${shown} === '${names.join()}'`)
+})

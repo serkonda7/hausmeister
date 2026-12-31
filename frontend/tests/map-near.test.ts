@@ -7,7 +7,7 @@ import type { SavedFilter } from 'shared/src/saved-filters'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { fromSiteValues, toSiteValues } from '../src/lib/sites/filter-presets'
 import { parseMapSearch, patchSiteSearch } from '../src/lib/sites/list-search'
-import { ADMIN, openView, serveApp, until } from './app'
+import { ADMIN, openView, pickSavedFilter, savedFilter, serveApp, until } from './app'
 
 const site = (n: number, name: string): SiteListRow => ({
 	id: `01900000-0000-7000-8000-00000000001${n}`,
@@ -156,33 +156,21 @@ test('the filter dialog applies and saves filters, and keeps the sorting', async
 	})
 	await using view = await openView({ width: 390, height: 844, phone: true })
 	const open = `document.querySelector('.sitebar button[aria-haspopup="dialog"]').click()`
-	const field = `document.querySelector('#sitefilter-saved')`
-	const pick = async (name: string) => {
-		await until(view, `!!${field}`)
-		await view.click('#sitefilter-saved')
-		const option = `[...document.querySelectorAll('[role="option"]')].find((e) => e.checkVisibility() && e.textContent.trim() === '${name}')`
-		await until(view, `!!${option}`)
-		await view.evaluate(`${option}.click()`)
-	}
 	await view.navigate(app.url('/sites?q=burg&sort=updated'))
 	await until(view, `${NAMES} === 'Burg Fels'`)
 	await view.evaluate(open)
-	await pick('Bei Oma')
+	await pickSavedFilter(view, 'Bei Oma')
 	await until(view, `${NAMES} === 'Alte Mühle,Oma'`)
 	expect(await view.evaluate(PARAMS)).toEqual({ near: PIN.id, radius: '12', sort: 'updated' })
 	// The dialog stays, and its fields show what was applied.
 	expect(await view.evaluate(`document.querySelector('#sitefilter-radius').value`)).toBe('12')
-	const save = `document.querySelector('dialog:modal button[type="submit"]')`
-	const name = `document.querySelector('#sitefilter-save')`
-	expect(await view.evaluate(`${name}.value`)).toBe('Bei Oma')
-	expect(await view.evaluate(`${save}.disabled`)).toBe(true)
+	const save = `[...document.querySelectorAll('.saved-filters button')].find((b) => b.textContent.trim() === '${messages.filter_table_save_changes}')`
+	await until(view, `${savedFilter('Bei Oma')}.getAttribute('aria-pressed') === 'true'`)
+	expect(await view.evaluate(`!!${save}`)).toBe(false)
 
 	// Changed, it can be saved under the same name, which replaces it.
 	await view.evaluate(setRadius('5'))
-	await until(view, `${NAMES} === 'Oma' && !${save}.disabled`)
-	expect(await view.evaluate(`${name}.closest('form').textContent`)).toContain(
-		messages.items_presets_replace_hint,
-	)
+	await until(view, `${NAMES} === 'Oma' && !!${save}`)
 	await view.evaluate(`(() => { window.sent = []; const send = window.fetch; window.fetch = (...a) => {
 		window.sent.push(String(a[0]?.url ?? a[0])); return send(...a) } })()`)
 	await view.evaluate(`${save}.click()`)
@@ -192,7 +180,7 @@ test('the filter dialog applies and saves filters, and keeps the sorting', async
 	await view.navigate(app.url(`/sites?near=${PIN.id}&sort=distance`))
 	await until(view, `${NAMES} === 'Oma,Alte Mühle' || ${NAMES} === 'Oma'`)
 	await view.evaluate(open)
-	await pick('Mühlen')
+	await pickSavedFilter(view, 'Mühlen')
 	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels'`)
 	expect(await view.evaluate(PARAMS)).toEqual({ cat: '["mill"]' })
 }, 60_000)

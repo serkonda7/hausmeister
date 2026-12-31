@@ -2,7 +2,7 @@
 import { Link } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import type { JSX } from 'solid-js'
-import { PageHeader } from '~/components/ui/page-header'
+import { TabsHeader } from '~/components/ui/tabs-header'
 import type { NewSiteSearch } from '~/lib/sites/list-search'
 
 export function AddPage(props: {
@@ -13,29 +13,34 @@ export function AddPage(props: {
 }) {
 	return (
 		<div class="siteform stack gap-4">
-			<PageHeader title={props.title} />
-			{/* Tabs are no steps of the history: cancelling leads to the page before all of them. */}
-			<nav class="page-tabs" aria-label={m.mapadd_tabs()}>
-				<Link
-					to="/map/new"
-					replace
-					search={props.spot ?? {}}
-					activeOptions={{ includeSearch: false }}
-				>
-					{m.mapadd_entry()}
-				</Link>
-				<Link
-					to="/map/pin"
-					replace
-					search={props.spot ?? {}}
-					activeOptions={{ includeSearch: false }}
-				>
-					{m.mappin_kind()}
-				</Link>
-				<Link to="/map/import" replace>
-					{m.mapadd_import()}
-				</Link>
-			</nav>
+			<TabsHeader
+				title={props.title}
+				label={m.mapadd_tabs()}
+				tabs={
+					// No steps of the history: cancelling leads to the page before all of them.
+					<>
+						<Link
+							to="/map/new"
+							replace
+							search={props.spot ?? {}}
+							activeOptions={{ includeSearch: false }}
+						>
+							{m.mapadd_entry()}
+						</Link>
+						<Link
+							to="/map/pin"
+							replace
+							search={props.spot ?? {}}
+							activeOptions={{ includeSearch: false }}
+						>
+							{m.mapadd_pin()}
+						</Link>
+						<Link to="/map/import" replace>
+							{m.mapadd_import()}
+						</Link>
+					</>
+				}
+			/>
 			{props.children}
 		</div>
 	)

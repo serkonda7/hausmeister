@@ -527,46 +527,43 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 	}
 }
 
-/* Links between sibling pages, e.g. components/sites/add-page.tsx. */
-.page-tabs {
-	display: flex;
-	gap: var(--space-4);
-	border-bottom: 1px solid var(--border);
-	> a {
-		margin-bottom: -1px;
-		border-bottom: 2px solid transparent;
-		padding-block: var(--space-2);
-		font-size: var(--text-sm);
-		font-weight: 500;
-		color: var(--muted-foreground);
-		&:is(:hover, [aria-current="page"]) {
-			color: var(--primary);
-			border-color: currentColor;
-		}
-	}
-}
-/* The tabs are the title and share the header's line (components/admin/users-header.tsx). */
-.users-header {
+/* The tabs are the title and share the header's line (components/ui/tabs-header.tsx). */
+.tabs-header {
 	/* Without room for both, the button goes above, so the tabs stay on the line. */
 	flex-wrap: wrap-reverse;
 	align-items: stretch;
 	padding-bottom: 0;
 	> .btn {
 		margin-left: auto;
-		margin-bottom: var(--space-3);
+		margin-bottom: var(--space-1);
 	}
-	.page-tabs {
-		border-bottom: 0;
+}
+.page-tabs {
+	display: flex;
+	gap: var(--space-4);
+	> a {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin-bottom: -1px;
+		border-bottom: 2px solid transparent;
+		padding-bottom: var(--space-1);
+		font-size: var(--text-base);
+		line-height: var(--leading-base);
+		font-weight: 600;
+		overflow-wrap: normal;
+		color: var(--muted-foreground);
+		&:is(:hover, [aria-current="page"]) {
+			color: var(--primary);
+			border-color: currentColor;
+		}
+	}
+	@media (width < 40rem) {
+		gap: var(--space-3);
 		> a {
-			display: flex;
-			align-items: center;
-			gap: var(--space-2);
-			padding-top: 0;
-			padding-bottom: var(--space-3);
-			font-size: var(--text-xl);
-			line-height: var(--leading-xl);
-			font-weight: 600;
-			overflow-wrap: normal;
+			/* A full touch target, also without a button beside it. */
+			min-height: var(--control-height);
+			gap: var(--space-1);
 		}
 	}
 }
@@ -579,18 +576,8 @@ tr:not(:has(.tag-name)) > .admin-items:has(a:hover) {
 
 /* Keep sorting and all account actions within reach without sideways scrolling. */
 @media (width < 40rem) {
-	.users-header {
-		.btn {
-			padding-inline: var(--space-2);
-		}
-		.page-tabs {
-			gap: var(--space-3);
-			> a {
-				gap: var(--space-1);
-				font-size: var(--text-base);
-				line-height: var(--leading-base);
-			}
-		}
+	.tabs-header .btn {
+		padding-inline: var(--space-2);
 	}
 	.user-toolbar {
 		padding-top: 0;

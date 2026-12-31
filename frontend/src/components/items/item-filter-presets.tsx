@@ -1,4 +1,4 @@
-// The user's saved filters of the items list, around the fields of the filter dialog.
+// The user's saved filters of the items list, above the fields of the filter dialog.
 import { useQueryClient } from '@tanstack/solid-query'
 import { errorCode } from 'shared/src/error-text'
 import { m } from 'shared/src/paraglide/messages'
@@ -58,6 +58,12 @@ export function ItemFilterPresets(props: {
 			narrowed={!!props.search.q || activeFilterCount(props.search) > 0}
 			normalize={(values) => toPresetValues(fromPresetValues(values))}
 			onApply={apply}
+			onClear={() => {
+				latest++
+				props.onChange(
+					patchSearch({}, { sort: props.search.sort, view: props.search.view }),
+				)
+			}}
 		>
 			{props.children}
 		</SavedFilterFields>

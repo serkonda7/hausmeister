@@ -208,7 +208,7 @@
 /* Empty home sections stay mounted while hidden. Count only visible siblings. */
 .page-section:not(
 	:nth-child(1 of :not([hidden])),
-	:is(.page-header, .page-tabs) + *,
+	.page-header + *,
 	.page-header ~ :nth-child(2 of :not([hidden]))
 ) {
 	border-top: 1px solid var(--border);

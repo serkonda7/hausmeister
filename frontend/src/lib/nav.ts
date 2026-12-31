@@ -60,6 +60,7 @@ const SITES: NavEntry = {
 	icon: 'list',
 	needs: 'map.read',
 	sharesFilters: true,
+	add: { to: '/map/new', label: m.nav_map_add, needs: 'map.write' },
 }
 const BIBLIOGRAPHY: NavEntry = {
 	to: '/bibliography',
