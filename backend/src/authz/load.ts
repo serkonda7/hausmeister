@@ -115,20 +115,32 @@ export function requireItemForCtx(
 	return found
 }
 
-/** Active people who can edit this item. Callers must authorize access before exposing names. */
-export function eligibleEditors(db: DbOrTx, itemId: string) {
-	const item = db.select().from(items).where(eq(items.id, itemId)).get()
-	if (!item) return []
-	const grants = db.select().from(itemGrants).where(eq(itemGrants.itemId, itemId)).all()
+/** Active users at `min` or above on the item, by name; `only` limits who is checked. */
+function peopleAtLeast(db: DbOrTx, item: ItemAuthFields, min: Level, only?: readonly string[]) {
+	const grants = db.select().from(itemGrants).where(eq(itemGrants.itemId, item.id)).all()
 	return db
 		.select({ id: users.id, name: users.displayName, role: roles })
 		.from(users)
 		.innerJoin(roles, eq(roles.id, users.role))
-		.where(isNull(users.disabledAt))
+		.where(and(isNull(users.disabledAt), only && inArray(users.id, [...only])))
 		.orderBy(users.displayName)
 		.all()
-		.filter((u) =>
-			atLeast(itemLevel({ userId: u.id, ...callerOf(u.role) }, item, grants), 'edit'),
-		)
+		.filter((u) => atLeast(itemLevel({ userId: u.id, ...callerOf(u.role) }, item, grants), min))
 		.map(({ id, name }) => ({ id, name }))
+}
+
+/** Active people who can edit this item. Callers must authorize access before exposing names. */
+export function eligibleEditors(db: DbOrTx, itemId: string) {
+	const item = db.select().from(items).where(eq(items.id, itemId)).get()
+	return item ? peopleAtLeast(db, item, 'edit') : []
+}
+
+/** Which of `userIds` are active and can see the item. */
+export function usersWhoSee(
+	db: DbOrTx,
+	item: ItemAuthFields,
+	userIds: readonly string[],
+): Set<string> {
+	if (userIds.length === 0) return new Set()
+	return new Set(peopleAtLeast(db, item, 'view', userIds).map((u) => u.id))
 }

@@ -199,6 +199,14 @@
 .stock-line {
 	gap: var(--space-1) var(--space-3);
 }
+/* One portion of a split stock: numbers left, its −1 / +1 right. */
+.stock-portion {
+	padding-block: var(--space-2);
+}
+/* Names need more room than the default segment. */
+.portion-choice {
+	--segmented-control-min-width: 8rem;
+}
 
 /* Item history (src/components/items/item-history.tsx). */
 .history-entry {
@@ -539,4 +547,9 @@
 		min-height: var(--control-height);
 		white-space: nowrap;
 	}
+}
+
+/* One person's fields in the split dialog. */
+.split-portion {
+	padding-block: var(--space-3);
 }

@@ -13,6 +13,7 @@ import { levelLabel, personLabel } from '~/lib/items/labels'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 
 type Level = (typeof GRANT_LEVELS)[number]
 const CAPPED_LEVELS: readonly Level[] = ['view', 'use']
@@ -26,18 +27,18 @@ export function ItemSharing(props: {
 }) {
 	const qc = useQueryClient()
 	const principals = useQuery(() => principalsQuery())
+	const people = steadyData(principals)
 	const [target, setTarget] = createSignal('')
 	const [level, setLevel] = createSignal<Level>('view')
 	useUnsavedChanges(() => !!target() || level() !== 'view')
 	const [busy, setBusy] = createSignal(false)
 
 	const refresh = () => qc.invalidateQueries({ queryKey: ['items'] })
-	const isCapped = (id: string) =>
-		principals.data?.users.find((u) => u.id === id)?.canOwn === false
+	const isCapped = (id: string) => people()?.users.find((u) => u.id === id)?.canOwn === false
 
 	const candidates = createMemo(() => {
 		const taken = new Set(props.grants.map((g) => g.principalId))
-		return (principals.data?.users ?? [])
+		return (people()?.users ?? [])
 			.filter((u) => u.id !== props.meId && u.id !== props.owner.id && !taken.has(u.id))
 			.map((u) => ({ value: u.id, label: personLabel(u) }))
 	})

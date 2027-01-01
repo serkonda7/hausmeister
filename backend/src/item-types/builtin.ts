@@ -30,6 +30,7 @@ import type { AppDb, AppTx } from '../db/client'
 import { builtinTypeConflicts, builtinTypes, events, items, itemTypes } from '../db/schema'
 import { recordEvent } from '../history/record'
 import { adminAudience, notify } from '../notifications/service'
+import { endSplitsOfType } from '../stock/service'
 import {
 	fieldChanges,
 	type ItemMigration,
@@ -374,6 +375,7 @@ function updateBuiltin(
 		.where(eq(itemTypes.id, typeId))
 		.run()
 	saveMigrations(tx, null, typeId, migrations)
+	if (next.tracking !== 'stock') endSplitsOfType(tx, null, typeId)
 	recordEvent(tx, {
 		actorId: null,
 		action: 'item_type.updated',

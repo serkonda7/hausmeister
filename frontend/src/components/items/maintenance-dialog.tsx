@@ -16,6 +16,7 @@ import { inputClass } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { useFormChanges } from '~/components/unsaved-changes'
 import { rpc } from '~/lib/rpc'
+import { steadyData } from '~/lib/steady-data'
 import { useItemWrite } from './use-item-write'
 
 export type MaintenanceTask = {
@@ -62,6 +63,7 @@ export function MaintenanceDialog(props: {
 	const task = 'task' in state ? state.task : undefined
 	const entry = 'entry' in state ? state.entry : undefined
 	const files = useQuery(() => attachmentsQuery(props.itemId))
+	const fileData = steadyData(files)
 	const { write, busy } = useItemWrite()
 	const today = isoDayInBerlin()
 	const earliest = addDays(task && task.dueOn > today ? task.dueOn : today, 1)
@@ -357,7 +359,7 @@ export function MaintenanceDialog(props: {
 						</label>
 						<MultiCombobox
 							id="mt-docs"
-							options={(files.data?.attachments ?? []).map((a) => ({
+							options={(fileData()?.attachments ?? []).map((a) => ({
 								value: a.id,
 								label: a.originalName ?? a.id,
 							}))}

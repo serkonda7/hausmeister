@@ -29,6 +29,7 @@ import { itemTypeQuery, itemTypesQuery } from '~/lib/item-types/queries'
 import { statusLabel } from '~/lib/items/labels'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 import { itemTransferQuery } from '~/lib/transfers/queries'
 import { applyAttributeErrors } from './item-form'
 import { ItemSharing } from './item-sharing'
@@ -48,7 +49,8 @@ export function ItemActionMenu(props: DetailProps) {
 	const perms = () => props.detail.permissions
 	const navigate = useNavigate()
 	const pending = useQuery(() => itemTransferQuery(props.detail.item.id))
-	const canOffer = () => perms().canTransfer && pending.isSuccess && !pending.data
+	const transfer = steadyData(pending)
+	const canOffer = () => perms().canTransfer && pending.isSuccess && !transfer()
 	const ownerLabel = () =>
 		perms().canChangeOwner ? m.item_action_owner() : m.transfers_action_start()
 	return (
@@ -305,9 +307,11 @@ function StatusAction(props: DialogProps) {
 function TypeAction(props: DialogProps) {
 	const { write, busy } = useItemWrite()
 	const types = useQuery(() => itemTypesQuery(false))
+	const typeTree = steadyData(types)
 	const [to, setTo] = createSignal('')
 	const [preview, setPreview] = createSignal<Extract<TypeChangeResult, { status: 'preview' }>>()
 	const target = useQuery(() => ({ ...itemTypeQuery(to()), enabled: !!to() }))
+	const targetType = steadyData(target)
 	const form = createForm(() => ({
 		defaultValues: { attributes: {} as Record<string, unknown> },
 		onSubmit: ({ value }) => confirm(value.attributes),
@@ -315,9 +319,9 @@ function TypeAction(props: DialogProps) {
 	const oldLabel = (k: string) =>
 		props.detail.type.effectiveFields.find((f) => f.key === k)?.label ?? k
 	const newLabel = (k: string) =>
-		target.data?.effectiveFields.find((f) => f.key === k)?.label ?? k
+		targetType()?.effectiveFields.find((f) => f.key === k)?.label ?? k
 	const missingFields = createMemo(() =>
-		(target.data?.effectiveFields ?? []).filter((f) =>
+		(targetType()?.effectiveFields ?? []).filter((f) =>
 			preview()?.plan.missingRequired.includes(f.key),
 		),
 	)
@@ -347,7 +351,7 @@ function TypeAction(props: DialogProps) {
 					attributes: extra,
 				}),
 			{
-				success: m.item_type_changed({ type: target.data?.name ?? '' }),
+				success: m.item_type_changed({ type: targetType()?.name ?? '' }),
 				onError: (err) => {
 					const p = parseItemsError(err)
 					if (p.code === 'ATTRIBUTES_INVALID')
@@ -408,7 +412,7 @@ function TypeAction(props: DialogProps) {
 				<Combobox
 					id="type-change-to"
 					value={to()}
-					options={typeOptions(types.data ?? [], (t) => t.id !== props.detail.type.id)}
+					options={typeOptions(typeTree() ?? [], (t) => t.id !== props.detail.type.id)}
 					emptyLabel={m.item_type_pick()}
 					onChange={(v) => {
 						setTo(v)
@@ -420,7 +424,7 @@ function TypeAction(props: DialogProps) {
 				{(p) => (
 					<div class="soft-box gap-3" data-testid="type-preview" aria-live="polite">
 						<p class="small">
-							{m.item_type_preview_intro({ type: target.data?.name ?? '' })}
+							{m.item_type_preview_intro({ type: targetType()?.name ?? '' })}
 						</p>
 						<List
 							title={m.item_type_kept()}

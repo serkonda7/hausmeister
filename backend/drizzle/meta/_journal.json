@@ -281,6 +281,13 @@
       "when": 1798710881391,
       "tag": "0039_remove_unassigned_ratings",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1798764107272,
+      "tag": "0040_narrow_maverick",
+      "breakpoints": true
     }
   ]
 }

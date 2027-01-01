@@ -607,6 +607,30 @@ export const transfers = sqliteTable(
 )
 
 /**
+ * A split stock item's portions, one per person and at most one shared one (user_id NULL); no rows = not split.
+ * While split, items.quantity is their sum and items.min_quantity is NULL (stock/service.ts).
+ * Users are disabled, never deleted: `restrict` keeps the sum right.
+ */
+export const itemStocks = sqliteTable(
+	'item_stocks',
+	{
+		id: id(),
+		itemId: text('item_id')
+			.notNull()
+			.references(() => items.id, { onDelete: 'cascade' }),
+		userId: text('user_id').references(() => users.id, { onDelete: 'restrict' }),
+		quantity: real('quantity').notNull(),
+		minQuantity: real('min_quantity'),
+	},
+	(t) => [
+		uniqueIndex('item_stocks_user_idx').on(t.itemId, t.userId),
+		uniqueIndex('item_stocks_shared_idx')
+			.on(t.itemId)
+			.where(sql`user_id IS NULL`),
+	],
+)
+
+/**
  * Stock changes of an item (`stock` tracking): one row per adjustment or quantity edit, with the quantity it left.
  * Events carry the same change for the history; this table is the stock ledger.
  */
@@ -619,6 +643,8 @@ export const stockMoves = sqliteTable(
 			.references(() => items.id, { onDelete: 'cascade' }),
 		delta: real('delta').notNull(),
 		quantityAfter: real('quantity_after').notNull(),
+		/** Whose portion of a split item changed; NULL for the shared one and unsplit items. */
+		portionUserId: text('portion_user_id').references(() => users.id, { onDelete: 'set null' }),
 		reason: text('reason', { enum: STOCK_REASONS }).notNull(),
 		note: text('note'),
 		userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),

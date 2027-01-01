@@ -21,6 +21,7 @@ import { itemCountText, statusLabel } from '~/lib/items/labels'
 import type { ItemView } from '~/lib/items/list-search'
 import { itemListQuery } from '~/lib/items/queries'
 import { actionErrorText } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 import { createSelection, type Selection, SelectionBar } from './bulk-selection'
 
 export function Thumb(props: { row: ItemListRow; class?: string }) {
@@ -201,12 +202,13 @@ export function ItemResults(props: {
 	selectable?: boolean
 }) {
 	const q = useInfiniteQuery(() => itemListQuery(props.input))
-	const hasRows = createMemo(() => q.data?.pages.some((p) => p.items.length > 0) ?? false)
-	const first = () => q.data?.pages[0]
+	const list = steadyData(q)
+	const hasRows = createMemo(() => list()?.pages.some((p) => p.items.length > 0) ?? false)
+	const first = () => list()?.pages[0]
 	const canLoadMore = () => !props.firstPageOnly && q.hasNextPage
 	const selection = props.selectable
 		? createSelection(
-				() => q.data?.pages ?? [],
+				() => list()?.pages ?? [],
 				createMemo(() => JSON.stringify(props.input)),
 				() => q.isSuccess && !q.isFetching,
 			)
@@ -275,13 +277,13 @@ export function ItemResults(props: {
 					</Button>
 				</p>
 			</Show>
-			<Show when={q.isPending && !q.data}>
+			<Show when={q.isPending && !list()}>
 				<p class="hint">{m.common_loading()}</p>
 			</Show>
 			<Show when={q.isSuccess && !hasRows()}>{props.empty}</Show>
 			<Show when={hasRows()}>
 				<ItemGrid
-					pages={q.data?.pages ?? []}
+					pages={list()?.pages ?? []}
 					view={props.view ?? 'grid'}
 					label={props.label}
 					selection={selection}

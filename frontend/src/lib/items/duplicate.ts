@@ -1,6 +1,7 @@
 // What "Duplizieren" copies from an item into the add page. The source comes
 // from the normal item query, so invisible items, prices below `edit` and
 // hidden references never arrive here.
+import { formatNumber } from 'shared/src/format'
 import { activeFields, type FieldDefinition } from 'shared/src/item-types/fields'
 import type { ItemDetail } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -30,9 +31,19 @@ export function duplicateValues(
 		...base
 	}: ReturnType<typeof baseValuesFromItem> = baseValuesFromItem(source)
 	const empty = emptyBaseValues()
+	// A copy is not split. As when a split ends: the total, and the minimums added up.
+	const mins = (source.portions ?? []).flatMap((p) => p.minQuantity ?? [])
 	const values: ItemBaseValues = {
 		...base,
 		tags: [...base.tags],
+		...(mins.length
+			? {
+					minQuantity: formatNumber(
+						mins.reduce((a, b) => a + b, 0),
+						6,
+					),
+				}
+			: {}),
 		...(stock
 			? {}
 			: { quantity: empty.quantity, unit: empty.unit, minQuantity: empty.minQuantity }),

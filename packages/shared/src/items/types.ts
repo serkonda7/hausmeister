@@ -39,6 +39,15 @@ export type Crumb =
 	| { kind: 'item'; id: string; name: string; shortCode: string | null }
 	| { kind: 'hidden' }
 
+/** One person's part of a split stock item; userId null = the shared part. */
+export type StockPortion = {
+	userId: string | null
+	/** The user's name; empty for the shared part (the UI labels it). */
+	name: string
+	quantity: number
+	minQuantity: number | null
+}
+
 /** The item columns a list row is serialized from. */
 export type ListRowSource = Pick<
 	Item,
@@ -67,8 +76,10 @@ type ListRowExtras = {
 	owner: OwnerRef
 	locationName: string | null
 	gone: boolean
-	/** minQuantity set and quantity below it. */
+	/** Below the minimum. On a split item: the caller's own or the shared portion is. */
 	lowStock: boolean
+	/** Null unless the stock is split; `quantity` is then the total and `minQuantity` null. Shared first, then by name. */
+	portions: StockPortion[] | null
 	tags: TagRef[]
 	/** First photo attachment (serve via /files/:id), or null. */
 	photoId: string | null
@@ -128,6 +139,8 @@ export type ItemDetail = {
 		/** Inherited + own fields, hidden ones included (activeFields() for forms). */
 		effectiveFields: EffectiveField[]
 	}
+	/** As in ListRowExtras. */
+	portions: StockPortion[] | null
 	owner: OwnerRef
 	tags: TagRef[]
 	/** Location chain plus container chain, root first. */

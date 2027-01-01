@@ -2,7 +2,13 @@
 export { type Action, can, requireCan } from './actions'
 export type { AuthCtx } from './ctx'
 export { atLeast, canChangeOwner, canChangeStatus, canSeeMoney, type Level } from './levels'
-export { eligibleEditors, itemLevels, type LeveledItem, requireItemForCtx } from './load'
+export {
+	eligibleEditors,
+	itemLevels,
+	type LeveledItem,
+	requireItemForCtx,
+	usersWhoSee,
+} from './load'
 export {
 	itemsAtLeastWhere,
 	moneyVisibleWhere,

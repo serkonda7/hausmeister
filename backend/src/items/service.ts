@@ -100,7 +100,8 @@ import { canSeeLocation, visibleLocationIds } from '../locations/visibility'
 import { withdrawLoanNotices } from '../notifications/service'
 import { reindexItems, removeFromIndex } from '../search/indexer'
 import { ownerRefs, tagsOfItems } from '../search/query'
-import { recordStockChange } from '../stock/service'
+import { isSplit, portionsOfItems } from '../stock/portions'
+import { endSplit, recordStockChange } from '../stock/service'
 import { findOrCreateTags, itemTagNames, replaceItemTags, tagKey } from '../tags/core'
 import { assertVersion, writeVersioned } from './access'
 import { uniqueItemCode } from './codes'
@@ -436,6 +437,7 @@ export function getItem(db: AppDb, ctx: AuthCtx, id: string): ItemDetail {
 			archived: !!type.archivedAt,
 			effectiveFields,
 		},
+		portions: portionsOfItems(db, [item.id]).get(item.id) ?? null,
 		owner: ownerRefs(db, [item])(item),
 		tags: tagsOfItems(db, [item.id]).get(item.id) ?? [],
 		path,
@@ -524,6 +526,9 @@ export function updateItem(db: AppDb, ctx: AuthCtx, raw: UpdateItemInput): { ver
 			}
 		}
 		const edited = Object.keys(diff).length > 0 || !!tagChange
+		// The total and the minimums of a split item are set through its portions.
+		if ((diff.quantity || diff.minQuantity) && isSplit(tx, item.id))
+			throw new ItemsError(409, 'STOCK_SPLIT')
 
 		const set: Partial<Item> = { ...(next as Partial<Item>), attributes: attrsAfter }
 		if (next.name !== undefined) set.nameSort = normalizeSearchText(String(next.name))
@@ -747,6 +752,7 @@ export function changeItemType(
 			attributes,
 			minQuantity,
 		})
+		if (type.tracking !== 'stock') endSplit(tx, ctx.userId, item.id)
 		const { quantity } = item
 		recordStockChange(
 			tx,

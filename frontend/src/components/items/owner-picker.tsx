@@ -8,6 +8,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createMemo } from 'solid-js'
 import { Combobox } from '~/components/ui/combobox'
 import { principalsQuery } from '~/lib/items/queries'
+import { steadyData } from '~/lib/steady-data'
 
 export type OwnerValue = { ownerKind: OwnerKind; ownerId: string | null }
 
@@ -30,12 +31,13 @@ export function OwnerSelect(props: {
 	disabled?: boolean
 }) {
 	const q = useQuery(() => principalsQuery())
+	const principals = steadyData(q)
 	const options = createMemo(() => {
 		const isAdmin = props.user.admin
 		const out: { token: string; label: string }[] = [
 			{ token: 'household', label: m.items_owner_household() },
 		]
-		const users = (q.data?.users ?? []).filter(
+		const users = (principals()?.users ?? []).filter(
 			(u) => u.canOwn && (isAdmin || u.id === props.user.id),
 		)
 		if (!users.some((u) => u.id === props.user.id))

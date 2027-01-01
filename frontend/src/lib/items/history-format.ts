@@ -60,6 +60,8 @@ const SKIP = new Set([
 	'relation',
 	'direction',
 	'relatedItemId',
+	'portion',
+	'portions',
 ])
 
 const LOAN_ACTIONS = new Set([
@@ -96,6 +98,32 @@ function ownerName(
 	if (typeof id !== 'string') return NONE
 	return ctx.names.users[id] ?? m.items_owner_unknown()
 }
+
+type PortionDiff = { userId: string | null; quantity: number; minQuantity: number | null }
+
+/** `item.stock_split`: one line for each portion that appeared, changed or went away. */
+function splitLines(from: PortionDiff[], to: PortionDiff[], ctx: HistoryContext): HistoryLine[] {
+	const text = (p: PortionDiff | undefined) => {
+		if (!p) return NONE
+		const quantity = formatNumber(p.quantity, 3)
+		return p.minQuantity === null
+			? quantity
+			: m.item_history_split_portion({ quantity, min: formatNumber(p.minQuantity, 3) })
+	}
+	const before = new Map(from.map((p) => [p.userId, p]))
+	const after = new Map(to.map((p) => [p.userId, p]))
+	return Array.from(new Set([...before.keys(), ...after.keys()]), (id) => ({
+		key: `portion.${id ?? 'shared'}`,
+		label: portionName(id, ctx),
+		from: text(before.get(id)),
+		to: text(after.get(id)),
+	})).filter((l) => l.from !== l.to)
+}
+
+const portionName = (id: JsonValue | undefined, ctx: HistoryContext) =>
+	typeof id === 'string'
+		? (ctx.names.users[id] ?? m.items_owner_unknown())
+		: m.stock_portion_shared()
 
 function labelFor(key: string, ctx: HistoryContext): string {
 	if (key.startsWith(ATTR)) {
@@ -226,7 +254,8 @@ export function formatHistoryEntry(e: HistoryEntry, ctx: HistoryContext): Format
 			? stockReasonLabel(d.reason as StockReason)
 			: null
 		const note = typeof d.note === 'string' && d.note ? d.note : null
-		summary = [r, note].filter(Boolean).join(': ') || null
+		const whose = d.portion === undefined ? null : portionName(d.portion, ctx)
+		summary = [whose, [r, note].filter(Boolean).join(': ')].filter(Boolean).join(' · ') || null
 	} else if (e.action === 'item.relation_added' || e.action === 'item.relation_removed') {
 		const kind = (ITEM_RELATION_KINDS as readonly string[]).includes(String(d.relation))
 			? (d.relation as ItemRelationKind)
@@ -265,6 +294,13 @@ export function formatHistoryEntry(e: HistoryEntry, ctx: HistoryContext): Format
 			from: ownerName(ctx, kind?.from, oid?.from),
 			to: ownerName(ctx, kind?.to, oid?.to),
 		})
+	}
+	if (e.action === 'item.stock_split' && isChange(d.portions)) {
+		const from = (d.portions.from ?? []) as PortionDiff[]
+		const to = (d.portions.to ?? []) as PortionDiff[]
+		if (!from.length) summary = m.item_history_split_started()
+		else if (!to.length) summary = m.item_history_split_ended()
+		lines.push(...splitLines(from, to, ctx))
 	}
 	for (const [k, c] of list) {
 		if (k === 'ownerKind' || k === 'ownerId') continue

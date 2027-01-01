@@ -15,6 +15,7 @@ import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/modal'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 import { canEditAttachments } from './format'
 import { PhotoPager } from './photo-pager'
 import { attachmentsQuery, attachmentsQueryKey } from './queries'
@@ -25,7 +26,8 @@ const GALLERY_PREVIEW = 6
 export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: boolean }) {
 	const qc = useQueryClient()
 	const q = useQuery(() => attachmentsQuery(props.itemId))
-	const photos = createMemo(() => (q.data?.attachments ?? []).filter((a) => a.kind === 'photo'))
+	const data = steadyData(q)
+	const photos = createMemo(() => (data()?.attachments ?? []).filter((a) => a.kind === 'photo'))
 	const refresh = () => qc.invalidateQueries({ queryKey: attachmentsQueryKey(props.itemId) })
 
 	async function move(i: number, delta: -1 | 1) {
@@ -64,7 +66,7 @@ export function PhotoGallery(props: { itemId: string; level: Level; coverOnly?: 
 			deleteQuestion={(p, title) =>
 				m.attachments_delete_question({ name: p.originalName ?? title })
 			}
-			editable={canEditAttachments(q.data?.level ?? props.level)}
+			editable={canEditAttachments(data()?.level ?? props.level)}
 			coverOnly={props.coverOnly}
 			empty={<p class="hint">{m.attachments_photos_empty()}</p>}
 			onMove={move}

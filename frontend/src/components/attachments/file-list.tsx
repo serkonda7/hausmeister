@@ -23,6 +23,7 @@ import { Icon } from '~/components/ui/icons'
 import { cn } from '~/lib/cn'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 import { canEditAttachments, formatBytes, KIND_LABEL } from './format'
 import { attachmentsQuery, attachmentsQueryKey } from './queries'
 
@@ -36,8 +37,9 @@ export function AttachmentFileList(props: {
 }) {
 	const qc = useQueryClient()
 	const q = useQuery(() => attachmentsQuery(props.itemId))
-	const files = createMemo(() => (q.data?.attachments ?? []).filter((a) => a.kind === props.kind))
-	const editable = () => canEditAttachments(q.data?.level ?? props.level)
+	const data = steadyData(q)
+	const files = createMemo(() => (data()?.attachments ?? []).filter((a) => a.kind === props.kind))
+	const editable = () => canEditAttachments(data()?.level ?? props.level)
 	const refresh = () => qc.invalidateQueries({ queryKey: attachmentsQueryKey(props.itemId) })
 
 	async function move(index: number, delta: -1 | 1) {

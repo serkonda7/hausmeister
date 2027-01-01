@@ -1,6 +1,6 @@
 // Start page: items below their minimum, each with a button to restock it.
 import { useInfiniteQuery } from '@tanstack/solid-query'
-import { Link } from '@tanstack/solid-router'
+import { Link, useRouteContext } from '@tanstack/solid-router'
 import { formatNumber } from 'shared/src/format'
 import type { ItemListRow } from 'shared/src/items/types'
 import { m } from 'shared/src/paraglide/messages'
@@ -10,11 +10,39 @@ import { StockDialog, stockQuantity } from '~/components/items/stock-control'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { LOW_STOCK } from '~/lib/items/low-stock'
+import { lowPortions, portionKey, portionLabel } from '~/lib/items/portions'
 import { itemListQuery } from '~/lib/items/queries'
 import { actionErrorText } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 
-function StockRow(props: { row: ItemListRow }) {
+function Left(props: {
+	label?: string
+	quantity: number
+	min: number | null
+	unit: string | null
+}) {
+	const left = () => m.home_stock_left({ quantity: stockQuantity(props.quantity, props.unit) })
+	return (
+		<>
+			<span class="stock-row-left label-text">
+				{props.label ? `${props.label}: ${left()}` : left()}
+			</span>
+			<Show when={props.min !== null}>
+				<span class="fine-print">
+					{m.item_min_quantity_short({ n: formatNumber(props.min ?? 0, 3) })}
+				</span>
+			</Show>
+		</>
+	)
+}
+
+function StockRow(props: { row: ItemListRow; userId: string }) {
 	const r = () => props.row
+	// On a split item: the own and/or shared portion that is below its minimum.
+	const low = () => {
+		const { portions } = r()
+		return portions ? lowPortions(portions, props.userId) : []
+	}
 	const restock = () => m.home_stock_restock({ name: r().name })
 	return (
 		<li class="row stock-row">
@@ -30,23 +58,31 @@ function StockRow(props: { row: ItemListRow }) {
 					<Show when={r().locationName}>
 						{(name) => <span class="truncate fine-print">{name()}</span>}
 					</Show>
+					{/* Under the name: two labelled amounts beside it would leave it no room. */}
+					<For each={low()}>
+						{(p) => (
+							<span class="cluster gap-1 align-baseline">
+								<Left
+									label={portionLabel(p, props.userId)}
+									quantity={p.quantity}
+									min={p.minQuantity}
+									unit={r().unit}
+								/>
+							</span>
+						)}
+					</For>
 				</span>
-				<span class="stock-row-quantity">
-					<span class="stock-row-left label-text">
-						{m.home_stock_left({ quantity: stockQuantity(r().quantity, r().unit) })}
+				<Show when={!low().length}>
+					<span class="stock-row-quantity">
+						<Left quantity={r().quantity} min={r().minQuantity} unit={r().unit} />
 					</span>
-					<Show when={r().minQuantity !== null}>
-						<span class="fine-print">
-							{m.item_min_quantity_short({
-								n: formatNumber(r().minQuantity ?? 0, 3),
-							})}
-						</span>
-					</Show>
-				</span>
+				</Show>
 			</Link>
 			<Show when={r().level !== 'view'}>
 				<StockDialog
 					item={r()}
+					portions={r().portions}
+					initialPortion={low()[0] && portionKey(low()[0]!)}
 					initialReason="restocked"
 					trigger={(open) => (
 						<Button
@@ -67,8 +103,10 @@ function StockRow(props: { row: ItemListRow }) {
 }
 
 export function LowStock() {
+	const ctx = useRouteContext({ from: '/_authed' })
 	const q = useInfiniteQuery(() => itemListQuery(LOW_STOCK))
-	const page = () => q.data?.pages[0]
+	const list = steadyData(q)
+	const page = () => list()?.pages[0]
 	const rows = createMemo(() => new Map(page()?.items.map((row) => [row.id, row])))
 	// Rows are kept by id, so a refetch doesn't close a dialog in use.
 	const ids = createMemo(() => Array.from(rows().keys()))
@@ -103,7 +141,11 @@ export function LowStock() {
 								const row = createMemo<ItemListRow | undefined>(
 									(last) => rows().get(id) ?? last,
 								)
-								return <Show when={row()}>{(r) => <StockRow row={r()} />}</Show>
+								return (
+									<Show when={row()}>
+										{(r) => <StockRow row={r()} userId={ctx().user.id} />}
+									</Show>
+								)
 							}}
 						</For>
 					</ul>

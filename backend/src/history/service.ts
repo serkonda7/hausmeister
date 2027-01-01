@@ -226,6 +226,11 @@ export function getItemHistory(
 		collect(e.diff.ownerId, people)
 		collect(e.diff.principalId, people)
 		collect(e.diff.borrowerUserId, people)
+		collect(e.diff.portion, people)
+		const split = e.diff.portions as { from?: unknown; to?: unknown } | undefined
+		for (const list of [split?.from, split?.to])
+			if (Array.isArray(list))
+				for (const p of list) collect((p as { userId?: unknown }).userId, people)
 		collect(e.diff.containerItemId, itemIds)
 		collect(e.diff.locationId, locIds)
 	}

@@ -96,6 +96,9 @@ export const STOCK_ADJUST_REASONS = [
 	'other',
 ] as const satisfies readonly StockReason[]
 
+/** Portions a stock item can be split into, the shared one included. */
+export const STOCK_PORTIONS_MAX = 20
+
 export const TAG_NAME_MAX = 40
 export const ITEM_TAGS_MAX = 30
 /** Items one bulk move or tag change takes. */

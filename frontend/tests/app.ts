@@ -6,9 +6,11 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SessionUser } from 'backend/src/auth/rpc'
 import { ADMIN_RIGHTS } from 'shared/src/roles/rights'
-import { encodeRpc, RPC_PATH } from 'shared/src/rpc'
+import { decodeRpc, encodeRpc, RPC_PATH } from 'shared/src/rpc'
 
-const dist = mkdtempSync(join(tmpdir(), 'hausmeister-test-'))
+/** The run's own files, deleted at the end: the built app and Chrome's profile. */
+const temp = mkdtempSync(join(tmpdir(), 'hausmeister-test-'))
+const dist = join(temp, 'dist')
 
 beforeAll(async () => {
 	await Bun.$`bun run build --outDir ${dist} --emptyOutDir`
@@ -16,7 +18,11 @@ beforeAll(async () => {
 		.quiet()
 }, 120_000)
 
-afterAll(() => rmSync(dist, { recursive: true, force: true }))
+afterAll(() => {
+	// Chrome writes to its profile until it is gone; its last processes may take a moment.
+	Bun.WebView.closeAll()
+	rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+})
 
 export const ADMIN: SessionUser = {
 	id: 'test',
@@ -44,6 +50,7 @@ export function serveApp(user: SessionUser, more: Record<string, unknown> = {}) 
 		'bibliography.list': [],
 		...more,
 	}
+	const calls: { name: string; input: unknown }[] = []
 	const server = Bun.serve({
 		hostname: '127.0.0.1',
 		port: 0,
@@ -51,6 +58,7 @@ export function serveApp(user: SessionUser, more: Record<string, unknown> = {}) 
 			const { pathname } = new URL(req.url)
 			if (pathname.startsWith(`${RPC_PATH}/`)) {
 				const name = pathname.slice(RPC_PATH.length + 1)
+				calls.push({ name, input: decodeRpc(await req.text()) })
 				if (!(name in answers))
 					return Response.json({ error: 'NOT_STUBBED' }, { status: 404 })
 				return new Response(encodeRpc(answers[name]), {
@@ -62,6 +70,8 @@ export function serveApp(user: SessionUser, more: Record<string, unknown> = {}) 
 		},
 	})
 	return {
+		/** Every procedure call, in order. */
+		calls,
 		url: (path: string) => new URL(path, server.url).href,
 		[Symbol.asyncDispose]: () => server.stop(true),
 	}
@@ -91,6 +101,8 @@ export async function openView(size: { width: number; height: number; phone?: bo
 			// they share one browser, started with the first one's flags.
 			argv: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 		},
+		// Bun would leave a profile of its own behind.
+		dataStore: { directory: join(temp, 'chrome') },
 		width,
 		height,
 	})

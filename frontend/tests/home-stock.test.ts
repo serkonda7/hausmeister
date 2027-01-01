@@ -28,6 +28,7 @@ const row: ItemListRow = {
 	version: 1,
 	gone: false,
 	lowStock: true,
+	portions: null,
 	tags: [],
 	photoId: null,
 	level: 'use',
@@ -109,4 +110,28 @@ test('a restocked item leaves the list', async () => {
 	await view.evaluate(`document.querySelector('dialog:modal button[type="submit"]').click()`)
 	await until(view, `!document.querySelector('dialog') && !${section}`)
 	expect(await view.evaluate(`document.body.innerText`)).toContain(messages.stock_saved)
+}, 60000)
+
+test('the restock dialog stays modal while the start page reloads', async () => {
+	await using app = serveApp(ADMIN, { 'search.items': page })
+	await using view = await openView({ width: 1200, height: 800 })
+	await view.navigate(app.url('/'))
+	await until(view, `!!${section} && !!${button(LONG)}`)
+	await view.evaluate(`${button(LONG)}.click()`)
+	await until(view, `!!document.querySelector('dialog:modal')`)
+	const names = ['search.items', 'loans.overview', 'transfers.overview', 'maintenance.open']
+	const count = (name: string) => app.calls.filter((c) => c.name === name).length
+	const before = names.map(count)
+	await view.evaluate(`(() => {
+		const now = Date.now
+		Date.now = () => now() + 3_600_000
+		document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+	})()`)
+	const end = Date.now() + 10_000
+	while (names.some((name, i) => count(name) <= before[i]!)) {
+		if (Date.now() > end) throw new Error('not everything was reloaded')
+		await Bun.sleep(50)
+	}
+	await Bun.sleep(300)
+	expect(await view.evaluate(`!!document.querySelector('dialog:modal')`)).toBe(true)
 }, 60000)

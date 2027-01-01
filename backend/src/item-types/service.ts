@@ -55,6 +55,7 @@ import { builtinTypes, items, itemTypes, typeIcons, users } from '../db/schema'
 import { recordEvent } from '../history/record'
 import { HttpError } from '../http/errors'
 import { reindexItemsOfTypes } from '../search/indexer'
+import { endSplitsOfType } from '../stock/service'
 
 type ItemTypeErrorCode =
 	| 'NOT_FOUND'
@@ -602,6 +603,7 @@ export async function updateItemType(
 				removed: plan.removed,
 			})),
 		)
+		if (next.tracking !== 'stock') endSplitsOfType(tx, ctx.userId, type.id)
 		const meta = diffFields(
 			{ name: type.name, icon: type.icon, tracking: type.tracking, parentId: type.parentId },
 			{ name: next.name, icon: next.icon, tracking: next.tracking, parentId: next.parentId },

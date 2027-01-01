@@ -8,12 +8,14 @@ import { unwrap } from 'solid-js/store'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { maintenanceQuery } from '~/lib/maintenance/queries'
+import { steadyData } from '~/lib/steady-data'
 import { type MaintenanceAction, MaintenanceDialog } from './maintenance-dialog'
 import { MaintenanceHistoryEntry } from './maintenance-entry'
 import { DuePill, intervalText, TaskActions } from './maintenance-task'
 
 export function Maintenance(props: { itemId: string; level: Level }) {
 	const q = useQuery(() => maintenanceQuery(props.itemId))
+	const data = steadyData(q)
 	const [dialog, open] = createSignal<MaintenanceAction>()
 	return (
 		<section class="page-section">
@@ -22,14 +24,14 @@ export function Maintenance(props: { itemId: string; level: Level }) {
 				<div class="cluster gap-2">
 					<Button
 						variant="outline"
-						disabled={!q.data}
+						disabled={!data()}
 						onClick={() => open({ action: 'record' })}
 					>
 						{m.maintenance_record()}
 					</Button>
 					<Button
 						variant="outline"
-						disabled={!q.data}
+						disabled={!data()}
 						onClick={() => open({ action: 'create' })}
 					>
 						{m.maintenance_add()}
@@ -39,7 +41,7 @@ export function Maintenance(props: { itemId: string; level: Level }) {
 			<Show when={q.isError}>
 				<p class="error-text">{m.error_generic()}</p>
 			</Show>
-			<Show when={q.data}>
+			<Show when={data()}>
 				{(d) => (
 					<>
 						<For

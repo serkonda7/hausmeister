@@ -58,7 +58,13 @@ function baseInputs(props: BaseFieldProps) {
 	return { id, text }
 }
 
-export function ItemBaseFields(props: BaseFieldProps & { stock: boolean }) {
+export function ItemBaseFields(
+	props: BaseFieldProps & {
+		stock: boolean
+		/** Split stock: quantity and minimum belong to the portions; only the unit stays. */
+		split?: boolean
+	},
+) {
 	const { id, text } = baseInputs(props)
 	return (
 		<div class="stack gap-4">
@@ -74,40 +80,53 @@ export function ItemBaseFields(props: BaseFieldProps & { stock: boolean }) {
 				)}
 			</FormRow>
 			<Show when={props.stock}>
-				<div class="grid-2 columns-3 gap-4">
-					<FormRow
-						id={id('quantity')}
-						label={m.item_field_quantity()}
-						error={props.errors.quantity}
-					>
-						{(a) => (
-							<Input
-								{...text('quantity')}
-								inputmode="decimal"
-								autocomplete="off"
-								{...a}
-							/>
-						)}
-					</FormRow>
-					<FormRow id={id('unit')} label={m.item_field_unit()} hint={m.item_unit_hint()}>
-						{(a) => (
-							<Input {...text('unit')} maxLength={20} autocomplete="off" {...a} />
-						)}
-					</FormRow>
-					<FormRow
-						id={id('minQuantity')}
-						label={m.item_field_min_quantity()}
-						error={props.errors.minQuantity}
-					>
-						{(a) => (
-							<Input
-								{...text('minQuantity')}
-								inputmode="decimal"
-								autocomplete="off"
-								{...a}
-							/>
-						)}
-					</FormRow>
+				<div class="stack">
+					<div class="grid-2 columns-3 gap-4">
+						<Show when={!props.split}>
+							<FormRow
+								id={id('quantity')}
+								label={m.item_field_quantity()}
+								error={props.errors.quantity}
+							>
+								{(a) => (
+									<Input
+										{...text('quantity')}
+										inputmode="decimal"
+										autocomplete="off"
+										{...a}
+									/>
+								)}
+							</FormRow>
+						</Show>
+						<FormRow
+							id={id('unit')}
+							label={m.item_field_unit()}
+							hint={m.item_unit_hint()}
+						>
+							{(a) => (
+								<Input {...text('unit')} maxLength={20} autocomplete="off" {...a} />
+							)}
+						</FormRow>
+						<Show when={!props.split}>
+							<FormRow
+								id={id('minQuantity')}
+								label={m.item_field_min_quantity()}
+								error={props.errors.minQuantity}
+							>
+								{(a) => (
+									<Input
+										{...text('minQuantity')}
+										inputmode="decimal"
+										autocomplete="off"
+										{...a}
+									/>
+								)}
+							</FormRow>
+						</Show>
+					</div>
+					<Show when={props.split}>
+						<p class="hint">{m.item_split_fields_hint()}</p>
+					</Show>
 				</div>
 			</Show>
 			<FormRow id={id('condition')} label={m.item_field_condition()}>

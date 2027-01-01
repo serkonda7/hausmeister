@@ -1,7 +1,9 @@
 // Notification kinds, their shapes and German text (shared by the inbox page and the server).
 // The payload of each kind:
 //   item_type.conflict  { typeId, typeName, fields }    to active admins
-//   stock.low           { quantity, minQuantity, unit }
+//   stock.low           { quantity, minQuantity, unit, portion? }
+//     `portion` only for split items: the user id of a personal portion (the notice goes to that user), null for the shared one.
+//     The numbers are then the portion's.
 //   loan.requested      { actorName, quantity, dueOn }      to the item's managers
 //   loan.approved       { actorName, dueOn }                to the borrower
 //   loan.declined       { actorName }                       to the borrower
@@ -69,7 +71,11 @@ export function notificationText(n: Pick<NotificationEntry, 'kind' | 'item' | 'p
 				fields: str(p.fields),
 			})
 		case 'stock.low':
-			return m.notifications_stock_low({
+			return (
+				typeof p.portion === 'string'
+					? m.notifications_stock_low_own
+					: m.notifications_stock_low
+			)({
 				name,
 				quantity: `${formatNumber(Number(p.quantity ?? 0), 3)}${p.unit ? ` ${str(p.unit)}` : ''}`,
 				min: formatNumber(Number(p.minQuantity ?? 0), 3),

@@ -42,6 +42,12 @@ const ITEMS_ERROR_CODES = [
 	'CURSOR_INVALID',
 	'SHORT_CODE_NOT_FOUND',
 	'STOCK_NEGATIVE',
+	'STOCK_PORTION_REQUIRED',
+	'STOCK_PORTION_NOT_FOUND',
+	'STOCK_SPLIT',
+	'STOCK_SPLIT_INVALID',
+	'STOCK_NOT_TRACKED',
+	'STOCK_USER_INVALID',
 	'LOAN_NOT_FOUND',
 	'LOAN_STATE',
 	'LOAN_UNAVAILABLE',
@@ -186,6 +192,18 @@ export function itemsErrorText(err: unknown): string {
 			return m.search_error_short_code()
 		case 'STOCK_NEGATIVE':
 			return m.stock_error_negative()
+		case 'STOCK_PORTION_REQUIRED':
+			return m.stock_error_portion_required()
+		case 'STOCK_PORTION_NOT_FOUND':
+			return m.stock_error_portion_not_found()
+		case 'STOCK_SPLIT':
+			return m.stock_error_split()
+		case 'STOCK_SPLIT_INVALID':
+			return m.stock_error_split_invalid()
+		case 'STOCK_NOT_TRACKED':
+			return m.stock_error_not_tracked()
+		case 'STOCK_USER_INVALID':
+			return m.stock_error_user_invalid()
 		case 'LOAN_NOT_FOUND':
 			return m.loans_error_not_found()
 		case 'LOAN_STATE':

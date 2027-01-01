@@ -39,7 +39,6 @@ import {
 import {
 	GONE_STATUSES,
 	isGoneStatus,
-	isLowStock,
 	ITEM_STATUSES,
 	type ItemSort,
 	SEARCH_MIN_FTS,
@@ -94,6 +93,7 @@ import {
 	maintenanceUpcomingWhere,
 	reminderBetweenWhere,
 } from '../reminders/dates'
+import { isLowFor, lowStockWhere, portionsOfItems } from '../stock/portions'
 import { itemsFts } from './fts'
 
 // --- Search text -----------------------------------------------------------------
@@ -297,11 +297,7 @@ function buildConditions(
 			) as SQL,
 		)
 	}
-	if (f.lowStock)
-		conds.set(
-			'lowStock',
-			sql`${items.minQuantity} is not null and ${items.quantity} < ${items.minQuantity}`,
-		)
+	if (f.lowStock) conds.set('lowStock', lowStockWhere(ctx))
 	if (f.upcomingDates) {
 		const today = isoDayInBerlin()
 		const upcoming = reminderBetweenWhere(
@@ -461,6 +457,7 @@ export function toListRows(
 	const ids = rows.map((r) => r.id)
 	const owner = ownerRefs(db, rows)
 	const tagMap = tagsOfItems(db, ids)
+	const portionMap = portionsOfItems(db, ids)
 	const containers = visibleItemIds(
 		db,
 		ctx,
@@ -472,7 +469,8 @@ export function toListRows(
 			r.containerItemId && containers.has(r.containerItemId) ? r.containerItemId : null,
 		owner: owner(r),
 		gone: isGoneStatus(r.status),
-		lowStock: isLowStock(r),
+		lowStock: isLowFor(ctx, r, portionMap.get(r.id)),
+		portions: portionMap.get(r.id) ?? null,
 		tags: tagMap.get(r.id) ?? [],
 	}))
 }

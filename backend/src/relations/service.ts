@@ -8,7 +8,7 @@
 // Each change is an event on both items (item.relation_added / item.relation_removed, diff { relation, direction, relatedItemId }); the history drops it for a reader who cannot see the other item.
 import { and, asc, eq, or, type SQL, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
-import { isGoneStatus, isLowStock } from 'shared/src/items/constants'
+import { isGoneStatus } from 'shared/src/items/constants'
 import {
 	type ItemRelationKind,
 	type ItemRelations,
@@ -26,6 +26,7 @@ import type { AppDb, DbOrTx } from '../db/client'
 import { itemRelations, items, itemTypes } from '../db/schema'
 import { recordEvent } from '../history/record'
 import { forbidden, ItemsError, parseInput } from '../items/errors'
+import { isLowFor, portionsOfItems } from '../stock/portions'
 
 /** Kinds that must not loop back to where they started. */
 const ACYCLIC: ReadonlySet<ItemRelationKind> = new Set(['accessory_of', 'part_of', 'replaces'])
@@ -82,6 +83,10 @@ export function listItemRelations(db: AppDb, ctx: AuthCtx, itemId: string): Item
 		ctx,
 		rows.map((r) => r.other),
 	)
+	const portions = portionsOfItems(
+		db,
+		rows.map((r) => r.other.id),
+	)
 	const canEditHere = atLeast(level, 'edit')
 	const relations: RelationRow[] = rows.map((r) => {
 		const o = r.other
@@ -102,7 +107,7 @@ export function listItemRelations(db: AppDb, ctx: AuthCtx, itemId: string): Item
 				quantity: o.quantity,
 				unit: o.unit,
 				minQuantity: o.minQuantity,
-				lowStock: isLowStock(o),
+				lowStock: isLowFor(ctx, o, portions.get(o.id)),
 			},
 		}
 	})

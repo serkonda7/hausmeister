@@ -15,6 +15,7 @@ import {
 	OWNER_KINDS,
 	SEARCH_PAGE_MAX,
 	STOCK_ADJUST_REASONS,
+	STOCK_PORTIONS_MAX,
 	TAG_NAME_MAX,
 	VISIBILITIES,
 } from './constants'
@@ -206,11 +207,14 @@ export type ReassignItemsInput = typeof reassignItemsInput.infer
  * Needs `use`.
  * Either `delta` (e.g. -1 used, +10 restocked) or `quantity` (a count: the new total).
  * Stock changes add up, so no version is needed.
+ * `portion` (split items only): whose portion changes, null = the shared one; `quantity` is then the portion's.
+ * Left out on a split item: the caller's own portion, else the shared one, else STOCK_PORTION_REQUIRED.
  */
 export const adjustStockInput = type({
 	id: idSchema,
 	'delta?': '-1000000000 <= number <= 1000000000',
 	'quantity?': itemFields.quantity,
+	'portion?': idSchema.or('null'),
 	reason: type.enumerated(...STOCK_ADJUST_REASONS),
 	'note?': type('string.trim').to('string <= 200').pipe(nullIfEmpty).or('null'),
 }).narrow(
@@ -219,6 +223,23 @@ export const adjustStockInput = type({
 		ctx.reject({ message: 'delta or quantity required' }),
 )
 export type AdjustStockInput = typeof adjustStockInput.inferIn
+
+/**
+ * Needs `edit`. Sets the complete split of a stock item (userId null = the shared portion); each user at most once.
+ * An empty list ends the split: the total stays and the minimums are added up.
+ */
+export const splitStockInput = type({
+	id: idSchema,
+	version,
+	portions: type({
+		userId: idSchema.or('null'),
+		quantity: itemFields.quantity,
+		minQuantity: itemFields.minQuantity,
+	})
+		.array()
+		.atMostLength(STOCK_PORTIONS_MAX),
+})
+export type SplitStockInput = typeof splitStockInput.inferIn
 
 // --- Locations ------------------------------------------------------------------
 const locationName = type('string.trim').to('1 <= string <= 80')

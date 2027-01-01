@@ -19,7 +19,10 @@ type ItemAction =
 	| 'item.grant_set'
 	| 'item.grant_removed'
 	| 'item.deleted'
+	// diff: { quantity: { from, to }, reason, note?, portion? } (portion: split items only; quantity is then the portion's).
 	| 'item.stock_adjusted'
+	// diff: { portions: { from, to } }, lists of { userId, quantity, minQuantity }.
+	| 'item.stock_split'
 	| 'item.loan_requested'
 	| 'item.loan_approved'
 	| 'item.loan_declined'

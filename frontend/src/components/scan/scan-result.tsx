@@ -16,6 +16,7 @@ import { itemQuery, locationQuery } from '~/lib/items/queries'
 import { loanSummary } from '~/lib/loans/labels'
 import { itemLoansQuery } from '~/lib/loans/queries'
 import { rpc } from '~/lib/rpc'
+import { steadyData } from '~/lib/steady-data'
 
 function Frame(props: { title: JSX.Element; children: JSX.Element }) {
 	return (
@@ -28,10 +29,12 @@ function Frame(props: { title: JSX.Element; children: JSX.Element }) {
 
 function ItemResult(props: { id: string }) {
 	const d = useQuery(() => itemQuery(props.id))
+	const detail = steadyData(d)
 	const l = useQuery(() => itemLoansQuery(props.id))
+	const loans = steadyData(l)
 	const { write } = useItemWrite({ inbox: true })
 	return (
-		<Show when={d.data}>
+		<Show when={detail()}>
 			{(detail) => {
 				const it = () => detail().item
 				const stock = () => detail().type.tracking === 'stock'
@@ -62,11 +65,12 @@ function ItemResult(props: { id: string }) {
 						<Show when={stock() || it().minQuantity != null}>
 							<StockControl
 								item={it()}
+								portions={detail().portions}
 								canUse={detail().permissions.canUse}
 								compact
 							/>
 						</Show>
-						<Show when={l.data}>
+						<Show when={loans()}>
 							{(loans) => (
 								<div class="stack">
 									<For each={loans().open.filter((x) => x.status === 'out')}>
@@ -143,8 +147,9 @@ function ItemResult(props: { id: string }) {
 
 function LocationResult(props: { id: string; canAdd: boolean }) {
 	const q = useQuery(() => locationQuery(props.id))
+	const place = steadyData(q)
 	return (
-		<Show when={q.data}>
+		<Show when={place()}>
 			{(l) => (
 				<Frame title={l().name}>
 					<Show when={l().path.length}>

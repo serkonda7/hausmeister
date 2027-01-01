@@ -20,6 +20,7 @@ import { loanOverviewQuery } from '~/lib/loans/queries'
 import { todoMaintenanceQuery } from '~/lib/maintenance/queries'
 import { upcomingDatesQuery } from '~/lib/reminders/queries'
 import { runAction } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 import { transferOverviewQuery } from '~/lib/transfers/queries'
 
 const SHOWN = 6
@@ -224,19 +225,23 @@ function Row(props: { row: TodoRow; onComplete: (task: MaintenanceRow) => unknow
 export function TodoList(props: { user: SessionUser }) {
 	const canWrite = () => can(props.user, 'items.write')
 	const loans = useQuery(() => loanOverviewQuery())
+	const loanData = steadyData(loans)
 	const transfers = useQuery(() => transferOverviewQuery())
+	const transferData = steadyData(transfers)
 	const maintenance = useQuery(() => ({ ...todoMaintenanceQuery(), enabled: canWrite() }))
+	const maintenanceData = steadyData(maintenance)
 	const dates = useQuery(() => ({
 		...upcomingDatesQuery(),
 		enabled: can(props.user, 'items.read'),
 	}))
+	const dateData = steadyData(dates)
 	const rows = createMemo(() => {
 		const list = todoRows(
 			{
-				loans: loans.data,
-				incoming: transfers.data?.incoming,
-				maintenance: maintenance.data,
-				dates: dates.data,
+				loans: loanData(),
+				incoming: transferData()?.incoming,
+				maintenance: maintenanceData(),
+				dates: dateData(),
 			},
 			isoDayInBerlin(),
 		)

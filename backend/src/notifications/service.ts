@@ -128,14 +128,26 @@ export const DATE_REMINDER_KIND = 'date.reminder' satisfies NotificationKind
 export const maintenanceField = (taskId: string) => `maintenance:${taskId}`
 
 /**
+ * Matches the `portion` a stock.low notice was written for: a user id, null (the shared portion)
+ * or undefined (an unsplit item, whose payload has none).
+ */
+export function portionWhere(portion: string | null | undefined): SQL {
+	if (portion === undefined) return sql`json_type(${notifications.payload}, '$.portion') is null`
+	if (portion === null) return sql`json_type(${notifications.payload}, '$.portion') = 'null'`
+	return sql`json_extract(${notifications.payload}, '$.portion') = ${portion}`
+}
+
+/**
  * Removes unread notices of a kind for an item (e.g. low stock after a restock).
  * `only` narrows date reminders to one field, and to the advance (`due: false`) notices.
+ * `where` narrows further (portionWhere).
  */
 export function withdrawNotices(
 	db: DbOrTx,
 	itemId: string,
 	kind: NotificationKind,
 	only?: { field: string; due?: false },
+	where?: SQL,
 ) {
 	db.delete(notifications)
 		.where(
@@ -147,6 +159,7 @@ export function withdrawNotices(
 				only?.due === false
 					? sql`json_extract(${notifications.payload}, '$.due') is null`
 					: undefined,
+				where,
 			),
 		)
 		.run()

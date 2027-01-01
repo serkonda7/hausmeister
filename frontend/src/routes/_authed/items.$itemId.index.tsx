@@ -23,6 +23,7 @@ import { ItemHistory } from '~/components/items/item-history'
 import { ItemRelationsSection } from '~/components/items/item-relations'
 import { Maintenance } from '~/components/items/maintenance'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
+import { SplitDialog } from '~/components/items/split-dialog'
 import { StockControl } from '~/components/items/stock-control'
 import { ItemLoansSection } from '~/components/loans/item-loans'
 import { ItemSites } from '~/components/sites/item-sites'
@@ -42,6 +43,7 @@ import { itemLoansQuery } from '~/lib/loans/queries'
 import { maintenanceQuery } from '~/lib/maintenance/queries'
 import { itemRelationsQuery } from '~/lib/relations/queries'
 import { itemSitesQuery } from '~/lib/sites/queries'
+import { steadyData } from '~/lib/steady-data'
 import { itemTransferQuery } from '~/lib/transfers/queries'
 
 const contentsInput = (containerId: string): SearchItemsInput => ({
@@ -125,9 +127,10 @@ function Section(props: {
 function ItemPage() {
 	const params = Route.useParams()
 	const q = useQuery(() => itemQuery(params().itemId))
+	const detail = steadyData(q)
 	return (
 		<Show
-			when={q.data}
+			when={detail()}
 			fallback={
 				<Show when={q.isError}>
 					<NotFoundCard kind="item" />
@@ -154,8 +157,10 @@ function ItemView(props: { detail: ItemDetail }) {
 			: null
 
 	const attachments = useQuery(() => attachmentsQuery(it().id))
+	const attachmentData = steadyData(attachments)
 	const relations = useQuery(() => itemRelationsQuery(it().id))
-	const files = () => attachments.data?.attachments ?? []
+	const relationData = steadyData(relations)
+	const files = () => attachmentData()?.attachments ?? []
 	const documents = createMemo(() => files().filter((a) => a.kind !== 'photo'))
 	const receipt = () => documents().find((a) => a.kind === 'receipt')
 	const hasPhoto = () => files().some((a) => a.kind === 'photo')
@@ -174,7 +179,7 @@ function ItemView(props: { detail: ItemDetail }) {
 			{
 				key: 'relations',
 				label: m.relations_title(),
-				count: relations.data?.relations.length ?? 0,
+				count: relationData()?.relations.length ?? 0,
 			},
 			{ key: 'history', label: m.item_history(), count: 0 },
 		].filter(
@@ -182,7 +187,7 @@ function ItemView(props: { detail: ItemDetail }) {
 				t.count ||
 				t.key === 'overview' ||
 				t.key === 'history' ||
-				(t.key === 'files' ? perms().canEdit : relations.data?.canAdd),
+				(t.key === 'files' ? perms().canEdit : relationData()?.canAdd),
 		),
 	)
 	const current = () => (tabs().some((t) => t.key === tab()) ? tab() : 'overview')
@@ -288,7 +293,20 @@ function ItemView(props: { detail: ItemDetail }) {
 			<Show when={current() === 'overview'}>
 				<Show when={isStock() || it().minQuantity != null}>
 					<Section title={m.stock_title()} id="item-stock">
-						<StockControl item={it()} canUse={perms().canUse} />
+						<StockControl
+							item={it()}
+							portions={d().portions}
+							canUse={perms().canUse}
+							actions={
+								<Show when={perms().canEdit && isStock()}>
+									<SplitDialog
+										item={it()}
+										portions={d().portions}
+										userId={ctx().user.id}
+									/>
+								</Show>
+							}
+						/>
 					</Section>
 				</Show>
 

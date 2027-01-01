@@ -77,6 +77,7 @@ const ACTIONS: Record<string, () => string> = {
 	'item.grant_removed': m.history_action_item_grant_removed,
 	'item.attributes_migrated': m.history_action_item_attributes_migrated,
 	'item.stock_adjusted': m.history_action_item_stock_adjusted,
+	'item.stock_split': m.history_action_item_stock_split,
 	'item.lent': m.history_action_item_lent,
 	'item.returned': m.history_action_item_returned,
 	'item.loan_requested': m.history_action_item_loan_requested,

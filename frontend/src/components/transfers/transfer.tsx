@@ -17,6 +17,7 @@ import { DialogActions } from '~/components/ui/dialog-actions'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { principalsQuery } from '~/lib/items/queries'
 import { rpc } from '~/lib/rpc'
+import { steadyData } from '~/lib/steady-data'
 import { itemTransferQuery } from '~/lib/transfers/queries'
 import { useTransferSteps } from './use-transfer-steps'
 
@@ -28,6 +29,7 @@ export function TransferForm(props: {
 }) {
 	const { write, busy } = useItemWrite({ inbox: true })
 	const people = useQuery(() => principalsQuery())
+	const principals = steadyData(people)
 	const [target, setTarget] = createSignal('')
 	const [note, setNote] = createSignal('')
 	const discard = useUnsavedChanges(() => !!target() || !!note())
@@ -37,7 +39,7 @@ export function TransferForm(props: {
 		const direct = d.permissions.canChangeOwner
 		const ownerId = d.owner.id
 		const out: { token: string; label: string }[] = []
-		for (const u of people.data?.users ?? [])
+		for (const u of principals()?.users ?? [])
 			if (u.canOwn && u.id !== ownerId && (direct || u.id !== props.user.id))
 				out.push({ token: u.id, label: u.displayName })
 		return out
@@ -165,8 +167,9 @@ function TransferBody(props: { t: TransferRow; itemName: string; title?: JSX.Ele
 /** The item's pending offer (managers, the starter and the new owner see it). */
 export function TransferBanner(props: { itemId: string; itemName: string }) {
 	const q = useQuery(() => itemTransferQuery(props.itemId))
+	const transfer = steadyData(q)
 	return (
-		<Show when={q.data}>
+		<Show when={transfer()}>
 			{(t) => (
 				<section
 					class="panel panel-highlight gap-2"

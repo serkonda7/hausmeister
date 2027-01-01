@@ -12,6 +12,7 @@ import { formatHistoryEntry, groupFileRuns, type HistoryLine } from '~/lib/items
 import { historyActionLabel } from '~/lib/items/labels'
 import { itemHistoryPagesQuery } from '~/lib/items/queries'
 import { actionErrorText } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 
 function HistoryLines(props: { e: HistoryEntry; lines: HistoryLine[] }) {
 	return (
@@ -35,12 +36,14 @@ function HistoryLines(props: { e: HistoryEntry; lines: HistoryLine[] }) {
 
 export function ItemHistory(props: { itemId: string; fields: readonly FieldDefinition[] }) {
 	const q = useInfiniteQuery(() => itemHistoryPagesQuery(props.itemId))
+	const history = steadyData(q)
 	const types = useQuery(() => itemTypesQuery())
+	const typeTree = steadyData(types)
 	const typeNames = createMemo(
-		() => new Map(flattenTree(types.data ?? []).map((t) => [t.id, t.name])),
+		() => new Map(flattenTree(typeTree() ?? []).map((t) => [t.id, t.name])),
 	)
 	const entries = createMemo(() => {
-		const pages = q.data?.pages ?? []
+		const pages = history()?.pages ?? []
 		const names: HistoryPage['names'] = { users: {}, items: {}, locations: {} }
 		for (const p of pages)
 			for (const k of Object.keys(names) as (keyof HistoryPage['names'])[])

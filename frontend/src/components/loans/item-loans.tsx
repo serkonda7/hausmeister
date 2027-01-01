@@ -22,14 +22,16 @@ import { principalsQuery } from '~/lib/items/queries'
 import { contactsQuery, itemLoansQuery } from '~/lib/loans/queries'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
+import { steadyData } from '~/lib/steady-data'
 import { DueField, LoanCard } from './loan-actions'
 
 export function ItemLoansSection(props: { detail: ItemDetail; user: SessionUser }) {
 	const q = useQuery(() => itemLoansQuery(props.detail.item.id))
+	const loans = steadyData(q)
 	const it = () => props.detail.item
-	const stock = () => q.data?.tracking === 'stock'
+	const stock = () => loans()?.tracking === 'stock'
 	return (
-		<Show when={q.data}>
+		<Show when={loans()}>
 			{(l) => (
 				<Show when={l().open.length || l().canCheckout || l().canRequest}>
 					<section class="page-section" aria-labelledby="item-loans">
@@ -200,7 +202,9 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 	const [error, setError] = createSignal<string>()
 	const others = () => props.loans.canLendToOthers
 	const people = useQuery(() => ({ ...principalsQuery(), enabled: open() && others() }))
+	const principals = steadyData(people)
 	const contacts = useQuery(() => ({ ...contactsQuery(), enabled: open() && others() }))
+	const contactList = steadyData(contacts)
 
 	function reset() {
 		setWho('me')
@@ -293,7 +297,7 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 								<Combobox
 									id="checkout-user"
 									value={userId()}
-									options={(people.data?.users ?? [])
+									options={(principals()?.users ?? [])
 										.filter((u) => u.id !== props.user.id)
 										.map((u) => ({ value: u.id, label: u.displayName }))}
 									placeholder={m.loans_pick_person()}
@@ -310,7 +314,7 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 									id="checkout-contact"
 									value={contactId()}
 									options={[
-										...(contacts.data ?? []).map((c) => ({
+										...(contactList() ?? []).map((c) => ({
 											value: c.id,
 											label: c.name,
 										})),
@@ -330,7 +334,7 @@ function CheckoutDialog(props: { detail: ItemDetail; loans: ItemLoans; user: Ses
 								/>
 								<Show
 									when={
-										contactId() === 'new' || (contacts.data?.length ?? 0) === 0
+										contactId() === 'new' || (contactList()?.length ?? 0) === 0
 									}
 								>
 									<label for="checkout-new-contact" class="label-text">

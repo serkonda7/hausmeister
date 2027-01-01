@@ -153,11 +153,14 @@ function EditForm(props: { initial: ItemDetail; latest: ItemDetail }) {
 			!!item.unit
 		)
 	})
+	const split = () => props.latest.portions !== null
 	let parsed: ReturnType<typeof parseBaseValues> | null = null
 	async function onSubmit(e?: SubmitEvent) {
 		e?.preventDefault()
 		if (busy() || conflict() || base.place.containerItemId === '') return
-		parsed = parseBaseValues(base, { withPrice: true, stock: hasStock })
+		// A split item's quantity and minimum are changed with the split, not here.
+		const values = split() ? { ...base, quantity: '', minQuantity: '' } : base
+		parsed = parseBaseValues(values, { withPrice: true, stock: hasStock })
 		setErrors(parsed.ok ? {} : parsed.errors)
 		await form.handleSubmit()
 		if (!parsed.ok) focusFirstError('edit', parsed.errors)
@@ -165,7 +168,8 @@ function EditForm(props: { initial: ItemDetail; latest: ItemDetail }) {
 
 	async function save(attrs: Record<string, unknown>) {
 		if (!parsed?.ok) return
-		const data = parsed.data
+		const { quantity: _quantity, minQuantity: _minQuantity, ...rest } = parsed.data
+		const data = split() ? rest : parsed.data
 		setBusy(true)
 		const r = await runAction(
 			() =>
@@ -352,6 +356,7 @@ function EditForm(props: { initial: ItemDetail; latest: ItemDetail }) {
 					set={setBase}
 					errors={errors()}
 					stock={hasStock}
+					split={split()}
 				/>
 				<section class="page-section" aria-labelledby="edit-acquisition-h">
 					<h2 id="edit-acquisition-h" class="medium">

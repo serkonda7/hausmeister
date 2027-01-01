@@ -6,17 +6,19 @@ import { For, Show } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
 import { SITE_CATEGORY_ICONS, siteCategoryLabel } from '~/lib/sites/labels'
 import { itemSitesQuery } from '~/lib/sites/queries'
+import { steadyData } from '~/lib/steady-data'
 
 export function ItemSites(props: { itemId: string }) {
 	const q = useQuery(() => itemSitesQuery(props.itemId))
+	const sites = steadyData(q)
 	return (
-		<Show when={q.data?.length}>
+		<Show when={sites()?.length}>
 			<section class="page-section" aria-labelledby="item-sites">
 				<h2 id="item-sites" class="section-title">
 					{m.site_item_places()}
 				</h2>
 				<ul class="stack gap-1">
-					<For each={q.data}>
+					<For each={sites()}>
 						{(s) => (
 							<li>
 								<Link

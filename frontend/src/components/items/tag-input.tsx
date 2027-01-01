@@ -6,6 +6,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { createMemo } from 'solid-js'
 import { MultiCombobox } from '~/components/ui/combobox'
 import { tagsQuery } from '~/lib/items/queries'
+import { steadyData } from '~/lib/steady-data'
 
 const MAX_TAGS = 30
 
@@ -16,10 +17,11 @@ export function TagInput(props: {
 	disabled?: boolean
 }) {
 	const tags = useQuery(() => tagsQuery())
+	const tagList = steadyData(tags)
 	const key = (name: string) => name.toLocaleLowerCase('de')
 	const catalog = createMemo(() => {
 		const known = new Map<string, string>()
-		const options = (tags.data ?? []).map(({ name }) => {
+		const options = (tagList() ?? []).map(({ name }) => {
 			// Keep every visible spelling in the list. Typed input uses the first match.
 			const k = key(name)
 			if (!known.has(k)) known.set(k, name)

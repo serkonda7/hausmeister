@@ -29,6 +29,7 @@ import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { statusLabel } from '~/lib/items/labels'
 import { itemRelationsQuery } from '~/lib/relations/queries'
 import { rpc } from '~/lib/rpc'
+import { steadyData } from '~/lib/steady-data'
 
 /** The stored relation between `itemId` and `otherId`, seen from `itemId`. */
 const relationInput = (
@@ -209,21 +210,22 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 /** The "Beziehungen" section; hidden when there is nothing to show and nothing the caller may add. */
 export function ItemRelationsSection(props: { itemId: string; itemName: string }) {
 	const q = useQuery(() => itemRelationsQuery(props.itemId))
+	const data = steadyData(q)
 	const groups = createMemo(() => {
-		const rows = q.data?.relations ?? []
+		const rows = data()?.relations ?? []
 		return RELATION_ROLES.map((r) => ({
 			...r,
 			rows: rows.filter((x) => x.kind === r.kind && x.direction === r.direction),
 		})).filter((g) => g.rows.length)
 	})
 	return (
-		<Show when={q.data && (q.data.relations.length || q.data.canAdd)}>
+		<Show when={data()?.relations.length || data()?.canAdd}>
 			<section class="page-section" aria-labelledby="item-relations">
 				<div class="cluster">
 					<h2 id="item-relations" class="push-left section-title">
 						{m.relations_title()}
 					</h2>
-					<Show when={q.data?.canAdd}>
+					<Show when={data()?.canAdd}>
 						<AddRelation itemId={props.itemId} itemName={props.itemName} />
 					</Show>
 				</div>
