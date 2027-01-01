@@ -95,3 +95,48 @@ test('cancelling a new entry leads back to the page before, whatever tab is open
 	await view.evaluate(cancel)
 	await until(view, `${HREF} === '/map'`)
 }, 60_000)
+
+test('a narrow list keeps its columns and scrolls sideways', async () => {
+	await using app = serveApp(ADMIN, {
+		...DATA,
+		'sites.list': [
+			{ ...site(1, 'Alte Mühle', 'mill'), summary: 'Wassermühle am Bach. '.repeat(8) },
+		],
+	})
+	for (const width of [390, 1000]) {
+		await using view = await openView({ width, height: 844, phone: width < 640 })
+		await view.navigate(app.url('/sites'))
+		await until(view, `${NAMES} === 'Alte Mühle,Oma'`)
+		const shown = (selector: string) =>
+			view.evaluate(
+				`[...document.querySelectorAll('.sites-table ${selector}')].every((e) => e.checkVisibility()) && !!document.querySelector('.sites-table ${selector}')`,
+			)
+		expect(await shown('.data-table-customizer-button')).toBe(true)
+		expect(await shown('td.sites-col-summary')).toBe(true)
+		expect(await shown('td.sites-col-detail')).toBe(true)
+		// Long descriptions are cut after two lines.
+		expect(
+			await view.evaluate(
+				`(() => { const e = document.querySelector('.sites-table .sitelist-summary'); return e.scrollHeight > e.clientHeight })()`,
+			),
+		).toBe(true)
+		// The table scrolls, the page does not.
+		expect(
+			await view.evaluate(
+				`document.documentElement.scrollWidth <= document.documentElement.clientWidth`,
+			),
+		).toBe(true)
+		// The map button stays in view.
+		expect(
+			await view.evaluate(
+				`(() => { const box = document.querySelector('.sites-table .data-table-scroll').getBoundingClientRect(); const map = document.querySelector('.sites-table .sitelist-map').getBoundingClientRect(); return map.left >= box.left && map.right <= box.right })()`,
+			),
+		).toBe(true)
+		if (width < 640)
+			expect(
+				await view.evaluate(
+					`(() => { const e = document.querySelector('.sites-table .data-table-scroll'); return e.scrollWidth > e.clientWidth })()`,
+				),
+			).toBe(true)
+	}
+}, 60_000)

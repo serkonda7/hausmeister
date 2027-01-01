@@ -658,10 +658,9 @@
 	}
 }
 
-/* The table of all sites (src/routes/_authed/sites.index.tsx). Narrow ones keep the rows'
-   own line of details instead of the columns; the header stays to sort by. */
+/* The table of all sites (src/routes/_authed/sites.index.tsx). It scrolls sideways where
+   the chosen columns do not fit; widths set by hand win over the minimums. */
 .sites-table {
-	container-type: inline-size;
 	.data-table {
 		font-size: var(--text-sm);
 		line-height: var(--leading-sm);
@@ -673,61 +672,20 @@
 	td.sites-col-name {
 		padding: 0;
 	}
-	@container (width >= 48rem) {
-		.sites-col-name {
-			width: 25%;
-		}
-		.sites-col-summary {
-			width: 35%;
-		}
-		.sitelist-meta {
-			display: none;
-		}
+	.sites-col-name {
+		width: 25%;
+		min-width: 12rem;
 	}
-	@container (width < 48rem) {
-		.data-table,
-		thead,
-		tbody {
-			display: block;
-		}
-		/* The widths chosen for the columns are set on the elements. */
-		.data-table,
-		th,
-		td {
-			width: auto !important;
-			min-width: 0 !important;
-			max-width: none !important;
-		}
-		thead tr {
-			display: flex;
-			flex-wrap: wrap;
-			column-gap: var(--space-4);
-			background: var(--muted);
-			padding-inline: var(--space-3);
-		}
-		th,
-		th:not(:first-child) {
-			padding: 0;
-		}
-		.data-table-customizer,
-		.data-table-resize-handle,
-		.data-table-filler,
-		th.data-table-actions,
-		td.sites-col-detail,
-		td.sites-col-summary {
-			display: none;
-		}
-		tbody tr {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) 2.75rem;
-			align-items: center;
-			border-top: 1px solid var(--border);
-		}
-		td,
-		td:not(:first-child) {
-			border: 0;
-			padding: 0;
-		}
+	.sites-col-summary {
+		width: 35%;
+		min-width: 16rem;
+	}
+	.sitelist-summary {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 	}
 }
 

@@ -84,7 +84,7 @@ function SitesPage() {
 			sortable: true,
 			toggleable: false,
 			class: 'sites-col-name',
-			getValue: (e) => <EntryLink entry={e} distance={list.distance(e)} search={search()} />,
+			getValue: (e) => <EntryLink entry={e} search={search()} />,
 		},
 		{
 			key: 'summary',
@@ -182,6 +182,7 @@ function SitesPage() {
 					sortKey={sortKey}
 					sortDirection={sortDirection}
 					onSortChange={setSort}
+					stickyActions
 					actionsLabel={m.item_actions()}
 					rowActions={(e) => <EntryMapLink entry={e} search={search()} />}
 				/>

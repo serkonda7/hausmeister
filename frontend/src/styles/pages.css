@@ -186,7 +186,10 @@
 	border-radius: var(--radius-lg);
 	overflow: hidden;
 	background: var(--card);
-	--data-table-row-hover-bg: color-mix(in srgb, var(--accent) 45%, transparent);
+	/* Opaque: pinned cells lie over the others. */
+	--data-table-bg: var(--card);
+	--data-table-header-bg: var(--muted);
+	--data-table-row-hover-bg: color-mix(in srgb, var(--accent) 45%, var(--card));
 	th,
 	td {
 		padding: 2px var(--space-3);

@@ -309,11 +309,26 @@
 	font-size: var(--text-sm);
 }
 .data-table-customizer-panel {
+	padding-top: var(--space-2);
 	font-size: var(--text-sm);
+}
+.data-table-customizer-title {
+	margin-bottom: var(--space-1);
+}
+/* The rows are tall enough to need no gap; with a mouse they can be lower. */
+.data-table-customizer-list {
+	gap: 0;
 }
 .data-table-customizer-option,
 .data-table-layout-item {
 	min-height: var(--control-height);
+	@media (min-width: 48rem) and (pointer: fine) {
+		min-height: 1.75rem;
+		padding-block: 0;
+	}
+}
+.data-table-customizer-list + .data-table-layout-separator {
+	margin-block: var(--space-1);
 }
 /* Buttons like .btn and .btn-outline. */
 .filter-table-button {

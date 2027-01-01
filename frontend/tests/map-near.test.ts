@@ -257,7 +257,7 @@ test('columns sort with empty ones last, and their setup is remembered', async (
 	await view.navigate(app.url(`/sites?near=${PIN.id}&radius=100`))
 	await until(view, `${heads} === 'name,summary,category,condition,updated,access,distance'`)
 	expect(await view.evaluate(width)).toBe(after)
-	// Phones show cards, which the widths must not stretch.
+	// Narrow screens keep the setup, and the table scrolls sideways.
 	const resize = (width: number) =>
 		view.cdp('Emulation.setDeviceMetricsOverride', {
 			width,
@@ -266,14 +266,18 @@ test('columns sort with empty ones last, and their setup is remembered', async (
 			mobile: false,
 		})
 	await resize(390)
-	await until(view, `!document.querySelector('.data-table-customizer').checkVisibility()`)
+	await until(
+		view,
+		`(() => { const e = document.querySelector('.data-table-scroll'); return e.clientWidth < 390 && e.scrollWidth > e.clientWidth })()`,
+	)
 	expect(
-		await view.evaluate(
-			`(() => { const e = document.querySelector('.data-table-scroll'); return e.scrollWidth <= e.clientWidth })()`,
-		),
+		await view.evaluate(`document.querySelector('.data-table-customizer').checkVisibility()`),
 	).toBe(true)
+	expect(await view.evaluate(heads)).toBe(
+		'name,summary,category,condition,updated,access,distance',
+	)
+	expect(await view.evaluate(width)).toBe(after)
 	await resize(1280)
-	await until(view, `document.querySelector('.data-table-customizer').checkVisibility()`)
 	await view.evaluate(`document.querySelector('.data-table-customizer-button').click()`)
 	await until(view, `!!${item(messages.site_access)}`)
 	await view.evaluate(

@@ -28,7 +28,7 @@ export function SiteRows(props: {
 							entry={entry}
 							distance={props.distance?.(entry)}
 							search={props.search}
-							summary
+							details
 						/>
 						<EntryMapLink entry={entry} search={props.search} />
 					</li>
@@ -38,12 +38,12 @@ export function SiteRows(props: {
 	)
 }
 
-/** Cover, name and, if wanted, summary, leading to the site's page or, for a pin, to the map. */
+/** Cover and name, if wanted with details and summary. Leads to the site, or for a pin to the map. */
 export function EntryLink(props: {
 	entry: MapEntry
 	distance?: number
 	search?: SiteListSearch
-	summary?: boolean
+	details?: boolean
 }) {
 	return (
 		<Show
@@ -52,11 +52,18 @@ export function EntryLink(props: {
 				<SiteLink
 					site={props.entry as SiteListRow}
 					distance={props.distance}
-					summary={props.summary}
+					details={props.details}
 				/>
 			}
 		>
-			{(pin) => <PinLink pin={pin()} distance={props.distance} search={props.search} />}
+			{(pin) => (
+				<PinLink
+					pin={pin()}
+					distance={props.distance}
+					search={props.search}
+					details={props.details}
+				/>
+			)}
 		</Show>
 	)
 }
@@ -80,7 +87,12 @@ export function EntryMapLink(props: { entry: MapEntry; search?: SiteListSearch }
 }
 
 /** A pin has no page: the map shows it. */
-function PinLink(props: { pin: MapPinRow; distance?: number; search?: SiteListSearch }) {
+function PinLink(props: {
+	pin: MapPinRow
+	distance?: number
+	search?: SiteListSearch
+	details?: boolean
+}) {
 	return (
 		<Link
 			to="/map"
@@ -92,13 +104,15 @@ function PinLink(props: { pin: MapPinRow; distance?: number; search?: SiteListSe
 			</span>
 			<span class="stack gap-0 sitelist-name">
 				<span class="medium break">{props.pin.name}</span>
-				<span class="fine-print sitelist-meta">{pinMeta(props.pin, props.distance)}</span>
+				<Show when={props.details}>
+					<span class="fine-print">{pinMeta(props.pin, props.distance)}</span>
+				</Show>
 			</span>
 		</Link>
 	)
 }
 
-function SiteLink(props: { site: SiteListRow; distance?: number; summary?: boolean }) {
+function SiteLink(props: { site: SiteListRow; distance?: number; details?: boolean }) {
 	return (
 		<Link
 			to="/sites/$siteId"
@@ -124,9 +138,11 @@ function SiteLink(props: { site: SiteListRow; distance?: number; summary?: boole
 			</Show>
 			<span class="stack gap-0 sitelist-name">
 				<span class="medium break">{props.site.name}</span>
-				<span class="fine-print sitelist-meta">{siteMeta(props.site, props.distance)}</span>
+				<Show when={props.details}>
+					<span class="fine-print">{siteMeta(props.site, props.distance)}</span>
+				</Show>
 			</span>
-			<Show when={props.summary && props.site.summary}>
+			<Show when={props.details && props.site.summary}>
 				<span class="fine-print sitelist-summary">{props.site.summary}</span>
 			</Show>
 		</Link>
