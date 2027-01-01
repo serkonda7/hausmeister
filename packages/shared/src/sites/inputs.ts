@@ -180,10 +180,14 @@ export const importSiteEntry = type({
 })
 export type ImportSiteEntry = typeof importSiteEntry.infer
 export const importSitesInput = type({
-	sites: importSiteEntry.array().atLeastLength(1).atMostLength(SITE_IMPORT_MAX),
-	/** Of all entries. Default: household. */
+	sites: importSiteEntry.array().atMostLength(SITE_IMPORT_MAX),
+	/** Existing sites that get a source instead. One of the two lists must have something in it. */
+	'updates?': type({ siteId: idSchema, source: { text: entryTitle, url: webUrl } })
+		.array()
+		.atMostLength(SITE_IMPORT_MAX),
+	/** Of all new entries. Default: household. */
 	'visibility?': visibility,
-	/** Of all entries. Default: false. */
+	/** Of all new entries. Default: false. */
 	'unconfirmed?': 'boolean',
 })
 export type ImportSitesInput = typeof importSitesInput.inferIn

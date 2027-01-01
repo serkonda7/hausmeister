@@ -44,7 +44,7 @@ import { conflict, ItemsError, parseInput } from '../items/errors'
 import { kickJobWorker } from '../jobs/worker'
 import { sitePartList } from './parts'
 import { photoOrder, photoRow, sitePhotoList } from './photos'
-import { siteSourceList } from './sources'
+import { citeUrl, siteSourceList } from './sources'
 
 export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 	const visibleIds = db.select({ id: sites.id }).from(sites).where(visibleSitesWhere(ctx))
@@ -251,10 +251,18 @@ export function createSite(db: AppDb, ctx: AuthCtx, raw: CreateSiteInput): { id:
  * Creates all entries with their sources and parts, or none. A source whose
  * address is already in the bibliography cites that entry.
  */
-export function importSites(db: AppDb, ctx: AuthCtx, raw: ImportSitesInput): { count: number } {
+export function importSites(
+	db: AppDb,
+	ctx: AuthCtx,
+	raw: ImportSitesInput,
+): { count: number; updated: number } {
 	const input = parseInput(importSitesInput, raw)
+	const updates = input.updates ?? []
+	if (!input.sites.length && !updates.length)
+		throw new ItemsError(422, 'INVALID_INPUT', 'nothing to import')
 	if (!canCreateSite(ctx)) throw new ItemsError(403, 'SITE_FORBIDDEN')
 	return db.transaction((tx) => {
+		for (const { siteId, source } of updates) citeUrl(tx, ctx, siteId, source)
 		for (const { sources, parts, ...site } of input.sites) {
 			const siteId = insertSite(tx, ctx, {
 				...site,
@@ -278,7 +286,7 @@ export function importSites(db: AppDb, ctx: AuthCtx, raw: ImportSitesInput): { c
 				)
 				.run()
 		}
-		return { count: input.sites.length }
+		return { count: input.sites.length, updated: new Set(updates.map((u) => u.siteId)).size }
 	})
 }
 

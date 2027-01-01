@@ -291,6 +291,18 @@
 		min-height: 2.75rem;
 	}
 }
+/* The badges themselves: map.css. */
+.siteimport-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-4);
+	font-size: var(--text-sm);
+	& li {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+}
 /* Clear of the top bar when a row scrolls it into view. */
 .siteimport-map {
 	scroll-margin-top: calc(var(--topbar-height) + var(--space-2));

@@ -174,32 +174,66 @@ export function isLikelySame(
 	return meters <= SIMILAR_NAME_METERS && (x.includes(y) || y.includes(x))
 }
 
+/** The nearest of `others` that is probably `place`. */
+function closestSame<T extends Place>(
+	place: Place,
+	others: readonly T[],
+	generic: ReadonlySet<string>,
+): { place: T; meters: number } | undefined {
+	let best: { place: T; meters: number } | undefined
+	for (const other of others) {
+		const meters = distanceMeters(place, other)
+		if ((!best || meters < best.meters) && isLikelySame(place, other, meters, generic))
+			best = { place: other, meters }
+	}
+	return best
+}
+
 /** Row id -> why it may be a duplicate: of an existing entry, or of an earlier row. */
 export function findDuplicates(
 	rows: readonly ImportRow[],
 	existing: readonly Place[],
-	/** Also compare the rows with each other. */
-	twins = true,
 ): Map<string, string> {
 	const found = new Map<string, string>()
 	const earlier: Place[] = []
 	const generic = genericNames([...rows.filter((r) => r.entry), ...existing])
 	const closest = (place: Place, others: readonly Place[]) => {
-		let best: { name: string; meters: number } | undefined
-		for (const other of others) {
-			const meters = distanceMeters(place, other)
-			if ((!best || meters < best.meters) && isLikelySame(place, other, meters, generic))
-				best = { name: other.name, meters }
-		}
-		return best && { name: best.name, distance: distanceText(best.meters) }
+		const best = closestSame(place, others, generic)
+		return best && { name: best.place.name, distance: distanceText(best.meters) }
 	}
 	for (const { id, entry } of rows) {
 		if (!entry) continue
 		const known = closest(entry, existing)
-		const twin = known || !twins ? undefined : closest(entry, earlier)
+		const twin = known ? undefined : closest(entry, earlier)
 		if (known) found.set(id, m.siteimport_duplicate_existing(known))
 		else if (twin) found.set(id, m.siteimport_duplicate_row(twin))
 		earlier.push(entry)
+	}
+	return found
+}
+
+/** The existing site a row stands for. */
+export type SiteMatch = {
+	id: string
+	name: string
+	/** It already has the row's page among its sources. Otherwise it is a guess. */
+	linked: boolean
+	/** Between the two positions, of a guess. */
+	meters?: number
+}
+
+/** Row id -> the existing site that is probably the same place. Unlike a warning, a same name far away is none. */
+export function findMatches(
+	rows: readonly ImportRow[],
+	existing: readonly (Place & { id: string })[],
+): Map<string, SiteMatch> {
+	const found = new Map<string, SiteMatch>()
+	const generic = genericNames([...rows, ...existing])
+	for (const { id, entry } of rows) {
+		const best = entry && closestSame(entry, existing, generic)
+		if (!best || best.meters > SIMILAR_NAME_METERS) continue
+		const { place, meters } = best
+		found.set(id, { id: place.id, name: place.name, linked: false, meters })
 	}
 	return found
 }

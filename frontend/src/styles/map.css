@@ -236,6 +236,50 @@ button.map-marker {
 	text-align: center;
 }
 
+/* In an import: only found elsewhere (hollow), already here (filled), here and to be changed.
+   The badges also stand in the legend (.siteimport-legend). */
+.map-marker.origin-new:not(.gone) {
+	--pin: var(--foreground);
+}
+.map-marker.origin-update {
+	--pin: var(--warning);
+}
+.map-marker.origin-existing .map-dot,
+.map-marker.origin-update .map-dot {
+	background: var(--pin);
+	color: var(--background);
+}
+.map-marker[class*="origin-"] .map-dot::after,
+.siteimport-legend li::before {
+	content: "+";
+	display: inline-block;
+	width: 1rem;
+	height: 1rem;
+	border-radius: 50%;
+	background: var(--foreground);
+	box-shadow: 0 0 0 2px #1b1c1f;
+	color: #1b1c1f;
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1rem;
+	text-align: center;
+}
+.map-marker[class*="origin-"] .map-dot::after {
+	position: absolute;
+	top: -0.5rem;
+	right: -0.5rem;
+}
+.map-marker.origin-existing .map-dot::after,
+.siteimport-legend .origin-existing::before {
+	content: "✓";
+	background: var(--primary);
+}
+.map-marker.origin-update .map-dot::after,
+.siteimport-legend .origin-update::before {
+	content: "↑";
+	background: var(--warning);
+}
+
 /* Text on the map itself. */
 .map-name,
 .map-distance,

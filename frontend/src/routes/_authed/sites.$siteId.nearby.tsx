@@ -5,13 +5,14 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, notFound } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { NEARBY_RADII, type NearbyRadius } from 'shared/src/sites/constants'
-import type { NearbyPlace, NearbyResult, SiteDetail } from 'shared/src/sites/types'
+import { distanceMeters } from 'shared/src/sites/distance'
+import type { NearbyPlace, NearbyResult, SiteDetail, SiteListRow } from 'shared/src/sites/types'
 import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
 import { PlaceLink } from '~/components/sites/import-list'
 import { guessCategory } from '~/components/sites/import-map-file'
 import {
-	findDuplicates,
+	findMatches,
 	genericNames,
 	type ImportRow,
 	isLikelySame,
@@ -26,7 +27,6 @@ import { Pill } from '~/components/ui/pill'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
-import { siteMarker } from '~/lib/sites/labels'
 import { siteQuery, sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/sites/$siteId/nearby')({
@@ -107,6 +107,15 @@ const importRow = (place: NearbyPlace): ImportRow => ({
 	},
 })
 
+/** What may be here already is a match instead. */
+const NO_DUPLICATES: ReadonlyMap<string, string> = new Map()
+
+/** Until the list is loaded again after the site was created. */
+const asListRow = (site: SiteDetail): SiteListRow => ({
+	...site,
+	coverPhotoId: site.photos[0]?.id ?? null,
+})
+
 function Nearby(props: { site: SiteDetail }) {
 	const sites = useQuery(() => sitesQuery())
 	const importer = createSiteImport()
@@ -141,11 +150,23 @@ function Nearby(props: { site: SiteDetail }) {
 
 	const places = () => result()?.places ?? []
 	const rows = createMemo(() => places().map(importRow))
-	const duplicates = createMemo(() => {
-		const found = findDuplicates(rows(), sites.data ?? [], false)
+	const matches = createMemo(() => {
+		const found = findMatches(rows(), sites.data ?? [])
 		for (const { id, site } of places())
-			if (site) found.set(String(id), m.sitenearby_known({ name: site.name }))
+			if (site) found.set(String(id), { ...site, linked: true })
 		return found
+	})
+	const center = () => sites.data?.find((s) => s.id === props.site.id) ?? asListRow(props.site)
+	const existingSites = createMemo(() => {
+		const meters = (result()?.radius ?? 0) * 1000
+		const matched = new Set([...matches().values()].map((s) => s.id))
+		const nearby = (sites.data ?? [])
+			.filter((s) => s.id !== props.site.id)
+			.map((site) => ({ site, meters: distanceMeters(props.site, site) }))
+			.filter((s) => s.meters <= meters || matched.has(s.site.id))
+			.sort((a, b) => a.meters - b.meters)
+			.map((s) => s.site)
+		return [center(), ...nearby]
 	})
 
 	return (
@@ -205,9 +226,13 @@ function Nearby(props: { site: SiteDetail }) {
 						<ImportPreview
 							importer={importer}
 							rows={rows()}
-							duplicates={duplicates()}
+							duplicates={NO_DUPLICATES}
 							hint={m.sitenearby_others_hint()}
-							around={siteMarker('site', props.site.name, props.site)}
+							existing={{
+								sites: existingSites(),
+								center: center(),
+								matches: matches(),
+							}}
 							check="unconfirmed"
 							visibility={untrack(() => props.site.visibility)}
 							cancel={{ to: '/sites/$siteId', params: { siteId: props.site.id } }}

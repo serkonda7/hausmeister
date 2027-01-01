@@ -120,13 +120,20 @@ const stateClass = (d: MapMarker) =>
 		d.personal && 'personal',
 		d.gone && 'gone',
 		d.muted && 'muted-pin',
-		d.unconfirmed && 'unconfirmed',
+		d.origin ? `origin-${d.origin}` : d.unconfirmed && 'unconfirmed',
 	]
 		.filter(Boolean)
 		.join(' ')
 
+const ORIGIN_LABELS = {
+	new: m.map_marker_new,
+	existing: m.map_marker_existing,
+	update: m.map_marker_update,
+}
+
 function markerLabel(d: MapMarker) {
-	const label = d.gone ? m.map_marker_gone({ label: d.label }) : d.label
+	const name = d.origin ? ORIGIN_LABELS[d.origin]({ label: d.label }) : d.label
+	const label = d.gone ? m.map_marker_gone({ label: name }) : name
 	const checked = d.unconfirmed ? m.map_marker_unconfirmed({ label }) : label
 	if (d.center) return m.map_marker_center({ label: checked })
 	return d.distance ? m.map_marker_distance({ label: checked, distance: d.distance }) : checked
@@ -320,7 +327,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		for (const g of groups) g.remove()
 		groups = []
 		const zoom = map.getZoom()
-		const single = (d: MapMarker) => d.id === selected || !!d.center
+		const single = (d: MapMarker) => d.id === selected || !!d.center || d.origin === 'update'
 		const rest = [...entries.values()].map((e) => e.data).filter((d) => !single(d))
 		const clustered =
 			interactive && !options.parts && zoom < UNCLUSTERED_ZOOM

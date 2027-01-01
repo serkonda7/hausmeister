@@ -22,6 +22,11 @@ export type MapMarker = MapPoint & {
 	personal?: boolean
 	/** Not checked yet: amber, with a question mark on the corner. */
 	unconfirmed?: boolean
+	/**
+	 * In an import, with a badge: `new` is only found elsewhere, `existing` is already here,
+	 * `update` is here and will be changed. Replaces the badge of `unconfirmed`.
+	 */
+	origin?: 'new' | 'existing' | 'update'
 	/** The others' distances are from here: ringed, always named and never grouped. */
 	center?: boolean
 	/** Written above the pin, e.g. "3,2 km". */

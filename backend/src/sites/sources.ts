@@ -15,7 +15,7 @@ import { requireEntryForCtx } from '../authz/bibliography'
 import type { AuthCtx } from '../authz/ctx'
 import { visibleItemsWhere } from '../authz/predicates'
 import { requireSiteChildForEdit, requireSiteForCtx } from '../authz/sites'
-import { insertEntry } from '../bibliography/service'
+import { entryForUrl, insertEntry } from '../bibliography/service'
 import type { AppDb, DbOrTx } from '../db/client'
 import {
 	bibliography,
@@ -128,6 +128,24 @@ export function addSource(
 			.returning({ id: siteSources.id, number: siteSources.number })
 			.get()
 	})
+}
+
+/** Adds a web page to the site's sources, unless it is already one of them. */
+export function citeUrl(
+	tx: DbOrTx,
+	ctx: AuthCtx,
+	siteId: string,
+	source: { text: string; url: string | null },
+): void {
+	const { site } = requireSiteForCtx(tx, ctx, siteId, 'edit')
+	if (source.url && sourceRows(tx, site.id).some((row) => cited(row).url === source.url)) return
+	tx.insert(siteSources)
+		.values({
+			siteId: site.id,
+			number: nextSourceNumber(tx, site),
+			entryId: entryForUrl(tx, ctx, source),
+		})
+		.run()
 }
 
 function requireSourceForEdit(db: DbOrTx, ctx: AuthCtx, sourceId: string) {
