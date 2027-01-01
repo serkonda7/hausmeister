@@ -9,7 +9,7 @@ import { Icon } from '~/components/ui/icons'
 import { copyText } from '~/lib/copy-text'
 import { siteAccessLabel, siteMarker } from '~/lib/sites/labels'
 import { partMarkers, SiteParts } from './parts'
-import { formatCoordinates, geoportalUrl, routeUrl } from './position-parse'
+import { formatCoordinates, routeUrl } from './position-parse'
 
 type Facts = Pick<SiteDetail, 'lat' | 'lng' | 'built' | 'usedUntil' | 'facts'>
 
@@ -40,11 +40,7 @@ export function SiteAccessNote(props: { site: Pick<SiteDetail, 'access' | 'acces
 	)
 }
 
-export function SiteFacts(props: {
-	site: SiteDetail
-	/** Nothing written yet: the research links are the next step. */
-	openResearch: boolean
-}) {
+export function SiteFacts(props: { site: SiteDetail }) {
 	const s = () => props.site
 	/** The part marked on the map and in the list. */
 	const [selected, setSelected] = createSignal<string>()
@@ -82,42 +78,11 @@ export function SiteFacts(props: {
 				site={s()}
 				parts={<SiteParts site={s()} selected={selected()} onSelect={selectRow} />}
 			/>
-			<details class="site-research" open={props.openResearch}>
-				<summary class="section-title focus-ring">{m.site_research()}</summary>
-				<a
-					class="link small touch-line"
-					href={`https://commons.wikimedia.org/wiki/Special:MediaSearch?type=image&search=${encodeURIComponent(s().name)}`}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{m.site_research_photos()}{' '}
-					<Icon name="external-link" size={14} class="icon-inline" />
-				</a>
-				<a
-					class="link small touch-line"
-					href={geoportalUrl(s())}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					{m.site_research_geoportal()}{' '}
-					<Icon name="external-link" size={14} class="icon-inline" />
-				</a>
-				<Show when={s().level !== 'view'}>
-					<Link
-						to="/sites/$siteId/nearby"
-						params={{ siteId: s().id }}
-						class="link small touch-line"
-					>
-						{m.sitenearby_title()}
-					</Link>
-				</Show>
-				<p class="hint">{m.site_research_height()}</p>
-			</details>
 		</section>
 	)
 }
 
-/** The way there, the parts and the plain facts; also on the public page of a link. */
+/** The way there, the plain facts and the parts; also on the public page of a link. */
 export function SiteFactList(props: { site: Facts; parts?: JSX.Element }) {
 	const s = () => props.site
 	const coordinates = () => formatCoordinates(s())
@@ -137,7 +102,6 @@ export function SiteFactList(props: { site: Facts; parts?: JSX.Element }) {
 				<Icon name="external-link" size={16} />
 				{m.site_route()}
 			</a>
-			{props.parts}
 			<dl class="facts facts-free">
 				<dt class="hint">{m.site_coordinates()}</dt>
 				<dd class="row gap-1">
@@ -170,6 +134,7 @@ export function SiteFactList(props: { site: Facts; parts?: JSX.Element }) {
 					)}
 				</For>
 			</dl>
+			{props.parts}
 		</>
 	)
 }

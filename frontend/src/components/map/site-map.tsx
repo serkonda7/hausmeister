@@ -130,6 +130,8 @@ export function SiteMap(props: SiteMapProps) {
 		}),
 	)
 
+	const canFit = () => (props.markers?.length ?? 0) > 1 || (props.drawing?.points.length ?? 0) > 1
+
 	const locate = () => {
 		setNoPosition(false)
 		if (!navigator.geolocation) return setNoPosition(true)
@@ -170,6 +172,16 @@ export function SiteMap(props: SiteMapProps) {
 								onClick={() => props.onToggleMeasure?.()}
 							>
 								<Icon name="ruler" />
+							</button>
+						</Show>
+						<Show when={canFit()}>
+							<button
+								type="button"
+								aria-label={m.map_fit()}
+								title={m.map_fit()}
+								onClick={() => engine()?.fitAll()}
+							>
+								<Icon name="arrows-maximize" />
 							</button>
 						</Show>
 						<button type="button" aria-label={m.map_locate()} onClick={locate}>

@@ -630,6 +630,8 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 		},
 		/** Shows all points; at once, as a resize (a card closing) would stop an animation. */
 		fit: () => fit(),
+		/** The same for the button, moving there visibly. */
+		fitAll: () => fit(true),
 		/** Brings a point into view, close enough to place a pin. */
 		focus(point: MapPoint) {
 			fitPending = false

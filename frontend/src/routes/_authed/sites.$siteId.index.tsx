@@ -17,6 +17,7 @@ import { SiteFacts } from '~/components/sites/facts'
 import { HistoryDialog } from '~/components/sites/history'
 import { SiteLinkedItems } from '~/components/sites/linked-items'
 import { SitePhotos } from '~/components/sites/photos'
+import { SiteResearch } from '~/components/sites/research'
 import { SiteSources } from '~/components/sites/sources'
 import { SiteTimeline } from '~/components/sites/timeline'
 import { useSiteWrite } from '~/components/sites/use-site-write'
@@ -128,62 +129,10 @@ function SiteView(props: { site: SiteDetail }) {
 				<p class="site-summary break">{s().summary}</p>
 			</Show>
 
-			<div class="site-layout">
-				<div class="site-main">
-					<div class="site-media stack gap-3">
-						<Show when={bare()}>
-							<section class="soft-box" aria-labelledby="site-start">
-								<h2 id="site-start" class="section-title">
-									{m.site_start()}
-								</h2>
-								<div class="cluster">
-									<Show when={!photosOpen()}>
-										<Button
-											variant="outline"
-											onClick={() => setPhotosOpen(true)}
-										>
-											<Icon name="upload" size={16} />
-											{m.site_photos_add()}
-										</Button>
-									</Show>
-									<WriteLink siteId={s().id} />
-									<Show when={!sourcesOpen()}>
-										<Button variant="outline" onClick={addSource}>
-											<Icon name="plus" size={16} />
-											{m.site_source_add()}
-										</Button>
-									</Show>
-								</div>
-							</section>
-						</Show>
-						<Show when={!bare() || photosOpen()}>
-							<SitePhotos
-								site={s()}
-								openId={photo()}
-								onOpen={setPhoto}
-								startAdding={photosOpen()}
-							/>
-						</Show>
-					</div>
-					<div class="site-text stack gap-4">
-						<Show when={!bare() && !s().article.trim() && !s().timeline.length}>
-							<div class="cluster">
-								<p class="hint">{m.site_article_empty()}</p>
-								<Show when={canEdit()}>
-									<WriteLink siteId={s().id} />
-								</Show>
-							</div>
-						</Show>
-						<Article markdown={s().article} sources={s().sources} />
-						<SiteTimeline site={s()} />
-						<Show when={!bare() || sourcesOpen()}>
-							<SiteSources site={s()} startAdding={sourcesOpen()} />
-						</Show>
-					</div>
-				</div>
+			<div class="site-layout" classList={{ 'site-layout-bare': bare() }}>
 				<div class="site-side">
 					<div class="site-facts">
-						<SiteFacts site={s()} openResearch={bare()} />
+						<SiteFacts site={s()} />
 					</div>
 					<div class="site-more stack gap-4">
 						<SiteLinkedItems site={s()} />
@@ -200,6 +149,54 @@ function SiteView(props: { site: SiteDetail }) {
 							</p>
 						</section>
 					</div>
+				</div>
+				<div class="site-text stack gap-4">
+					<Show when={!bare() && !s().article.trim() && !s().timeline.length}>
+						<div class="cluster">
+							<p class="hint">{m.site_article_empty()}</p>
+							<Show when={canEdit()}>
+								<WriteLink siteId={s().id} />
+							</Show>
+						</div>
+					</Show>
+					<Article markdown={s().article} sources={s().sources} />
+					<SiteTimeline site={s()} />
+					<Show when={!bare() || sourcesOpen()}>
+						<SiteSources site={s()} startAdding={sourcesOpen()} />
+					</Show>
+					<SiteResearch site={s()} open={bare()} />
+				</div>
+				<div class="site-media stack gap-3">
+					<Show when={bare()}>
+						<section class="soft-box" aria-labelledby="site-start">
+							<h2 id="site-start" class="section-title">
+								{m.site_start()}
+							</h2>
+							<div class="cluster">
+								<Show when={!photosOpen()}>
+									<Button variant="outline" onClick={() => setPhotosOpen(true)}>
+										<Icon name="upload" size={16} />
+										{m.site_photos_add()}
+									</Button>
+								</Show>
+								<WriteLink siteId={s().id} />
+								<Show when={!sourcesOpen()}>
+									<Button variant="outline" onClick={addSource}>
+										<Icon name="plus" size={16} />
+										{m.site_source_add()}
+									</Button>
+								</Show>
+							</div>
+						</section>
+					</Show>
+					<Show when={!bare() || photosOpen()}>
+						<SitePhotos
+							site={s()}
+							openId={photo()}
+							onOpen={setPhoto}
+							startAdding={photosOpen()}
+						/>
+					</Show>
 				</div>
 			</div>
 			<HistoryDialog site={s()} open={history()} onClose={() => setHistory(false)} />

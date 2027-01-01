@@ -104,6 +104,22 @@ test('measuring takes points from the map and from pins, without zoom buttons', 
 	await until(view, `!${PANEL} && ${corners} === 0`)
 }, 60_000)
 
+test('a button shows all entries again', async () => {
+	const other = { ...SITE, id: '01900000-0000-7000-8000-000000000012', lat: 49, lng: 12 }
+	await using app = serveApp(ADMIN, { ...DATA, 'sites.list': [SITE, other] })
+	await using view = await openView({ width: 390, height: 844, phone: true })
+	// Close to one of them, the other is out of view.
+	await view.navigate(app.url(`/map?site=${SITE.id}`))
+	await until(view, `!!document.querySelector('.site-map-controls')`)
+	expect(await view.evaluate(CONTROLS)).toBe(
+		`${messages.map_measure},${messages.map_fit},${messages.map_locate}`,
+	)
+	const visible = `(() => { const box = document.querySelector('.site-map-canvas').getBoundingClientRect(); return [...document.querySelectorAll('.map-marker.map-pin')].filter((e) => { const r = e.getBoundingClientRect(); return r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom }).length })()`
+	await until(view, `${visible} === 1`)
+	await view.click(`.site-map-controls button[aria-label="${messages.map_fit}"]`)
+	await until(view, `${visible} === 2`)
+}, 60_000)
+
 test('a right click offers a new entry, but not while measuring', async () => {
 	await using app = serveApp(ADMIN, DATA)
 	await using view = await openView({ width: 1280, height: 800 })

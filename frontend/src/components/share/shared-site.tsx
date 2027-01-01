@@ -40,55 +40,6 @@ export function SharedSiteView(props: { token: string; site: SharedSite }) {
 				<p class="site-summary break">{s().summary}</p>
 			</Show>
 			<div class="site-layout">
-				<div class="site-main">
-					<div class="site-media">
-						<SharedPhotos
-							token={props.token}
-							name={s().name}
-							photos={s().photos}
-							strip
-						/>
-					</div>
-					<div class="site-text stack gap-4">
-						<Article markdown={s().article} sources={s().sources} />
-						<SiteTimeline site={s()} />
-						<Show when={s().sources.length}>
-							<section class="page-section" aria-labelledby="site-sources">
-								<h2 id="site-sources" class="section-title">
-									{m.site_sources()}
-								</h2>
-								<ol>
-									<For each={s().sources}>
-										{(q) => (
-											<li
-												id={sourceAnchor(q.number)}
-												tabindex={-1}
-												class="source"
-											>
-												<span class="source-number">{q.number}.</span>
-												<div class="stack gap-1">
-													<p class="break">{q.text}</p>
-													<Show when={q.url}>
-														{(url) => (
-															<a
-																href={url()}
-																class="link small break-all touch-line"
-																target="_blank"
-																rel="noopener noreferrer"
-															>
-																{url()}
-															</a>
-														)}
-													</Show>
-												</div>
-											</li>
-										)}
-									</For>
-								</ol>
-							</section>
-						</Show>
-					</div>
-				</div>
 				<div class="site-side">
 					<section class="site-facts stack gap-3" aria-label={m.site_facts()}>
 						<div class="shared-map">
@@ -123,6 +74,48 @@ export function SharedSiteView(props: { token: string; site: SharedSite }) {
 							}
 						/>
 					</section>
+				</div>
+				<div class="site-text stack gap-4">
+					<Article markdown={s().article} sources={s().sources} />
+					<SiteTimeline site={s()} />
+					<Show when={s().sources.length}>
+						<section class="page-section" aria-labelledby="site-sources">
+							<h2 id="site-sources" class="section-title">
+								{m.site_sources()}
+							</h2>
+							<ol>
+								<For each={s().sources}>
+									{(q) => (
+										<li
+											id={sourceAnchor(q.number)}
+											tabindex={-1}
+											class="source"
+										>
+											<span class="source-number">{q.number}.</span>
+											<div class="stack gap-1">
+												<p class="break">{q.text}</p>
+												<Show when={q.url}>
+													{(url) => (
+														<a
+															href={url()}
+															class="link small break-all touch-line"
+															target="_blank"
+															rel="noopener noreferrer"
+														>
+															{url()}
+														</a>
+													)}
+												</Show>
+											</div>
+										</li>
+									)}
+								</For>
+							</ol>
+						</section>
+					</Show>
+				</div>
+				<div class="site-media">
+					<SharedPhotos token={props.token} name={s().name} photos={s().photos} strip />
 				</div>
 			</div>
 		</article>
