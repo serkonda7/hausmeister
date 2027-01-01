@@ -128,3 +128,32 @@ test('a right click offers a new entry, but not while measuring', async () => {
 	await Bun.sleep(300)
 	expect(await view.evaluate(`!!${PANEL} && !${picker}`)).toBe(true)
 }, 60_000)
+
+test('the map opens where it was left, also after a reload', async () => {
+	await using app = serveApp(ADMIN, DATA)
+	await using view = await openView({ width: 1280, height: 800 })
+	const saved = `localStorage.getItem('hausmeister:map-view')`
+	const pinX = `Math.round(document.querySelector('.map-pin')?.getBoundingClientRect().x)`
+	await view.navigate(app.url('/map'))
+	await until(view, `!!document.querySelector('.map-pin')`)
+	const fitted = Number(await view.evaluate(pinX))
+
+	// The arrow key moves the map by 100px; it is saved once it rests.
+	const before = JSON.stringify(await view.evaluate(saved))
+	await view.evaluate(
+		`document.querySelector('.maplibregl-canvas').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', keyCode: 39, bubbles: true }))`,
+	)
+	await until(view, `${saved} && ${saved} !== ${before} && ${pinX} < ${fitted - 90}`)
+	const left = Number(await view.evaluate(pinX))
+
+	await view.navigate('about:blank')
+	await view.navigate(app.url('/map'))
+	await until(view, `!!document.querySelector('.map-pin')`)
+	expect(Math.abs(Number(await view.evaluate(pinX)) - left)).toBeLessThanOrEqual(1)
+
+	// Something unreadable there: the map shows everything again.
+	await view.evaluate(`localStorage.setItem('hausmeister:map-view', '{"at":{"lat":999}}')`)
+	await view.navigate('about:blank')
+	await view.navigate(app.url('/map'))
+	await until(view, `${pinX} === ${fitted}`)
+}, 60_000)
