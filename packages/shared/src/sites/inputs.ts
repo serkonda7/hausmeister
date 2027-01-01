@@ -6,7 +6,6 @@ import { isValidIsoDate } from '../iso-date'
 import { idSchema } from '../items/inputs'
 import {
 	MAP_LINK_MAX,
-	NEARBY_RADII,
 	PHOTO_COMPARE,
 	PHOTO_GROUP_MAX,
 	SITE_ACCESS,
@@ -121,7 +120,7 @@ export const updateSiteInput = type({
 export type UpdateSiteInput = typeof updateSiteInput.inferIn
 
 export const siteIdInput = type({ siteId: idSchema })
-export const nearbyInput = type({ siteId: idSchema, radiusKm: type.enumerated(...NEARBY_RADII) })
+export const nearbyInput = type({ siteId: idSchema })
 export type NearbyInput = typeof nearbyInput.infer
 export const mapLinkInput = type({ link: type('string.trim').to(`1 <= string <= ${MAP_LINK_MAX}`) })
 export type MapLinkInput = typeof mapLinkInput.infer

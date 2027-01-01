@@ -18,14 +18,12 @@ export function SiteRows(props: {
 	distance?: (entry: MapEntry) => number | undefined
 	/** The filters the map keeps when an entry opens there. */
 	search?: SiteListSearch
-	/** Element id of an entry's row. */
-	rowId?: (entry: MapEntry) => string
 }) {
 	return (
 		<ul class="sitelist-rows" aria-label={props.label}>
 			<For each={props.entries}>
 				{(entry) => (
-					<li id={props.rowId?.(entry)}>
+					<li>
 						{isPin(entry) ? (
 							<PinRow
 								pin={entry}

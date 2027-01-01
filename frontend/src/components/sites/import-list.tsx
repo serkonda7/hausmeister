@@ -1,5 +1,3 @@
-import { SegmentedControl } from '@serkonda7/solid-components'
-import { Link } from '@tanstack/solid-router'
 // The entries found in an import: tick what to take, see errors and likely duplicates.
 import { m } from 'shared/src/paraglide/messages'
 import type { ImportSiteEntry } from 'shared/src/sites/inputs'
@@ -8,14 +6,12 @@ import { Checkbox } from '~/components/ui/checkbox'
 import { Icon } from '~/components/ui/icons'
 import { Pill } from '~/components/ui/pill'
 import { SITE_CATEGORY_ICONS, siteCategoryLabel, siteConditionLabel } from '~/lib/sites/labels'
-import type { ImportRow, SiteMatch } from './import-parse'
-import { distanceText } from './map-text'
+import type { ImportRow } from './import-parse'
 import { formatCoordinates } from './position-parse'
 
-const meta = (e: ImportSiteEntry, meters?: number) =>
+const meta = (e: ImportSiteEntry) =>
 	[
 		siteCategoryLabel(e.category),
-		meters !== undefined && distanceText(meters),
 		e.condition && siteConditionLabel(e.condition),
 		e.built,
 		formatCoordinates(e),
@@ -29,11 +25,6 @@ export function ImportList(props: {
 	rows: ImportRow[]
 	/** Row id -> why it may be a duplicate. */
 	duplicates: ReadonlyMap<string, string>
-	/** Row id -> the site here it stands for; given when rows can also update sites. */
-	matches?: ReadonlyMap<string, SiteMatch>
-	/** Rows with a match that become a new entry all the same. */
-	asNew: ReadonlySet<string>
-	onAsNew: (id: string, asNew: boolean) => void
 	skipped: ReadonlySet<string>
 	/** The row whose pin is highlighted. */
 	focused?: string
@@ -53,15 +44,11 @@ export function ImportList(props: {
 						<Checkbox
 							label={
 								<span class="sr-only">
-									{props.matches?.has(row.id) && !props.asNew.has(row.id)
-										? m.siteimport_select_update({ name: row.name })
-										: m.siteimport_select({ name: row.name })}
+									{m.siteimport_select({ name: row.name })}
 								</span>
 							}
 							checked={!!row.entry && !props.skipped.has(row.id)}
-							disabled={
-								props.disabled || !row.entry || props.matches?.get(row.id)?.linked
-							}
+							disabled={props.disabled || !row.entry}
 							onChange={(take) => props.onToggle(row.id, take)}
 						/>
 						<div class="stack gap-1">
@@ -90,7 +77,7 @@ export function ImportList(props: {
 											/>
 											<span class="medium break">{row.name}</span>
 										</button>
-										<p class="fine-print break">{meta(entry(), row.meters)}</p>
+										<p class="fine-print break">{meta(entry())}</p>
 										<Show when={entry().summary}>
 											<p class="small break">{entry().summary}</p>
 										</Show>
@@ -104,25 +91,7 @@ export function ImportList(props: {
 												</div>
 											)}
 										</Show>
-										<Show when={props.matches}>
-											{(matches) => (
-												<Match
-													match={matches().get(row.id)}
-													taken={!props.skipped.has(row.id)}
-													asNew={props.asNew.has(row.id)}
-													disabled={props.disabled}
-													onAsNew={(asNew) =>
-														props.onAsNew(row.id, asNew)
-													}
-												/>
-											)}
-										</Show>
-										<Show
-											when={row.link}
-											fallback={<Details entry={entry()} />}
-										>
-											{(url) => <PlaceLink url={url()} />}
-										</Show>
+										<Details entry={entry()} />
 									</>
 								)}
 							</Show>
@@ -133,67 +102,6 @@ export function ImportList(props: {
 		</ul>
 	)
 }
-
-/** Whether the row is new here, known, or about to update a site, and which one. */
-function Match(props: {
-	match: SiteMatch | undefined
-	taken: boolean
-	asNew: boolean
-	disabled?: boolean
-	onAsNew: (asNew: boolean) => void
-}) {
-	return (
-		<Show when={props.match} fallback={<NewPill />}>
-			{(match) => (
-				<>
-					<div class="cluster">
-						<Show when={!props.asNew || match().linked} fallback={<NewPill />}>
-							<Show
-								when={props.taken}
-								fallback={<Pill>{m.siteimport_existing()}</Pill>}
-							>
-								<Pill tone="warning">{m.siteimport_updated()}</Pill>
-							</Show>
-						</Show>
-						<Link
-							to="/sites/$siteId"
-							params={{ siteId: match().id }}
-							class="link small break touch-line"
-						>
-							{match().name}
-						</Link>
-						<span class="small">
-							{match().linked
-								? m.siteimport_match_linked()
-								: m.siteimport_match_distance({
-										distance: distanceText(match().meters ?? 0),
-									})}
-						</span>
-					</div>
-					<Show when={props.taken}>
-						<SegmentedControl
-							ariaLabel={m.siteimport_match_action()}
-							class="self-start"
-							disabled={props.disabled}
-							options={[
-								{ value: 'update', label: m.siteimport_match_update() },
-								{ value: 'new', label: m.siteimport_match_new() },
-							]}
-							value={props.asNew ? 'new' : 'update'}
-							onChange={(v) => props.onAsNew(v === 'new')}
-						/>
-					</Show>
-				</>
-			)}
-		</Show>
-	)
-}
-
-const NewPill = () => (
-	<div class="cluster">
-		<Pill variant="neutral">{m.siteimport_new()}</Pill>
-	</div>
-)
 
 /** To a place's page on lostplace.club. */
 export function PlaceLink(props: { url: string }) {

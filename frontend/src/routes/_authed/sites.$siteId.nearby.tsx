@@ -5,25 +5,17 @@ import { useQuery } from '@tanstack/solid-query'
 import { createFileRoute, notFound } from '@tanstack/solid-router'
 import { m } from 'shared/src/paraglide/messages'
 import { NEARBY_RADII, type NearbyRadius } from 'shared/src/sites/constants'
-import { distanceMeters } from 'shared/src/sites/distance'
 import type { NearbyPlace, NearbyResult, SiteDetail, SiteListRow } from 'shared/src/sites/types'
-import { createMemo, createSignal, For, Show, untrack } from 'solid-js'
+import { createMemo, createSignal, Show, untrack } from 'solid-js'
 import { isMissing, NotFoundCard } from '~/components/items/not-found'
-import { PlaceLink } from '~/components/sites/import-list'
-import { guessCategory } from '~/components/sites/import-map-file'
-import {
-	findMatches,
-	genericNames,
-	type ImportRow,
-	isLikelySame,
-} from '~/components/sites/import-parse'
-import { createSiteImport, ImportPreview } from '~/components/sites/import-preview'
-import { distanceText } from '~/components/sites/map-text'
+import { genericNames, isLikelySame, SIMILAR_NAME_METERS } from '~/components/sites/import-parse'
+import { createSiteImport } from '~/components/sites/import-preview'
+import { NearbyCompare } from '~/components/sites/nearby-compare'
+import { NearbyPlaces, placeSource } from '~/components/sites/nearby-places'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
-import { Pill } from '~/components/ui/pill'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
@@ -87,90 +79,99 @@ function NearbyPage() {
 const MATCH_METERS = 500
 const MATCHES_MAX = 5
 
-const sourceTitle = (place: NearbyPlace) => m.sitenearby_source({ name: place.name })
-
-/** "Haus in Burg" is no castle: only what stands before the municipality counts. */
-const categoryOf = (place: NearbyPlace) => guessCategory(place.name.replace(/ in .*$/, ''))
-
-const importRow = (place: NearbyPlace): ImportRow => ({
-	id: String(place.id),
-	name: place.name,
-	meters: place.meters,
-	link: place.url,
-	errors: [],
-	entry: {
-		name: place.name,
-		category: categoryOf(place),
-		lat: place.lat,
-		lng: place.lng,
-		sources: [{ text: sourceTitle(place), url: place.url }],
-	},
-})
-
-/** What may be here already is a match instead. */
-const NO_DUPLICATES: ReadonlyMap<string, string> = new Map()
-
 /** Until the list is loaded again after the site was created. */
 const asListRow = (site: SiteDetail): SiteListRow => ({
 	...site,
 	coverPhotoId: site.photos[0]?.id ?? null,
 })
 
+const focusSoon = (id: string) => queueMicrotask(() => document.getElementById(id)?.focus())
+
 function Nearby(props: { site: SiteDetail }) {
 	const sites = useQuery(() => sitesQuery())
 	const importer = createSiteImport()
+	const { write, busy: linking } = useSiteWrite()
 	const [radius, setRadius] = createSignal<NearbyRadius>(5)
 	const [searching, setSearching] = createSignal(false)
-	const [result, setResult] = createSignal<NearbyResult & { radius: NearbyRadius }>()
+	const [result, setResult] = createSignal<NearbyResult>()
+	/** Suggestions that are not the site. */
+	const [rejected, setRejected] = createSignal<ReadonlySet<number>>(new Set())
+	/** The suggestion whose pin was chosen; otherwise the nearest comes first. */
+	const [picked, setPicked] = createSignal<number>()
 	useUnsavedChanges(() => !importer.saved() && [...importer.chosen().values()].some(Boolean))
 
 	async function search() {
-		const radiusKm = radius()
 		setSearching(true)
-		const r = await runAction(() => rpc.sites.nearby({ siteId: props.site.id, radiusKm }))
+		const r = await runAction(() => rpc.sites.nearby({ siteId: props.site.id }))
 		setSearching(false)
 		if (!r) return
-		// Ticks stay: the rows go by the place's number.
-		setResult({ ...r, radius: radiusKm })
-	}
-
-	/** The place now cites `props.site`: no need to ask again. */
-	function markLinked(placeId: number) {
-		const { id, name } = props.site
-		setResult(
-			(r) =>
-				r && {
-					...r,
-					places: r.places.map((p) =>
-						p.id === placeId ? { ...p, site: { id, name } } : p,
-					),
-				},
-		)
+		setResult(r)
+		focusSoon('sitenearby-compare')
 	}
 
 	const places = () => result()?.places ?? []
-	const rows = createMemo(() => places().map(importRow))
-	const matches = createMemo(() => {
-		const found = findMatches(rows(), sites.data ?? [])
-		for (const { id, site } of places())
-			if (site) found.set(String(id), { ...site, linked: true })
-		return found
+	const linked = createMemo(() => places().filter((p) => p.site?.id === props.site.id))
+	/** The places that may be the site itself, whatever the radius. */
+	const suggestions = createMemo(() => {
+		if (linked().length) return []
+		const generic = genericNames(places())
+		return places()
+			.filter(
+				(p) =>
+					p.meters <= MATCH_METERS ||
+					(p.meters <= SIMILAR_NAME_METERS &&
+						isLikelySame(p, props.site, p.meters, generic)),
+			)
+			.slice(0, MATCHES_MAX)
 	})
+	const open = createMemo(() => suggestions().filter((p) => !rejected().has(p.id)))
+	const current = () => open().find((p) => p.id === picked()) ?? open()[0]
+
+	const link = (place: NearbyPlace) =>
+		write(
+			() => {
+				const { text: title, url } = placeSource(place)
+				return rpc.sites.addSource({ siteId: props.site.id, entry: { title, url } })
+			},
+			{
+				success: m.sitenearby_link_done(),
+				done: () => {
+					// The place now cites the site: no need to ask again.
+					const { id, name } = props.site
+					setResult(
+						(r) =>
+							r && {
+								...r,
+								places: r.places.map((p) =>
+									p.id === place.id ? { ...p, site: { id, name } } : p,
+								),
+							},
+					)
+					focusSoon('sitenearby-compare')
+				},
+			},
+		)
+	function reject(place: NearbyPlace) {
+		setRejected(new Set([...rejected(), place.id]))
+		if (!open().length) focusSoon('sitenearby-compare')
+	}
+	function compare(placeId: number) {
+		setPicked(placeId)
+		document.getElementById('sitenearby-compare')?.scrollIntoView({ block: 'center' })
+	}
+
 	const center = () => sites.data?.find((s) => s.id === props.site.id) ?? asListRow(props.site)
-	const existingSites = createMemo(() => {
-		const meters = (result()?.radius ?? 0) * 1000
-		const matched = new Set([...matches().values()].map((s) => s.id))
-		const nearby = (sites.data ?? [])
-			.filter((s) => s.id !== props.site.id)
-			.map((site) => ({ site, meters: distanceMeters(props.site, site) }))
-			.filter((s) => s.meters <= meters || matched.has(s.site.id))
-			.sort((a, b) => a.meters - b.meters)
-			.map((s) => s.site)
-		return [center(), ...nearby]
+	const allSites = createMemo(() => {
+		const list = sites.data ?? []
+		return list.some((s) => s.id === props.site.id) ? list : [center(), ...list]
 	})
+	const complete = () => {
+		const meters = result()?.completeMeters ?? null
+		return meters === null || meters >= radius() * 1000
+	}
 
 	return (
-		<div class="siteform stack gap-4">
+		<div class="sitenearby stack gap-4">
 			<PageHeader
 				title={m.sitenearby_page_title({ name: props.site.name })}
 				description={m.sitenearby_intro()}
@@ -189,7 +190,7 @@ function Nearby(props: { site: SiteDetail }) {
 					<SegmentedControl
 						labelledBy="sitenearby-radius"
 						class="self-start"
-						disabled={searching() || importer.busy()}
+						disabled={importer.busy()}
 						options={NEARBY_RADII.map((km) => ({
 							value: String(km),
 							label: m.mappage_distance_km({ value: km }),
@@ -197,122 +198,46 @@ function Nearby(props: { site: SiteDetail }) {
 						value={String(radius())}
 						onChange={(v) => setRadius(NEARBY_RADII.find((km) => String(km) === v)!)}
 					/>
-					<p class="hint">{m.sitenearby_privacy()}</p>
+					<Show when={!result()}>
+						<p class="hint">{m.sitenearby_privacy()}</p>
+					</Show>
 				</div>
-				<Button
-					type="submit"
-					class="self-start"
-					variant={result() ? 'outline' : 'default'}
-					disabled={searching() || importer.busy()}
-				>
-					<Icon name="search" size={16} />
-					{searching() ? m.sitenearby_searching() : m.common_search()}
-				</Button>
+				<Show when={!result()}>
+					<Button type="submit" class="self-start" disabled={searching()}>
+						<Icon name="search" size={16} />
+						{searching() ? m.sitenearby_searching() : m.common_search()}
+					</Button>
+				</Show>
 			</form>
 
-			{/* Keyed by the radius searched: a new map fits its pins, linking keeps the ticks. */}
-			<Show when={result()?.radius} keyed>
-				{(km) => (
-					<Show
-						when={places().length}
-						fallback={<p role="status">{m.sitenearby_none({ km })}</p>}
-					>
-						<Show when={!result()?.complete}>
-							<p class="hint" role="status">
-								{m.sitenearby_incomplete()}
-							</p>
-						</Show>
-						<Matches site={props.site} places={places()} onLinked={markLinked} />
-						<ImportPreview
-							importer={importer}
-							rows={rows()}
-							duplicates={NO_DUPLICATES}
-							hint={m.sitenearby_others_hint()}
-							existing={{
-								sites: existingSites(),
-								center: center(),
-								matches: matches(),
-							}}
-							check="unconfirmed"
-							visibility={untrack(() => props.site.visibility)}
-							cancel={{ to: '/sites/$siteId', params: { siteId: props.site.id } }}
-						/>
-					</Show>
-				)}
+			<Show when={result()}>
+				<NearbyPlaces
+					importer={importer}
+					places={places()}
+					open={open()}
+					rejected={rejected()}
+					onCompare={compare}
+					radiusKm={radius()}
+					complete={complete()}
+					sites={allSites()}
+					center={center()}
+					visibility={untrack(() => props.site.visibility)}
+				>
+					<NearbyCompare
+						site={props.site}
+						linked={linked()}
+						suggestions={suggestions()}
+						current={current()}
+						busy={linking() || importer.busy()}
+						onLink={(place) => void link(place)}
+						onReject={reject}
+						onAgain={() => {
+							setRejected(new Set<number>())
+							focusSoon('sitenearby-compare')
+						}}
+					/>
+				</NearbyPlaces>
 			</Show>
 		</div>
-	)
-}
-
-/** The places that may be the site itself. */
-function Matches(props: {
-	site: SiteDetail
-	places: NearbyPlace[]
-	onLinked: (placeId: number) => void
-}) {
-	const { write, busy } = useSiteWrite()
-	const isLinked = (place: NearbyPlace) => place.site?.id === props.site.id
-	const matches = createMemo(() => {
-		const generic = genericNames(props.places)
-		return props.places
-			.filter(
-				(p) =>
-					isLinked(p) ||
-					p.meters <= MATCH_METERS ||
-					isLikelySame(p, props.site, p.meters, generic),
-			)
-			.sort((a, b) => Number(isLinked(b)) - Number(isLinked(a)) || a.meters - b.meters)
-			.slice(0, MATCHES_MAX)
-	})
-	const link = (place: NearbyPlace) =>
-		write(
-			() =>
-				rpc.sites.addSource({
-					siteId: props.site.id,
-					entry: { title: sourceTitle(place), url: place.url },
-				}),
-			{ success: m.sitenearby_link_done(), done: () => props.onLinked(place.id) },
-		)
-
-	return (
-		<section class="page-section" aria-labelledby="sitenearby-matches">
-			<div class="stack gap-1">
-				<h2 id="sitenearby-matches" class="section-title">
-					{m.sitenearby_match_title()}
-				</h2>
-				<p class="hint">
-					{matches().length ? m.sitenearby_match_hint() : m.sitenearby_match_none()}
-				</p>
-			</div>
-			<Show when={matches().length}>
-				<ul class="divided">
-					<For each={matches()}>
-						{(place) => (
-							<li class="split sitenearby-match">
-								<div class="stack gap-1">
-									<p class="medium break">{place.name}</p>
-									<p class="fine-print">{distanceText(place.meters)}</p>
-									<PlaceLink url={place.url} />
-								</div>
-								<Show
-									when={!isLinked(place)}
-									fallback={<Pill>{m.sitenearby_linked()}</Pill>}
-								>
-									<Button
-										variant="outline"
-										disabled={busy()}
-										aria-label={m.sitenearby_link_label({ name: place.name })}
-										onClick={() => void link(place)}
-									>
-										<Icon name="link" size={16} />
-										{m.sitenearby_link()}
-									</Button>
-								</Show>
-							</li>
-						)}
-					</For>
-				</ul>
-			</Show>
-		</section>
 	)
 }

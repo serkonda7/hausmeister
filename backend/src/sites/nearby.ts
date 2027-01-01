@@ -6,7 +6,7 @@
 // Distances are computed here, from the exact position.
 import { and, eq, like, or } from 'drizzle-orm'
 import { decodeHTML } from 'entities'
-import { SITE_NAME_MAX } from 'shared/src/sites/constants'
+import { NEARBY_RADII, SITE_NAME_MAX } from 'shared/src/sites/constants'
 import { distanceMeters } from 'shared/src/sites/distance'
 import { type NearbyInput, nearbyInput } from 'shared/src/sites/inputs'
 import type { NearbyPlace, NearbyResult } from 'shared/src/sites/types'
@@ -25,6 +25,7 @@ const USER_AGENT = 'Hausmeister/1.1 (self-hosted household inventory)'
 const TIMEOUT_MS = 15_000
 const CACHE_TTL = 15 * 60_000
 const CACHE_MAX = 20
+const RADIUS_METERS = Math.max(...NEARBY_RADII) * 1000
 /** The page ends after this many places. */
 const LIST_MAX = 1000
 /** Slack for the blurred centre and the page's rough order. */
@@ -132,25 +133,25 @@ export async function searchNearby(
 	ctx: AuthCtx,
 	raw: NearbyInput,
 ): Promise<NearbyResult> {
-	const { siteId, radiusKm } = parseInput(nearbyInput, raw)
+	const { siteId } = parseInput(nearbyInput, raw)
 	const { site } = requireSiteForCtx(db, ctx, siteId, 'edit')
 	if (!limiter.hit(ctx.userId)) throw new HttpError(429, 'RATE_LIMITED')
 	const listed = (await listAround(site)).map((place) => ({
 		...place,
 		meters: distanceMeters(site, place),
 	}))
-	const radius = radiusKm * 1000
 	const linked = linkedSites(db, ctx, site.id)
 	const farthest = listed.reduce((max, p) => Math.max(max, p.meters), 0)
 	return {
 		places: listed
-			.filter((p) => p.meters <= radius)
+			.filter((p) => p.meters <= RADIUS_METERS)
 			.sort((a, b) => a.meters - b.meters)
 			.map((p): NearbyPlace => ({
 				...p,
 				url: placeUrl(p.id),
 				site: linked.get(p.id) ?? null,
 			})),
-		complete: listed.length < LIST_MAX || farthest - COVERAGE_SLACK_METERS >= radius,
+		completeMeters:
+			listed.length < LIST_MAX ? null : Math.max(0, farthest - COVERAGE_SLACK_METERS),
 	}
 }

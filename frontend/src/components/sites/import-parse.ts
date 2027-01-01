@@ -16,10 +16,6 @@ export type ImportRow = {
 	/** Missing when there are errors. */
 	entry?: ImportSiteEntry
 	errors: string[]
-	/** From the place the search started at. */
-	meters?: number
-	/** Its page elsewhere, shown instead of the details. */
-	link?: string
 }
 /** `name`: of the map the rows are from, if it has one. */
 export type ImportResult = { rows: ImportRow[]; name?: string } | { error: string }
@@ -147,7 +143,7 @@ export function parseImport(text: string): ImportResult {
 type Place = { name: string; lat: number; lng: number }
 
 const SAME_SPOT_METERS = 100
-const SIMILAR_NAME_METERS = 5000
+export const SIMILAR_NAME_METERS = 5000
 /** A name this frequent ("Verlassenes Haus") says nothing about being the same place. */
 const GENERIC_NAME_COUNT = 3
 
@@ -224,7 +220,7 @@ export type SiteMatch = {
 
 /** Row id -> the existing site that is probably the same place. Unlike a warning, a same name far away is none. */
 export function findMatches(
-	rows: readonly ImportRow[],
+	rows: readonly Pick<ImportRow, 'id' | 'name' | 'entry'>[],
 	existing: readonly (Place & { id: string })[],
 ): Map<string, SiteMatch> {
 	const found = new Map<string, SiteMatch>()

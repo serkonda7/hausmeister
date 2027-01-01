@@ -55,77 +55,125 @@ test.each([
 	{ width: 360, height: 800, phone: true },
 	{ width: 1280, height: 900 },
 ])(
-	'tells new places, sites here and sites to update apart (%o)',
+	'compares, links and imports places around a site (%o)',
 	async (size) => {
 		await using app = serveApp(ADMIN, {
 			'sites.list': [START, TOWER, MILL, BRIDGE, FAR],
 			'sites.get': DETAIL,
 			'sites.nearby': {
 				places: [
+					place(4, 'Burgschloss', 49.001),
+					place(5, 'Pförtnerhaus', 49.003),
 					place(1, 'Alte Ziegelei', 49.006),
 					place(2, 'Wasserturm', 49.0102),
 					place(3, 'Mühle am Bach', 49.02, MILL),
+					place(6, 'Bergwerk', 49.08),
 				],
-				complete: true,
+				completeMeters: 7000,
 			},
-			'sites.import': { count: 1, updated: 1 },
+			'sites.import': { count: 2, updated: 1 },
+			'sites.addSource': null,
 		})
 		await using view = await openView(size)
+		const shot = async (name: string) => {
+			if (!process.env.SHOTS) return
+			await Bun.sleep(1500)
+			await Bun.write(
+				`${process.env.SHOTS}/${size.width}-${name}.png`,
+				await view.screenshot(),
+			)
+		}
+		const click = (selector: string, n = 0) =>
+			view.evaluate(`document.querySelectorAll(${JSON.stringify(selector)})[${n}].click()`)
+		const names = `[...document.querySelectorAll('.sitenearby-row .siteimport-name')].map((n) => n.textContent).join()`
+		const compared = `document.querySelector('.sitenearby-pair > :last-child h3')?.textContent`
+		const tick = (n: number) => click('.sitenearby-row input', n)
+
 		await view.navigate(app.url(`/sites/${START.id}/nearby`))
 		await until(view, `!!document.querySelector('form button[type="submit"]')`)
-		await view.evaluate(`document.querySelector('form button[type="submit"]').click()`)
-		await until(view, `document.querySelectorAll('.siteimport-row').length === 3`)
+		await shot('0-start')
+		await click('form button[type="submit"]')
 
-		const pills = `[...document.querySelectorAll('.siteimport-row .pill')].map((p) => p.textContent).join()`
-		const {
-			siteimport_new: isNew,
-			siteimport_existing: here,
-			siteimport_updated: update,
-		} = messages
-		expect(await view.evaluate(pills)).toBe([isNew, here, here].join())
+		// What may be the site itself is compared first and not in the list yet.
+		await until(view, `${compared} === 'Burgschloss'`)
+		expect(await view.evaluate(names)).toBe('Alte Ziegelei,Wasserturm,Mühle am Bach')
 		expect(
 			await view.evaluate(
-				`[...document.querySelectorAll('.siteimport-row input')].map((i) => i.disabled).join()`,
+				`[...document.querySelectorAll('.sitenearby-row input')].map((i) => i.disabled).join()`,
 			),
 		).toBe('false,false,true')
+		// The other sites here are only pins, grouped with close ones on a phone's small map.
+		const pin = size.phone ? '.map-cluster' : '.map-marker[title="Brücke"]'
+		await until(view, `!!document.querySelector('${pin}')`)
+		expect(await view.evaluate(`!!document.querySelector('.sitelist-rows')`)).toBe(false)
+		await shot('1-compare')
+
+		// Turned down: an ordinary new place, although it is next to the site.
+		await click('.sitenearby-compare .btn', 1)
+		await until(view, `${compared} === 'Pförtnerhaus'`)
+		expect(await view.evaluate(names)).toBe(
+			'Burgschloss,Alte Ziegelei,Wasserturm,Mühle am Bach',
+		)
 		expect(
 			await view.evaluate(
-				`[...document.querySelectorAll('.sitelist-name .medium')].map((n) => n.textContent).join()`,
+				`document.querySelector('.sitenearby-row').textContent.includes(${JSON.stringify(messages.sitenearby_updates)})`,
 			),
-		).toBe('Brücke')
+		).toBe(false)
+		await click('.sitenearby-compare .btn', 0)
+		await until(view, `!document.querySelector('.sitenearby-pair')`)
+		expect(app.calls.find((c) => c.name === 'sites.addSource')?.input).toMatchObject({
+			siteId: START.id,
+			entry: { url: 'https://lostplace.club/place.php?id=5' },
+		})
 
-		const tick = (n: number) =>
-			view.evaluate(
-				`document.querySelectorAll('.siteimport-row')[${n}].querySelector('input').click()`,
-			)
+		// Another radius needs no other search.
+		const incomplete = `document.body.textContent.includes(${JSON.stringify(messages.sitenearby_incomplete)})`
+		expect(await view.evaluate(incomplete)).toBe(false)
+		await click('form input[type="radio"]', 2)
+		await until(view, `${names}.endsWith('Bergwerk')`)
+		expect(await view.evaluate(incomplete)).toBe(true)
+		expect(app.calls.filter((c) => c.name === 'sites.nearby')).toHaveLength(1)
+
 		await tick(1)
-		await until(view, `${pills} === ${JSON.stringify([isNew, update, here].join())}`)
+		await tick(2)
 		await until(view, `!!document.querySelector('.map-marker.origin-update')`)
-		await tick(0)
+		// As a new site, and back.
+		await click('.sitenearby-switch')
+		await until(view, `!document.querySelector('.map-marker.origin-update')`)
+		await click('.sitenearby-switch')
+		await until(view, `!!document.querySelector('.map-marker.origin-update')`)
+		// Ticked, but no longer within the radius.
+		await tick(4)
+		await click('form input[type="radio"]', 1)
+		await until(view, `!${names}.includes('Bergwerk')`)
 		expect(
 			await view.evaluate(
 				`document.documentElement.scrollWidth <= document.documentElement.clientWidth`,
 			),
 		).toBe(true)
-		if (process.env.SHOTS) {
-			await Bun.sleep(1500)
-			for (const [i, sel] of ['.siteimport-legend', '.siteimport-list'].entries()) {
-				await view.evaluate(`document.querySelector('${sel}').scrollIntoView()`)
-				await Bun.sleep(500)
-				await Bun.write(
-					`${process.env.SHOTS}/${size.width}-${i}.png`,
-					await view.screenshot(),
-				)
-			}
-		}
+		await click('.sitenearby-row .siteimport-name', 2)
+		await shot('2-ticked')
+		await click('.save-bar [aria-expanded]')
+		await view.evaluate(
+			`document.querySelectorAll('.sitenearby-row')[2].scrollIntoView({ block: 'center' })`,
+		)
+		await shot('3-settings')
 
-		await view.evaluate(`document.querySelector('.save-bar button').click()`)
+		await click('.save-bar .btn-lg')
 		await until(view, `location.pathname === '/map'`)
-		expect(app.calls.find((c) => c.name === 'sites.import')?.input).toMatchObject({
-			sites: [{ name: 'Alte Ziegelei' }],
+		expect(app.calls.find((c) => c.name === 'sites.import')?.input).toEqual({
+			sites: [expect.objectContaining({ name: 'Alte Ziegelei' })],
 			updates: [
-				{ siteId: TOWER.id, source: { url: 'https://lostplace.club/place.php?id=2' } },
+				{
+					siteId: TOWER.id,
+					source: {
+						text: 'Wasserturm (lostplace.club)',
+						url: 'https://lostplace.club/place.php?id=2',
+					},
+				},
 			],
+			visibility: 'household',
+			unconfirmed: true,
 		})
 	},
 	60_000,

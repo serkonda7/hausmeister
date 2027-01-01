@@ -236,7 +236,7 @@ button.map-marker {
 	text-align: center;
 }
 
-/* In an import: only found elsewhere (hollow), already here (filled), here and to be changed.
+/* Around a site: only found elsewhere (hollow), already here (filled), here and to be changed.
    The badges also stand in the legend (.siteimport-legend). */
 .map-marker.origin-new:not(.gone) {
 	--pin: var(--foreground);

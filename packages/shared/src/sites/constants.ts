@@ -63,7 +63,7 @@ export const SITE_IMPORT_MAX = 200
 /** Of a map file to import, and of the KML unpacked from it. */
 export const MAP_FILE_MAX_BYTES = 20 * 1024 * 1024
 export const MAP_LINK_MAX = 2000
-/** Kilometres around a site to search for places of lostplace.club. */
+/** Kilometres around a site to show places of lostplace.club; the server sends those within the largest. */
 export const NEARBY_RADII = [3, 5, 10, 25] as const
 export type NearbyRadius = (typeof NEARBY_RADII)[number]
 

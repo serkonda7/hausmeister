@@ -291,7 +291,7 @@
 		min-height: 2.75rem;
 	}
 }
-/* The badges themselves: map.css. */
+/* Of the pins around a site; the badges themselves: map.css. */
 .siteimport-legend {
 	display: flex;
 	flex-wrap: wrap;
@@ -320,11 +320,115 @@
 		color: var(--muted-foreground);
 	}
 }
-.sitenearby-match {
-	padding-block: var(--space-2);
-}
 .siteimport-summary {
 	min-height: 2.75rem;
 	align-content: center;
 	cursor: pointer;
+}
+
+/* Places of lostplace.club around a site (routes/_authed/sites.$siteId.nearby.tsx): list and map side by side
+   from 64rem. The map stays in view while the list scrolls. */
+@media screen {
+	.shell-main:has(> .sitenearby) {
+		max-width: none;
+	}
+}
+.sitenearby-work {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	border-top: 1px solid var(--border);
+	padding-top: var(--space-4);
+	@media (min-width: 64rem) {
+		display: grid;
+		grid-template:
+			"compare map" auto
+			"results map" 1fr / minmax(28rem, 2fr) minmax(0, 3fr);
+		column-gap: var(--space-6);
+	}
+}
+.sitenearby-compare {
+	grid-area: compare;
+	container-type: inline-size;
+}
+.sitenearby-results {
+	grid-area: results;
+	min-width: 0;
+}
+/* Side by side where both names have room. */
+.sitenearby-pair {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-lg);
+	background: var(--card);
+	@container (min-width: 27rem) {
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	}
+	& > * {
+		padding: var(--space-3) var(--space-4);
+	}
+}
+.sitenearby-apart {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-1);
+	border-block: 1px solid var(--border);
+	@container (min-width: 27rem) {
+		flex-direction: column;
+		gap: 0;
+		border-block: 0;
+		border-inline: 1px solid var(--border);
+	}
+}
+.sitenearby-map {
+	grid-area: map;
+	flex: none;
+	z-index: 5;
+	height: 14rem;
+	overflow: hidden;
+	border-radius: var(--radius-lg);
+	scroll-margin-top: calc(var(--topbar-height) + var(--space-2));
+	& .site-map {
+		min-height: 0;
+	}
+	/* Low screens, such as a phone on its side, need the room for the list. */
+	@media (min-height: 40rem) {
+		position: sticky;
+		top: calc(var(--topbar-height) + var(--space-2));
+	}
+	@media (min-width: 64rem) {
+		position: sticky;
+		top: calc(var(--topbar-height) + var(--space-3));
+		align-self: start;
+		/* Clear of the save bar, also before scrolling. */
+		height: max(18rem, calc(100dvh - var(--topbar-height) - var(--control-height) - 13rem));
+	}
+}
+.sitenearby-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: 0 var(--space-3);
+	padding: var(--space-1) var(--space-2);
+	&[data-focused] {
+		background: var(--primary-tint);
+	}
+	& > .checkbox {
+		align-self: start;
+	}
+	& > .checkbox,
+	& .siteimport-name {
+		min-height: var(--control-height);
+	}
+}
+.sitenearby-far {
+	display: flex;
+	align-items: center;
+	align-self: start;
+	gap: var(--space-1);
+}
+.btn.sitenearby-switch {
+	justify-self: start;
+	padding-inline: 0;
 }

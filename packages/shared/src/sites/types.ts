@@ -126,8 +126,8 @@ export type NearbyPlace = {
 }
 
 export type NearbyResult = {
-	/** Nearest first. */
+	/** Within the largest of `NEARBY_RADII`, nearest first. */
 	places: NearbyPlace[]
-	/** False: there may be more within the radius than lostplace.club lists at once. */
-	complete: boolean
+	/** Beyond this there may be more than lostplace.club lists at once; null if nothing is missing. */
+	completeMeters: number | null
 }
