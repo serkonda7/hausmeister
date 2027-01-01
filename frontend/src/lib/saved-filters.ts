@@ -1,6 +1,7 @@
 // The user's saved filters of a FilterTable, stored on the server.
 import type { FilterTableSavedFilter } from '@serkonda7/solid-components'
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/solid-query'
+import { m } from 'shared/src/paraglide/messages'
 import type { SavedFilterTable } from 'shared/src/saved-filters'
 import { createMemo } from 'solid-js'
 import { unwrap } from 'solid-js/store'
@@ -14,7 +15,7 @@ export const savedFiltersQuery = (table: SavedFilterTable) =>
 		queryFn: () => rpc.savedFilters.list({ table }),
 	})
 
-/** The props of a FilterTable that save its filters. */
+/** The user's saved filters; `filterProps` are those of a FilterTable that save its filters. */
 export function useSavedFilters(
 	table: SavedFilterTable,
 	query = useQuery(() => savedFiltersQuery(table)),
@@ -49,7 +50,17 @@ export function useSavedFilters(
 		await qc.invalidateQueries({ queryKey })
 		return done !== undefined
 	}
-	return { savedFilters, onSavedFiltersChange }
+	const filterProps = {
+		/** None until the list is here: saving would silently replace a filter of the same name. */
+		get savedFilters() {
+			return data() && savedFilters()
+		},
+		onSavedFiltersChange,
+	}
+	/** Set if there is no list to show; a failed refresh keeps the one loaded before. */
+	const loadError = () =>
+		query.isError && !data() ? m.filter_table_saved_load_failed() : undefined
+	return { savedFilters, onSavedFiltersChange, filterProps, loadError }
 }
 
 const recentKey = (table: SavedFilterTable) => `hm.recentFilters.${table}`

@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "catalog:",
-    "@serkonda7/solid-components": "0.15.3",
+    "@serkonda7/solid-components": "0.16.1",
     "@tabler/icons-solidjs": "3.65.0",
     "@tanstack/solid-form": "1.33.6",
     "@tanstack/solid-query": "5.109.0",

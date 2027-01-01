@@ -33,7 +33,7 @@
 	grid-area: head;
 }
 
-/* The head of the map and of the list of entries (components/sites/sites-toolbar.tsx).
+/* The head of the map (components/sites/sites-toolbar.tsx).
    The title is shared with the items list. */
 .sitebar-title {
 	@media (min-width: 48rem) {
@@ -50,6 +50,9 @@
 }
 
 .sitebar-search {
+	& .filter-table-search {
+		width: 100%;
+	}
 	@media (min-width: 48rem) {
 		max-width: 24rem;
 	}

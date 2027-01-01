@@ -93,7 +93,7 @@ function BibliographyPage() {
 		if (next?.join(';') === search().author?.join(';')) return
 		void navigate({ search: { author: next }, replace: true, resetScroll: false })
 	}
-	const savedFilters = useSavedFilters('bibliography')
+	const saved = useSavedFilters('bibliography')
 	const [sort, setSort] = createSignal<DataTableSort>(DEFAULT_ENTRY_SORT)
 	/** The id of the entry being edited, or 'new'. */
 	const [editing, setEditing] = createSignal<string>()
@@ -220,13 +220,14 @@ function BibliographyPage() {
 				error={q.isError ? actionErrorText(q.error) : undefined}
 				empty={!all()?.length ? m.bib_empty() : undefined}
 			/>
+			<QueryStatus pending={false} error={saved.loadError()} />
 			<Show when={all()?.length}>
 				<FilterTable
 					class="admin-table entry-table"
 					filters={filters}
 					filterValues={filterValues}
 					onFilterValuesChange={setFilterValues}
-					{...savedFilters}
+					{...saved.filterProps}
 					manualFiltering
 					quickSearchDebounce={0}
 					emptyContent={m.common_no_matches()}

@@ -9,7 +9,7 @@ import { fromSiteValues, toSiteValues } from '../src/lib/sites/filter-presets'
 import { parseMapSearch, patchSiteSearch } from '../src/lib/sites/list-search'
 import { fromTableValues, isInvalidRadius, toTableValues } from '../src/lib/sites/table-filters'
 import { keepMissing } from '../src/lib/table-columns'
-import { ADMIN, openView, pickSavedFilter, savedFilter, serveApp, until } from './app'
+import { ADMIN, openView, serveApp, until } from './app'
 
 const site = (n: number, name: string): SiteListRow => ({
 	id: `01900000-0000-7000-8000-00000000001${n}`,
@@ -98,27 +98,35 @@ test('the direction is only kept if it is not the usual one', () => {
 const NAMES = `[...document.querySelectorAll('.sitelist-name > .medium')].map((e) => e.textContent).join()`
 const PARAMS = `Object.fromEntries(new URLSearchParams(location.search))`
 const PILLS = `[...document.querySelectorAll('.filter-table-pill:not(.filter-table-pill-clear)')].map((e) => e.textContent.trim()).join()`
-const pill = (label: string, value: string) => `${label}: ${value}`
-const CHIPS = `[...document.querySelectorAll('.sitebar .chip-item')].map((e) => e.textContent.trim()).join()`
+const CHIPS = `[...document.querySelectorAll('.sitebar .filter-table-pill:not(.filter-table-pill-clear)')].map((e) => e.textContent.trim()).join()`
 const MARKERS = `[...document.querySelectorAll('.map-marker.map-pin')].length`
 const chip = (name: string, radius: string) =>
 	messages.sites_near_chip.replace('{name}', name).replace('{radius}', radius)
+/** The input of a field in the filter form. */
+const field = (label: string) =>
+	`document.getElementById([...document.querySelectorAll('.filter-table-label')].find((e) => e.textContent === '${label}').htmlFor)`
 /** Sets the radius as typing and leaving the field would. */
 const setRadius = (value: string) => `(() => {
-	const input = document.querySelector('#sitefilter-radius')
+	const input = ${field(messages.sites_near_radius)}
 	input.value = '${value}'
 	input.dispatchEvent(new InputEvent('input', { bubbles: true }))
 	input.dispatchEvent(new Event('change', { bubbles: true }))
 })()`
+const ERRORS = `[...document.querySelectorAll('.filter-table-error')].map((e) => e.textContent).join('|')`
+/** Picks a choice of a field in the filter form. */
+async function choose(view: Bun.WebView, label: string, choice: string) {
+	await view.evaluate(`${field(label)}.click()`)
+	const option = `[...document.querySelectorAll('[role=option]')].find((e) => e.textContent.trim() === '${choice}')`
+	await until(view, `!!${option}`)
+	await view.evaluate(`${option}.click()`)
+}
 
 test('the radius keeps what is near a site or a pin, and says if that is gone', async () => {
 	await using app = serveApp(ADMIN, DATA)
 	await using view = await openView({ width: 390, height: 844, phone: true })
 	await view.navigate(app.url(`/sites?near=${MILL.id}&radius=5`))
 	await until(view, `${NAMES} === 'Alte Mühle'`)
-	expect(await view.evaluate(PILLS)).toBe(
-		[pill(messages.sites_near, 'Alte Mühle'), pill(messages.sites_near_radius, '5')].join(),
-	)
+	expect(await view.evaluate(PILLS)).toBe(chip('Alte Mühle', '5'))
 
 	await view.navigate(app.url(`/sites?near=${PIN.id}&radius=12&sort=distance`))
 	await until(view, `${NAMES} === 'Oma,Alte Mühle'`)
@@ -130,7 +138,7 @@ test('the radius keeps what is near a site or a pin, and says if that is gone', 
 	await until(view, `${NAMES} === 'Alte Mühle'`)
 
 	await view.navigate(app.url('/sites?near=gone&sort=distance'))
-	await until(view, `${PILLS}.includes('${messages.sites_near_missing}')`)
+	await until(view, `${PILLS} === '${messages.sites_near_chip_missing}'`)
 	expect(await view.evaluate(NAMES)).toBe('')
 	await view.evaluate(`document.querySelector('.filter-table-pill').click()`)
 	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Oma'`)
@@ -155,14 +163,9 @@ test('the columns sort, by distance only with a reference', async () => {
 	await view.evaluate(
 		`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Filter')).click()`,
 	)
-	const field = (label: string) =>
-		`[...document.querySelectorAll('.filter-table-label')].find((e) => e.textContent === '${label}').htmlFor`
 	const apply = `[...document.querySelectorAll('.filter-table-form button')].find((b) => b.textContent.trim() === '${messages.filter_table_apply}').click()`
-	await view.click(`#${await view.evaluate(field(messages.sites_near))}`)
-	await view.type('Burg')
-	await view.press('Enter')
-	await view.click(`#${await view.evaluate(field(messages.sites_near_radius))}`)
-	await view.type('22,5')
+	await choose(view, messages.sites_near, 'Burg Fels')
+	await view.evaluate(setRadius('22,5'))
 	await view.evaluate(apply)
 	await until(view, `new URLSearchParams(location.search).get('radius') === '22.5'`)
 	await until(view, `!!${sort(messages.mappage_distance)}`)
@@ -296,31 +299,38 @@ test("the map's filter dialog applies and saves filters, and keeps the sorting",
 	await view.navigate(app.url('/map?q=burg&sort=updated'))
 	await until(view, `${MARKERS} === 1`)
 	await view.evaluate(open)
-	await pickSavedFilter(view, 'Bei Oma')
+	await choose(view, messages.filter_table_saved, 'Bei Oma')
 	await until(view, `${CHIPS} === '${chip('Oma', '12')}'`)
 	expect(await view.evaluate(PARAMS)).toEqual({ near: PIN.id, radius: '12', sort: 'updated' })
 	// The dialog stays, and its fields show what was applied.
-	expect(await view.evaluate(`document.querySelector('#sitefilter-radius').value`)).toBe('12')
-	const save = `document.querySelector('.saved-filters button[aria-label="${messages.filter_table_save_changes}"]')`
-	await until(view, `${savedFilter('Bei Oma')}.getAttribute('aria-pressed') === 'true'`)
+	expect(await view.evaluate(`${field(messages.sites_near_radius)}.value`)).toBe('12')
+	expect(await view.evaluate(`${field(messages.filter_table_saved)}.value`)).toBe('Bei Oma')
+	// An icon beside the picker, disabled until the filter changed.
+	const save = `document.querySelector('dialog:modal button[aria-label="${messages.filter_table_save_changes}: Bei Oma"]:not(:disabled)')`
 	expect(await view.evaluate(`!!${save}`)).toBe(false)
 
 	// Changed, it can be saved under the same name, which replaces it.
 	await view.evaluate(setRadius('zwölf'))
-	await until(view, `!!document.querySelector('#sitefilter-radius-error')`)
+	await until(view, `${ERRORS} === '${messages.sites_near_radius_invalid}'`)
 	expect(await view.evaluate(PARAMS)).toMatchObject({ radius: '12' })
 	await view.evaluate(setRadius('5'))
 	await until(view, `${CHIPS} === '${chip('Oma', '5')}' && !!${save}`)
-	await view.evaluate(`(() => { window.sent = []; const send = window.fetch; window.fetch = (...a) => {
-		window.sent.push(String(a[0]?.url ?? a[0])); return send(...a) } })()`)
 	await view.evaluate(`${save}.click()`)
-	await until(view, `window.sent.some((u) => u.includes('savedFilters.save'))`)
+	const sent = () => app.calls.filter((c) => c.name === 'savedFilters.save')
+	for (let i = 0; !sent().length && i < 100; i++) await Bun.sleep(50)
+	expect(sent().map((c) => c.input)).toEqual([
+		{ table: 'sites', name: 'Bei Oma', values: { near: PIN.id, radius: '5' } },
+	])
 
+	// Without the reference its radius goes, too, and can't be set.
+	await choose(view, messages.sites_near, messages.items_filter_any)
+	await until(view, `${CHIPS} === '' && ${field(messages.sites_near_radius)}.disabled`)
+	expect(await view.evaluate(PARAMS)).toEqual({ sort: 'updated' })
 	// Without a reference there is no sorting by distance left.
 	await view.navigate(app.url(`/map?near=${PIN.id}&sort=distance`))
 	await until(view, `${CHIPS} === '${chip('Oma', '10')}'`)
 	await view.evaluate(open)
-	await pickSavedFilter(view, 'Mühlen')
+	await choose(view, messages.filter_table_saved, 'Mühlen')
 	await until(view, `${MARKERS} === 2`)
 	expect(await view.evaluate(PARAMS)).toEqual({ cat: '["mill"]' })
 }, 60_000)
@@ -374,35 +384,26 @@ test('the filter form says what is wrong with the radius and applies nothing unt
 	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Oma'`)
 	const openForm = `[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Filter')).click()`
 	const apply = `[...document.querySelectorAll('.filter-table-form button')].find((b) => b.textContent.trim() === '${messages.filter_table_apply}').click()`
-	const errors = `[...document.querySelectorAll('.filter-table-error')].map((e) => e.textContent).join('|')`
-	const input = (label: string) =>
-		`document.getElementById([...document.querySelectorAll('.filter-table-label')].find((e) => e.textContent === '${label}').htmlFor)`
-	const type = (value: string) => `(() => {
-		const input = ${input(messages.sites_near_radius)}
-		input.value = '${value}'
-		input.dispatchEvent(new InputEvent('input', { bubbles: true }))
-	})()`
+	const radius = field(messages.sites_near_radius)
 	await view.evaluate(openForm)
-	expect(await view.evaluate(`${input(messages.sites_near_radius)}.inputMode`)).toBe('decimal')
-	await view.evaluate(type('zwölf'))
+	expect(await view.evaluate(`${radius}.inputMode`)).toBe('decimal')
+	// Only with a reference.
+	expect(await view.evaluate(`${radius}.disabled`)).toBe(true)
+	await choose(view, messages.sites_near, 'Oma')
+	await until(view, `!${radius}.disabled`)
+	await view.evaluate(setRadius('zwölf'))
 	await view.evaluate(apply)
-	await until(
-		view,
-		`${errors} === '${messages.sites_near_needed}|${messages.sites_near_radius_invalid}'`,
-	)
-	await view.evaluate(type('12'))
-	await until(view, `${errors} === '${messages.sites_near_needed}'`)
+	await until(view, `${ERRORS} === '${messages.sites_near_radius_invalid}'`)
 	expect(await view.evaluate(PARAMS)).toEqual({})
-
-	// An applied reference can go without clearing its radius, too.
-	await view.navigate(app.url(`/sites?near=${PIN.id}&radius=12`))
+	await view.evaluate(setRadius('12'))
+	await until(view, `${ERRORS} === ''`)
+	await view.evaluate(apply)
 	await until(view, `${NAMES} === 'Alte Mühle,Oma'`)
+	expect(await view.evaluate(PARAMS)).toEqual({ near: PIN.id, radius: '12' })
+
+	// The reference takes its radius along.
 	await view.evaluate(openForm)
-	await view.evaluate(`${input(messages.sites_near)}.click()`)
-	await until(view, `!!document.querySelector('[role=option]')`)
-	await view.evaluate(
-		`[...document.querySelectorAll('[role=option]')].find((e) => e.textContent.trim() === '${messages.items_filter_any}').click()`,
-	)
+	await choose(view, messages.sites_near, messages.items_filter_any)
 	await view.evaluate(apply)
 	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Oma'`)
 	expect(await view.evaluate(PARAMS)).toEqual({})
@@ -441,10 +442,8 @@ test('the map shows only the entries within the radius', async () => {
 		),
 	).toBe(PIN.name)
 	const chip = messages.sites_near_chip.replace('{radius}', '12').replace('{name}', PIN.name)
-	expect(
-		await view.evaluate(`document.querySelector('.sitebar .chip-item').textContent.trim()`),
-	).toBe(chip)
-	await view.evaluate(`document.querySelector('.sitebar .chip-item button').click()`)
+	expect(await view.evaluate(CHIPS)).toBe(chip)
+	await view.evaluate(`document.querySelector('.sitebar .filter-table-pill').click()`)
 	await until(view, `${markers} === 'Alte Mühle,Burg Fels,Oma' && !location.search`)
 	expect(await view.evaluate(distances)).toBe('')
 
@@ -489,8 +488,8 @@ test('on phones the filter button is only its icon and the count', async () => {
 	const label = messages.items_filter_button_count.replace('{count}', '1')
 	const filter = `document.querySelector('.sitebar button[aria-label="${label}"]')`
 	for (const [width, text] of [
-		[390, '(1)'],
-		[1280, `${messages.items_filter_button}(1)`],
+		[390, '1'],
+		[1280, `${messages.items_filter_button}1`],
 	] as const) {
 		await using view = await openView({ width, height: 844, phone: width < 640 })
 		await view.navigate(app.url(`/map?near=${PIN.id}&radius=5`))

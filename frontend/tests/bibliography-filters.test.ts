@@ -41,6 +41,8 @@ for (const width of [320, 1280]) {
 			`[...document.querySelectorAll('${root} button')].find((b) => b.textContent.trim() === '${text}' && b.checkVisibility())`
 		const trash = `document.querySelector('button[aria-label="Gespeicherten Filter löschen: Alt"]')`
 		const saved = `document.querySelector('.filter-table-saved-field')`
+		// An icon beside the picker, disabled until the filter changed.
+		const save = `document.querySelector('button[aria-label="Änderungen speichern: Alt"]:not(:disabled)')`
 
 		await view.evaluate(
 			`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Filter')).click()`,
@@ -56,7 +58,7 @@ for (const width of [320, 1280]) {
 				option.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
 		})()`)
 		await until(view, `!!${trash}`)
-		expect(await view.evaluate(`!!${button('Änderungen speichern')}`)).toBe(false)
+		expect(await view.evaluate(`!!${save}`)).toBe(false)
 
 		await view.evaluate(`(() => {
 			const max = document.querySelectorAll('.filter-table-range input')[1]
@@ -64,15 +66,15 @@ for (const width of [320, 1280]) {
 			max.dispatchEvent(new Event('input', { bubbles: true }))
 			max.dispatchEvent(new Event('change', { bubbles: true }))
 		})()`)
-		await until(view, `!!${button('Änderungen speichern')}`)
+		await until(view, `!!${save}`)
 		expect(await view.evaluate(`${saved}.textContent`)).toContain('geändert')
-		expect(await view.evaluate(`!!${button('Als neuen Filter speichern')}`)).toBe(true)
+		expect(await view.evaluate(`!!${button('Als neu speichern')}`)).toBe(true)
 		expect(
 			await view.evaluate(
 				'document.documentElement.scrollWidth <= document.documentElement.clientWidth',
 			),
 		).toBe(true)
-		await view.evaluate(`${button('Änderungen speichern')}.click()`)
+		await view.evaluate(`${save}.click()`)
 		await until(view, `window.sent.some((u) => u.startsWith('savedFilters.save'))`)
 
 		// Asked once, by the table itself.

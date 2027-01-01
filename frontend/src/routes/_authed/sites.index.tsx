@@ -1,18 +1,13 @@
 // All visible sites and the family's pins as a table. Filters, search and sorting
 // live in the URL, named as on /map.
-import type {
-	DataTableColumn,
-	DataTableSort,
-	FilterTableFilter,
-	FilterTableValues,
-} from '@serkonda7/solid-components'
+import type { DataTableColumn, DataTableSort, FilterTableValues } from '@serkonda7/solid-components'
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/solid-router'
-import { formatDate, formatNumber } from 'shared/src/format'
+import { formatDate } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { createMemo, Show } from 'solid-js'
 import { createEntryList } from '~/components/sites/entry-list'
-import { entryOptions, FILTERS } from '~/components/sites/filters'
+import { createSiteFilters } from '~/components/sites/filters'
 import { distanceText, entryKind, isPin, type MapEntry } from '~/components/sites/map-text'
 import { EntryLink, EntryMapLink } from '~/components/sites/site-row'
 import { buttonVariants } from '~/components/ui/button'
@@ -25,19 +20,13 @@ import { actionErrorText } from '~/lib/run-action'
 import { savedFiltersQuery, useSavedFilters } from '~/lib/saved-filters'
 import { siteAccessLabel, siteConditionLabel } from '~/lib/sites/labels'
 import {
-	DEFAULT_RADIUS_KM,
 	defaultDir,
 	parseSiteListSearch,
 	patchSiteSearch,
 	type SiteListSearch,
 } from '~/lib/sites/list-search'
 import { sitesQuery } from '~/lib/sites/queries'
-import {
-	fromTableValues,
-	isInvalidRadius,
-	savedTableFilters,
-	toTableValues,
-} from '~/lib/sites/table-filters'
+import { fromTableValues, savedSiteFilters, toTableValues } from '~/lib/sites/table-filters'
 import { persistedTableColumns } from '~/lib/table-columns'
 import { persistedTableWidths } from '~/lib/table-widths'
 
@@ -71,47 +60,9 @@ function SitesPage() {
 
 	const filterValues = createMemo(() => toTableValues(search()))
 	const setFilterValues = (values: FilterTableValues) => void go(fromTableValues(values))
-	const savedFilters = savedTableFilters(useSavedFilters('sites'))
-
-	const references = createMemo(() => {
-		const options = entryOptions(list.all())
-		const { near } = search()
-		return near && list.referenceMissing()
-			? [{ value: near, label: m.sites_near_missing() }, ...options]
-			: options
-	})
-	const filters: FilterTableFilter<MapEntry>[] = [
-		...FILTERS.map(({ key, label, options }) => ({
-			key,
-			label: label(),
-			type: 'select' as const,
-			exclude: false,
-			options: options(),
-		})),
-		{
-			key: 'near',
-			label: m.sites_near(),
-			type: 'select',
-			multiple: false,
-			get options() {
-				return references()
-			},
-			// Taking the applied reference away takes its radius along.
-			validate: (near, { radius }) =>
-				near || !radius || (search().near && radius === filterValues().radius)
-					? undefined
-					: m.sites_near_needed(),
-		},
-		{
-			key: 'radius',
-			label: m.sites_near_radius(),
-			type: 'text',
-			inputMode: 'decimal',
-			placeholder: formatNumber(DEFAULT_RADIUS_KM),
-			validate: (radius) =>
-				isInvalidRadius(radius) ? m.sites_near_radius_invalid() : undefined,
-		},
-	]
+	const saved = useSavedFilters('sites')
+	const savedFilters = savedSiteFilters(saved)
+	const filters = createSiteFilters(list, search)
 
 	const sortKey = () => search().sort ?? 'name'
 	const sortDirection = () => search().dir ?? defaultDir(search().sort)
@@ -212,6 +163,7 @@ function SitesPage() {
 							: m.mappage_empty_guest()
 				}
 			/>
+			<QueryStatus pending={false} error={saved.loadError()} />
 			<Show when={list.all().length}>
 				<FilterTable
 					class="admin-table sites-table"

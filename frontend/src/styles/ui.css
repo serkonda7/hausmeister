@@ -340,21 +340,15 @@
 	background: var(--destructive);
 	color: var(--destructive-foreground);
 }
-/* Labels stay beside their controls on phones too, level with the first line: errors go underneath. */
-.filter-table-field {
-	grid-template-columns: var(--filter-table-label-width) minmax(0, 1fr);
-	gap: var(--filter-table-label-gap);
-}
-.filter-table-label {
-	align-content: center;
-	min-height: var(--control-height);
-	padding-top: 0;
+/* Labels beside their controls, level with the first line: errors go underneath. Narrow screens stack them (the library's rule). */
+@media (width > 40rem) {
+	.filter-table-label {
+		align-content: center;
+		min-height: var(--control-height);
+		padding-top: 0;
+	}
 }
 @media (width < 40rem) {
-	.filter-table-form {
-		--filter-table-label-width: 6rem;
-		--filter-table-label-gap: var(--space-2);
-	}
 	.filter-table-search {
 		flex-basis: 100%;
 	}

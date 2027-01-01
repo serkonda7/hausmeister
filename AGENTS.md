@@ -41,8 +41,8 @@ Self-hosted family asset manager. Bun workspaces, Solid SPA, Hono RPC, Drizzle o
 - Style with `app.css` tokens, `layout.css` primitives and `utilities.css` roles. Inline styles only for dynamic colours. Breakpoints: 40rem, 48rem, 64rem.
 - Accent is for primary actions, selection and links; `destructive` for errors and deletion. Never convey state by colour alone.
 - One filled button per view or dialog, the rest `outline` or `ghost`. Size controls with `--control-height` (44px on touch).
-- Labels sit beside their inputs, also on phones; controls align in one column with hints and errors underneath. Use `.inline-fields` for labelled stacks.
-- Use `~/components/ui/` for modal, combobox, pill, search-bar and color-input; `@serkonda7/solid-components` for `SegmentedControl`, `NavSidebar`, `DataTable` and `DropdownMenu` (trigger class: `buttonVariants`). Register Tabler icons in `ui/icons.tsx`, use `iconOf(name)`.
+- Labels sit beside their inputs, also on phones (except solid-components filter forms, which stack them up to 640px); controls align in one column with hints and errors underneath. Use `.inline-fields` for labelled stacks.
+- Use `~/components/ui/` for modal, combobox, pill, search-bar and color-input; `@serkonda7/solid-components` for `SegmentedControl`, `NavSidebar`, `DataTable` and `DropdownMenu` (trigger class: `buttonVariants`). Filters: `~/components/ui/filter-table` for tables, otherwise `createFilters` with `FilterSearch`, `FilterDialog` and `FilterPills`, texts from `FILTER_LABELS`. Register Tabler icons in `ui/icons.tsx`, use `iconOf(name)`.
 - Choices: `SegmentedControl` for a few, `Combobox` for many (`name` + `defaultValue` in plain forms), `MultiCombobox` for several; no native `<select>`.
 - Overlays above `Modal` also need the browser top layer.
 

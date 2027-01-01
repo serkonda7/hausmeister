@@ -214,10 +214,7 @@ function MapPage() {
 					search={search()}
 					onChange={(patch) => void go(patch)}
 					onCoordinates={showPosition}
-					entries={list.all()}
-					reference={list.reference()}
-					referenceMissing={list.referenceMissing()}
-					count={shown().length}
+					list={list}
 					canAdd={writer()}
 				/>
 				<QueryStatus

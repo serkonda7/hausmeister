@@ -32,7 +32,7 @@ export const ADMIN: SessionUser = {
 	rights: ADMIN_RIGHTS,
 }
 
-/** Serves the app to `user`. Procedures without an answer here or in `more` fail with 404. */
+/** Serves the app to `user`. Procedures without an answer here or in `more` (or with an undefined one) fail with 404. */
 export function serveApp(user: SessionUser, more: Record<string, unknown> = {}) {
 	const answers: Record<string, unknown> = {
 		'auth.session': user,
@@ -59,7 +59,7 @@ export function serveApp(user: SessionUser, more: Record<string, unknown> = {}) 
 			if (pathname.startsWith(`${RPC_PATH}/`)) {
 				const name = pathname.slice(RPC_PATH.length + 1)
 				calls.push({ name, input: decodeRpc(await req.text()) })
-				if (!(name in answers))
+				if (answers[name] === undefined)
 					return Response.json({ error: 'NOT_STUBBED' }, { status: 404 })
 				return new Response(encodeRpc(answers[name]), {
 					headers: { 'content-type': 'application/json' },

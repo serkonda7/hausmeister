@@ -1,12 +1,11 @@
-// The filters of the table of entries: search <-> the values of its FilterTable, which
-// has the radius as German text.
+// The filters of the map and of the table of entries: search <-> the values of
+// solid-components' filters, which have the radius as German text.
 import type {
 	FilterTableSavedFilter,
 	FilterTableValue,
 	FilterTableValues,
 } from '@serkonda7/solid-components'
 import { formatNumber, parseDecimalDe } from 'shared/src/format'
-import { createMemo } from 'solid-js'
 import type { useSavedFilters } from '~/lib/saved-filters'
 import { fromSiteValues, toSiteValues } from './filter-presets'
 import { parseRadius, type SiteFilterSearch } from './list-search'
@@ -31,25 +30,27 @@ export function fromTableValues({ radius, ...values }: FilterTableValues): SiteF
 	return fromSiteValues({ ...values, ...(km && { radius: String(km) }) })
 }
 
-/** The stored filters, which the map's filter dialog has, too, as props of the table. */
-export function savedTableFilters(stored: ReturnType<typeof useSavedFilters>) {
-	const pairs = createMemo(() =>
-		stored.savedFilters().map((f) => ({
-			stored: f,
-			shown: { ...f, values: toTableValues(fromSiteValues(f.values)) },
-		})),
-	)
-	const savedFilters = createMemo(() => pairs().map((p) => p.shown))
-
-	function onSavedFiltersChange(next: FilterTableSavedFilter[]) {
-		const out = next.map((filter): FilterTableSavedFilter => {
-			// The same object again for what didn't change, so that only the rest is sent.
-			const same = pairs().find((p) => p.shown === filter)?.stored
-			return (
-				same ?? { name: filter.name, values: toSiteValues(fromTableValues(filter.values)) }
+/** The saved filters, one set for the map and the table, as options of either. */
+export function savedSiteFilters({
+	savedFilters,
+	onSavedFiltersChange,
+	filterProps,
+}: ReturnType<typeof useSavedFilters>) {
+	return {
+		get savedFilters() {
+			return filterProps.savedFilters
+		},
+		normalizeSaved: (values: FilterTableValues) => toTableValues(fromSiteValues(values)),
+		onSavedFiltersChange: (next: FilterTableSavedFilter[]) => {
+			const stored = savedFilters()
+			return onSavedFiltersChange(
+				// The same object again for what didn't change, so that only the rest is sent.
+				next.map((f) =>
+					stored.includes(f)
+						? f
+						: { name: f.name, values: toSiteValues(fromTableValues(f.values)) },
+				),
 			)
-		})
-		void stored.onSavedFiltersChange(out)
+		},
 	}
-	return { savedFilters, onSavedFiltersChange }
 }
