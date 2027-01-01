@@ -40,6 +40,7 @@ export function savedSiteFilters({
 		get savedFilters() {
 			return filterProps.savedFilters
 		},
+		savedFilterNameMaxLength: filterProps.savedFilterNameMaxLength,
 		normalizeSaved: (values: FilterTableValues) => toTableValues(fromSiteValues(values)),
 		onSavedFiltersChange: (next: FilterTableSavedFilter[]) => {
 			const stored = savedFilters()

@@ -2,7 +2,7 @@
 import type { FilterTableSavedFilter } from '@serkonda7/solid-components'
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/solid-query'
 import { m } from 'shared/src/paraglide/messages'
-import type { SavedFilterTable } from 'shared/src/saved-filters'
+import { SAVED_FILTER_NAME_MAX, type SavedFilterTable } from 'shared/src/saved-filters'
 import { createMemo } from 'solid-js'
 import { unwrap } from 'solid-js/store'
 import { rpc } from '~/lib/rpc'
@@ -56,6 +56,7 @@ export function useSavedFilters(
 			return data() && savedFilters()
 		},
 		onSavedFiltersChange,
+		savedFilterNameMaxLength: SAVED_FILTER_NAME_MAX,
 	}
 	/** Set if there is no list to show; a failed refresh keeps the one loaded before. */
 	const loadError = () =>
