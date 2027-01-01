@@ -44,7 +44,7 @@ export type SiteMapProps = {
 	view?: View
 	/** Where the map is after it moved. */
 	onView?: (view: MapPoint & { zoom: number }) => void
-	/** Whenever this changes and no marker is in view, the map moves to all of them. */
+	/** Whenever this changes and neither a marker is in view nor a `picker` set, the map moves to all markers. */
 	reveal?: string
 	/** Whenever this changes to another value, the map moves to all markers. */
 	fitTo?: string
@@ -126,7 +126,7 @@ export function SiteMap(props: SiteMapProps) {
 
 	createEffect(
 		on([engine, () => props.reveal], ([map, key], previous) => {
-			if (key && previous?.[0]) map?.reveal()
+			if (key && previous?.[0] && !props.picker) map?.reveal()
 		}),
 	)
 

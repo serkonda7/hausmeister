@@ -15,6 +15,7 @@ import { createEntryList } from '~/components/sites/entry-list'
 import { MapCard } from '~/components/sites/map-card'
 import { createDevicePosition } from '~/components/sites/map-position'
 import { distanceText, isPin, type MapEntry } from '~/components/sites/map-text'
+import { formatCoordinates } from '~/components/sites/position-parse'
 import { SitesToolbar } from '~/components/sites/sites-toolbar'
 import { useSiteWrite } from '~/components/sites/use-site-write'
 import { Button, buttonVariants } from '~/components/ui/button'
@@ -30,15 +31,23 @@ import { siteMarker } from '~/lib/sites/labels'
 import {
 	isNarrowed,
 	type MapSearch,
+	type NewSiteSearch,
 	NO_FILTERS,
 	parseMapSearch,
+	parseNewSiteSearch,
 	patchSiteSearch,
 } from '~/lib/sites/list-search'
 import { filtersText, lastMapView, rememberMapView } from '~/lib/sites/map-view'
 import { sitesQuery } from '~/lib/sites/queries'
 
+/** `lat` and `lng`: a spot to show, taken out of the URL once the map has it. */
+type MapPageSearch = MapSearch & NewSiteSearch
+
 export const Route = createFileRoute('/_authed/map/')({
-	validateSearch: (raw: Record<string, unknown>): MapSearch => parseMapSearch(raw),
+	validateSearch: (raw: Record<string, unknown>): MapPageSearch => ({
+		...parseMapSearch(raw),
+		...parseNewSiteSearch(raw),
+	}),
 	beforeLoad: ({ context }) => {
 		if (!can(context.user, 'map.read')) throw notFound()
 	},
@@ -88,9 +97,9 @@ function MapPage() {
 		return s && isPin(s) ? s : undefined
 	}
 
-	const go = (patch: Partial<MapSearch>) =>
+	const go = (patch: Partial<MapPageSearch>) =>
 		navigate({
-			search: ((prev: MapSearch) => patchSiteSearch(prev, patch)) as never,
+			search: ((prev: MapPageSearch) => patchSiteSearch(prev, patch)) as never,
 			replace: true,
 			resetScroll: false,
 		})
@@ -102,7 +111,8 @@ function MapPage() {
 	const filters = createMemo(() => filtersText(search()))
 	// Read once: where the map was left, or the linked entry, otherwise everything.
 	const initialView = untrack(() => {
-		const { site } = search()
+		const { site, lat, lng } = search()
+		if (lat !== undefined && lng !== undefined) return { lat, lng, zoom: 15 }
 		const last = lastMapView(filters(), site)
 		if (last) return last
 		const s = list.all().find((x) => x.id === site)
@@ -122,7 +132,7 @@ function MapPage() {
 		}),
 	)
 
-	// Right click or long press: a pin to adjust, then "new entry here".
+	// Right click, long press or searched coordinates: a pin to adjust, then "new entry here".
 	const [spot, setSpot] = createSignal<MapPoint>()
 
 	const [editedPin, setEditedPin] = createSignal<MapPinRow>()
@@ -137,6 +147,19 @@ function MapPage() {
 		if (search().site) void go({ site: undefined })
 		setMeasure([])
 	}
+	/** Where the map moves to: a new object for each search, also for the same spot. */
+	const [focus, setFocus] = createSignal<MapPoint>()
+	/** Searched coordinates get a temporary pin. */
+	const showPosition = (at: MapPoint) => {
+		setMeasure(undefined)
+		setSpot(at)
+		setFocus({ ...at })
+		void go({ q: undefined, site: undefined, lat: undefined, lng: undefined })
+	}
+	createEffect(() => {
+		const { lat, lng } = search()
+		if (lat !== undefined && lng !== undefined) untrack(() => showPosition({ lat, lng }))
+	})
 	const measureLine = createMemo(() => {
 		const points = measure()
 		return points && { kind: 'line' as const, points }
@@ -190,6 +213,7 @@ function MapPage() {
 					title={m.nav_map()}
 					search={search()}
 					onChange={(patch) => void go(patch)}
+					onCoordinates={showPosition}
 					entries={list.all()}
 					reference={list.reference()}
 					referenceMissing={list.referenceMissing()}
@@ -226,6 +250,7 @@ function MapPage() {
 					measuring={!!measure()}
 					onToggleMeasure={toggleMeasure}
 					picker={spot()}
+					focus={focus()}
 					onPick={setSpot}
 					onLocate={device.setPosition}
 					onView={setView}
@@ -300,20 +325,31 @@ function MapPage() {
 			>
 				{(at) => (
 					<div class="mappage-card mappage-card-plain" role="status">
-						<p class="medium">{m.mappage_spot()}</p>
+						<div>
+							<Show when={writer()}>
+								<p class="medium">{m.mappage_spot()}</p>
+							</Show>
+							<p class={writer() ? 'hint' : 'medium'}>{formatCoordinates(at())}</p>
+						</div>
 						<div class="cluster">
-							<Link to="/map/new" search={spotSearch(at())} class={buttonVariants()}>
-								<Icon name="plus" size={18} /> {m.nav_map_add()}
-							</Link>
-							<Link
-								to="/map/pin"
-								search={spotSearch(at())}
-								class={buttonVariants({ variant: 'secondary' })}
-							>
-								<Icon name="map-pin" size={18} /> {m.mappin_add()}
-							</Link>
+							<Show when={writer()}>
+								<Link
+									to="/map/new"
+									search={spotSearch(at())}
+									class={buttonVariants()}
+								>
+									<Icon name="plus" size={18} /> {m.nav_map_add()}
+								</Link>
+								<Link
+									to="/map/pin"
+									search={spotSearch(at())}
+									class={buttonVariants({ variant: 'secondary' })}
+								>
+									<Icon name="map-pin" size={18} /> {m.mappin_add()}
+								</Link>
+							</Show>
 							<Button variant="outline" onClick={() => setSpot(undefined)}>
-								{m.common_cancel()}
+								{writer() ? m.common_cancel() : m.common_close()}
 							</Button>
 						</div>
 					</div>

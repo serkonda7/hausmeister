@@ -4,12 +4,15 @@ import { createEffect, createSignal, on, onCleanup, untrack } from 'solid-js'
 export function createSearchText(
 	q: () => string | undefined,
 	onApply: (q: string | undefined) => void,
+	/** Text that never becomes `q`: it stays in the box when `q` is emptied. */
+	standsAlone?: (text: string) => boolean,
 ) {
 	const [text, setText] = createSignal(untrack(q) ?? '')
 	createEffect(
 		on(
 			q,
 			(q) => {
+				if (!q && standsAlone?.(text())) return
 				if ((q ?? '') !== text().trim()) setText(q ?? '')
 			},
 			{ defer: true },

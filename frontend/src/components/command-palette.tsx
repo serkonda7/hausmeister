@@ -22,6 +22,7 @@ import {
 } from 'solid-js'
 import { createEntryList } from '~/components/sites/entry-list'
 import { isPin } from '~/components/sites/map-text'
+import { formatCoordinates, searchedCoordinates } from '~/components/sites/position-parse'
 import { Icon } from '~/components/ui/icons'
 import { Modal } from '~/components/ui/modal'
 import type { Area } from '~/lib/area'
@@ -181,6 +182,25 @@ function Palette(props: PaletteProps & { close: () => void }) {
 		filterFacets({ types: types(), locations: locations(), tags: tags() }),
 	)
 
+	/** Typed coordinates: that spot on the map. */
+	function positionGroup(): PaletteGroup {
+		const at = maps ? searchedCoordinates(current()) : undefined
+		return {
+			key: 'position',
+			label: m.nav_map(),
+			items: at
+				? [
+						{
+							key: 'position',
+							label: m.palette_position({ position: formatCoordinates(at) }),
+							href: router.buildLocation({ to: '/map', search: at }).href,
+							icon: 'map-pin',
+						},
+					]
+				: [],
+		}
+	}
+
 	function filterGroup(): PaletteGroup {
 		const suggestions = suggestFilters(current(), facets())
 		return {
@@ -325,7 +345,12 @@ function Palette(props: PaletteProps & { close: () => void }) {
 				showAllGroup(),
 			)
 		}
-		return [filterGroup(), ...commandGroups(current(), props.user, props.area), ...things]
+		return [
+			positionGroup(),
+			filterGroup(),
+			...commandGroups(current(), props.user, props.area),
+			...things,
+		]
 	})
 	const shown = createMemo(() => groups().filter((group) => group.items.length > 0))
 	const options = createMemo(() => shown().flatMap((group) => group.items))

@@ -41,6 +41,12 @@
 	}
 }
 
+.sitebar-search {
+	@media (min-width: 48rem) {
+		max-width: 24rem;
+	}
+}
+
 .mappage-map {
 	grid-area: main;
 	border-top: 1px solid var(--border);

@@ -30,6 +30,7 @@ import {
 } from '~/lib/sites/list-search'
 import { createSearchText } from '~/lib/sites/search-text'
 import { isPin, type MapEntry } from './map-text'
+import { type Coordinates, searchedCoordinates } from './position-parse'
 import { SiteFilterPresets } from './site-filter-presets'
 
 type FilterKey = Exclude<keyof SiteFilterSearch, 'q' | 'near' | 'radius'>
@@ -114,6 +115,8 @@ export function SitesToolbar(props: {
 	title: string
 	search: SiteFilterSearch
 	onChange: (patch: SiteFilterSearch) => void
+	/** Coordinates were searched for; without this they are searched like any text. */
+	onCoordinates?: (at: Coordinates) => void
 	/** All sites and pins, to pick the reference of the radius from. */
 	entries: readonly MapEntry[]
 	/** The entry of `near`. */
@@ -151,9 +154,16 @@ export function SitesToolbar(props: {
 			})),
 	)
 	const clearReference = () => props.onChange({ near: undefined, radius: undefined })
+	const coordinates = (text: string | undefined) =>
+		props.onCoordinates && text ? searchedCoordinates(text) : undefined
 	const box = createSearchText(
 		() => props.search.q,
-		(q) => props.onChange({ q }),
+		(q) => {
+			const at = coordinates(q)
+			if (at) props.onCoordinates?.(at)
+			else props.onChange({ q })
+		},
+		(text) => !!coordinates(text),
 	)
 	const picked = (key: FilterKey): readonly string[] => props.search[key] ?? []
 	// The options offer only known values.
@@ -193,7 +203,7 @@ export function SitesToolbar(props: {
 			<div class="row">
 				<h1 class="page-title sitebar-title">{props.title}</h1>
 				<form
-					class="grow"
+					class="grow sitebar-search"
 					onSubmit={(e) => {
 						e.preventDefault()
 						box.apply()
@@ -202,7 +212,11 @@ export function SitesToolbar(props: {
 					<SearchBar
 						class="full-width"
 						ariaLabel={m.mappage_search()}
-						placeholder={m.common_search_placeholder()}
+						placeholder={
+							props.onCoordinates
+								? m.mappage_search_placeholder()
+								: m.common_search_placeholder()
+						}
 						value={box.text()}
 						onInput={box.input}
 					/>

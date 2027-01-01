@@ -54,6 +54,15 @@ export function parseCoordinates(text: string): Coordinates | undefined {
 	return { lat: first.value, lng: second.value }
 }
 
+/**
+ * Coordinates typed into a search box. Stricter than a position field: "12 10" or "1/2" are
+ * rather part of a name, so both numbers need decimals unless there are degrees or letters.
+ */
+export function searchedCoordinates(text: string): Coordinates | undefined {
+	const clear = /[°NSEWO]/i.test(text) || (text.match(/\d[.,]\d/g)?.length ?? 0) >= 2
+	return clear ? parseCoordinates(text) : undefined
+}
+
 /** Google Maps directions to a point, from the user's current location. */
 export const routeUrl = (to: Coordinates) =>
 	`https://www.google.com/maps/dir/?api=1&destination=${to.lat}%2C${to.lng}`
