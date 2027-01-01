@@ -1,5 +1,6 @@
 // Where the map page was left, so that it opens there again, also after a reload.
 import type { MapPoint } from '~/components/map/types'
+import type { MapSearch } from './list-search'
 
 type MapView = {
 	at: MapPoint & { zoom: number }
@@ -10,6 +11,10 @@ type MapView = {
 }
 
 const VIEW_KEY = 'hausmeister:map-view'
+
+/** The filters as text; selecting an entry doesn't change it. */
+export const filtersText = ({ q, cat, access, cond, check, near, radius }: MapSearch) =>
+	JSON.stringify([q, cat, access, cond, check, near, radius])
 
 const within = (value: unknown, min: number, max: number) =>
 	typeof value === 'number' && value >= min && value <= max
@@ -33,17 +38,28 @@ function readView(): MapView | undefined {
 // One per browser tab; the storage is what a newly opened one starts with.
 let left = readView()
 
+let saving: ReturnType<typeof setTimeout> | undefined
+
+/** Stored only once the map rests: held keys report a new view several times a second. */
 export const rememberMapView = (view: MapView) => {
 	left = view
-	try {
-		localStorage.setItem(VIEW_KEY, JSON.stringify(view))
-	} catch {
-		// Storage blocked or full: the view lasts until the page reloads.
-	}
+	clearTimeout(saving)
+	saving = setTimeout(() => {
+		try {
+			localStorage.setItem(VIEW_KEY, JSON.stringify(view))
+		} catch {
+			// Storage blocked or full: the view lasts until the page reloads.
+		}
+	}, 400)
+}
+/** The next map without filters opens where the last one was left, whatever its filters. */
+export const keepMapView = () => {
+	if (left) rememberMapView({ at: left.at, filters: filtersText({}) })
 }
 /** The next map shows everything: after an import its new entries. */
 export const forgetMapView = () => {
 	left = undefined
+	clearTimeout(saving)
 	try {
 		localStorage.removeItem(VIEW_KEY)
 	} catch {

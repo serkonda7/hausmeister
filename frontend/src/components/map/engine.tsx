@@ -84,6 +84,62 @@ function drawnPoint(at: { wrap: () => { lat: number; lng: number } }): MapPoint 
 	return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) }
 }
 
+const PAN_KEYS: Record<string, [x: number, y: number]> = {
+	KeyW: [0, -1],
+	KeyA: [-1, 0],
+	KeyS: [0, 1],
+	KeyD: [1, 0],
+}
+const PAN_STEP = 100
+
+/** WASD moves the focused map: a tap like MapLibre's arrow keys, two held keys diagonally. */
+function panByKeys(map: MapLibre) {
+	const el = map.getCanvasContainer()
+	const held = new Set<string>()
+	let timer: ReturnType<typeof setInterval> | undefined
+
+	function pan(originalEvent: KeyboardEvent) {
+		let x = 0
+		let y = 0
+		for (const code of held) {
+			x += PAN_KEYS[code]?.[0] ?? 0
+			y += PAN_KEYS[code]?.[1] ?? 0
+		}
+		if (!x && !y) return
+		// Diagonally as fast as straight on.
+		const step = PAN_STEP / Math.hypot(x, y)
+		map.panBy(
+			[x * step, y * step],
+			{ duration: 300, easing: (t) => t * (2 - t) },
+			// Marks it as the user's own move.
+			{ originalEvent },
+		)
+	}
+	function stop() {
+		held.clear()
+		clearInterval(timer)
+	}
+	el.addEventListener('keydown', (e) => {
+		// With Cmd held, macOS reports no keyup.
+		if (e.altKey || e.ctrlKey || e.metaKey) return stop()
+		if (!PAN_KEYS[e.code]) return
+		e.preventDefault()
+		if (held.has(e.code)) return
+		held.add(e.code)
+		clearInterval(timer)
+		pan(e)
+		// Key repeat covers only the last key. Without animation each step is a jump.
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+		timer = setInterval(() => pan(e), still ? 200 : 100)
+	})
+	el.addEventListener('keyup', (e) => {
+		held.delete(e.code)
+		if (!held.size) stop()
+	})
+	el.addEventListener('focusout', stop)
+	map.on('remove', stop)
+}
+
 /** Arrow keys move a draggable marker for keyboard users (Shift: faster). */
 function moveByKeys(map: MapLibre, el: HTMLElement, marker: Marker, report: () => void) {
 	el.addEventListener('keydown', (e) => {
@@ -181,6 +237,7 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 	})
 	map.touchZoomRotate.disableRotation()
 	map.keyboard.disableRotation()
+	if (interactive) panByKeys(map)
 	// Placed above the attribution line (map.css).
 	if (interactive) map.addControl(new ScaleControl({ maxWidth: 80 }), 'bottom-left')
 

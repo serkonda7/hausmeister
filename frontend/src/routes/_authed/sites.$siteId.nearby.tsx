@@ -89,7 +89,7 @@ const focusSoon = (id: string) => queueMicrotask(() => document.getElementById(i
 
 function Nearby(props: { site: SiteDetail }) {
 	const sites = useQuery(() => sitesQuery())
-	const importer = createSiteImport()
+	const importer = createSiteImport({ nearby: true })
 	const { write, busy: linking } = useSiteWrite()
 	const [radius, setRadius] = createSignal<NearbyRadius>(5)
 	const [searching, setSearching] = createSignal(false)

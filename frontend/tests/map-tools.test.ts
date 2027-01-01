@@ -144,6 +144,24 @@ test('the map opens where it was left, also after a reload', async () => {
 		`document.querySelector('.maplibregl-canvas').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', keyCode: 39, bubbles: true }))`,
 	)
 	await until(view, `${saved} && ${saved} !== ${before} && ${pinX} < ${fitted - 90}`)
+	// D moves it the same way, A back.
+	const press = (code: string) =>
+		view.evaluate(
+			`(() => { const c = document.querySelector('.maplibregl-canvas'); c.focus({ focusVisible: true }); for (const type of ['keydown', 'keyup']) c.dispatchEvent(new KeyboardEvent(type, { code: '${code}', bubbles: true })) })()`,
+		)
+	await Bun.sleep(400)
+	await press('KeyD')
+	await until(view, `${pinX} < ${fitted - 190}`)
+	expect(
+		await view.evaluate(
+			`getComputedStyle(document.querySelector('.maplibregl-canvas')).outlineStyle`,
+		),
+	).toBe('none')
+	await Bun.sleep(400)
+	await press('KeyA')
+	await until(view, `${pinX} > ${fitted - 110}`)
+	// At rest, and then stored.
+	await Bun.sleep(1000)
 	const left = Number(await view.evaluate(pinX))
 
 	await view.navigate('about:blank')
@@ -156,4 +174,43 @@ test('the map opens where it was left, also after a reload', async () => {
 	await view.navigate('about:blank')
 	await view.navigate(app.url('/map'))
 	await until(view, `${pinX} === ${fitted}`)
+}, 60_000)
+
+test('two held keys move the map diagonally until they are released', async () => {
+	await using app = serveApp(ADMIN, DATA)
+	await using view = await openView({ width: 1280, height: 800 })
+	const at = async () =>
+		JSON.parse(
+			String(
+				await view.evaluate(
+					`(() => { const r = document.querySelector('.map-pin').getBoundingClientRect(); return JSON.stringify([r.x, r.y]) })()`,
+				),
+			),
+		) as [number, number]
+	const key = (type: string, code: string) =>
+		view.evaluate(
+			`document.querySelector('.maplibregl-canvas').dispatchEvent(new KeyboardEvent('${type}', { code: '${code}', bubbles: true }))`,
+		)
+	await view.navigate(app.url('/map'))
+	await until(view, `!!document.querySelector('.map-pin')`)
+	const start = await at()
+	// Let the first view be stored, then count.
+	await Bun.sleep(600)
+	await view.evaluate(
+		`(() => { window.writes = 0; const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'hausmeister:map-view') window.writes++; return set.call(this, k, v) } })()`,
+	)
+	await key('keydown', 'KeyD')
+	await key('keydown', 'KeyS')
+	await Bun.sleep(1000)
+	expect(await view.evaluate('window.writes')).toBe(0)
+	await key('keyup', 'KeyS')
+	await key('keyup', 'KeyD')
+	await Bun.sleep(600)
+	const end = await at()
+	// Further than one step of 100px, both ways.
+	expect(start[0] - end[0]).toBeGreaterThan(110)
+	expect(start[1] - end[1]).toBeGreaterThan(110)
+	await Bun.sleep(500)
+	expect(await at()).toEqual(end)
+	expect(await view.evaluate('window.writes')).toBe(1)
 }, 60_000)

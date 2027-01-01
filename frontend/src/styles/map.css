@@ -18,6 +18,11 @@
 	inset: 0;
 }
 
+/* Clicking the map and pressing a key would otherwise frame all of it. */
+.site-map .maplibregl-canvas:focus-visible {
+	outline: none;
+}
+
 .site-map-empty {
 	position: absolute;
 	inset: 0;

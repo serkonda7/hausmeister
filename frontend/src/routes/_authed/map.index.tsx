@@ -34,7 +34,7 @@ import {
 	parseMapSearch,
 	patchSiteSearch,
 } from '~/lib/sites/list-search'
-import { lastMapView, rememberMapView } from '~/lib/sites/map-view'
+import { filtersText, lastMapView, rememberMapView } from '~/lib/sites/map-view'
 import { sitesQuery } from '~/lib/sites/queries'
 
 export const Route = createFileRoute('/_authed/map/')({
@@ -99,11 +99,7 @@ function MapPage() {
 	const nearSearch = (id: string) =>
 		id === search().near ? undefined : () => void go({ near: id, site: undefined })
 
-	/** The filters as text; selecting an entry doesn't change it. */
-	const filters = createMemo(() => {
-		const { q, cat, access, cond, check, near, radius } = search()
-		return JSON.stringify([q, cat, access, cond, check, near, radius])
-	})
+	const filters = createMemo(() => filtersText(search()))
 	// Read once: where the map was left, or the linked entry, otherwise everything.
 	const initialView = untrack(() => {
 		const { site } = search()

@@ -89,6 +89,14 @@ test.each([
 		const compared = `document.querySelector('.sitenearby-pair > :last-child h3')?.textContent`
 		const tick = (n: number) => click('.sitenearby-row input', n)
 
+		// The map was left here, with a filter.
+		const left = { lat: 49.3, lng: 12.1, zoom: 9 }
+		const saved = `localStorage.getItem('hausmeister:map-view')`
+		await view.navigate(app.url(`/sites/${START.id}/nearby`))
+		await view.evaluate(
+			`localStorage.setItem('hausmeister:map-view', ${JSON.stringify(JSON.stringify({ at: left, filters: '["x"]' }))})`,
+		)
+		await view.navigate('about:blank')
 		await view.navigate(app.url(`/sites/${START.id}/nearby`))
 		await until(view, `!!document.querySelector('form button[type="submit"]')`)
 		await shot('0-start')
@@ -175,6 +183,11 @@ test.each([
 			visibility: 'household',
 			unconfirmed: true,
 		})
+
+		// The map is where it was left instead of showing everything.
+		await until(view, `!!document.querySelector('.mappage .maplibregl-canvas')`)
+		await Bun.sleep(500)
+		expect(JSON.parse(String(await view.evaluate(saved))).at).toEqual(left)
 	},
 	60_000,
 )

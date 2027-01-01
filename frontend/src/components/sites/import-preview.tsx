@@ -11,7 +11,7 @@ import { Button } from '~/components/ui/button'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { siteMarker } from '~/lib/sites/labels'
-import { forgetMapView } from '~/lib/sites/map-view'
+import { forgetMapView, keepMapView } from '~/lib/sites/map-view'
 import { invalidateSites } from '~/lib/sites/queries'
 import { ImportList, importRowId } from './import-list'
 import type { ImportRow } from './import-parse'
@@ -29,8 +29,11 @@ const savedText = ({ count, updated }: { count: number; updated: number }) =>
 		.filter(Boolean)
 		.join(', ')
 
-/** What the page around the preview needs to know of it: ticks, and whether it is saving. */
-export function createSiteImport() {
+/**
+ * What the page around the preview needs to know of it: ticks, and whether it is saving.
+ * `nearby`: the entries are around a known site, so the map stays where it was left.
+ */
+export function createSiteImport(options: { nearby?: boolean } = {}) {
 	const qc = useQueryClient()
 	const navigate = useNavigate()
 	/** Row id -> ticked or not, for the rows someone changed. */
@@ -52,7 +55,8 @@ export function createSiteImport() {
 		await invalidateSites(qc)
 		setBusy(false)
 		if (!r) return
-		forgetMapView()
+		if (options.nearby) keepMapView()
+		else forgetMapView()
 		await navigate({ to: '/map', replace: true })
 	}
 	function reset() {
