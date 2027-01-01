@@ -12,8 +12,8 @@ import { PinDialog } from '~/components/map-pins/pin-dialog'
 import { MeasureCard } from '~/components/map/measure-card'
 import { type MapPoint, SiteMap } from '~/components/map/site-map'
 import { createEntryList } from '~/components/sites/entry-list'
-import { MapCard } from '~/components/sites/map-card'
 import { createDevicePosition } from '~/components/sites/map-position'
+import { MapSheet } from '~/components/sites/map-sheet'
 import { distanceText, isPin, type MapEntry } from '~/components/sites/map-text'
 import { formatCoordinates } from '~/components/sites/position-parse'
 import { SitesToolbar } from '~/components/sites/sites-toolbar'
@@ -74,7 +74,7 @@ function MapPage() {
 	const navigate = useNavigate({ from: '/map/' })
 	const list = createEntryList(search)
 	const { shown } = list
-	// The selected entry's card says how far away it is from here.
+	// The selected entry's sheet or card says how far away it is from here.
 	const device = createDevicePosition()
 	const distance = (entry: MapEntry) => {
 		const at = device.position()
@@ -290,7 +290,7 @@ function MapPage() {
 							<>
 								<Show when={selectedSite()}>
 									{(site) => (
-										<MapCard
+										<MapSheet
 											site={site()}
 											// Whoever may write the map may edit every site they see.
 											canEdit={writer()}

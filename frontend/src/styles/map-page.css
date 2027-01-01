@@ -1,5 +1,5 @@
-/* The map page (routes/_authed/map.index.tsx): the selected entry is a row below the
-   map, so it never covers a pin. */
+/* The map page (routes/_authed/map.index.tsx): the selected entry is beside or below the
+   map, so it never covers a pin. Only a site's opened sheet on phones does. */
 @media screen {
 	.shell-main.shell-main-full {
 		max-width: none;
@@ -19,7 +19,15 @@
 		"head"
 		"main"
 		"card";
+	position: relative;
 	height: 100%;
+	@media (min-width: 48rem) {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"head head"
+			"main sheet"
+			"card card";
+	}
 }
 .mappage-head {
 	grid-area: head;
@@ -106,13 +114,6 @@
 	grid-area: text;
 	min-width: 0;
 }
-.mappage-summary {
-	display: -webkit-box;
-	overflow: hidden;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 2;
-	line-clamp: 2;
-}
 .mappage-card-close {
 	grid-area: close;
 	display: grid;
@@ -138,6 +139,176 @@
 			flex: 0 0 auto;
 		}
 	}
+}
+
+/* The selected site (components/sites/map-sheet.tsx). On phones it keeps a low row free
+   below the map; opened, its panel grows over the map, which stays as it is. */
+.mappage:has(> .mappage-sheet) {
+	--sheet-low: min(17rem, 45dvh);
+	@media (width < 48rem) {
+		grid-template-rows: auto minmax(0, 1fr) var(--sheet-low);
+	}
+}
+/* Spans the map, too, as the room to grow; only the panel takes clicks there. */
+.mappage-sheet {
+	grid-row: main-start / card-end;
+	grid-column: 1;
+	position: relative;
+	z-index: 5;
+	min-height: 0;
+	pointer-events: none;
+	@media (min-width: 48rem) {
+		grid-area: sheet;
+		width: 21rem;
+	}
+}
+.mappage-sheet-panel {
+	position: absolute;
+	inset: auto 0 0;
+	display: flex;
+	flex-direction: column;
+	height: var(--sheet-low);
+	pointer-events: auto;
+	border-top: 1px solid var(--border);
+	border-radius: 0.75rem 0.75rem 0 0;
+	background: var(--card);
+	&.open {
+		height: calc(100% - 3rem);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		transition: height 0.2s ease-out;
+	}
+	@media (min-width: 48rem) {
+		&,
+		&.open {
+			position: static;
+			height: 100%;
+			border-left: 1px solid var(--border);
+			border-radius: 0;
+		}
+	}
+}
+.mappage-sheet-handle {
+	flex: none;
+	display: grid;
+	place-items: center;
+	height: 1.75rem;
+	cursor: pointer;
+	touch-action: none;
+	&::before {
+		content: "";
+		width: 2.25rem;
+		height: 0.25rem;
+		border-radius: 0.125rem;
+		background: var(--input);
+	}
+	@media (min-width: 48rem) {
+		display: none;
+	}
+}
+.mappage-sheet-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	& > * {
+		padding: var(--space-4);
+	}
+	& > * + *:not(dialog) {
+		border-top: 1px solid var(--border);
+	}
+	& > .site-access {
+		border-radius: 0;
+		padding: var(--space-4);
+	}
+	@media (width < 48rem) {
+		.mappage-sheet-panel:not(.open) > & > .mappage-sheet-head {
+			border-top: 0;
+			padding-top: 0;
+		}
+	}
+}
+.mappage-sheet-body > .mappage-sheet-hero {
+	position: relative;
+	display: block;
+	width: 100%;
+	padding: 0;
+	&:not(:disabled) {
+		cursor: pointer;
+	}
+	&:focus-visible {
+		outline-offset: -3px;
+	}
+	& > img {
+		display: block;
+		width: 100%;
+		height: 12rem;
+		background: var(--muted);
+		object-fit: cover;
+	}
+	@media (width < 48rem) {
+		.mappage-sheet-panel:not(.open) & {
+			display: none;
+		}
+	}
+}
+.mappage-sheet-count {
+	position: absolute;
+	left: var(--space-3);
+	bottom: var(--space-3);
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-1) var(--space-3);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--background);
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+}
+.mappage-sheet-head {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-4);
+	& > .grow {
+		min-width: 0;
+	}
+}
+.mappage-sheet-icon {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: var(--radius-md);
+	background: var(--muted);
+	color: var(--muted-foreground);
+}
+/* Stands for the large photo while the sheet is low. */
+.mappage-sheet-thumb {
+	flex: none;
+	width: 4rem;
+	height: 4rem;
+	border-radius: var(--radius-md);
+	object-fit: cover;
+	.open & {
+		display: none;
+	}
+	@media (min-width: 48rem) {
+		display: none;
+	}
+}
+.mappage-sheet-part {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--space-3);
+}
+.mappage-sheet-actions {
+	flex: none;
+	display: flex;
+	gap: var(--space-2);
+	border-top: 1px solid var(--border);
+	padding: var(--space-3) var(--space-4);
 }
 .mappage-empty {
 	justify-items: center;

@@ -117,24 +117,34 @@ export function SiteFactList(props: { site: Facts; parts?: JSX.Element }) {
 						<Icon name="copy" size={16} />
 					</Button>
 				</dd>
-				<Show when={s().built}>
-					<dt class="hint">{m.site_built()}</dt>
-					<dd class="break">{s().built}</dd>
-				</Show>
-				<Show when={s().usedUntil}>
-					<dt class="hint">{m.site_used_until()}</dt>
-					<dd class="break">{s().usedUntil}</dd>
-				</Show>
-				<For each={s().facts}>
-					{(row) => (
-						<>
-							<dt class="hint">{row.label}</dt>
-							<dd class="break">{row.value}</dd>
-						</>
-					)}
-				</For>
+				<SiteFactRows site={s()} />
 			</dl>
 			{props.parts}
+		</>
+	)
+}
+
+/** Rows of a `.facts-free` list; also on the map page. */
+export function SiteFactRows(props: { site: Pick<Facts, 'built' | 'usedUntil' | 'facts'> }) {
+	const s = () => props.site
+	return (
+		<>
+			<Show when={s().built}>
+				<dt class="hint">{m.site_built()}</dt>
+				<dd class="break">{s().built}</dd>
+			</Show>
+			<Show when={s().usedUntil}>
+				<dt class="hint">{m.site_used_until()}</dt>
+				<dd class="break">{s().usedUntil}</dd>
+			</Show>
+			<For each={s().facts}>
+				{(row) => (
+					<>
+						<dt class="hint">{row.label}</dt>
+						<dd class="break">{row.value}</dd>
+					</>
+				)}
+			</For>
 		</>
 	)
 }

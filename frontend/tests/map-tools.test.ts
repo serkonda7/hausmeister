@@ -25,14 +25,14 @@ const READER = {
 	admin: false,
 	rights: { ...ADMIN.rights, map: 'read' as const },
 }
-const CARD = `document.querySelector('.mappage-card[aria-label="Alte Mühle"]')`
+const CARD = `document.querySelector('.mappage-sheet[aria-label="Alte Mühle"]')`
 const EDIT = `${CARD}?.querySelector('a[href="/sites/${SITE.id}/edit"]')`
 const CONTROLS = `[...document.querySelectorAll('.site-map-controls button')].map((b) => b.getAttribute('aria-label')).join()`
 const PANEL = `document.querySelector('.mappage-card[aria-label="${messages.map_measure}"]')`
 const LENGTH = `${PANEL}?.querySelector('[role="status"] p').textContent`
 const TOGGLE = `.site-map-controls button[aria-label="${messages.map_measure}"]`
 
-test('the card of a site links to its form for those who may edit it', async () => {
+test('the sheet of a site links to its form for those who may edit it', async () => {
 	for (const [user, editable] of [
 		[ADMIN, true],
 		[READER, false],
@@ -53,7 +53,7 @@ test('measuring takes points from the map and from pins, without zoom buttons', 
 	expect(await view.evaluate(CONTROLS)).toBe(`${messages.map_measure},${messages.map_locate}`)
 	await until(view, `!!document.querySelector('.maplibregl-ctrl-scale')`)
 
-	// It takes the place of the selected site's card.
+	// It takes the place of the selected site's sheet.
 	await view.click(TOGGLE)
 	await until(view, `!!${PANEL} && !${CARD}`)
 	expect(await view.evaluate(LENGTH)).toBe('0 m')

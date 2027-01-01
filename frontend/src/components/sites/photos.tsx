@@ -170,7 +170,7 @@ export function SitePhotos(props: {
 				</div>
 			</Show>
 
-			<Viewer
+			<PhotoViewer
 				album={album()}
 				canEdit={canEdit()}
 				openId={props.openId}
@@ -192,7 +192,7 @@ function Credit(props: { photo: SitePhotoRow; label?: string }) {
 	)
 }
 
-function Viewer(props: {
+export function PhotoViewer(props: {
 	album: Album
 	canEdit: boolean
 	openId: string | undefined

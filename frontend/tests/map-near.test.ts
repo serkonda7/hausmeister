@@ -196,7 +196,7 @@ test("a site's map button opens the map with it selected and the filters kept", 
 	const size = (await view.evaluate(`${link}.getBoundingClientRect().toJSON()`)) as DOMRect
 	expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44)
 	await view.evaluate(`${link}.click()`)
-	await until(view, `document.querySelector('.mappage-card h2')?.textContent === 'Burg Fels'`)
+	await until(view, `document.querySelector('.mappage-sheet h2')?.textContent === 'Burg Fels'`)
 	expect(await view.evaluate(PARAMS)).toEqual({ q: 'burg', site: CASTLE.id })
 }, 60_000)
 
@@ -235,7 +235,7 @@ test('the map shows only the entries within the radius', async () => {
 test("an entry's card starts the search around it", async () => {
 	await using app = serveApp(ADMIN, DATA)
 	await using view = await openView({ width: 390, height: 844, phone: true })
-	const button = `document.querySelector('.mappage-card button[aria-label="${messages.sites_near_search}"]')`
+	const button = `document.querySelector(':is(.mappage-sheet, .mappage-card) button[aria-label="${messages.sites_near_search}"]')`
 	const seen = `(() => {
 		const map = document.querySelector('.site-map-canvas').getBoundingClientRect()
 		return [...document.querySelectorAll('.map-marker.map-pin')].filter((e) => {
@@ -247,7 +247,7 @@ test("an entry's card starts the search around it", async () => {
 	await view.navigate(app.url(`/map?near=${PIN.id}&radius=12&site=${MILL.id}`))
 	await until(view, `!!${button} && ${seen} === 1`)
 	await view.evaluate(`${button}.click()`)
-	await until(view, `${seen} === 3 && !document.querySelector('.mappage-card')`)
+	await until(view, `${seen} === 3 && !document.querySelector('.mappage-sheet')`)
 	expect(await view.evaluate(PARAMS)).toEqual({ near: MILL.id, radius: '12' })
 
 	// A pin's card has it, too, but not once it is the centre.

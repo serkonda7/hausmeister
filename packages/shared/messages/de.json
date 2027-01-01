@@ -1612,6 +1612,7 @@
   "mappage_distance_m": "{value} m",
   "mappage_distance_km": "{value} km",
   "mappage_open": "Öffnen",
+  "mappage_details": "Details",
   "mappage_empty": "Noch keine Einträge.",
   "mappage_empty_guest": "Für dich ist noch nichts freigegeben.",
   "mappage_empty_hint": "Lege den ersten an, auch per langem Drücken oder Rechtsklick auf die Karte.",
