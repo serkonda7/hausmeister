@@ -343,6 +343,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 	const spurnaseHome = useMatch({ from: '/_authed/spurnase/', shouldThrow: false })
 	const newType = useMatch({ from: '/_authed/admin/types/new', shouldThrow: false })
 	const editType = useMatch({ from: '/_authed/admin/types/$typeId', shouldThrow: false })
+	const sites = useMatch({ from: '/_authed/sites/', shouldThrow: false })
 	const bibliography = useMatch({ from: '/_authed/bibliography/', shouldThrow: false })
 	const document = useMatch({ from: '/_authed/bibliography/$entryId', shouldThrow: false })
 	// The map uses all the room beside the sidebar and does not scroll the page.
@@ -396,6 +397,7 @@ export function AppShell(props: { user: SessionUser; children: JSX.Element }) {
 							!!spurnaseHome() ||
 							!!newType() ||
 							!!editType() ||
+							!!sites() ||
 							!!bibliography() ||
 							!!document(),
 						'shell-main-full': !!map(),

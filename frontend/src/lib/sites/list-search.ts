@@ -33,10 +33,19 @@ export type MapSearch = {
 	 * By name unless given. `distance`: from `near`, only with it. `updated`: newest first.
 	 * The map only keeps it for the list.
 	 */
-	sort?: 'distance' | 'updated'
+	sort?: SiteSort
+	/** Only if it isn't the sorting's usual direction (`defaultDir`). */
+	dir?: SortDir
 	/** The selected entry or pin. */
 	site?: string
 }
+
+const SORTS = ['category', 'condition', 'access', 'distance', 'updated'] as const
+type SiteSort = (typeof SORTS)[number]
+type SortDir = 'asc' | 'desc'
+/** Only `updated` starts from the top: the newest first. */
+export const defaultDir = (sort: MapSearch['sort']): SortDir =>
+	sort === 'updated' ? 'desc' : 'asc'
 
 /** The known values of a list filter; none at all leaves the filter off. */
 function choices<T extends string>(values: readonly T[], raw: unknown): T[] | undefined {
@@ -55,7 +64,9 @@ export function parseRadius(raw: unknown): number | undefined {
 
 export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
 	const near = id(raw.near)
-	const sort = oneOf(['distance', 'updated'] as const, raw.sort)
+	const wanted = oneOf(SORTS, raw.sort)
+	const sort = wanted === 'distance' && !near ? undefined : wanted
+	const dir = wanted === sort ? oneOf(['asc', 'desc'] as const, raw.dir) : undefined
 	return {
 		cat: choices(SITE_KINDS, raw.cat),
 		access: choices(SITE_ACCESS, raw.access),
@@ -64,7 +75,8 @@ export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
 		q: str(raw.q, 100, 1),
 		near,
 		radius: near ? (parseRadius(raw.radius) ?? DEFAULT_RADIUS_KM) : undefined,
-		sort: sort === 'distance' && !near ? undefined : sort,
+		sort,
+		dir: dir === defaultDir(sort) ? undefined : dir,
 		site: id(raw.site),
 	}
 }
@@ -89,7 +101,7 @@ export const isNarrowed = (s: SiteFilterSearch) =>
 	!!(s.q || s.cat || s.access || s.cond || s.check || s.near)
 
 /** The map and the list take this along to each other (lib/nav.ts). */
-export type SiteListSearch = SiteFilterSearch & Pick<MapSearch, 'sort'>
+export type SiteListSearch = SiteFilterSearch & Pick<MapSearch, 'sort' | 'dir'>
 
 export function parseSiteListSearch(raw: Record<string, unknown>): SiteListSearch {
 	const { site: _site, ...search } = parseMapSearch(raw)
@@ -100,10 +112,12 @@ export function parseSiteListSearch(raw: Record<string, unknown>): SiteListSearc
 export function patchSiteSearch<T extends SiteListSearch>(s: T, patch: Partial<T>): T {
 	const next = { ...s, ...patch }
 	if (next.near) return { ...next, radius: next.radius ?? DEFAULT_RADIUS_KM }
+	const unsorted = next.sort === 'distance'
 	return {
 		...next,
 		radius: undefined,
-		sort: next.sort === 'distance' ? undefined : next.sort,
+		sort: unsorted ? undefined : next.sort,
+		dir: unsorted ? undefined : next.dir,
 	}
 }
 

@@ -16,6 +16,6 @@ export function toSiteValues(s: SiteFilterSearch): SavedFilterValues {
 
 /** Stored values -> all filters, by the same rules as a link: whatever is invalid is dropped. */
 export function fromSiteValues(values: SavedFilterValues): SiteFilterSearch {
-	const { site: _site, sort: _sort, ...filters } = parseMapSearch(values)
+	const { site: _site, sort: _sort, dir: _dir, ...filters } = parseMapSearch(values)
 	return { ...NO_FILTERS, ...filters }
 }

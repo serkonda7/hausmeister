@@ -1,19 +1,42 @@
 // The sites and the family's pins that match a search, for the map and for the list.
 import { useQuery } from '@tanstack/solid-query'
+import { SITE_ACCESS, SITE_CONDITIONS } from 'shared/src/sites/constants'
 import { distanceMeters } from 'shared/src/sites/distance'
 import { createMemo } from 'solid-js'
 import { mapPinsQuery } from '~/lib/map-pins/queries'
 import {
 	DEFAULT_RADIUS_KM,
+	defaultDir,
 	filterPins,
 	filterSites,
 	type SiteListSearch,
 } from '~/lib/sites/list-search'
 import { createSiteSearch, sitesQuery } from '~/lib/sites/queries'
 import { steadyData } from '~/lib/steady-data'
-import { type MapEntry, pinSearchText, siteSearchText } from './map-text'
+import { entryKind, isPin, type MapEntry, pinSearchText, siteSearchText } from './map-text'
 
 const byName = (a: MapEntry, b: MapEntry) => a.name.localeCompare(b.name, 'de')
+
+const compare = (a: string | number, b: string | number) =>
+	typeof a === 'number' && typeof b === 'number'
+		? a - b
+		: String(a).localeCompare(String(b), 'de')
+
+/** Condition and access sort as their filters list them. */
+function sortValue(e: MapEntry, sort: SiteListSearch['sort'], distance: number | undefined) {
+	switch (sort) {
+		case 'updated':
+			return e.updatedAt.getTime()
+		case 'distance':
+			return distance
+		case 'category':
+			return entryKind(e)
+		case 'condition':
+			return isPin(e) || !e.condition ? undefined : SITE_CONDITIONS.indexOf(e.condition)
+		case 'access':
+			return isPin(e) || !e.access ? undefined : SITE_ACCESS.indexOf(e.access)
+	}
+}
 
 export function createEntryList(search: () => SiteListSearch) {
 	const sitesQ = useQuery(() => sitesQuery())
@@ -45,14 +68,17 @@ export function createEntryList(search: () => SiteListSearch) {
 			// Without the reference nothing matches.
 			list = at ? list.filter((e) => distanceMeters(at, e) <= max) : []
 		}
-		// Stable: equal times or distances stay in name order.
-		if (s.sort === 'updated') {
-			return list.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-		}
-		if (s.sort === 'distance' && at) {
-			return list.sort((a, b) => distanceMeters(at, a) - distanceMeters(at, b))
-		}
+		const sign = (s.dir ?? defaultDir(s.sort)) === 'asc' ? 1 : -1
+		if (!s.sort) return sign > 0 ? list : list.reverse()
+		// Stable: equal ones stay in name order. Those without a value come last either way.
 		return list
+			.map((entry) => ({ entry, value: sortValue(entry, s.sort, distance(entry)) }))
+			.sort((a, b) =>
+				a.value === undefined || b.value === undefined
+					? Number(a.value === undefined) - Number(b.value === undefined)
+					: sign * compare(a.value, b.value),
+			)
+			.map(({ entry }) => entry)
 	})
 
 	const loading = () => sitesQ.isPending || pinsQ.isPending

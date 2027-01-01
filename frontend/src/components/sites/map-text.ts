@@ -17,6 +17,10 @@ export function distanceText(meters: number) {
 export type MapEntry = SiteListRow | MapPinRow
 export const isPin = (entry: MapEntry): entry is MapPinRow => !('category' in entry)
 
+/** "Mühle", or "Pin" */
+export const entryKind = (entry: MapEntry) =>
+	isPin(entry) ? m.mappin_kind() : siteCategoryLabel(entry.category)
+
 /** What the search box looks in for a pin. */
 export const pinSearchText = (pin: MapPinRow) => `${pin.name} ${pin.location?.name ?? ''}`
 

@@ -29,6 +29,11 @@ export function FilterTable<TRow>(props: FilterTableProps<TRow>) {
 			deleteSavedFilterLabel={`${m.filter_table_saved_delete()}:`}
 			deleteSavedFilterQuestion={(name) => m.filter_table_saved_delete_question({ name })}
 			deleteLabel={m.filter_table_delete()}
+			columnCustomizerLabel={m.table_columns()}
+			columnCustomizerTitle={m.table_columns_title()}
+			columnCustomizerShowAllLabel={m.table_columns_show_all()}
+			columnCustomizerFitLabel={m.table_columns_fit()}
+			columnCustomizerResetLabel={m.table_columns_reset()}
 			{...props}
 		/>
 	)

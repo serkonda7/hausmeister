@@ -1,72 +1,23 @@
-// The head of the map and of the list of entries, the same on both: title, search,
+// The head of the map: title, search,
 // filters and "new", then the number of entries and the active filters.
 import { Link } from '@tanstack/solid-router'
 import { formatNumber, parseDecimalDe } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
-import { SITE_ACCESS, SITE_CHECKS, SITE_CONDITIONS } from 'shared/src/sites/constants'
-import { children, createEffect, createMemo, createSignal, For, type JSX, on, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { FormRow } from '~/components/ui/form-row'
-import { Icon, type IconName, iconOf } from '~/components/ui/icons'
+import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Modal } from '~/components/ui/modal'
 import { Pill } from '~/components/ui/pill'
 import { SearchBar } from '~/components/ui/search-bar'
-import {
-	SITE_CATEGORY_ICONS,
-	siteAccessLabel,
-	siteCategoryLabel,
-	siteCheckLabel,
-	siteConditionLabel,
-} from '~/lib/sites/labels'
-import {
-	isNarrowed,
-	NO_FILTERS,
-	parseRadius,
-	SITE_KINDS,
-	type SiteFilterSearch,
-	type SiteKind,
-} from '~/lib/sites/list-search'
+import { isNarrowed, NO_FILTERS, parseRadius, type SiteFilterSearch } from '~/lib/sites/list-search'
 import { createSearchText } from '~/lib/sites/search-text'
-import { isPin, type MapEntry } from './map-text'
+import { entryOptions, type FilterKey, FILTERS } from './filters'
+import type { MapEntry } from './map-text'
 import { type Coordinates, searchedCoordinates } from './position-parse'
 import { SiteFilterPresets } from './site-filter-presets'
-
-type FilterKey = Exclude<keyof SiteFilterSearch, 'q' | 'near' | 'radius'>
-type Filter = {
-	key: FilterKey
-	label: () => string
-	options: () => { value: string; label: string; icon?: ReturnType<typeof iconOf> }[]
-}
-
-const kindLabel = (kind: SiteKind) => (kind === 'pin' ? m.mappin_kind() : siteCategoryLabel(kind))
-const kindIcon = (kind: SiteKind): IconName =>
-	kind === 'pin' ? 'map-pin' : SITE_CATEGORY_ICONS[kind]
-
-const FILTERS: Filter[] = [
-	{
-		key: 'cat',
-		label: m.siteform_category,
-		options: () =>
-			SITE_KINDS.map((k) => ({ value: k, label: kindLabel(k), icon: iconOf(kindIcon(k)) })),
-	},
-	{
-		key: 'access',
-		label: m.site_access,
-		options: () => SITE_ACCESS.map((a) => ({ value: a, label: siteAccessLabel(a) })),
-	},
-	{
-		key: 'cond',
-		label: m.site_condition,
-		options: () => SITE_CONDITIONS.map((c) => ({ value: c, label: siteConditionLabel(c) })),
-	},
-	{
-		key: 'check',
-		label: m.site_check,
-		options: () => SITE_CHECKS.map((c) => ({ value: c, label: siteCheckLabel(c) })),
-	},
-]
 
 const radiusText = (km: number) => formatNumber(km, 6)
 
@@ -122,37 +73,13 @@ export function SitesToolbar(props: {
 	/** The entry of `near`. */
 	reference: MapEntry | undefined
 	referenceMissing: boolean
-	/** Opens the filters with the reference picker focused. */
-	pickReference?: boolean
-	/** The filters opened by `pickReference` were closed. */
-	onPickClose?: () => void
 	/** The number of entries shown. */
 	count: number
 	canAdd: boolean
-	/** Beside the count, which otherwise only shows while something is filtered. */
-	children?: JSX.Element
 }) {
-	const extra = children(() => props.children)
-	const [opened, setOpened] = createSignal(false)
-	const open = () => opened() || !!props.pickReference
-	const close = () => {
-		setOpened(false)
-		props.onPickClose?.()
-	}
-	createEffect(() => {
-		// After the dialog has focused its first field.
-		if (props.pickReference)
-			requestAnimationFrame(() => document.getElementById('sitefilter-near')?.focus())
-	})
-	const referenceOptions = createMemo(() =>
-		[...props.entries]
-			.sort((a, b) => a.name.localeCompare(b.name, 'de'))
-			.map((e) => ({
-				value: e.id,
-				label: e.name,
-				icon: iconOf(isPin(e) ? e.icon : SITE_CATEGORY_ICONS[e.category]),
-			})),
-	)
+	const [open, setOpen] = createSignal(false)
+	const close = () => setOpen(false)
+	const referenceOptions = createMemo(() => entryOptions(props.entries))
 	const clearReference = () => props.onChange({ near: undefined, radius: undefined })
 	const coordinates = (text: string | undefined) =>
 		props.onCoordinates && text ? searchedCoordinates(text) : undefined
@@ -226,7 +153,7 @@ export function SitesToolbar(props: {
 					aria-haspopup="dialog"
 					aria-label={filterLabel()}
 					title={filterLabel()}
-					onClick={() => setOpened(true)}
+					onClick={() => setOpen(true)}
 				>
 					<Icon name="filter" size={18} />
 					{/* Phones need the room for the search. */}
@@ -247,7 +174,7 @@ export function SitesToolbar(props: {
 					</Link>
 				</Show>
 			</div>
-			<Show when={extra() || isNarrowed(props.search)}>
+			<Show when={isNarrowed(props.search)}>
 				<div class="cluster">
 					<span class="fine-print" role="status">
 						{props.count === 1
@@ -271,7 +198,6 @@ export function SitesToolbar(props: {
 							</For>
 						</ul>
 					</Show>
-					<div class="push-right">{extra()}</div>
 				</div>
 			</Show>
 

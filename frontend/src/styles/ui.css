@@ -295,6 +295,19 @@
 	border-color: var(--input);
 	background: var(--input-bg);
 }
+/* The column customizer of tables. */
+.data-table-customizer-button {
+	min-height: var(--control-height);
+	border-color: var(--input);
+	font-size: var(--text-sm);
+}
+.data-table-customizer-panel {
+	font-size: var(--text-sm);
+}
+.data-table-customizer-option,
+.data-table-layout-item {
+	min-height: var(--control-height);
+}
 /* Buttons like .btn and .btn-outline. */
 .filter-table-button {
 	min-height: var(--control-height);

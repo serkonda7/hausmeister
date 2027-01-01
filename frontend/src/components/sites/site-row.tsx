@@ -24,19 +24,12 @@ export function SiteRows(props: {
 			<For each={props.entries}>
 				{(entry) => (
 					<li>
-						{isPin(entry) ? (
-							<PinRow
-								pin={entry}
-								distance={props.distance?.(entry)}
-								search={props.search}
-							/>
-						) : (
-							<SiteRow
-								site={entry}
-								distance={props.distance?.(entry)}
-								search={props.search}
-							/>
-						)}
+						<EntryLink
+							entry={entry}
+							distance={props.distance?.(entry)}
+							search={props.search}
+						/>
+						<EntryMapLink entry={entry} search={props.search} />
 					</li>
 				)}
 			</For>
@@ -44,8 +37,38 @@ export function SiteRows(props: {
 	)
 }
 
+/** Cover, name and summary, leading to the site's page or, for a pin, to the map. */
+export function EntryLink(props: { entry: MapEntry; distance?: number; search?: SiteListSearch }) {
+	return (
+		<Show
+			when={isPin(props.entry) ? props.entry : undefined}
+			fallback={<SiteLink site={props.entry as SiteListRow} distance={props.distance} />}
+		>
+			{(pin) => <PinLink pin={pin()} distance={props.distance} search={props.search} />}
+		</Show>
+	)
+}
+
+/** A site's button to the map; a pin's row leads there already. */
+export function EntryMapLink(props: { entry: MapEntry; search?: SiteListSearch }) {
+	const label = () => m.sites_row_map({ name: props.entry.name })
+	return (
+		<Show when={!isPin(props.entry)}>
+			<Link
+				to="/map"
+				search={{ ...props.search, site: props.entry.id }}
+				class={`${buttonVariants({ variant: 'ghost', size: 'icon' })} sitelist-map`}
+				aria-label={label()}
+				title={label()}
+			>
+				<Icon name="map" size={20} />
+			</Link>
+		</Show>
+	)
+}
+
 /** A pin has no page: the map shows it. */
-function PinRow(props: { pin: MapPinRow; distance?: number; search?: SiteListSearch }) {
+function PinLink(props: { pin: MapPinRow; distance?: number; search?: SiteListSearch }) {
 	return (
 		<Link
 			to="/map"
@@ -57,56 +80,43 @@ function PinRow(props: { pin: MapPinRow; distance?: number; search?: SiteListSea
 			</span>
 			<span class="stack gap-0 sitelist-name">
 				<span class="medium break">{props.pin.name}</span>
-				<span class="fine-print">{pinMeta(props.pin, props.distance)}</span>
+				<span class="fine-print sitelist-meta">{pinMeta(props.pin, props.distance)}</span>
 			</span>
 		</Link>
 	)
 }
 
-/** The row leads to the site's page, the button beside it to the map. */
-function SiteRow(props: { site: SiteListRow; distance?: number; search?: SiteListSearch }) {
-	const mapLabel = () => m.sites_row_map({ name: props.site.name })
+function SiteLink(props: { site: SiteListRow; distance?: number }) {
 	return (
-		<>
-			<Link
-				to="/sites/$siteId"
-				params={{ siteId: props.site.id }}
-				class="sitelist-row focus-ring"
+		<Link
+			to="/sites/$siteId"
+			params={{ siteId: props.site.id }}
+			class="sitelist-row focus-ring"
+		>
+			<Show
+				when={props.site.coverPhotoId}
+				fallback={
+					<span class="sitelist-cover sitelist-cover-empty">
+						<Icon name={SITE_CATEGORY_ICONS[props.site.category]} size={20} />
+					</span>
+				}
 			>
-				<Show
-					when={props.site.coverPhotoId}
-					fallback={
-						<span class="sitelist-cover sitelist-cover-empty">
-							<Icon name={SITE_CATEGORY_ICONS[props.site.category]} size={20} />
-						</span>
-					}
-				>
-					{(photo) => (
-						<img
-							class="sitelist-cover"
-							src={sitePhotoUrl(photo(), 'thumb')}
-							alt=""
-							loading="lazy"
-						/>
-					)}
-				</Show>
-				<span class="stack gap-0 sitelist-name">
-					<span class="medium break">{props.site.name}</span>
-					<span class="fine-print">{siteMeta(props.site, props.distance)}</span>
-				</span>
-				<Show when={props.site.summary}>
-					<span class="fine-print sitelist-summary">{props.site.summary}</span>
-				</Show>
-			</Link>
-			<Link
-				to="/map"
-				search={{ ...props.search, site: props.site.id }}
-				class={`${buttonVariants({ variant: 'ghost', size: 'icon' })} sitelist-map`}
-				aria-label={mapLabel()}
-				title={mapLabel()}
-			>
-				<Icon name="map" size={20} />
-			</Link>
-		</>
+				{(photo) => (
+					<img
+						class="sitelist-cover"
+						src={sitePhotoUrl(photo(), 'thumb')}
+						alt=""
+						loading="lazy"
+					/>
+				)}
+			</Show>
+			<span class="stack gap-0 sitelist-name">
+				<span class="medium break">{props.site.name}</span>
+				<span class="fine-print sitelist-meta">{siteMeta(props.site, props.distance)}</span>
+			</span>
+			<Show when={props.site.summary}>
+				<span class="fine-print sitelist-summary">{props.site.summary}</span>
+			</Show>
+		</Link>
 	)
 }

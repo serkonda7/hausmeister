@@ -7,6 +7,8 @@ import type { SavedFilter } from 'shared/src/saved-filters'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { fromSiteValues, toSiteValues } from '../src/lib/sites/filter-presets'
 import { parseMapSearch, patchSiteSearch } from '../src/lib/sites/list-search'
+import { fromTableValues, toTableValues } from '../src/lib/sites/table-filters'
+import { keepMissing } from '../src/lib/table-columns'
 import { ADMIN, openView, pickSavedFilter, savedFilter, serveApp, until } from './app'
 
 const site = (n: number, name: string): SiteListRow => ({
@@ -75,9 +77,29 @@ test('saved values keep the filters, not sorting and selection', () => {
 	).toEqual({})
 })
 
+test('the table has the reference as a list and the radius as German text', () => {
+	const search = { cat: ['mill' as const], near: 'a', radius: 2.5 }
+	const values = toTableValues(search)
+	expect(values).toEqual({ cat: ['mill'], near: ['a'], radius: '2,5' })
+	expect(JSON.parse(JSON.stringify(fromTableValues(values)))).toEqual(search)
+	expect(fromTableValues({ near: ['a', 'b'] })).toMatchObject({ near: 'b', radius: 10 })
+	expect(fromTableValues({ near: ['a'], radius: 'zwölf' })).toBe('radius')
+	expect(fromTableValues({ radius: '5' })).toBe('reference')
+})
+
+test('the direction is only kept if it is not the usual one', () => {
+	expect(parseMapSearch({ sort: 'updated', dir: 'asc' })).toEqual({ sort: 'updated', dir: 'asc' })
+	expect(parseMapSearch({ sort: 'updated', dir: 'desc' })).toEqual({ sort: 'updated' })
+	expect(parseMapSearch({ dir: 'desc' })).toEqual({ dir: 'desc' })
+	expect(parseMapSearch({ sort: 'distance', dir: 'desc' })).toEqual({})
+})
+
 const NAMES = `[...document.querySelectorAll('.sitelist-name > .medium')].map((e) => e.textContent).join()`
 const PARAMS = `Object.fromEntries(new URLSearchParams(location.search))`
+const PILLS = `[...document.querySelectorAll('.filter-table-pill:not(.filter-table-pill-clear)')].map((e) => e.textContent.trim()).join()`
+const pill = (label: string, value: string) => `${label}: ${value}`
 const CHIPS = `[...document.querySelectorAll('.sitebar .chip-item')].map((e) => e.textContent.trim()).join()`
+const MARKERS = `[...document.querySelectorAll('.map-marker.map-pin')].length`
 const chip = (name: string, radius: string) =>
 	messages.sites_near_chip.replace('{name}', name).replace('{radius}', radius)
 /** Sets the radius as typing and leaving the field would. */
@@ -93,58 +115,163 @@ test('the radius keeps what is near a site or a pin, and says if that is gone', 
 	await using view = await openView({ width: 390, height: 844, phone: true })
 	await view.navigate(app.url(`/sites?near=${MILL.id}&radius=5`))
 	await until(view, `${NAMES} === 'Alte Mühle'`)
-	expect(await view.evaluate(CHIPS)).toContain(chip('Alte Mühle', '5'))
+	expect(await view.evaluate(PILLS)).toBe(
+		[pill(messages.sites_near, 'Alte Mühle'), pill(messages.sites_near_radius, '5')].join(),
+	)
 
 	await view.navigate(app.url(`/sites?near=${PIN.id}&radius=12&sort=distance`))
 	await until(view, `${NAMES} === 'Oma,Alte Mühle'`)
-	expect(await view.evaluate(`document.querySelector('.sitelist-rows').textContent`)).toContain(
-		'11 km',
-	)
+	expect(
+		await view.evaluate(`document.querySelector('.sites-table tbody').textContent`),
+	).toContain('11 km')
 	// Combined with the other filters.
 	await view.navigate(app.url(`/sites?near=${PIN.id}&radius=12&cat=["mill"]`))
 	await until(view, `${NAMES} === 'Alte Mühle'`)
 
 	await view.navigate(app.url('/sites?near=gone&sort=distance'))
-	await until(view, `${CHIPS}.includes('${messages.sites_near_chip_missing}')`)
+	await until(view, `${PILLS}.includes('${messages.sites_near_missing}')`)
 	expect(await view.evaluate(NAMES)).toBe('')
-	await view.evaluate(`document.querySelector('.sitebar .chip-item button').click()`)
+	await view.evaluate(`document.querySelector('.filter-table-pill').click()`)
 	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Oma'`)
 	expect(await view.evaluate(PARAMS)).toEqual({})
 }, 60_000)
 
-test('"Nähe" asks for a reference and then sorts by it', async () => {
+test('the columns sort, by distance only with a reference', async () => {
 	await using app = serveApp(ADMIN, DATA)
 	await using view = await openView({ width: 1280, height: 800 })
+	const sort = (label: string) =>
+		`[...document.querySelectorAll('.data-table-sort')].find((e) => e.textContent.includes('${label}'))`
 	await view.navigate(app.url('/sites'))
 	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Oma'`)
-	expect(await view.evaluate(`document.querySelector('.sitelist-rows').textContent`)).not.toMatch(
-		/\d km/,
-	)
+	expect(await view.evaluate(`!!${sort(messages.mappage_distance)}`)).toBe(false)
+	await view.evaluate(`${sort(messages.mappage_sort_name)}.click()`)
+	await until(view, `${NAMES} === 'Oma,Burg Fels,Alte Mühle'`)
+	expect(await view.evaluate(PARAMS)).toEqual({ dir: 'desc' })
+	await view.evaluate(`${sort(messages.mappage_sort_name)}.click()`)
+	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Oma'`)
+
+	// The column comes with the reference, without loading the page again.
 	await view.evaluate(
-		`[...document.querySelectorAll('.segmented-control-segment')].find((e) => e.textContent.trim() === '${messages.mappage_sort_distance}').click()`,
+		`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Filter')).click()`,
 	)
-	await until(view, `document.activeElement?.id === 'sitefilter-near'`)
-	expect(await view.evaluate(`document.querySelector('#sitefilter-radius').disabled`)).toBe(true)
-	await view.click('#sitefilter-near')
+	const field = (label: string) =>
+		`[...document.querySelectorAll('.filter-table-label')].find((e) => e.textContent === '${label}').htmlFor`
+	const apply = `[...document.querySelectorAll('.filter-table-form button')].find((b) => b.textContent.trim() === '${messages.filter_table_apply}').click()`
+	await view.click(`#${await view.evaluate(field(messages.sites_near))}`)
 	await view.type('Burg')
 	await view.press('Enter')
-	await until(view, `new URLSearchParams(location.search).get('sort') === 'distance'`)
+	// Its list stays open for more.
+	await view.press('Escape')
+	await view.click(`#${await view.evaluate(field(messages.sites_near_radius))}`)
+	await view.type('22,5')
+	await view.evaluate(apply)
+	await until(view, `new URLSearchParams(location.search).get('radius') === '22.5'`)
+	await until(view, `!!${sort(messages.mappage_distance)}`)
+	await view.evaluate(`${sort(messages.mappage_distance)}.click()`)
+	await until(view, `${NAMES} === 'Burg Fels,Alte Mühle,Oma'`)
 	expect(await view.evaluate(PARAMS)).toEqual({
 		near: CASTLE.id,
-		radius: '10',
+		radius: '22.5',
 		sort: 'distance',
 	})
-
-	await view.evaluate(setRadius('zwölf'))
-	await until(view, `!!document.querySelector('#sitefilter-radius-error')`)
-	expect(await view.evaluate(PARAMS)).toMatchObject({ radius: '10' })
-	await view.evaluate(setRadius('22,5'))
-	await until(view, `new URLSearchParams(location.search).get('radius') === '22.5'`)
-	await until(view, `${NAMES} === 'Burg Fels,Alte Mühle,Oma'`)
-	expect(await view.evaluate(CHIPS)).toContain(chip('Burg Fels', '22,5'))
+	await view.evaluate(`${sort(messages.mappage_distance)}.click()`)
+	await until(view, `${NAMES} === 'Oma,Alte Mühle,Burg Fels'`)
 }, 60_000)
 
-test('the filter dialog applies and saves filters, and keeps the sorting', async () => {
+test('a column that is missing for now keeps its place', () => {
+	expect(keepMissing(['c', 'a'], ['a', 'b', 'c'])).toEqual(['c', 'a', 'b'])
+	expect(keepMissing(['b'], ['a', 'b', 'c'])).toEqual(['a', 'b', 'c'])
+	expect(keepMissing([], ['a', 'b'])).toEqual(['a', 'b'])
+})
+
+test('columns sort with empty ones last, and their setup is remembered', async () => {
+	await using app = serveApp(ADMIN, {
+		...DATA,
+		'sites.list': [
+			{ ...MILL, condition: 'ruin' },
+			{ ...CASTLE, category: 'castle', condition: 'intact' },
+			site(3, 'Chausseehaus'),
+		],
+	})
+	await using view = await openView({ width: 1280, height: 800 })
+	// It takes all the room beside the sidebar.
+	await view.cdp('Emulation.setDeviceMetricsOverride', {
+		width: 1920,
+		height: 800,
+		deviceScaleFactor: 1,
+		mobile: false,
+	})
+	await view.navigate(app.url('/sites'))
+	await until(view, `document.querySelector('.data-table-scroll')?.clientWidth > 1600`)
+	await view.cdp('Emulation.setDeviceMetricsOverride', {
+		width: 1280,
+		height: 800,
+		deviceScaleFactor: 1,
+		mobile: false,
+	})
+	const heads = `[...document.querySelectorAll('.sites-table th[data-column-key]')].map((e) => e.dataset.columnKey).join()`
+	const sort = (key: string) => `document.querySelector('th[data-column-key=${key}] button')`
+	await view.navigate(app.url('/sites'))
+	await until(view, `${heads} === 'name,category,condition,updated'`)
+	await view.evaluate(`${sort('condition')}.click()`)
+	await until(view, `new URLSearchParams(location.search).get('sort') === 'condition'`)
+	await until(view, `${NAMES} === 'Burg Fels,Alte Mühle,Chausseehaus,Oma'`)
+	await view.evaluate(`${sort('condition')}.click()`)
+	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Chausseehaus,Oma'`)
+
+	// One shown, one moved and one widened.
+	await view.evaluate(`document.querySelector('.data-table-customizer-button').click()`)
+	const item = (label: string) =>
+		`[...document.querySelectorAll('.data-table-customizer-item')].find((e) => e.textContent.trim() === '${label}')`
+	await until(view, `!!${item(messages.site_access)}`)
+	await view.evaluate(`${item(messages.site_access)}.querySelector('input').click()`)
+	await until(view, `${heads} === 'name,category,condition,access,updated'`)
+	await view.evaluate(`(() => {
+		const grip = ${item(messages.mappage_sort_updated)}.querySelector('.data-table-customizer-grip')
+		grip.focus()
+		grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }))
+	})()`)
+	await until(view, `${heads} === 'name,category,condition,updated,access'`)
+	const width = `Math.round(document.querySelector('th[data-column-key=category]').getBoundingClientRect().width)`
+	const before = Number(await view.evaluate(width))
+	await view.evaluate(
+		`document.querySelector('th[data-column-key=category] .data-table-resize-handle').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))`,
+	)
+	await until(view, `${width} > ${before}`)
+	const after = Number(await view.evaluate(width))
+
+	// After loading again, and with the distance in its usual place.
+	await view.navigate(app.url(`/sites?near=${PIN.id}&radius=100`))
+	await until(view, `${heads} === 'name,category,condition,updated,access,distance'`)
+	expect(await view.evaluate(width)).toBe(after)
+	// Phones show cards, which the widths must not stretch.
+	const resize = (width: number) =>
+		view.cdp('Emulation.setDeviceMetricsOverride', {
+			width,
+			height: 800,
+			deviceScaleFactor: 1,
+			mobile: false,
+		})
+	await resize(390)
+	await until(view, `!document.querySelector('.data-table-customizer').checkVisibility()`)
+	expect(
+		await view.evaluate(
+			`(() => { const e = document.querySelector('.data-table-scroll'); return e.scrollWidth <= e.clientWidth })()`,
+		),
+	).toBe(true)
+	await resize(1280)
+	await until(view, `document.querySelector('.data-table-customizer').checkVisibility()`)
+	await view.evaluate(`document.querySelector('.data-table-customizer-button').click()`)
+	await until(view, `!!${item(messages.site_access)}`)
+	await view.evaluate(
+		`[...document.querySelectorAll('.data-table-customizer-menu button')].find((e) => e.textContent.trim() === '${messages.table_columns_reset}').click()`,
+	)
+	await until(view, `${heads} === 'name,category,condition,distance,updated'`)
+	expect(await view.evaluate(`localStorage.getItem('hm.columns.sites')`)).toBeNull()
+	expect(await view.evaluate(`localStorage.getItem('hm.columnWidths.sites')`)).toBeNull()
+}, 60_000)
+
+test("the map's filter dialog applies and saves filters, and keeps the sorting", async () => {
 	const saved: SavedFilter[] = [
 		{ name: 'Bei Oma', values: { near: PIN.id, radius: '12' } },
 		{ name: 'Mühlen', values: { cat: ['mill'] } },
@@ -156,11 +283,11 @@ test('the filter dialog applies and saves filters, and keeps the sorting', async
 	})
 	await using view = await openView({ width: 390, height: 844, phone: true })
 	const open = `document.querySelector('.sitebar button[aria-haspopup="dialog"]').click()`
-	await view.navigate(app.url('/sites?q=burg&sort=updated'))
-	await until(view, `${NAMES} === 'Burg Fels'`)
+	await view.navigate(app.url('/map?q=burg&sort=updated'))
+	await until(view, `${MARKERS} === 1`)
 	await view.evaluate(open)
 	await pickSavedFilter(view, 'Bei Oma')
-	await until(view, `${NAMES} === 'Alte Mühle,Oma'`)
+	await until(view, `${CHIPS} === '${chip('Oma', '12')}'`)
 	expect(await view.evaluate(PARAMS)).toEqual({ near: PIN.id, radius: '12', sort: 'updated' })
 	// The dialog stays, and its fields show what was applied.
 	expect(await view.evaluate(`document.querySelector('#sitefilter-radius').value`)).toBe('12')
@@ -169,20 +296,65 @@ test('the filter dialog applies and saves filters, and keeps the sorting', async
 	expect(await view.evaluate(`!!${save}`)).toBe(false)
 
 	// Changed, it can be saved under the same name, which replaces it.
+	await view.evaluate(setRadius('zwölf'))
+	await until(view, `!!document.querySelector('#sitefilter-radius-error')`)
+	expect(await view.evaluate(PARAMS)).toMatchObject({ radius: '12' })
 	await view.evaluate(setRadius('5'))
-	await until(view, `${NAMES} === 'Oma' && !!${save}`)
+	await until(view, `${CHIPS} === '${chip('Oma', '5')}' && !!${save}`)
 	await view.evaluate(`(() => { window.sent = []; const send = window.fetch; window.fetch = (...a) => {
 		window.sent.push(String(a[0]?.url ?? a[0])); return send(...a) } })()`)
 	await view.evaluate(`${save}.click()`)
 	await until(view, `window.sent.some((u) => u.includes('savedFilters.save'))`)
 
 	// Without a reference there is no sorting by distance left.
-	await view.navigate(app.url(`/sites?near=${PIN.id}&sort=distance`))
-	await until(view, `${NAMES} === 'Oma,Alte Mühle' || ${NAMES} === 'Oma'`)
+	await view.navigate(app.url(`/map?near=${PIN.id}&sort=distance`))
+	await until(view, `${CHIPS} === '${chip('Oma', '10')}'`)
 	await view.evaluate(open)
 	await pickSavedFilter(view, 'Mühlen')
-	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels'`)
+	await until(view, `${MARKERS} === 2`)
 	expect(await view.evaluate(PARAMS)).toEqual({ cat: '["mill"]' })
+}, 60_000)
+
+test("the map's saved filters work in the table and are saved for both", async () => {
+	await using app = serveApp(ADMIN, {
+		...DATA,
+		'savedFilters.list': [{ name: 'Bei Oma', values: { near: PIN.id, radius: '12' } }],
+		'savedFilters.save': { ok: true },
+	})
+	await using view = await openView({ width: 1280, height: 800 })
+	await view.navigate(app.url('/sites?sort=updated'))
+	await until(view, `!!document.querySelector('.filter-table-saved input')`)
+	await view.click('.filter-table-saved input')
+	await view.press('ArrowDown')
+	await view.press('Enter')
+	await until(view, `${NAMES} === 'Alte Mühle,Oma'`)
+	expect(await view.evaluate(PARAMS)).toEqual({ near: PIN.id, radius: '12', sort: 'updated' })
+	// It counts as applied, not as changed.
+	expect(
+		await view.evaluate(
+			`document.querySelector('.filter-table-saved input').getAttribute('aria-describedby')`,
+		),
+	).toBeNull()
+
+	// Saved as the map stores it, with its reference and the radius as plain text.
+	await view.evaluate(`(() => { window.sent = []; const send = window.fetch; window.fetch = async (...a) => {
+		const request = new Request(...a)
+		if (request.url.includes('savedFilters.save')) window.sent.push(await request.clone().text())
+		return send(request) } })()`)
+	await view.evaluate(
+		`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Filter')).click()`,
+	)
+	const button = (text: string) =>
+		`[...document.querySelectorAll('.filter-table button')].find((b) => b.textContent.trim() === '${text}' && b.checkVisibility())`
+	await until(view, `!!${button(messages.filter_table_save_new)}`)
+	await view.evaluate(`${button(messages.filter_table_save_new)}.click()`)
+	await view.click('.filter-table-save input')
+	await view.type('Kopie')
+	await view.press('Enter')
+	await until(view, `window.sent.length === 1`)
+	const sent = String(await view.evaluate('window.sent[0]'))
+	expect(sent).toContain(`"near":"${PIN.id}"`)
+	expect(sent).toContain('"radius":"12"')
 }, 60_000)
 
 test("a site's map button opens the map with it selected and the filters kept", async () => {
@@ -191,7 +363,7 @@ test("a site's map button opens the map with it selected and the filters kept", 
 	await view.navigate(app.url('/sites?q=burg'))
 	await until(view, `${NAMES} === 'Burg Fels'`)
 	const label = messages.sites_row_map.replace('{name}', 'Burg Fels')
-	const link = `document.querySelector('.sitelist-rows a[aria-label="${label}"]')`
+	const link = `document.querySelector('.sites-table a[aria-label="${label}"]')`
 	expect(await view.evaluate(`!!${link}.parentElement.closest('a')`)).toBe(false)
 	const size = (await view.evaluate(`${link}.getBoundingClientRect().toJSON()`)) as DOMRect
 	expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44)
@@ -270,7 +442,7 @@ test('on phones the filter button is only its icon and the count', async () => {
 		[1280, `${messages.items_filter_button}(1)`],
 	] as const) {
 		await using view = await openView({ width, height: 844, phone: width < 640 })
-		await view.navigate(app.url(`/sites?near=${PIN.id}&radius=5`))
+		await view.navigate(app.url(`/map?near=${PIN.id}&radius=5`))
 		await until(view, `!!${filter}`)
 		expect(await view.evaluate(`${filter}.innerText.replace(/\\s/g, '')`)).toBe(text)
 	}

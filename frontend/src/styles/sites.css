@@ -599,7 +599,7 @@
 	}
 }
 
-/* The list of all sites (src/routes/_authed/sites.index.tsx). */
+/* Entries as rows (src/components/sites/site-row.tsx). */
 /* The second column holds a site's map button; pins leave it empty, so all align. */
 .sitelist-rows li {
 	display: grid;
@@ -655,6 +655,76 @@
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
+	}
+}
+
+/* The table of all sites (src/routes/_authed/sites.index.tsx). Narrow ones keep the rows'
+   own line of details instead of the columns; the header stays to sort by. */
+.sites-table {
+	container-type: inline-size;
+	.data-table {
+		font-size: var(--text-sm);
+		line-height: var(--leading-sm);
+	}
+	th,
+	.sites-col-detail {
+		white-space: nowrap;
+	}
+	td.sites-col-name {
+		padding: 0;
+	}
+	@container (width >= 48rem) {
+		.sites-col-name {
+			width: 60%;
+		}
+		.sitelist-meta {
+			display: none;
+		}
+	}
+	@container (width < 48rem) {
+		.data-table,
+		thead,
+		tbody {
+			display: block;
+		}
+		/* The widths chosen for the columns are set on the elements. */
+		.data-table,
+		th,
+		td {
+			width: auto !important;
+			min-width: 0 !important;
+			max-width: none !important;
+		}
+		thead tr {
+			display: flex;
+			flex-wrap: wrap;
+			column-gap: var(--space-4);
+			background: var(--muted);
+			padding-inline: var(--space-3);
+		}
+		th,
+		th:not(:first-child) {
+			padding: 0;
+		}
+		.data-table-customizer,
+		.data-table-resize-handle,
+		.data-table-filler,
+		th.data-table-actions,
+		td.sites-col-detail,
+		.sitelist-summary {
+			display: none;
+		}
+		tbody tr {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 2.75rem;
+			align-items: center;
+			border-top: 1px solid var(--border);
+		}
+		td,
+		td:not(:first-child) {
+			border: 0;
+			padding: 0;
+		}
 	}
 }
 

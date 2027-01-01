@@ -47,12 +47,9 @@ test('the list has the pins, and the map takes its filters over', async () => {
 	await view.navigate(app.url('/sites?cat=["pin","mill"]&sort=updated'))
 	await until(view, `${NAMES} === 'Alte Mühle,Oma'`)
 
-	const toolbar = "document.querySelector('.sitebar > .row').getBoundingClientRect().toJSON()"
-	const listBounds = await view.evaluate(toolbar)
 	const filters = `?cat=["pin","mill"]&sort=updated`
 	await view.evaluate(clickText('.tabbar-cell', messages.nav_map))
 	await until(view, `${HREF} === '/map${filters}' && !!document.querySelector('.mappage')`)
-	expect(await view.evaluate(toolbar)).toEqual(listBounds)
 	expect(await view.evaluate(`document.querySelectorAll('.sitebar .chip-item').length`)).toBe(2)
 
 	await view.evaluate(clickText('.tabbar-cell', messages.nav_sites))
@@ -67,7 +64,7 @@ test('cancelling a new entry leads back to the page before, whatever tab is open
 	const cancel = clickText('.save-bar button', messages.common_cancel)
 	await view.navigate(app.url('/sites?q=burg'))
 	await until(view, `${NAMES} === 'Burg Fels'`)
-	await view.evaluate(`document.querySelector('.sitebar a[href="/map/new"]').click()`)
+	await view.evaluate(`document.querySelector('.page-header a[href="/map/new"]').click()`)
 	await until(view, `!!document.querySelector('#site-position')`)
 	await view.evaluate(clickText('.page-tabs a', messages.mapadd_pin))
 	await until(view, `!!document.querySelector('#pin-name')`)
