@@ -40,7 +40,7 @@ export type MapSearch = {
 	site?: string
 }
 
-const SORTS = ['category', 'condition', 'access', 'distance', 'updated'] as const
+const SORTS = ['summary', 'category', 'condition', 'access', 'distance', 'updated'] as const
 type SiteSort = (typeof SORTS)[number]
 type SortDir = 'asc' | 'desc'
 /** Only `updated` starts from the top: the newest first. */

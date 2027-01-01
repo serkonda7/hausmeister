@@ -29,6 +29,8 @@ function sortValue(e: MapEntry, sort: SiteListSearch['sort'], distance: number |
 			return e.updatedAt.getTime()
 		case 'distance':
 			return distance
+		case 'summary':
+			return isPin(e) || !e.summary ? undefined : e.summary
 		case 'category':
 			return entryKind(e)
 		case 'condition':

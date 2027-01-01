@@ -7,7 +7,7 @@ import type { SavedFilter } from 'shared/src/saved-filters'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { fromSiteValues, toSiteValues } from '../src/lib/sites/filter-presets'
 import { parseMapSearch, patchSiteSearch } from '../src/lib/sites/list-search'
-import { fromTableValues, toTableValues } from '../src/lib/sites/table-filters'
+import { fromTableValues, isInvalidRadius, toTableValues } from '../src/lib/sites/table-filters'
 import { keepMissing } from '../src/lib/table-columns'
 import { ADMIN, openView, pickSavedFilter, savedFilter, serveApp, until } from './app'
 
@@ -77,14 +77,15 @@ test('saved values keep the filters, not sorting and selection', () => {
 	).toEqual({})
 })
 
-test('the table has the reference as a list and the radius as German text', () => {
+test('the table has the radius as German text', () => {
 	const search = { cat: ['mill' as const], near: 'a', radius: 2.5 }
 	const values = toTableValues(search)
-	expect(values).toEqual({ cat: ['mill'], near: ['a'], radius: '2,5' })
+	expect(values).toEqual({ cat: ['mill'], near: 'a', radius: '2,5' })
 	expect(JSON.parse(JSON.stringify(fromTableValues(values)))).toEqual(search)
-	expect(fromTableValues({ near: ['a', 'b'] })).toMatchObject({ near: 'b', radius: 10 })
-	expect(fromTableValues({ near: ['a'], radius: 'zwölf' })).toBe('radius')
-	expect(fromTableValues({ radius: '5' })).toBe('reference')
+	expect(fromTableValues({ near: 'a' })).toMatchObject({ near: 'a', radius: 10 })
+	expect(fromTableValues({ radius: '5' })).toMatchObject({ near: undefined, radius: undefined })
+	for (const radius of ['zwölf', '0', '1001']) expect(isInvalidRadius(radius)).toBe(true)
+	for (const radius of [undefined, '2,5', '1000']) expect(isInvalidRadius(radius)).toBe(false)
 })
 
 test('the direction is only kept if it is not the usual one', () => {
@@ -160,8 +161,6 @@ test('the columns sort, by distance only with a reference', async () => {
 	await view.click(`#${await view.evaluate(field(messages.sites_near))}`)
 	await view.type('Burg')
 	await view.press('Enter')
-	// Its list stays open for more.
-	await view.press('Escape')
 	await view.click(`#${await view.evaluate(field(messages.sites_near_radius))}`)
 	await view.type('22,5')
 	await view.evaluate(apply)
@@ -188,8 +187,8 @@ test('columns sort with empty ones last, and their setup is remembered', async (
 	await using app = serveApp(ADMIN, {
 		...DATA,
 		'sites.list': [
-			{ ...MILL, condition: 'ruin' },
-			{ ...CASTLE, category: 'castle', condition: 'intact' },
+			{ ...MILL, condition: 'ruin', summary: 'Am Bach' },
+			{ ...CASTLE, category: 'castle', condition: 'intact', summary: 'Über dem Tal' },
 			site(3, 'Chausseehaus'),
 		],
 	})
@@ -212,7 +211,18 @@ test('columns sort with empty ones last, and their setup is remembered', async (
 	const heads = `[...document.querySelectorAll('.sites-table th[data-column-key]')].map((e) => e.dataset.columnKey).join()`
 	const sort = (key: string) => `document.querySelector('th[data-column-key=${key}] button')`
 	await view.navigate(app.url('/sites'))
-	await until(view, `${heads} === 'name,category,condition,updated'`)
+	await until(view, `${heads} === 'name,summary,category,condition,updated'`)
+	expect(
+		await view.evaluate(
+			`[...document.querySelectorAll('td.sites-col-summary')].map((e) => e.textContent).join()`,
+		),
+	).toBe('Am Bach,Über dem Tal,–,–')
+	// Those without a description stay last in both directions.
+	await view.evaluate(`${sort('summary')}.click()`)
+	await until(view, `new URLSearchParams(location.search).get('sort') === 'summary'`)
+	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Chausseehaus,Oma'`)
+	await view.evaluate(`${sort('summary')}.click()`)
+	await until(view, `${NAMES} === 'Burg Fels,Alte Mühle,Chausseehaus,Oma'`)
 	await view.evaluate(`${sort('condition')}.click()`)
 	await until(view, `new URLSearchParams(location.search).get('sort') === 'condition'`)
 	await until(view, `${NAMES} === 'Burg Fels,Alte Mühle,Chausseehaus,Oma'`)
@@ -225,13 +235,13 @@ test('columns sort with empty ones last, and their setup is remembered', async (
 		`[...document.querySelectorAll('.data-table-customizer-item')].find((e) => e.textContent.trim() === '${label}')`
 	await until(view, `!!${item(messages.site_access)}`)
 	await view.evaluate(`${item(messages.site_access)}.querySelector('input').click()`)
-	await until(view, `${heads} === 'name,category,condition,access,updated'`)
+	await until(view, `${heads} === 'name,summary,category,condition,access,updated'`)
 	await view.evaluate(`(() => {
 		const grip = ${item(messages.mappage_sort_updated)}.querySelector('.data-table-customizer-grip')
 		grip.focus()
 		grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }))
 	})()`)
-	await until(view, `${heads} === 'name,category,condition,updated,access'`)
+	await until(view, `${heads} === 'name,summary,category,condition,updated,access'`)
 	const width = `Math.round(document.querySelector('th[data-column-key=category]').getBoundingClientRect().width)`
 	const before = Number(await view.evaluate(width))
 	await view.evaluate(
@@ -242,7 +252,7 @@ test('columns sort with empty ones last, and their setup is remembered', async (
 
 	// After loading again, and with the distance in its usual place.
 	await view.navigate(app.url(`/sites?near=${PIN.id}&radius=100`))
-	await until(view, `${heads} === 'name,category,condition,updated,access,distance'`)
+	await until(view, `${heads} === 'name,summary,category,condition,updated,access,distance'`)
 	expect(await view.evaluate(width)).toBe(after)
 	// Phones show cards, which the widths must not stretch.
 	const resize = (width: number) =>
@@ -266,7 +276,7 @@ test('columns sort with empty ones last, and their setup is remembered', async (
 	await view.evaluate(
 		`[...document.querySelectorAll('.data-table-customizer-menu button')].find((e) => e.textContent.trim() === '${messages.table_columns_reset}').click()`,
 	)
-	await until(view, `${heads} === 'name,category,condition,distance,updated'`)
+	await until(view, `${heads} === 'name,summary,category,condition,distance,updated'`)
 	expect(await view.evaluate(`localStorage.getItem('hm.columns.sites')`)).toBeNull()
 	expect(await view.evaluate(`localStorage.getItem('hm.columnWidths.sites')`)).toBeNull()
 }, 60_000)
@@ -355,6 +365,47 @@ test("the map's saved filters work in the table and are saved for both", async (
 	const sent = String(await view.evaluate('window.sent[0]'))
 	expect(sent).toContain(`"near":"${PIN.id}"`)
 	expect(sent).toContain('"radius":"12"')
+}, 60_000)
+
+test('the filter form says what is wrong with the radius and applies nothing until then', async () => {
+	await using app = serveApp(ADMIN, DATA)
+	await using view = await openView({ width: 390, height: 844, phone: true })
+	await view.navigate(app.url('/sites'))
+	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Oma'`)
+	const openForm = `[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Filter')).click()`
+	const apply = `[...document.querySelectorAll('.filter-table-form button')].find((b) => b.textContent.trim() === '${messages.filter_table_apply}').click()`
+	const errors = `[...document.querySelectorAll('.filter-table-error')].map((e) => e.textContent).join('|')`
+	const input = (label: string) =>
+		`document.getElementById([...document.querySelectorAll('.filter-table-label')].find((e) => e.textContent === '${label}').htmlFor)`
+	const type = (value: string) => `(() => {
+		const input = ${input(messages.sites_near_radius)}
+		input.value = '${value}'
+		input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+	})()`
+	await view.evaluate(openForm)
+	expect(await view.evaluate(`${input(messages.sites_near_radius)}.inputMode`)).toBe('decimal')
+	await view.evaluate(type('zwölf'))
+	await view.evaluate(apply)
+	await until(
+		view,
+		`${errors} === '${messages.sites_near_needed}|${messages.sites_near_radius_invalid}'`,
+	)
+	await view.evaluate(type('12'))
+	await until(view, `${errors} === '${messages.sites_near_needed}'`)
+	expect(await view.evaluate(PARAMS)).toEqual({})
+
+	// An applied reference can go without clearing its radius, too.
+	await view.navigate(app.url(`/sites?near=${PIN.id}&radius=12`))
+	await until(view, `${NAMES} === 'Alte Mühle,Oma'`)
+	await view.evaluate(openForm)
+	await view.evaluate(`${input(messages.sites_near)}.click()`)
+	await until(view, `!!document.querySelector('[role=option]')`)
+	await view.evaluate(
+		`[...document.querySelectorAll('[role=option]')].find((e) => e.textContent.trim() === '${messages.items_filter_any}').click()`,
+	)
+	await view.evaluate(apply)
+	await until(view, `${NAMES} === 'Alte Mühle,Burg Fels,Oma'`)
+	expect(await view.evaluate(PARAMS)).toEqual({})
 }, 60_000)
 
 test("a site's map button opens the map with it selected and the filters kept", async () => {

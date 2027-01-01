@@ -1622,6 +1622,7 @@
   "mappage_empty_hint": "Lege den ersten an, auch per langem Drücken oder Rechtsklick auf die Karte.",
   "mappage_no_results": "Nichts passt zu deiner Auswahl.",
   "mappage_reset": "Filter zurücksetzen",
+  "sites_description": "Beschreibung",
   "sites_near": "Umkreis um",
   "sites_near_search": "Im Umkreis suchen",
   "sites_near_radius": "Radius in km",

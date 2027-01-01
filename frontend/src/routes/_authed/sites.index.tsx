@@ -20,7 +20,6 @@ import { FilterTable } from '~/components/ui/filter-table'
 import { Icon } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { QueryStatus } from '~/components/ui/query-status'
-import { showToast } from '~/components/ui/toast'
 import { mapPinsQuery } from '~/lib/map-pins/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { savedFiltersQuery, useSavedFilters } from '~/lib/saved-filters'
@@ -33,7 +32,12 @@ import {
 	type SiteListSearch,
 } from '~/lib/sites/list-search'
 import { sitesQuery } from '~/lib/sites/queries'
-import { fromTableValues, savedTableFilters, toTableValues } from '~/lib/sites/table-filters'
+import {
+	fromTableValues,
+	isInvalidRadius,
+	savedTableFilters,
+	toTableValues,
+} from '~/lib/sites/table-filters'
 import { persistedTableColumns } from '~/lib/table-columns'
 import { persistedTableWidths } from '~/lib/table-widths'
 
@@ -66,21 +70,8 @@ function SitesPage() {
 		})
 
 	const filterValues = createMemo(() => toTableValues(search()))
-	const invalid = (problem: 'radius' | 'reference') =>
-		showToast({
-			title: problem === 'radius' ? m.sites_near_radius_invalid() : m.sites_near_needed(),
-			variant: 'error',
-		})
-	function setFilterValues(values: FilterTableValues) {
-		// Taking the reference away takes its radius along.
-		const { radius: _radius, ...others } = values
-		const removed =
-			search().near && !values.near?.length && values.radius === filterValues().radius
-		const next = fromTableValues(removed ? others : values)
-		if (typeof next === 'string') invalid(next)
-		else void go(next)
-	}
-	const savedFilters = savedTableFilters(useSavedFilters('sites'), invalid)
+	const setFilterValues = (values: FilterTableValues) => void go(fromTableValues(values))
+	const savedFilters = savedTableFilters(useSavedFilters('sites'))
 
 	const references = createMemo(() => {
 		const options = entryOptions(list.all())
@@ -101,16 +92,24 @@ function SitesPage() {
 			key: 'near',
 			label: m.sites_near(),
 			type: 'select',
-			exclude: false,
+			multiple: false,
 			get options() {
 				return references()
 			},
+			// Taking the applied reference away takes its radius along.
+			validate: (near, { radius }) =>
+				near || !radius || (search().near && radius === filterValues().radius)
+					? undefined
+					: m.sites_near_needed(),
 		},
 		{
 			key: 'radius',
 			label: m.sites_near_radius(),
 			type: 'text',
+			inputMode: 'decimal',
 			placeholder: formatNumber(DEFAULT_RADIUS_KM),
+			validate: (radius) =>
+				isInvalidRadius(radius) ? m.sites_near_radius_invalid() : undefined,
 		},
 	]
 
@@ -135,6 +134,20 @@ function SitesPage() {
 			toggleable: false,
 			class: 'sites-col-name',
 			getValue: (e) => <EntryLink entry={e} distance={list.distance(e)} search={search()} />,
+		},
+		{
+			key: 'summary',
+			label: m.sites_description(),
+			sortable: true,
+			class: 'sites-col-summary',
+			getValue: (e) =>
+				!isPin(e) && e.summary ? (
+					<span class="sitelist-summary break" title={e.summary}>
+						{e.summary}
+					</span>
+				) : (
+					<None />
+				),
 		},
 		{
 			key: 'category',

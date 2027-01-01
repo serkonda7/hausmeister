@@ -294,6 +294,13 @@
 .filter-table-input {
 	border-color: var(--input);
 	background: var(--input-bg);
+	&[aria-invalid="true"] {
+		border-color: var(--destructive);
+	}
+}
+.filter-table-error {
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
 }
 /* The column customizer of tables. */
 .data-table-customizer-button {
@@ -333,13 +340,14 @@
 	background: var(--destructive);
 	color: var(--destructive-foreground);
 }
-/* Labels stay beside their controls on phones too. */
+/* Labels stay beside their controls on phones too, level with the first line: errors go underneath. */
 .filter-table-field {
 	grid-template-columns: var(--filter-table-label-width) minmax(0, 1fr);
-	align-items: center;
 	gap: var(--filter-table-label-gap);
 }
 .filter-table-label {
+	align-content: center;
+	min-height: var(--control-height);
 	padding-top: 0;
 }
 @media (width < 40rem) {

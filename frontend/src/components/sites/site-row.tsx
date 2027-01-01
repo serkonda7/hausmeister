@@ -28,6 +28,7 @@ export function SiteRows(props: {
 							entry={entry}
 							distance={props.distance?.(entry)}
 							search={props.search}
+							summary
 						/>
 						<EntryMapLink entry={entry} search={props.search} />
 					</li>
@@ -37,12 +38,23 @@ export function SiteRows(props: {
 	)
 }
 
-/** Cover, name and summary, leading to the site's page or, for a pin, to the map. */
-export function EntryLink(props: { entry: MapEntry; distance?: number; search?: SiteListSearch }) {
+/** Cover, name and, if wanted, summary, leading to the site's page or, for a pin, to the map. */
+export function EntryLink(props: {
+	entry: MapEntry
+	distance?: number
+	search?: SiteListSearch
+	summary?: boolean
+}) {
 	return (
 		<Show
 			when={isPin(props.entry) ? props.entry : undefined}
-			fallback={<SiteLink site={props.entry as SiteListRow} distance={props.distance} />}
+			fallback={
+				<SiteLink
+					site={props.entry as SiteListRow}
+					distance={props.distance}
+					summary={props.summary}
+				/>
+			}
 		>
 			{(pin) => <PinLink pin={pin()} distance={props.distance} search={props.search} />}
 		</Show>
@@ -86,7 +98,7 @@ function PinLink(props: { pin: MapPinRow; distance?: number; search?: SiteListSe
 	)
 }
 
-function SiteLink(props: { site: SiteListRow; distance?: number }) {
+function SiteLink(props: { site: SiteListRow; distance?: number; summary?: boolean }) {
 	return (
 		<Link
 			to="/sites/$siteId"
@@ -114,7 +126,7 @@ function SiteLink(props: { site: SiteListRow; distance?: number }) {
 				<span class="medium break">{props.site.name}</span>
 				<span class="fine-print sitelist-meta">{siteMeta(props.site, props.distance)}</span>
 			</span>
-			<Show when={props.site.summary}>
+			<Show when={props.summary && props.site.summary}>
 				<span class="fine-print sitelist-summary">{props.site.summary}</span>
 			</Show>
 		</Link>

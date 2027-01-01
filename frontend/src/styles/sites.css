@@ -644,7 +644,7 @@
 	flex: 1;
 	min-width: 0;
 }
-/* Beside the name, as high as its two lines; phones leave it to the entry's page. */
+/* Beside the name, at most two lines; phones leave it to the entry's page. */
 .sitelist-summary {
 	display: none;
 	@media (min-width: 48rem) {
@@ -675,7 +675,10 @@
 	}
 	@container (width >= 48rem) {
 		.sites-col-name {
-			width: 60%;
+			width: 25%;
+		}
+		.sites-col-summary {
+			width: 35%;
 		}
 		.sitelist-meta {
 			display: none;
@@ -711,7 +714,7 @@
 		.data-table-filler,
 		th.data-table-actions,
 		td.sites-col-detail,
-		.sitelist-summary {
+		td.sites-col-summary {
 			display: none;
 		}
 		tbody tr {
