@@ -14,6 +14,7 @@ const TEXT: Record<string, () => string> = {
 	RATE_LIMITED: m.auth_error_rate_limited,
 	INVITE_INVALID: m.invite_invalid,
 	NOT_FOUND: m.auth_error_not_found,
+	ACCESS_TOKEN_LIMIT: m.account_tokens_error_limit,
 	LAST_ADMIN: m.admin_users_error_last_admin,
 	ROLE_NOT_FOUND: m.roles_error_not_found,
 	ROLE_FIXED: m.roles_error_fixed,

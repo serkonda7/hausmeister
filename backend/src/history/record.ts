@@ -62,6 +62,9 @@ type AppAction =
 	| 'item_type.archived'
 	| 'item_type.unarchived'
 	| 'item_type.deleted'
+	// diff: { id, name, write }.
+	| 'access_token.created'
+	| 'access_token.revoked'
 	| 'invite.created'
 	| 'invite.revoked'
 	| 'invite.accepted'

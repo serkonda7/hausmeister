@@ -3,6 +3,7 @@
 //   /api/auth/*                         Better Auth (allowlisted, sign-in lockout: auth/handler.ts)
 //   /api/rpc/<namespace>.<name>         the UI's procedures (rpc/router.ts)
 //   /api/v1/me                          the caller's AuthCtx
+//   /api/mcp                            MCP server for AI clients, bearer tokens only (mcp/server.ts)
 //   /api/v1/items/:itemId/attachments   multipart upload (attachments/upload.ts)
 //   /api/v1/type-icons                  upload of an item type icon (item-types/icon-upload.ts), /:name serves it
 //   /files/:attachmentId                authorized downloads (attachments/serve.ts)
@@ -44,6 +45,8 @@ import { handleTypeIconUpload } from './item-types/icon-upload'
 import { typeIconFile } from './item-types/service'
 import { serveLocationPhoto } from './locations/serve'
 import { handleLocationPhotoUpload } from './locations/upload'
+import { handleMcp } from './mcp/server'
+import { TOOLS } from './mcp/tools'
 import { rpcRoutes } from './rpc/router'
 import { serveSharedPhoto } from './shares/serve'
 import { serveSitePhoto } from './sites/serve'
@@ -107,6 +110,17 @@ export function createApp(opts: { publicDir?: string } = {}) {
 	app.get('/api/v1/me', requireAuth(), (c) => {
 		return c.json(c.var.ctx)
 	})
+
+	app.post(
+		'/api/mcp',
+		bodyLimit({
+			maxSize: 1024 * 1024,
+			onError: (c) => c.json({ error: 'PAYLOAD_TOO_LARGE' }, 413),
+		}),
+		(c) => handleMcp(getDb(), c.req.raw, TOOLS),
+	)
+	// No stream to open (GET) and no session to end (DELETE).
+	app.all('/api/mcp', (c) => c.json({ error: 'METHOD_NOT_ALLOWED' }, 405, { Allow: 'POST' }))
 
 	app.get('/api/v1/type-icons/:name', requireAuth(), (c) => {
 		const icon = typeIconFile(getDb(), c.req.param('name'))

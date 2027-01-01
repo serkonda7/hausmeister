@@ -8,13 +8,10 @@ Run all commands in `/opt/hausmeister/deploy`.
 
 ## Update
 ```sh
-./host/update.sh           # newest release
-./host/update.sh 1.2.0     # specific tag
+./deploy/host/update.sh    # Optional: provide specific tag, e.g. 1.2.0
 ```
 
-It checks out the release tag, sets `APP_VERSION` in `.env`, pulls the image and restarts the stack.
-
-The server also installs the newest release by itself every night at 04:30, so pushing a release tag is enough. CI publishes the images only if the checks (`.github/workflows/check.yml`, also run on pull requests and `main`) pass on the tagged commit; if they fail, re-run the workflow (flaky failure) or push a fix under a new tag. This needs the timers from `sudo host/install-timers.sh`.
+If the timers are installed, the newest release is deployed every night at 04:30.
 
 ```sh
 journalctl -u hausmeister-update -n 50   # what the last runs did
@@ -37,17 +34,19 @@ rm -f data/db/app.sqlite-wal data/db/app.sqlite-shm
 Remove `auto-update.hold` once a fixed release is out.
 
 
+
+
+## AI clients (MCP)
+`<url>/api/mcp` is an MCP server for both areas. Each user creates a token under **Mein Konto → KI-Zugriff**, read-only or read and write. The token acts with that user's rights and cannot delete, share or administer. The client must be able to send an `Authorization: Bearer` header; there is no OAuth.
+
+```sh
+claude mcp add --transport http hausmeister <ORIGIN>/api/mcp --header "Authorization: Bearer <token>"
+```
+
+
 ## First admin
 ```sh
 docker compose exec app hausmeister create-admin-invite --hours 1
 ```
 
-Open the one-time link in a private browser window within an hour. Production keeps this link out of startup logs. Create the first admin with a unique password and add a passkey so you can still administer the instance during a Google outage. Invite others under **Verwaltung → Benutzer**. Revoke any leftover admin invites there.
-
-
-## Locked out
-```sh
-docker compose exec app hausmeister create-admin-invite --force   # also: --role ROLE (id or name), --hours N
-```
-
-Open the link and reset the old account under **Verwaltung → Benutzer**. A reset also works for a Google-only account. It sets a local password and ends active sessions. Existing passkeys and Google links remain valid. Disable a compromised account until its sign-in methods are secure.
+If locked out, run the same command with `--force`.

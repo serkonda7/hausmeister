@@ -251,6 +251,24 @@ export const passkeys = sqliteTable(
 	],
 )
 
+/** Personal access tokens: how AI clients sign in to the MCP server. */
+export const accessTokens = sqliteTable(
+	'access_tokens',
+	{
+		id: id(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		/** SHA-256 of the token; the token itself is shown once and never stored. */
+		tokenHash: text('token_hash').notNull().unique(),
+		write: integer('write', { mode: 'boolean' }).notNull(),
+		createdAt: createdAt(),
+		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' }),
+	},
+	(t) => [index('access_tokens_user_idx').on(t.userId)],
+)
+
 export const invites = sqliteTable('invites', {
 	id: id(),
 	/** The role's id; null once the role of a used or expired invite is deleted. */

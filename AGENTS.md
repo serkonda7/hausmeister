@@ -17,6 +17,7 @@ Self-hosted family asset manager. Bun workspaces, Solid SPA, Hono RPC, Drizzle o
 - Procedures: `procedure({ input, needs }, ({ ctx, data, c }) => …)` in the feature's `rpc.ts`, registered in `backend/src/rpc/router.ts`, called as `rpc.<namespace>.<name>(input)`. `public: true` only for invite and share pages. Plain routes in `app.ts` use `requireAuth()` and `c.var.ctx`. Admin section routes call `guardSection` in `beforeLoad`.
 - Roles are admin-editable rows; only `admin` is fixed. Never compare role ids or names: use `can(user, action)` (`packages/shared/src/roles/rights.ts`) or `requireCan(ctx, action)`.
 - **Authorization lives only in `backend/src/authz`.** Lists and search AND `visibleItemsWhere(ctx)` into SQL; never filter items in JS. Load single items with `loadItemForCtx`/`requireItemForCtx`. Return items only through `serializeItem`/`serializeItemsForCtx` (drops price and receipts below `edit`). Invisible items answer **404, never 403**.
+- MCP tools (`backend/src/mcp/tools/`) call the same services as the procedures: no deleting, sharing or admin. Mark changes `write: true`. Inputs are plain objects; anything a model can't infer goes into `description` and `hints`.
 - Users come only from invites; admin changes go through `backend/src/admin/users.ts` (guards last admin and self-disable).
 - Production CSP: no inline `<script>`/`<style>` (also in `index.html`), no `eval`/`new Function`.
 - Non-GET requests with a foreign `Origin` get 403; send `Origin: <ORIGIN>` from curl.

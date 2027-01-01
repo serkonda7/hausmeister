@@ -288,6 +288,13 @@
       "when": 1798764107272,
       "tag": "0040_narrow_maverick",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1798813099799,
+      "tag": "0041_optimal_wolverine",
+      "breakpoints": true
     }
   ]
 }

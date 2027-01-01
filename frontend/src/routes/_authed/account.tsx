@@ -3,6 +3,7 @@ import { createFileRoute, useRouter } from '@tanstack/solid-router'
 import { formatDate } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import { createSignal, For, Show } from 'solid-js'
+import { AccessTokensSection } from '~/components/access-tokens'
 import { logout } from '~/components/app-shell'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { GoogleButton } from '~/components/google-button'
@@ -16,7 +17,12 @@ import { authClient } from '~/lib/auth-client'
 import { rpc } from '~/lib/rpc'
 import { runAction } from '~/lib/run-action'
 import { str } from '~/lib/search-params'
-import { loginMethodsQuery, myPasskeysQuery, sessionQuery } from '~/lib/session-query'
+import {
+	loginMethodsQuery,
+	myAccessTokensQuery,
+	myPasskeysQuery,
+	sessionQuery,
+} from '~/lib/session-query'
 
 export const Route = createFileRoute('/_authed/account')({
 	validateSearch: (raw): { error?: string } => ({ error: str(raw.error, 100) }),
@@ -24,6 +30,7 @@ export const Route = createFileRoute('/_authed/account')({
 		Promise.all([
 			context.queryClient.ensureQueryData(myPasskeysQuery()),
 			context.queryClient.ensureQueryData(loginMethodsQuery()),
+			context.queryClient.ensureQueryData(myAccessTokensQuery()),
 		]),
 	head: () => ({ meta: [{ title: `${m.account_title()} · ${m.app_name()}` }] }),
 	component: AccountPage,
@@ -80,6 +87,7 @@ function AccountPage() {
 				<PasswordSection />
 			</Show>
 			<PasskeysSection />
+			<AccessTokensSection />
 		</div>
 	)
 }

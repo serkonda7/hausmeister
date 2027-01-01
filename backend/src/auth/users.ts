@@ -5,7 +5,7 @@ import { and, eq } from 'drizzle-orm'
 import type { Rights } from 'shared/src/roles/rights'
 import { type AuthCtx, callerOf } from '../authz/ctx'
 import type { AppDb, DbOrTx } from '../db/client'
-import { accounts, sessions, type User, users } from '../db/schema'
+import { accessTokens, accounts, sessions, type User, users } from '../db/schema'
 import { HttpError } from '../http/errors'
 import { reindexItemsReferencingUser } from '../search/indexer'
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_PATTERN } from './auth'
@@ -147,9 +147,13 @@ export function storePasswordHash(db: DbOrTx, userId: string, hash: string) {
 	}
 }
 
-/** Ends every session of a user (they must sign in again). */
+/**
+ * Ends every session of a user (they must sign in again). Access tokens go too: whoever had the account
+ * may have made one, and it would outlive a new password or come back with a re-enabled account.
+ */
 export function endUserSessions(db: DbOrTx, userId: string) {
 	db.delete(sessions).where(eq(sessions.userId, userId)).run()
+	db.delete(accessTokens).where(eq(accessTokens.userId, userId)).run()
 }
 
 /**

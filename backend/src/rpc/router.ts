@@ -7,6 +7,7 @@ import { Hono } from 'hono'
 import { decodeRpc, encodeRpc } from 'shared/src/rpc'
 import { adminRpc } from '../admin/rpc'
 import { attachmentsRpc } from '../attachments/rpc'
+import { accessTokensRpc } from '../auth/access-tokens-rpc'
 import { authCtxFromRequest } from '../auth/context'
 import { invitesRpc } from '../auth/invite-rpc'
 import { authRpc } from '../auth/rpc'
@@ -38,6 +39,7 @@ import { transfersRpc } from '../transfers/rpc'
 import type { Procedure } from './procedure'
 
 const router = {
+	accessTokens: accessTokensRpc,
 	admin: adminRpc,
 	attachments: attachmentsRpc,
 	auth: authRpc,

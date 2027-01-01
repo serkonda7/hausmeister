@@ -17,6 +17,13 @@ export const myPasskeysQuery = () =>
 		queryFn: () => rpc.auth.passkeys(),
 	})
 
+/** The signed-in user's access tokens for AI clients (account page); never the tokens themselves. */
+export const myAccessTokensQuery = () =>
+	queryOptions({
+		queryKey: ['me', 'access-tokens'],
+		queryFn: () => rpc.accessTokens.list(),
+	})
+
 export const googleEnabledQuery = () =>
 	queryOptions({
 		queryKey: ['google-enabled'],
