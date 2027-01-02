@@ -1,7 +1,8 @@
 // The browser tests' app: built once per run (preloaded by bunfig.toml), served with a stubbed session.
 // Needs Chrome, Chromium or Playwright's headless shell; BUN_CHROME_PATH overrides the detected one.
+import { Database } from 'bun:sqlite'
 import { afterAll, beforeAll } from 'bun:test'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SessionUser } from 'backend/src/auth/rpc'
@@ -12,11 +13,23 @@ import { decodeRpc, encodeRpc, RPC_PATH } from 'shared/src/rpc'
 const temp = mkdtempSync(join(tmpdir(), 'hausmeister-test-'))
 const dist = join(temp, 'dist')
 
+const BUILD_TIMEOUT = 300_000
+
+// Test processes started side by side build one after another: Vite refuses a second build of the
+// project, and builds share the generated messages. A SQLite lock also ends with a killed process.
 beforeAll(async () => {
-	await Bun.$`bun run build --outDir ${dist} --emptyOutDir`
-		.cwd(join(import.meta.dir, '..'))
-		.quiet()
-}, 120_000)
+	const root = join(import.meta.dir, '..')
+	const cache = join(root, 'node_modules/.cache')
+	mkdirSync(cache, { recursive: true })
+	const lock = new Database(join(cache, 'test-build-lock.sqlite'))
+	try {
+		lock.run(`PRAGMA busy_timeout = ${BUILD_TIMEOUT}`)
+		lock.run('BEGIN EXCLUSIVE')
+		await Bun.$`bun run build --outDir ${dist} --emptyOutDir`.cwd(root).quiet()
+	} finally {
+		lock.close()
+	}
+}, BUILD_TIMEOUT)
 
 afterAll(() => {
 	// Chrome writes to its profile until it is gone; its last processes may take a moment.

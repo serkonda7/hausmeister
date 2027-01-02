@@ -25,6 +25,7 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { PageHeader } from '~/components/ui/page-header'
 import { Pill } from '~/components/ui/pill'
+import { createPhone } from '~/lib/phone'
 import { rpc } from '~/lib/rpc'
 import { siteSubtitle, siteVisibilityLabel } from '~/lib/sites/labels'
 import { forgetSite, siteQuery } from '~/lib/sites/queries'
@@ -77,6 +78,9 @@ function SiteView(props: { site: SiteDetail }) {
 	const canEdit = () => s().level !== 'view'
 	const [photo, setPhoto] = createSignal<string>()
 	const [history, setHistory] = createSignal(false)
+	/** Phones: icon buttons beside the title, and the history in the menu if there is one. */
+	const phone = createPhone()
+	const size = () => (phone() ? 'icon' : 'default')
 	/** Only a pin and its facts so far: one card leads on instead of empty sections. */
 	const bare = () =>
 		canEdit() &&
@@ -101,21 +105,33 @@ function SiteView(props: { site: SiteDetail }) {
 				note={s().aliases ? m.site_also_known({ names: s().aliases! }) : undefined}
 			>
 				<Show when={canEdit()}>
-					<div class="row">
+					<div class="row no-shrink">
 						<Link
 							to="/sites/$siteId/edit"
 							params={{ siteId: s().id }}
-							class={buttonVariants()}
+							class={buttonVariants({ size: size() })}
+							aria-label={m.item_action_edit()}
 						>
 							<Icon name="pencil" size={16} />
-							{m.item_action_edit()}
+							<Show when={!phone()}>{m.item_action_edit()}</Show>
 						</Link>
-						<Button variant="outline" onClick={() => setHistory(true)}>
-							<Icon name="history" size={16} />
-							{m.site_history()}
-						</Button>
+						<Show when={!phone() || s().level !== 'manage'}>
+							<Button
+								variant="outline"
+								size={size()}
+								aria-label={m.site_history()}
+								onClick={() => setHistory(true)}
+							>
+								<Icon name="history" size={16} />
+								<Show when={!phone()}>{m.site_history()}</Show>
+							</Button>
+						</Show>
 						<Show when={s().level === 'manage'}>
-							<SiteMenu site={s()} user={ctx().user} />
+							<SiteMenu
+								site={s()}
+								user={ctx().user}
+								onHistory={phone() ? () => setHistory(true) : undefined}
+							/>
 						</Show>
 					</div>
 				</Show>
@@ -227,13 +243,18 @@ function Unconfirmed(props: { site: SiteDetail; canEdit: boolean }) {
 	}
 	return (
 		<div class="soft-box">
-			<div class="split">
-				<div class="cluster">
+			<div class="row">
+				<div class="cluster gap-1 grow">
 					<Pill tone="warning">{m.site_unconfirmed()}</Pill>
 					<span class="small">{m.site_unconfirmed_hint()}</span>
 				</div>
 				<Show when={props.canEdit}>
-					<Button disabled={busy()} onClick={() => void confirm()}>
+					<Button
+						variant="outline"
+						class="no-shrink"
+						disabled={busy()}
+						onClick={() => void confirm()}
+					>
 						{m.site_confirm()}
 					</Button>
 				</Show>
@@ -242,7 +263,12 @@ function Unconfirmed(props: { site: SiteDetail; canEdit: boolean }) {
 	)
 }
 
-function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
+function SiteMenu(props: {
+	site: SiteDetail
+	user: SessionUser
+	/** Adds the history to the menu, where it has no button of its own. */
+	onHistory?: () => void
+}) {
 	const { write, qc } = useSiteWrite()
 	const navigate = useNavigate()
 	const [dialog, setDialog] = createSignal<'share' | 'delete'>()
@@ -269,6 +295,11 @@ function SiteMenu(props: { site: SiteDetail; user: SessionUser }) {
 				class={buttonVariants({ variant: 'outline', size: 'icon' })}
 				ariaLabel={m.site_more()}
 				items={[
+					props.onHistory && {
+						label: m.site_history(),
+						icon: iconOf('history'),
+						onSelect: props.onHistory,
+					},
 					can(props.user, 'links') && {
 						label: m.site_share(),
 						icon: iconOf('share'),

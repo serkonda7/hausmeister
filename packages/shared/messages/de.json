@@ -1614,6 +1614,7 @@
   "site_access": "Zugang",
   "site_items": "Aus dem Inventar",
   "site_item_add": "Gegenstand verknüpfen",
+  "site_item_add_short": "Verknüpfen",
   "site_item_added": "Gegenstand verknüpft",
   "site_item_remove": "Verknüpfung entfernen",
   "site_item_remove_label": "Verknüpfung mit {name} entfernen",

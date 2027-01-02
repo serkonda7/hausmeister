@@ -10,6 +10,16 @@
 .site-detail {
 	container-type: inline-size;
 }
+/* Phones: the icon buttons stay beside the title instead of wrapping below it. */
+@media (width < 40rem) {
+	.site-detail > .page-header {
+		flex-wrap: nowrap;
+		align-items: start;
+		> .page-heading {
+			flex-basis: 0;
+		}
+	}
+}
 /* Phones: pictures, facts, text, then items. From 64rem facts and items lead on the
    left, then the text, then the pictures. Without room for a third column the
    pictures go below the facts, where a long text does not push them away. */
