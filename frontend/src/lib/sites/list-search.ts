@@ -7,10 +7,14 @@ import {
 	SITE_CATEGORIES,
 	SITE_CHECKS,
 	SITE_CONDITIONS,
+	SITE_HAZARDS,
+	SITE_USAGE,
 	type SiteAccess,
 	type SiteCategory,
 	type SiteCheck,
 	type SiteCondition,
+	type SiteHazard,
+	type SiteUsage,
 } from 'shared/src/sites/constants'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { id, listOf, oneOf, str } from '~/lib/search-params'
@@ -23,6 +27,9 @@ export type MapSearch = {
 	cat?: SiteKind[]
 	access?: SiteAccess[]
 	cond?: SiteCondition[]
+	usage?: SiteUsage[]
+	/** Of a site or any of its parts. */
+	hazard?: SiteHazard[]
 	check?: SiteCheck[]
 	q?: string
 	/** Id of a site or pin: only the entries within `radius` of it. */
@@ -40,7 +47,15 @@ export type MapSearch = {
 	site?: string
 }
 
-const SORTS = ['summary', 'category', 'condition', 'access', 'distance', 'updated'] as const
+const SORTS = [
+	'summary',
+	'category',
+	'condition',
+	'access',
+	'usage',
+	'distance',
+	'updated',
+] as const
 type SiteSort = (typeof SORTS)[number]
 type SortDir = 'asc' | 'desc'
 /** Only `updated` starts from the top: the newest first. */
@@ -71,6 +86,8 @@ export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
 		cat: choices(SITE_KINDS, raw.cat),
 		access: choices(SITE_ACCESS, raw.access),
 		cond: choices(SITE_CONDITIONS, raw.cond),
+		usage: choices(SITE_USAGE, raw.usage),
+		hazard: choices(SITE_HAZARDS, raw.hazard),
 		check: choices(SITE_CHECKS, raw.check),
 		q: str(raw.q, 100, 1),
 		near,
@@ -84,7 +101,7 @@ export function parseMapSearch(raw: Record<string, unknown>): MapSearch {
 /** What narrows the list down; `/map` and `/sites` have it in common. */
 export type SiteFilterSearch = Pick<
 	MapSearch,
-	'q' | 'cat' | 'access' | 'cond' | 'check' | 'near' | 'radius'
+	'q' | 'cat' | 'access' | 'cond' | 'usage' | 'hazard' | 'check' | 'near' | 'radius'
 >
 
 export const NO_FILTERS = {
@@ -92,13 +109,15 @@ export const NO_FILTERS = {
 	cat: undefined,
 	access: undefined,
 	cond: undefined,
+	usage: undefined,
+	hazard: undefined,
 	check: undefined,
 	near: undefined,
 	radius: undefined,
 } satisfies SiteFilterSearch
 
 export const isNarrowed = (s: SiteFilterSearch) =>
-	!!(s.q || s.cat || s.access || s.cond || s.check || s.near)
+	!!(s.q || s.cat || s.access || s.cond || s.usage || s.hazard || s.check || s.near)
 
 /** The map and the list take this along to each other (lib/nav.ts). */
 export type SiteListSearch = SiteFilterSearch & Pick<MapSearch, 'sort' | 'dir'>
@@ -157,6 +176,8 @@ export function filterSites(
 		if (s.cat && !s.cat.includes(site.category)) return false
 		if (s.access && !(site.access && s.access.includes(site.access))) return false
 		if (s.cond && !(site.condition && s.cond.includes(site.condition))) return false
+		if (s.usage && !(site.usage && s.usage.includes(site.usage))) return false
+		if (s.hazard && !site.hazards.some((h) => s.hazard?.includes(h))) return false
 		if (s.check && !s.check.includes(site.unconfirmed ? 'unconfirmed' : 'confirmed'))
 			return false
 		return !!found?.has(site.id) || matchesWords(s.q, searchText(site))
@@ -169,6 +190,7 @@ export function filterPins(
 	s: SiteFilterSearch,
 	searchText: (pin: MapPinRow) => string,
 ): MapPinRow[] {
-	if (s.access || s.cond || s.check || (s.cat && !s.cat.includes('pin'))) return []
+	if (s.access || s.cond || s.usage || s.hazard || s.check) return []
+	if (s.cat && !s.cat.includes('pin')) return []
 	return pins.filter((pin) => matchesWords(s.q, searchText(pin)))
 }

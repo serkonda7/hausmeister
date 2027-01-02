@@ -1084,6 +1084,11 @@ async function seedSites(
 		condition: 'ruin',
 		access: 'permission',
 		accessNote: 'Privatgrund, vorher beim Hof nebenan fragen.',
+		usage: 'vacant',
+		hazards: ['collapse', 'fall'],
+		hazardNote: 'Gewölbe des Ringofens an der Südseite eingestürzt.',
+		security: ['none'],
+		checkedOn: '2026-10-12',
 		built: '1897',
 		usedUntil: '1968',
 		summary: 'Ringofen mit Schornsteinstumpf am Waldrand.',
@@ -1145,7 +1150,14 @@ async function seedSites(
 	})
 
 	for (const part of [
-		{ name: 'Ringofen', note: 'Einstieg an der Nordseite', lat: 48.4116, lng: 9.4963 },
+		{
+			name: 'Ringofen',
+			note: 'Einstieg an der Nordseite',
+			lat: 48.4116,
+			lng: 9.4963,
+			access: 'closed' as const,
+			hazards: ['collapse' as const],
+		},
 		{ name: 'Schornsteinstumpf', lat: 48.41085, lng: 9.4974 },
 		{
 			name: 'Lehmgrube',
@@ -1249,6 +1261,8 @@ async function seedSites(
 		condition: 'altered',
 		access: 'guided',
 		accessNote: 'Führung am Mühlentag.',
+		usage: 'partly_used',
+		security: ['cameras', 'alarm'],
 		summary: 'Wasserrad soll erhalten sein.',
 	})
 
@@ -1271,6 +1285,7 @@ async function seedSites(
 		lng: 9.4371,
 		condition: 'decayed',
 		access: 'closed',
+		hazards: ['collapse', 'pollutants'],
 		accessNote: 'Mundloch vergittert, Fledermausquartier.',
 		built: 'um 1780',
 		usedUntil: '1923',

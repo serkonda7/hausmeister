@@ -16,6 +16,8 @@ const site = (n: number, name: string, category: SiteListRow['category']): SiteL
 	summary: null,
 	condition: null,
 	access: null,
+	usage: null,
+	hazards: [],
 	unconfirmed: false,
 	updatedAt: new Date(0),
 })

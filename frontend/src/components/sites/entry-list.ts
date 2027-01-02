@@ -1,6 +1,6 @@
 // The sites and the family's pins that match a search, for the map and for the list.
 import { useQuery } from '@tanstack/solid-query'
-import { SITE_ACCESS, SITE_CONDITIONS } from 'shared/src/sites/constants'
+import { SITE_ACCESS, SITE_CONDITIONS, SITE_USAGE } from 'shared/src/sites/constants'
 import { distanceMeters } from 'shared/src/sites/distance'
 import { createMemo } from 'solid-js'
 import { mapPinsQuery } from '~/lib/map-pins/queries'
@@ -22,7 +22,7 @@ const compare = (a: string | number, b: string | number) =>
 		? a - b
 		: String(a).localeCompare(String(b), 'de')
 
-/** Condition and access sort as their filters list them. */
+/** Condition, access and usage sort as their filters list them. */
 function sortValue(e: MapEntry, sort: SiteListSearch['sort'], distance: number | undefined) {
 	switch (sort) {
 		case 'updated':
@@ -37,6 +37,8 @@ function sortValue(e: MapEntry, sort: SiteListSearch['sort'], distance: number |
 			return isPin(e) || !e.condition ? undefined : SITE_CONDITIONS.indexOf(e.condition)
 		case 'access':
 			return isPin(e) || !e.access ? undefined : SITE_ACCESS.indexOf(e.access)
+		case 'usage':
+			return isPin(e) || !e.usage ? undefined : SITE_USAGE.indexOf(e.usage)
 	}
 }
 

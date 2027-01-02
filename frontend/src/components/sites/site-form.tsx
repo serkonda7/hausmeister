@@ -1,18 +1,25 @@
 // The inputs of a site, shared by /map/new and /sites/$siteId/edit: the three
 // required ones first, everything else under "Mehr Angaben".
 import { SegmentedControl } from '@serkonda7/solid-components'
+import { isoDayInBerlin } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import {
 	SITE_ACCESS,
 	SITE_ALIASES_MAX,
 	SITE_CATEGORIES,
 	SITE_CONDITIONS,
+	SITE_HAZARD_NOTE_MAX,
+	SITE_HAZARDS,
 	SITE_HERITAGE,
 	SITE_NAME_MAX,
+	SITE_SECURITY,
 	SITE_SUMMARY_MAX,
+	SITE_USAGE,
+	type SiteHazard,
+	type SiteSecurity,
 } from 'shared/src/sites/constants'
 import type { JSX } from 'solid-js'
-import { Combobox } from '~/components/ui/combobox'
+import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { FormRow } from '~/components/ui/form-row'
 import { iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
@@ -22,12 +29,15 @@ import {
 	siteAccessLabel,
 	siteCategoryLabel,
 	siteConditionLabel,
+	siteHazardLabel,
 	siteHeritageLabel,
+	siteSecurityLabel,
+	siteUsageLabel,
 	siteVisibilityLabel,
 } from '~/lib/sites/labels'
 import { SiteArticleField } from './site-form-article'
 import { SiteDataField, SiteTimelineField } from './site-form-data'
-import type { SiteErrors, SiteValues } from './site-form-values'
+import { pickSecurity, type SiteErrors, type SiteValues } from './site-form-values'
 
 type Props = {
 	values: SiteValues
@@ -116,7 +126,7 @@ export function SiteDetails(
 	},
 ) {
 	const choice = <T extends string>(
-		key: 'condition' | 'access' | 'heritage',
+		key: 'condition' | 'usage' | 'access' | 'heritage',
 		label: string,
 		values: readonly T[],
 		name: (v: T) => string,
@@ -135,7 +145,7 @@ export function SiteDetails(
 		</FormRow>
 	)
 	const text = (
-		key: 'aliases' | 'accessNote' | 'built' | 'usedUntil',
+		key: 'aliases' | 'accessNote' | 'hazardNote' | 'built' | 'usedUntil',
 		label: string,
 		maxLength: number,
 		hint?: string,
@@ -149,6 +159,29 @@ export function SiteDetails(
 					disabled={props.disabled}
 					value={props.values[key]}
 					onInput={(e) => props.set(key, e.currentTarget.value)}
+				/>
+			)}
+		</FormRow>
+	)
+
+	const choices = <T extends string>(
+		key: 'hazards' | 'security',
+		label: string,
+		values: readonly T[],
+		name: (v: T) => string,
+		onChange: (picked: T[]) => void,
+		hint?: string,
+	) => (
+		<FormRow id={`site-${key}`} label={label} hint={hint}>
+			{(a) => (
+				<MultiCombobox
+					id={a.id}
+					describedBy={a['aria-describedby']}
+					placeholder={m.siteform_unknown()}
+					disabled={props.disabled}
+					values={[...props.values[key]]}
+					options={values.map((v) => ({ value: v, label: name(v) }))}
+					onChange={(picked) => onChange(picked as T[])}
 				/>
 			)}
 		</FormRow>
@@ -176,8 +209,46 @@ export function SiteDetails(
 					)}
 				</FormRow>
 				{choice('condition', m.siteform_condition(), SITE_CONDITIONS, siteConditionLabel)}
+				{choice('usage', m.siteform_usage(), SITE_USAGE, siteUsageLabel)}
 				{choice('access', m.siteform_access(), SITE_ACCESS, siteAccessLabel)}
 				{text('accessNote', m.siteform_access_note(), 300, m.siteform_access_note_hint())}
+				{choices<SiteHazard>(
+					'hazards',
+					m.siteform_hazards(),
+					SITE_HAZARDS,
+					siteHazardLabel,
+					(picked) => props.set('hazards', picked),
+				)}
+				{text(
+					'hazardNote',
+					m.siteform_hazard_note(),
+					SITE_HAZARD_NOTE_MAX,
+					m.siteform_hazard_note_hint(),
+				)}
+				{choices<SiteSecurity>(
+					'security',
+					m.siteform_security(),
+					SITE_SECURITY,
+					siteSecurityLabel,
+					(picked) => props.set('security', pickSecurity(props.values.security, picked)),
+					m.siteform_security_hint(),
+				)}
+				<FormRow
+					id="site-checkedOn"
+					label={m.siteform_checked_on()}
+					hint={m.siteform_checked_on_hint()}
+				>
+					{(a) => (
+						<Input
+							{...a}
+							type="date"
+							max={isoDayInBerlin()}
+							disabled={props.disabled}
+							value={props.values.checkedOn}
+							onInput={(e) => props.set('checkedOn', e.currentTarget.value)}
+						/>
+					)}
+				</FormRow>
 				{choice('heritage', m.siteform_heritage(), SITE_HERITAGE, siteHeritageLabel)}
 				{text('built', m.siteform_built(), 60, m.siteform_built_hint())}
 				{text('usedUntil', m.siteform_used_until(), 60)}

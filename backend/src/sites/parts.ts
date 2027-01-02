@@ -26,6 +26,8 @@ export function sitePartList(db: DbOrTx, siteId: string): SitePartRow[] {
 			lat: siteParts.lat,
 			lng: siteParts.lng,
 			shape: siteParts.shape,
+			access: siteParts.access,
+			hazards: siteParts.hazards,
 		})
 		.from(siteParts)
 		.where(eq(siteParts.siteId, siteId))
@@ -49,6 +51,8 @@ export function addPart(db: AppDb, ctx: AuthCtx, raw: AddPartInput): { id: strin
 				lat: input.lat,
 				lng: input.lng,
 				shape: input.shape ?? null,
+				access: input.access ?? null,
+				hazards: input.hazards ?? [],
 				createdBy: ctx.userId,
 			})
 			.returning({ id: siteParts.id })
@@ -72,6 +76,8 @@ export function updatePart(db: AppDb, ctx: AuthCtx, raw: UpdatePartInput): void 
 				lat: input.lat,
 				lng: input.lng,
 				shape: input.shape === undefined ? part.shape : input.shape,
+				access: input.access === undefined ? part.access : input.access,
+				hazards: input.hazards ?? part.hazards,
 			})
 			.where(eq(siteParts.id, part.id))
 			.run()

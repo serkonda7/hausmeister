@@ -2,6 +2,7 @@
 // stays; the user sees what changed and can reload or reapply their own changes.
 import { useQuery, useQueryClient } from '@tanstack/solid-query'
 import { createFileRoute, notFound, useNavigate } from '@tanstack/solid-router'
+import { formatIsoDay } from 'shared/src/format'
 import { parseItemsError } from 'shared/src/items/errors'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail } from 'shared/src/sites/types'
@@ -31,7 +32,10 @@ import {
 	siteAccessLabel,
 	siteCategoryLabel,
 	siteConditionLabel,
+	siteHazardLabel,
 	siteHeritageLabel,
+	siteSecurityLabel,
+	siteUsageLabel,
 	siteVisibilityLabel,
 } from '~/lib/sites/labels'
 import { invalidateSites, siteQuery } from '~/lib/sites/queries'
@@ -96,8 +100,13 @@ const FIELDS: Record<keyof SiteValues, () => string> = {
 	category: m.siteform_category,
 	position: m.siteform_position,
 	condition: m.siteform_condition,
+	usage: m.siteform_usage,
 	access: m.siteform_access,
 	accessNote: m.siteform_access_note,
+	hazards: m.siteform_hazards,
+	hazardNote: m.siteform_hazard_note,
+	security: m.siteform_security,
+	checkedOn: m.siteform_checked_on,
 	heritage: m.siteform_heritage,
 	built: m.siteform_built,
 	usedUntil: m.siteform_used_until,
@@ -117,8 +126,12 @@ function shownValue(key: keyof SiteValues, v: SiteValues) {
 		const rows = filledTimeline(v.timeline).map((r) => `${r.date}: ${r.text}`)
 		return rows.join('; ') || '—'
 	}
-	const value = v[key]
+	if (key === 'hazards') return v.hazards.map(siteHazardLabel).join(', ') || '—'
+	if (key === 'security') return v.security.map(siteSecurityLabel).join(', ') || '—'
+	const value = v[key] as string
 	if (!value) return '—'
+	if (key === 'usage') return siteUsageLabel(value as never)
+	if (key === 'checkedOn') return formatIsoDay(value)
 	if (key === 'article') return m.siteform_article_changed()
 	if (key === 'category') return siteCategoryLabel(value as never)
 	if (key === 'condition') return siteConditionLabel(value as never)

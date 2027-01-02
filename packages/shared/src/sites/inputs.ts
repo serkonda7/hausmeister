@@ -18,14 +18,19 @@ import {
 	SITE_FACT_LABEL_MAX,
 	SITE_FACT_VALUE_MAX,
 	SITE_FACTS_MAX,
+	SITE_HAZARD_NOTE_MAX,
+	SITE_HAZARDS,
 	SITE_HERITAGE,
 	SITE_IMPORT_MAX,
 	SITE_NAME_MAX,
+	SITE_PART_ACCESS,
 	SITE_PART_NAME_MAX,
 	SITE_PART_NOTE_MAX,
 	SITE_PARTS_MAX,
+	SITE_SECURITY,
 	SITE_SUMMARY_MAX,
 	SITE_TIMELINE_MAX,
+	SITE_USAGE,
 } from './constants'
 import { SITE_SHAPE_POINTS_MAX, SITE_SHAPE_POINTS_MIN } from './shape'
 
@@ -48,6 +53,22 @@ const event = type({
 	text: type('string.trim').to(`1 <= string <= ${SITE_EVENT_TEXT_MAX}`),
 })
 
+/** Duplicates are dropped, the rest is kept in the order of the constants. */
+const hazards = type
+	.enumerated(...SITE_HAZARDS)
+	.array()
+	.pipe((v) => SITE_HAZARDS.filter((h) => v.includes(h)))
+const security = type
+	.enumerated(...SITE_SECURITY)
+	.array()
+	.narrow(
+		(v, ctx) =>
+			!v.includes('none') ||
+			v.every((s) => s === 'none') ||
+			ctx.reject({ message: '"none" cannot be combined with others' }),
+	)
+	.pipe((v) => SITE_SECURITY.filter((s) => v.includes(s)))
+
 const siteFields = {
 	name: type('string.trim').to(`1 <= string <= ${SITE_NAME_MAX}`),
 	aliases: type('string.trim').to(`string <= ${SITE_ALIASES_MAX}`).pipe(nullIfEmpty).or('null'),
@@ -58,6 +79,17 @@ const siteFields = {
 	access: type.enumerated(...SITE_ACCESS).or('null'),
 	accessNote: type('string.trim').to('string <= 300').pipe(nullIfEmpty).or('null'),
 	heritage: type.enumerated(...SITE_HERITAGE).or('null'),
+	usage: type.enumerated(...SITE_USAGE).or('null'),
+	/** The whole list. */
+	hazards,
+	hazardNote: type('string.trim')
+		.to(`string <= ${SITE_HAZARD_NOTE_MAX}`)
+		.pipe(nullIfEmpty)
+		.or('null'),
+	/** The whole list. */
+	security,
+	/** When access, usage, hazards and security were last checked. */
+	checkedOn: isoDate.or('null'),
 	built: type('string.trim').to('string <= 60').pipe(nullIfEmpty).or('null'),
 	usedUntil: type('string.trim').to('string <= 60').pipe(nullIfEmpty).or('null'),
 	summary: type('string.trim').to(`string <= ${SITE_SUMMARY_MAX}`).pipe(nullIfEmpty).or('null'),
@@ -78,6 +110,11 @@ const newSiteFields = {
 	'access?': siteFields.access,
 	'accessNote?': siteFields.accessNote,
 	'heritage?': siteFields.heritage,
+	'usage?': siteFields.usage,
+	'hazards?': siteFields.hazards,
+	'hazardNote?': siteFields.hazardNote,
+	'security?': siteFields.security,
+	'checkedOn?': siteFields.checkedOn,
 	'built?': siteFields.built,
 	'usedUntil?': siteFields.usedUntil,
 	'facts?': siteFields.facts,
@@ -108,6 +145,11 @@ export const updateSiteInput = type({
 	'access?': siteFields.access,
 	'accessNote?': siteFields.accessNote,
 	'heritage?': siteFields.heritage,
+	'usage?': siteFields.usage,
+	'hazards?': siteFields.hazards,
+	'hazardNote?': siteFields.hazardNote,
+	'security?': siteFields.security,
+	'checkedOn?': siteFields.checkedOn,
 	'built?': siteFields.built,
 	'usedUntil?': siteFields.usedUntil,
 	'facts?': siteFields.facts,
@@ -146,6 +188,9 @@ const partFields = {
 	'note?': type('string.trim').to(`string <= ${SITE_PART_NOTE_MAX}`).pipe(nullIfEmpty).or('null'),
 	lat: siteFields.lat,
 	lng: siteFields.lng,
+	/** Null: as the site. */
+	'access?': type.enumerated(...SITE_PART_ACCESS).or('null'),
+	'hazards?': hazards,
 }
 const shapePoint = type({ '+': 'delete', lat: siteFields.lat, lng: siteFields.lng })
 const line = type({

@@ -11,20 +11,26 @@ import {
 	SITE_FACT_LABEL_MAX,
 	SITE_FACT_VALUE_MAX,
 	SITE_FACTS_MAX,
+	SITE_HAZARD_NOTE_MAX,
+	SITE_HAZARDS,
 	SITE_HERITAGE,
 	SITE_NAME_MAX,
+	SITE_PART_ACCESS,
 	SITE_PART_NAME_MAX,
 	SITE_PART_NOTE_MAX,
 	SITE_PARTS_MAX,
 	SITE_SUMMARY_MAX,
 	SITE_TIMELINE_MAX,
+	SITE_USAGE,
 } from 'shared/src/sites/constants'
 import {
 	siteAccessLabel,
 	siteCategoryLabel,
 	siteConditionLabel,
 	siteDataLabels,
+	siteHazardLabel,
 	siteHeritageLabel,
+	siteUsageLabel,
 } from '~/lib/sites/labels'
 
 // The article starts like the editor's "insert outline" button.
@@ -35,7 +41,10 @@ const example = (building: string) => ({
 	lat: 51.48621,
 	lng: 7.04213,
 	condition: 'ruin',
+	usage: 'vacant',
 	access: 'free',
+	hazards: ['fall'],
+	hazardNote: 'Offener Schacht neben dem Förderturm.',
 	heritage: 'building',
 	built: 'um 1850',
 	usedUntil: '1986',
@@ -68,6 +77,10 @@ export function importPrompt(): string {
 		m.siteimport_prompt_one_of({ values: values.map((v) => `${v} (${label(v)})`).join(', ') })
 	const text = (max: number) => m.siteimport_prompt_text({ max })
 	const required = (s: string) => `${m.siteimport_prompt_required()}, ${s}`
+	const listOf = <T extends string>(values: readonly T[], label: (v: T) => string) =>
+		m.siteimport_prompt_list_of({
+			values: values.map((v) => `${v} (${label(v)})`).join(', '),
+		})
 	const building = m.siteform_outline_building()
 	const fields = {
 		name: required(text(SITE_NAME_MAX)),
@@ -76,8 +89,11 @@ export function importPrompt(): string {
 		lat: required(m.siteimport_prompt_lat()),
 		lng: required(m.siteimport_prompt_lng()),
 		condition: oneOf(SITE_CONDITIONS, siteConditionLabel),
+		usage: oneOf(SITE_USAGE, siteUsageLabel),
 		access: oneOf(SITE_ACCESS, siteAccessLabel),
 		accessNote: text(300),
+		hazards: `${listOf(SITE_HAZARDS, siteHazardLabel)}. ${m.siteimport_prompt_documented()}`,
+		hazardNote: `${text(SITE_HAZARD_NOTE_MAX)}. ${m.siteimport_prompt_documented()}`,
 		heritage: oneOf(SITE_HERITAGE, siteHeritageLabel),
 		built: m.siteimport_prompt_dating(),
 		usedUntil: m.siteimport_prompt_dating(),
@@ -100,6 +116,7 @@ export function importPrompt(): string {
 			max: SITE_PARTS_MAX,
 			nameMax: SITE_PART_NAME_MAX,
 			noteMax: SITE_PART_NOTE_MAX,
+			access: SITE_PART_ACCESS.join(', '),
 		}),
 	}
 	return m.siteimport_prompt({

@@ -12,6 +12,8 @@ const site = {
 	updatedAt: new Date(0),
 	visibility: 'household',
 	facts: [],
+	hazards: [],
+	security: [],
 	items: [],
 	parts: [],
 	article: 'Turm [^1]',

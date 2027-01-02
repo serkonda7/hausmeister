@@ -6,7 +6,14 @@ import type { MapPinRow } from 'shared/src/map-pins/types'
 import type { SavedFilter } from 'shared/src/saved-filters'
 import type { SiteListRow } from 'shared/src/sites/types'
 import { fromSiteValues, toSiteValues } from '../src/lib/sites/filter-presets'
-import { parseMapSearch, patchSiteSearch } from '../src/lib/sites/list-search'
+import {
+	filterPins,
+	filterSites,
+	isNarrowed,
+	NO_FILTERS,
+	parseMapSearch,
+	patchSiteSearch,
+} from '../src/lib/sites/list-search'
 import { fromTableValues, isInvalidRadius, toTableValues } from '../src/lib/sites/table-filters'
 import { keepMissing } from '../src/lib/table-columns'
 import { ADMIN, openView, serveApp, until } from './app'
@@ -23,6 +30,8 @@ const site = (n: number, name: string): SiteListRow => ({
 	summary: null,
 	condition: null,
 	access: null,
+	usage: null,
+	hazards: [],
 	unconfirmed: false,
 	updatedAt: new Date(0),
 })
@@ -75,6 +84,32 @@ test('saved values keep the filters, not sorting and selection', () => {
 	expect(
 		JSON.parse(JSON.stringify(fromSiteValues({ cat: 'nonsense', radius: '5', sort: 'x' }))),
 	).toEqual({})
+})
+
+test('usage and hazards keep the sites with any of the picked ones, and no pins', () => {
+	const vacant: SiteListRow = { ...MILL, usage: 'vacant', hazards: ['collapse', 'fall'] }
+	const used: SiteListRow = { ...CASTLE, usage: 'in_use', hazards: ['munitions'] }
+	const unknown = site(3, 'Chausseehaus')
+	const ids = (raw: Record<string, unknown>) =>
+		filterSites([vacant, used, unknown], parseMapSearch(raw), (s) => s.name).map((s) => s.name)
+	expect(ids({ usage: ['vacant'] })).toEqual(['Alte Mühle'])
+	expect(ids({ usage: ['vacant', 'in_use'] })).toEqual(['Alte Mühle', 'Burg Fels'])
+	expect(ids({ hazard: ['fall', 'pollutants'] })).toEqual(['Alte Mühle'])
+	expect(ids({ hazard: ['fall', 'munitions'] })).toEqual(['Alte Mühle', 'Burg Fels'])
+	for (const search of [
+		parseMapSearch({ usage: 'vacant' }),
+		parseMapSearch({ hazard: 'fall' }),
+	]) {
+		expect(isNarrowed(search)).toBe(true)
+		expect(filterPins([PIN], search, (p) => p.name)).toEqual([])
+	}
+	expect(isNarrowed(parseMapSearch({ usage: 'x', hazard: [] }))).toBe(false)
+
+	const filters = { usage: ['vacant' as const], hazard: ['collapse' as const, 'fall' as const] }
+	const values = toSiteValues(filters)
+	expect(values).toEqual({ usage: ['vacant'], hazard: ['collapse', 'fall'] })
+	expect(fromSiteValues(values)).toEqual({ ...NO_FILTERS, ...filters })
+	expect(fromTableValues(toTableValues(filters))).toEqual({ ...NO_FILTERS, ...filters })
 })
 
 test('the table has the radius as German text', () => {

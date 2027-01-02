@@ -2,7 +2,13 @@
 import type { FilterTableFilter } from '@serkonda7/solid-components'
 import { formatNumber } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
-import { SITE_ACCESS, SITE_CHECKS, SITE_CONDITIONS } from 'shared/src/sites/constants'
+import {
+	SITE_ACCESS,
+	SITE_CHECKS,
+	SITE_CONDITIONS,
+	SITE_HAZARDS,
+	SITE_USAGE,
+} from 'shared/src/sites/constants'
 import { createMemo } from 'solid-js'
 import { type IconName, iconOf } from '~/components/ui/icons'
 import {
@@ -11,6 +17,8 @@ import {
 	siteCategoryLabel,
 	siteCheckLabel,
 	siteConditionLabel,
+	siteHazardLabel,
+	siteUsageLabel,
 } from '~/lib/sites/labels'
 import {
 	DEFAULT_RADIUS_KM,
@@ -49,6 +57,16 @@ const FILTERS: Filter[] = [
 		key: 'cond',
 		label: m.site_condition,
 		options: () => SITE_CONDITIONS.map((c) => ({ value: c, label: siteConditionLabel(c) })),
+	},
+	{
+		key: 'usage',
+		label: m.site_usage,
+		options: () => SITE_USAGE.map((u) => ({ value: u, label: siteUsageLabel(u) })),
+	},
+	{
+		key: 'hazard',
+		label: m.site_hazards,
+		options: () => SITE_HAZARDS.map((h) => ({ value: h, label: siteHazardLabel(h) })),
 	},
 	{
 		key: 'check',

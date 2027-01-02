@@ -29,7 +29,7 @@ export type SharedItem = {
 	photoIds: string[]
 }
 
-/** What anyone with the link sees of a site. Never linked items or people. */
+/** What anyone with the link sees of a site. Never linked items, people or `security`. */
 export type SharedSite = { kind: 'site' } & Pick<
 	SiteDetail,
 	| 'name'
@@ -41,6 +41,10 @@ export type SharedSite = { kind: 'site' } & Pick<
 	| 'access'
 	| 'accessNote'
 	| 'heritage'
+	| 'usage'
+	| 'hazards'
+	| 'hazardNote'
+	| 'checkedOn'
 	| 'built'
 	| 'usedUntil'
 	| 'facts'

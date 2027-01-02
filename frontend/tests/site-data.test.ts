@@ -14,6 +14,8 @@ const site = {
 	visibility: 'household',
 	aliases: [],
 	facts: [],
+	hazards: [],
+	security: [],
 	items: [],
 	parts: [],
 	article: '',

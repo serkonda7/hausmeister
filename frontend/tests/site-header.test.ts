@@ -17,6 +17,8 @@ const site = {
 	unconfirmed: true,
 	aliases: 'Ziegelhütte Roth, Werk Amsel',
 	facts: [],
+	hazards: [],
+	security: [],
 	items: [],
 	parts: [],
 	article: '',

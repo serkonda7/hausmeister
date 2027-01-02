@@ -15,6 +15,8 @@ const SITE: SiteListRow = {
 	summary: 'Ringofen mit Schornsteinstumpf am Waldrand.',
 	condition: 'ruin',
 	access: 'permission',
+	usage: null,
+	hazards: [],
 	unconfirmed: false,
 	updatedAt: new Date(0),
 }
@@ -41,6 +43,9 @@ const DETAIL: SiteDetail = {
 	level: 'manage',
 	accessNote: 'Vorher beim Hof fragen.',
 	heritage: 'building',
+	hazardNote: null,
+	security: [],
+	checkedOn: null,
 	built: '1897',
 	usedUntil: '1968',
 	facts: [{ label: 'Bauart', value: 'Ringofen mit 14 Kammern' }],
@@ -50,8 +55,26 @@ const DETAIL: SiteDetail = {
 	createdAt: new Date(0),
 	photos: [photo('p1'), photo('p2')],
 	parts: [
-		{ id: 'a', name: 'Ringofen', note: 'Einstieg im Norden', lat: 48, lng: 11, shape: null },
-		{ id: 'b', name: 'Lehmgrube', note: null, lat: 48, lng: 11, shape: null },
+		{
+			id: 'a',
+			name: 'Ringofen',
+			note: 'Einstieg im Norden',
+			lat: 48,
+			lng: 11,
+			shape: null,
+			access: null,
+			hazards: [],
+		},
+		{
+			id: 'b',
+			name: 'Lehmgrube',
+			note: null,
+			lat: 48,
+			lng: 11,
+			shape: null,
+			access: null,
+			hazards: [],
+		},
 	],
 	sources: [],
 	items: [],
@@ -89,6 +112,49 @@ test('the sheet beside the map shows the site and opens its photos', async () =>
 	await until(view, `!!document.querySelector('dialog.photo-viewer:modal')`)
 	// Only to look at, also for editors.
 	expect(await view.evaluate(`!!document.querySelector('.photo-viewer form')`)).toBe(false)
+}, 60_000)
+
+test('the sheet warns of hazards and tells who watches; unknown shows nothing', async () => {
+	const warned: SiteDetail = {
+		...DETAIL,
+		hazards: ['collapse', 'fall'],
+		hazardNote: 'Dach im Westflügel eingestürzt.',
+		security: ['cameras', 'guards'],
+		checkedOn: '2026-03-01',
+		parts: [{ ...DETAIL.parts[0]!, access: 'closed', hazards: ['pollutants'] }],
+	}
+	const warning = `${SHEET}?.querySelector('.site-hazards')`
+	{
+		await using app = serveApp(ADMIN, { ...DATA, 'sites.get': warned })
+		await using view = await openView({ width: 1280, height: 800 })
+		await view.navigate(app.url(`/map?site=${SITE.id}`))
+		await until(view, `!!${warning}`)
+		const shown = String(await view.evaluate(`${warning}.textContent`))
+		for (const text of [
+			messages.site_hazards,
+			messages.site_hazard_collapse,
+			messages.site_hazard_fall,
+			warned.hazardNote!,
+		])
+			expect(shown).toContain(text)
+		expect(await view.evaluate(`!!${warning}.querySelector('svg')`)).toBe(true)
+		const text = String(await view.evaluate(`${SHEET}.textContent`))
+		for (const part of [
+			`${messages.site_security}: ${messages.site_security_cameras}, ${messages.site_security_guards}`,
+			messages.site_checked_on.replace('{date}', '01.03.2026'),
+			messages.site_access_closed,
+			messages.site_hazard_pollutants,
+		])
+			expect(text).toContain(part)
+	}
+	await using app = serveApp(ADMIN, DATA)
+	await using view = await openView({ width: 1280, height: 800 })
+	await view.navigate(app.url(`/map?site=${SITE.id}`))
+	await until(view, LOADED)
+	expect(await view.evaluate(`!!${warning}`)).toBe(false)
+	const text = String(await view.evaluate(`${SHEET}.textContent`))
+	for (const part of [messages.site_hazards, messages.site_security])
+		expect(text).not.toContain(part)
 }, 60_000)
 
 test('a site that fails to load still shows what the list knows', async () => {

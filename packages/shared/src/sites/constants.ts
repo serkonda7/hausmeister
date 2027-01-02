@@ -19,8 +19,24 @@ export type SiteCategory = (typeof SITE_CATEGORIES)[number]
 export const SITE_CONDITIONS = ['intact', 'altered', 'decayed', 'ruin', 'remains', 'gone'] as const
 export type SiteCondition = (typeof SITE_CONDITIONS)[number]
 
-export const SITE_ACCESS = ['free', 'permission', 'guided', 'closed'] as const
+/** `grounds`: the grounds are accessible, the building is locked. */
+export const SITE_ACCESS = ['free', 'grounds', 'permission', 'guided', 'closed'] as const
 export type SiteAccess = (typeof SITE_ACCESS)[number]
+
+/** Of a part; without one it is accessible as its site. */
+export const SITE_PART_ACCESS = ['free', 'permission', 'guided', 'closed'] as const
+export type SitePartAccess = (typeof SITE_PART_ACCESS)[number]
+
+export const SITE_USAGE = ['in_use', 'partly_used', 'vacant'] as const
+export type SiteUsage = (typeof SITE_USAGE)[number]
+
+// Of the next two lists, empty means unknown, never "safe" or "not watched".
+export const SITE_HAZARDS = ['collapse', 'fire_damage', 'fall', 'pollutants', 'munitions'] as const
+export type SiteHazard = (typeof SITE_HAZARDS)[number]
+
+/** `none`: checked and nothing found; never combined with the others. */
+export const SITE_SECURITY = ['cameras', 'guards', 'alarm', 'none'] as const
+export type SiteSecurity = (typeof SITE_SECURITY)[number]
 
 /** Listed monument: Baudenkmal or Bodendenkmal. */
 export const SITE_HERITAGE = ['building', 'ground'] as const
@@ -37,6 +53,7 @@ export const PHOTO_GROUP_MAX = 60
 
 export const SITE_NAME_MAX = 200
 export const SITE_SUMMARY_MAX = 300
+export const SITE_HAZARD_NOTE_MAX = 300
 export const SITE_ALIASES_MAX = 300
 export const SITE_ARTICLE_MAX = 50_000
 /** Building data of a site: rows, and the length of their two parts. */

@@ -11,11 +11,12 @@ import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { QueryStatus } from '~/components/ui/query-status'
 import { actionErrorText } from '~/lib/run-action'
-import { SITE_CATEGORY_ICONS, siteHeritageLabel } from '~/lib/sites/labels'
+import { SITE_CATEGORY_ICONS, siteHeritageLabel, siteUsageLabel } from '~/lib/sites/labels'
 import { siteQuery } from '~/lib/sites/queries'
 import { steadyData } from '~/lib/steady-data'
-import { SiteAccessNote, SiteFactRows } from './facts'
+import { SiteAccessNote, SiteFactRows, SiteHazards } from './facts'
 import { siteMeta } from './map-text'
+import { PartState } from './part-state'
 import { PhotoViewer } from './photos'
 import { routeUrl } from './position-parse'
 
@@ -35,9 +36,15 @@ export function MapSheet(props: {
 	const detail = steadyData(q)
 	const [open, setOpen] = createSignal(false)
 	const meta = () => {
+		const { usage } = props.site
 		const heritage = detail()?.heritage
-		const text = siteMeta(props.site, props.distance)
-		return heritage ? `${text} · ${siteHeritageLabel(heritage)}` : text
+		return [
+			siteMeta(props.site, props.distance),
+			usage && siteUsageLabel(usage),
+			heritage && siteHeritageLabel(heritage),
+		]
+			.filter(Boolean)
+			.join(' · ')
 	}
 
 	let startY = 0
@@ -105,8 +112,12 @@ export function MapSheet(props: {
 						site={{
 							access: props.site.access,
 							accessNote: detail()?.accessNote ?? null,
+							security: detail()?.security,
+							checkedOn: detail()?.checkedOn ?? null,
 						}}
 					/>
+					{/* Not the list row's hazards: those count the parts', too. */}
+					<Show when={detail()}>{(site) => <SiteHazards site={site()} />}</Show>
 					<Show when={props.site.summary || props.site.aliases}>
 						<div class="stack gap-1">
 							<Show when={props.site.summary}>
@@ -237,6 +248,7 @@ function Details(props: { site: SiteDetail }) {
 										<Show when={p.note}>
 											<p class="fine-print break pre-line">{p.note}</p>
 										</Show>
+										<PartState part={p} />
 									</div>
 								</li>
 							)}

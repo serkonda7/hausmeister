@@ -6,7 +6,11 @@ import type {
 	SiteCondition,
 	SiteEvent,
 	SiteFact,
+	SiteHazard,
 	SiteHeritage,
+	SitePartAccess,
+	SiteSecurity,
+	SiteUsage,
 } from './constants'
 import type { SiteShape } from './shape'
 
@@ -23,6 +27,9 @@ export type SiteListRow = {
 	lng: number
 	condition: SiteCondition | null
 	access: SiteAccess | null
+	usage: SiteUsage | null
+	/** Of the site and all its parts. */
+	hazards: SiteHazard[]
 	/** Not checked by anyone yet. */
 	unconfirmed: boolean
 	summary: string | null
@@ -61,6 +68,9 @@ export type SitePartRow = {
 	lng: number
 	/** A drawn line or area; the position is then where its number stands. */
 	shape: SiteShape | null
+	/** Null: as the site. */
+	access: SitePartAccess | null
+	hazards: SiteHazard[]
 }
 
 /** A linked inventory item the caller can see; hidden ones are left out without a trace. */
@@ -84,6 +94,14 @@ export type SiteDetail = {
 	access: SiteAccess | null
 	accessNote: string | null
 	heritage: SiteHeritage | null
+	usage: SiteUsage | null
+	/** The site's own, without those of its parts. Empty: unknown. */
+	hazards: SiteHazard[]
+	hazardNote: string | null
+	/** Empty: unknown. Never part of a public link. */
+	security: SiteSecurity[]
+	/** 'YYYY-MM-DD': when access, usage, hazards and security were last checked. */
+	checkedOn: string | null
 	built: string | null
 	usedUntil: string | null
 	/** Building data. */

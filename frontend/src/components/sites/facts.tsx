@@ -1,5 +1,6 @@
 // The side column: where it is and the plain facts.
 import { Link } from '@tanstack/solid-router'
+import { formatIsoDay } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail } from 'shared/src/sites/types'
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
@@ -7,17 +8,24 @@ import { SiteMapPreview } from '~/components/map/site-map'
 import { Button, buttonVariants } from '~/components/ui/button'
 import { Icon } from '~/components/ui/icons'
 import { copyText } from '~/lib/copy-text'
-import { siteAccessLabel, siteMarker } from '~/lib/sites/labels'
+import { siteAccessLabel, siteHazardLabel, siteMarker, siteSecurityLabel } from '~/lib/sites/labels'
 import { partMarkers, SiteParts } from './parts'
 import { formatCoordinates, routeUrl } from './position-parse'
 
 type Facts = Pick<SiteDetail, 'lat' | 'lng' | 'built' | 'usedUntil' | 'facts'>
 
 /** Whether and how one may go there, above the map; also on the public page of a link. */
-export function SiteAccessNote(props: { site: Pick<SiteDetail, 'access' | 'accessNote'> }) {
+export function SiteAccessNote(props: {
+	/** `security` is left out where it must not show (public link). */
+	site: Pick<SiteDetail, 'access' | 'accessNote' | 'checkedOn'> &
+		Partial<Pick<SiteDetail, 'security'>>
+}) {
 	const restricted = () => !!props.site.access && props.site.access !== 'free'
+	const security = () => props.site.security?.map(siteSecurityLabel).join(', ')
 	return (
-		<Show when={props.site.access || props.site.accessNote}>
+		<Show
+			when={props.site.access || props.site.accessNote || security() || props.site.checkedOn}
+		>
 			<section class="site-access" aria-label={m.site_access()}>
 				<Icon name={restricted() ? 'lock' : 'map-pin'} size={16} />
 				<div>
@@ -33,6 +41,42 @@ export function SiteAccessNote(props: { site: Pick<SiteDetail, 'access' | 'acces
 					</Show>
 					<Show when={props.site.accessNote}>
 						<p class="break pre-line">{props.site.accessNote}</p>
+					</Show>
+					<Show when={security()}>
+						<p class="break">
+							{m.site_security()}: {security()}
+						</p>
+					</Show>
+					<Show when={props.site.checkedOn}>
+						{(day) => (
+							<p class="fine-print">
+								{m.site_checked_on({ date: formatIsoDay(day()) })}
+							</p>
+						)}
+					</Show>
+				</div>
+			</section>
+		</Show>
+	)
+}
+
+/** Goes with `SiteAccessNote`. Nothing known shows nothing: it never means safe. */
+export function SiteHazards(props: { site: Pick<SiteDetail, 'hazards' | 'hazardNote'> }) {
+	return (
+		<Show when={props.site.hazards.length || props.site.hazardNote}>
+			<section class="site-hazards" aria-label={m.site_hazards()}>
+				<Icon name="alert-triangle" size={16} />
+				<div>
+					<p class="site-hazards-title">{m.site_hazards()}</p>
+					<Show when={props.site.hazards.length}>
+						<ul>
+							<For each={props.site.hazards}>
+								{(h) => <li class="medium">{siteHazardLabel(h)}</li>}
+							</For>
+						</ul>
+					</Show>
+					<Show when={props.site.hazardNote}>
+						<p class="break pre-line">{props.site.hazardNote}</p>
 					</Show>
 				</div>
 			</section>
@@ -53,6 +97,7 @@ export function SiteFacts(props: { site: SiteDetail }) {
 	return (
 		<section class="page-section" aria-label={m.site_facts()}>
 			<SiteAccessNote site={s()} />
+			<SiteHazards site={s()} />
 			<div ref={map} class="site-mini-map">
 				{/* The view is set when the map is made: a new one when the parts move. */}
 				<Show

@@ -20,7 +20,7 @@ import type { PageLine } from 'shared/src/bibliography/words'
 import type { MapPinIcon } from 'shared/src/map-pins/constants'
 import { ACCESS, TYPE_ACCESS } from 'shared/src/roles/rights'
 import { SAVED_FILTER_TABLES, type SavedFilterValues } from 'shared/src/saved-filters'
-import type { SiteEvent, SiteFact } from 'shared/src/sites/constants'
+import type { SiteEvent, SiteFact, SiteHazard, SiteSecurity } from 'shared/src/sites/constants'
 import type { SiteShape } from 'shared/src/sites/shape'
 
 export const OWNER_KINDS = ['household', 'user'] as const
@@ -70,7 +70,9 @@ export const SITE_CATEGORIES = [
 	'other',
 ] as const
 export const SITE_CONDITIONS = ['intact', 'altered', 'decayed', 'ruin', 'remains', 'gone'] as const
-export const SITE_ACCESS = ['free', 'permission', 'guided', 'closed'] as const
+export const SITE_ACCESS = ['free', 'grounds', 'permission', 'guided', 'closed'] as const
+export const SITE_PART_ACCESS = ['free', 'permission', 'guided', 'closed'] as const
+export const SITE_USAGE = ['in_use', 'partly_used', 'vacant'] as const
 export const SITE_HERITAGE = ['building', 'ground'] as const
 export const PHOTO_COMPARE = ['then', 'now'] as const
 
@@ -817,6 +819,13 @@ export const sites = sqliteTable(
 		access: text('access', { enum: SITE_ACCESS }),
 		accessNote: text('access_note'),
 		heritage: text('heritage', { enum: SITE_HERITAGE }),
+		usage: text('usage', { enum: SITE_USAGE }),
+		/** Empty: unknown, as for `security`. */
+		hazards: text('hazards', { mode: 'json' }).$type<SiteHazard[]>().notNull().default([]),
+		hazardNote: text('hazard_note'),
+		security: text('security', { mode: 'json' }).$type<SiteSecurity[]>().notNull().default([]),
+		/** ISO date: when access, usage, hazards and security were last checked. */
+		checkedOn: text('checked_on'),
 		/** Free text, since datings are often vague ("um 1450", "15. Jh."). */
 		built: text('built'),
 		usedUntil: text('used_until'),
@@ -842,6 +851,7 @@ export const sites = sqliteTable(
 		check('sites_condition', inList('condition', SITE_CONDITIONS)),
 		check('sites_access', inList('access', SITE_ACCESS)),
 		check('sites_heritage', inList('heritage', SITE_HERITAGE)),
+		check('sites_usage', inList('usage', SITE_USAGE)),
 		check('sites_visibility', inList('visibility', VISIBILITIES)),
 		check('sites_position', sql`lat between -90 and 90 and lng between -180 and 180`),
 	],
@@ -1010,12 +1020,16 @@ export const siteParts = sqliteTable(
 		lng: real('lng').notNull(),
 		/** A drawn line or area; the position is then where its number stands. */
 		shape: text('shape', { mode: 'json' }).$type<SiteShape>(),
+		/** Null: as the site. */
+		access: text('access', { enum: SITE_PART_ACCESS }),
+		hazards: text('hazards', { mode: 'json' }).$type<SiteHazard[]>().notNull().default([]),
 		createdBy: text('created_by').references(() => users.id, { onDelete: 'set null' }),
 		createdAt: createdAt(),
 	},
 	(t) => [
 		index('site_parts_site_idx').on(t.siteId),
 		check('site_parts_position', sql`lat between -90 and 90 and lng between -180 and 180`),
+		check('site_parts_access', inList('access', SITE_PART_ACCESS)),
 	],
 )
 

@@ -15,6 +15,8 @@ const site = (n: number, name: string, lat: number): SiteListRow => ({
 	summary: null,
 	condition: null,
 	access: null,
+	usage: null,
+	hazards: [],
 	unconfirmed: false,
 	updatedAt: new Date(0),
 })
@@ -29,6 +31,9 @@ const DETAIL: SiteDetail = {
 	level: 'manage',
 	accessNote: null,
 	heritage: null,
+	hazardNote: null,
+	security: [],
+	checkedOn: null,
 	built: null,
 	usedUntil: null,
 	facts: [],

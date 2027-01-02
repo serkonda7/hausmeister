@@ -15,6 +15,8 @@ const site = {
 	updatedAt: new Date(0),
 	visibility: 'household',
 	facts: [],
+	hazards: [],
+	security: [],
 	items: [{ id: 'lamp', name: 'Grubenlampe', typeName: 'Werkzeug', typeIcon: 'tool' }],
 	parts: [],
 	article: '',

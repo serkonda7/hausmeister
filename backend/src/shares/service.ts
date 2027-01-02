@@ -229,6 +229,7 @@ function sharedItem(db: DbOrTx, link: ShareLink, item: Item): SharedItem {
 	}
 }
 
+/** Field by field: `security` must not get out. */
 function sharedSite(db: DbOrTx, s: Site): SharedSite {
 	return {
 		kind: 'site',
@@ -241,6 +242,10 @@ function sharedSite(db: DbOrTx, s: Site): SharedSite {
 		access: s.access,
 		accessNote: s.accessNote,
 		heritage: s.heritage,
+		usage: s.usage,
+		hazards: s.hazards,
+		hazardNote: s.hazardNote,
+		checkedOn: s.checkedOn,
 		built: s.built,
 		usedUntil: s.usedUntil,
 		facts: s.facts,

@@ -57,8 +57,18 @@ function tidyPart(raw: unknown): unknown {
 	if (!isObject(raw)) return raw
 	const part = withoutUnknown(raw)
 	tidyPosition(part)
+	if (part.hazards !== undefined) part.hazards = tidyList(part.hazards)
 	return part
 }
+
+/** One value or "a, b" for a list of allowed values. */
+const tidyList = (v: unknown) =>
+	typeof v === 'string'
+		? v
+				.split(',')
+				.map((s) => s.trim())
+				.filter(Boolean)
+		: v
 
 /** Forgives what AIs like to mix up: numbers as text, years as numbers, null for "unknown". */
 function tidy(raw: Json): Json {
@@ -66,6 +76,9 @@ function tidy(raw: Json): Json {
 	tidyPosition(entry)
 	for (const key of ['built', 'usedUntil']) {
 		if (typeof entry[key] === 'number') entry[key] = String(entry[key])
+	}
+	for (const key of ['hazards', 'security']) {
+		if (entry[key] !== undefined) entry[key] = tidyList(entry[key])
 	}
 	if (entry.facts !== undefined) entry.facts = tidyRows(entry.facts, 'label', 'value')
 	if (entry.timeline !== undefined) entry.timeline = tidyRows(entry.timeline, 'date', 'text')
@@ -80,8 +93,13 @@ const FIELDS: Record<string, () => string> = {
 	lat: m.siteimport_lat,
 	lng: m.siteimport_lng,
 	condition: m.siteform_condition,
+	usage: m.siteform_usage,
 	access: m.siteform_access,
 	accessNote: m.siteform_access_note,
+	hazards: m.siteform_hazards,
+	hazardNote: m.siteform_hazard_note,
+	security: m.siteform_security,
+	checkedOn: m.siteform_checked_on,
 	heritage: m.siteform_heritage,
 	built: m.siteform_built,
 	usedUntil: m.siteform_used_until,
@@ -92,7 +110,18 @@ const FIELDS: Record<string, () => string> = {
 	sources: m.site_sources,
 	parts: m.site_parts,
 }
-const SHORT_VALUES = ['category', 'lat', 'lng', 'condition', 'access', 'heritage']
+const SHORT_VALUES = [
+	'category',
+	'lat',
+	'lng',
+	'condition',
+	'usage',
+	'access',
+	'hazards',
+	'security',
+	'checkedOn',
+	'heritage',
+]
 
 function errorText(entry: Json, path: readonly unknown[]): string {
 	const key = String(path[0])

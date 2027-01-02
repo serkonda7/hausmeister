@@ -2,19 +2,30 @@
 // dialog. The numbers match the pins on the maps and follow from the order.
 import { DropdownMenu, SegmentedControl } from '@serkonda7/solid-components'
 import { m } from 'shared/src/paraglide/messages'
-import { SITE_PART_NAME_MAX, SITE_PART_NOTE_MAX, SITE_PARTS_MAX } from 'shared/src/sites/constants'
+import {
+	SITE_HAZARDS,
+	SITE_PART_ACCESS,
+	SITE_PART_NAME_MAX,
+	SITE_PART_NOTE_MAX,
+	SITE_PARTS_MAX,
+	type SiteHazard,
+	type SitePartAccess,
+} from 'shared/src/sites/constants'
 import { shapeAnchor, SITE_SHAPES, type SiteShape } from 'shared/src/sites/shape'
 import type { SiteDetail, SitePartRow } from 'shared/src/sites/types'
 import { createMemo, createSignal, For, type JSX, Show, untrack } from 'solid-js'
 import { ConfirmDialog } from '~/components/confirm-dialog'
 import type { MapMarker } from '~/components/map/site-map'
 import { Button, buttonVariants } from '~/components/ui/button'
+import { Combobox, MultiCombobox } from '~/components/ui/combobox'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon, iconOf } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import { rpc } from '~/lib/rpc'
+import { siteAccessLabel, siteHazardLabel } from '~/lib/sites/labels'
 import { field, FormDialog } from './form-dialog'
+import { PartState } from './part-state'
 import { PositionField } from './position-field'
 import { type Coordinates, formatCoordinates, parseCoordinates, routeUrl } from './position-parse'
 import { isComplete, ShapeField, shapeSize } from './shape-field'
@@ -67,6 +78,7 @@ export function SitePartList(props: {
 								<Show when={p.note}>
 									<span class="small break pre-line">{p.note}</span>
 								</Show>
+								<PartState part={p} />
 								<span class="fine-print">
 									{p.shape
 										? `${kindLabel(p.shape.kind)} · ${shapeSize(p.shape)}`
@@ -122,7 +134,14 @@ export function SiteParts(props: {
 			document.getElementById(at ? 'part-name' : 'part-position')?.focus()
 			return false
 		}
-		const values = { name, note: field(data, 'note') || null, ...at, shape }
+		const values = {
+			name,
+			note: field(data, 'note') || null,
+			...at,
+			shape,
+			access: (field(data, 'access') || null) as SitePartAccess | null,
+			hazards: data.getAll('hazards') as SiteHazard[],
+		}
 		const old = part()
 		return write<unknown>(() =>
 			old
@@ -224,6 +243,9 @@ function PartFields(props: { part?: SitePartRow; start: Coordinates; incomplete:
 	const [points, setPoints] = createSignal<Coordinates[]>(
 		untrack(() => props.part?.shape?.points ?? []),
 	)
+	const [hazards, setHazards] = createSignal<string[]>(
+		untrack(() => [...(props.part?.hazards ?? [])]),
+	)
 	const shape = createMemo((): SiteShape | undefined => {
 		const k = kind()
 		return k === 'point' ? undefined : { kind: k, points: points() }
@@ -253,6 +275,34 @@ function PartFields(props: { part?: SitePartRow; start: Coordinates; incomplete:
 						rows={2}
 						maxLength={SITE_PART_NOTE_MAX}
 						value={props.part?.note ?? ''}
+					/>
+				)}
+			</FormRow>
+			<FormRow id="part-access" label={m.site_part_access()}>
+				{(a) => (
+					<Combobox
+						id={a.id}
+						name="access"
+						emptyLabel={m.site_part_access_inherit()}
+						defaultValue={props.part?.access ?? ''}
+						options={SITE_PART_ACCESS.map((v) => ({
+							value: v,
+							label: siteAccessLabel(v),
+						}))}
+					/>
+				)}
+			</FormRow>
+			<FormRow id="part-hazards" label={m.site_hazards()}>
+				{(a) => (
+					<MultiCombobox
+						id={a.id}
+						name="hazards"
+						values={hazards()}
+						options={SITE_HAZARDS.map((v) => ({
+							value: v,
+							label: siteHazardLabel(v),
+						}))}
+						onChange={setHazards}
 					/>
 				)}
 			</FormRow>

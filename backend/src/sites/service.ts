@@ -6,6 +6,7 @@
 // Sources, parts, photos and links don't touch it.
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { foldSearchText, normalizeSearchText } from 'shared/src/normalize'
+import { SITE_HAZARDS } from 'shared/src/sites/constants'
 import {
 	type CreateSiteInput,
 	createSiteInput,
@@ -59,6 +60,8 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 			lng: sites.lng,
 			condition: sites.condition,
 			access: sites.access,
+			usage: sites.usage,
+			hazards: sites.hazards,
 			unconfirmed: sites.unconfirmed,
 			summary: sites.summary,
 			updatedAt: sites.updatedAt,
@@ -77,10 +80,24 @@ export function listSites(db: AppDb, ctx: AuthCtx): SiteListRow[] {
 		if (!covers.has(p.siteId)) covers.set(p.siteId, p.id)
 	}
 
+	const partHazards = new Map<string, Set<string>>()
+	for (const p of db
+		.select({ siteId: siteParts.siteId, hazards: siteParts.hazards })
+		.from(siteParts)
+		.where(inArray(siteParts.siteId, visibleIds))
+		.all()) {
+		const set = partHazards.get(p.siteId) ?? new Set()
+		for (const h of p.hazards) set.add(h)
+		partHazards.set(p.siteId, set)
+	}
+
 	return rows
 		.sort((a, b) => a.name.localeCompare(b.name, 'de'))
 		.map(({ updatedAt, ...s }) => ({
 			...s,
+			hazards: SITE_HAZARDS.filter(
+				(h) => s.hazards.includes(h) || partHazards.get(s.id)?.has(h),
+			),
 			coverPhotoId: covers.get(s.id) ?? null,
 			updatedAt,
 		}))
@@ -111,6 +128,7 @@ export function searchSites(db: AppDb, ctx: AuthCtx, raw: { q: string }): string
 			built: sites.built,
 			usedUntil: sites.usedUntil,
 			accessNote: sites.accessNote,
+			hazardNote: sites.hazardNote,
 			facts: sites.facts,
 			timeline: sites.timeline,
 		})
@@ -191,6 +209,11 @@ export function getSite(db: AppDb, ctx: AuthCtx, raw: { siteId: string }): SiteD
 		access: s.access,
 		accessNote: s.accessNote,
 		heritage: s.heritage,
+		usage: s.usage,
+		hazards: s.hazards,
+		hazardNote: s.hazardNote,
+		security: s.security,
+		checkedOn: s.checkedOn,
 		built: s.built,
 		usedUntil: s.usedUntil,
 		facts: s.facts,
@@ -225,6 +248,11 @@ function insertSite(tx: DbOrTx, ctx: AuthCtx, input: typeof createSiteInput.infe
 			access: input.access ?? null,
 			accessNote: input.accessNote ?? null,
 			heritage: input.heritage ?? null,
+			usage: input.usage ?? null,
+			hazards: input.hazards ?? [],
+			hazardNote: input.hazardNote ?? null,
+			security: input.security ?? [],
+			checkedOn: input.checkedOn ?? null,
 			built: input.built ?? null,
 			usedUntil: input.usedUntil ?? null,
 			facts: input.facts ?? [],
@@ -270,9 +298,9 @@ export function importSites(
 				unconfirmed: input.unconfirmed,
 			})
 			// One by one: their ids keep the order given.
-			for (const { name, note, lat, lng } of parts ?? []) {
+			for (const part of parts ?? []) {
 				tx.insert(siteParts)
-					.values({ siteId, name, note: note ?? null, lat, lng, createdBy: ctx.userId })
+					.values({ ...part, siteId, createdBy: ctx.userId })
 					.run()
 			}
 			if (!sources?.length) continue

@@ -21,6 +21,8 @@ const KNOWN: SiteListRow = {
 	summary: null,
 	condition: null,
 	access: null,
+	usage: null,
+	hazards: [],
 	unconfirmed: false,
 	updatedAt: new Date(0),
 }

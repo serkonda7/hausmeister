@@ -6,7 +6,10 @@ import type {
 	SiteCategory,
 	SiteCheck,
 	SiteCondition,
+	SiteHazard,
 	SiteHeritage,
+	SiteSecurity,
+	SiteUsage,
 } from 'shared/src/sites/constants'
 import type { MapMarker, MapPoint } from '~/components/map/types'
 import type { IconName } from '~/components/ui/icons'
@@ -51,10 +54,35 @@ export const siteConditionLabel = (c: SiteCondition): string =>
 export const siteAccessLabel = (a: SiteAccess): string =>
 	({
 		free: m.site_access_free,
+		grounds: m.site_access_grounds,
 		permission: m.site_access_permission,
 		guided: m.site_access_guided,
 		closed: m.site_access_closed,
 	})[a]()
+
+export const siteUsageLabel = (u: SiteUsage): string =>
+	({
+		in_use: m.site_usage_in_use,
+		partly_used: m.site_usage_partly_used,
+		vacant: m.site_usage_vacant,
+	})[u]()
+
+export const siteHazardLabel = (h: SiteHazard): string =>
+	({
+		collapse: m.site_hazard_collapse,
+		fire_damage: m.site_hazard_fire_damage,
+		fall: m.site_hazard_fall,
+		pollutants: m.site_hazard_pollutants,
+		munitions: m.site_hazard_munitions,
+	})[h]()
+
+export const siteSecurityLabel = (s: SiteSecurity): string =>
+	({
+		cameras: m.site_security_cameras,
+		guards: m.site_security_guards,
+		alarm: m.site_security_alarm,
+		none: m.site_security_none,
+	})[s]()
 
 export const siteCheckLabel = (c: SiteCheck): string =>
 	c === 'confirmed' ? m.site_confirmed() : m.site_unconfirmed()
@@ -62,15 +90,17 @@ export const siteCheckLabel = (c: SiteCheck): string =>
 export const siteHeritageLabel = (h: SiteHeritage): string =>
 	({ building: m.site_heritage_building, ground: m.site_heritage_ground })[h]()
 
-/** "Industrie · Ruine · Baudenkmal" */
+/** "Industrie · Ruine · Leerstehend · Baudenkmal" */
 export const siteSubtitle = (site: {
 	category: SiteCategory
 	condition: SiteCondition | null
+	usage?: SiteUsage | null
 	heritage: SiteHeritage | null
 }): string =>
 	[
 		siteCategoryLabel(site.category),
 		site.condition && siteConditionLabel(site.condition),
+		site.usage && siteUsageLabel(site.usage),
 		site.heritage && siteHeritageLabel(site.heritage),
 	]
 		.filter(Boolean)

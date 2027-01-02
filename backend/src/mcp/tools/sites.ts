@@ -9,6 +9,7 @@ import {
 	SITE_EVENT_TEXT_MAX,
 	SITE_FACT_LABEL_MAX,
 	SITE_FACT_VALUE_MAX,
+	SITE_HAZARD_NOTE_MAX,
 	SITE_NAME_MAX,
 	SITE_PART_NAME_MAX,
 	SITE_PART_NOTE_MAX,
@@ -71,6 +72,15 @@ const siteHints = {
 	aliases: `Other names, separated by commas; at most ${SITE_ALIASES_MAX} characters.`,
 	accessNote: 'How or whether one may get there; at most 300 characters.',
 	heritage: 'Listed monument: building (Baudenkmal) or ground (Bodendenkmal).',
+	access: 'free; grounds (grounds accessible, building locked); permission; guided (only with a tour); closed. null = unknown.',
+	usage: 'in_use, partly_used or vacant. null = unknown.',
+	hazards:
+		'Dangers on site: collapse, fire_damage, fall (drops, shafts), pollutants, munitions. Empty = unknown, not safe. The whole list, it replaces the old one.',
+	hazardNote: `What exactly is dangerous, e.g. "Dach im Westflügel eingestürzt"; at most ${SITE_HAZARD_NOTE_MAX} characters.`,
+	security:
+		'Surveillance: cameras, guards, alarm, or only none (checked, nothing found). Empty = unknown, not unwatched. The whole list, it replaces the old one. Not shown on public links.',
+	checkedOn:
+		'YYYY-MM-DD: when access, usage, hazards and security were last checked. null = unknown. Set it only if they were actually checked then.',
 	built: 'Free text, e.g. "um 1890"; at most 60 characters.',
 	usedUntil: 'Free text, e.g. "1986" or "Ende der 1960er"; at most 60 characters.',
 	summary: `Plain text, at most ${SITE_SUMMARY_MAX} characters.`,
@@ -87,6 +97,9 @@ const partHints = {
 	name: `At most ${SITE_PART_NAME_MAX} characters.`,
 	note: `Plain text, at most ${SITE_PART_NOTE_MAX} characters.`,
 	shape: 'A drawn line (2+ points) or area (3+ points, not closed); lat/lng are then computed from it.',
+	access: 'free, permission, guided or closed, if it differs from the place. null = as the place.',
+	hazards:
+		'Dangers at this part: collapse, fire_damage, fall (drops, shafts), pollutants, munitions. Empty = unknown, not safe. The whole list, it replaces the old one.',
 }
 
 const sourceHints = {
@@ -105,7 +118,7 @@ export const siteTools: Tool[] = [
 		name: 'list_sites',
 		title: 'Karteneinträge suchen',
 		description:
-			'Historic places on the local history map (Spürnase), sorted by name: id, name, category, position, state and summary. Filter with q and category; `matched` counts all hits, page with offset. Use get_site for everything about one.',
+			'Historic places on the local history map (Spürnase), sorted by name: id, name, category, position, state (condition, access, usage; hazards includes those of the parts; empty = unknown) and summary. Filter with q and category; `matched` counts all hits, page with offset. Use get_site for everything about one.',
 		input: listInput,
 		hints: {
 			q: 'Words that must all occur somewhere in the entry (name, article, facts, sources, parts, photo captions); case and accents are ignored. At most 100 characters.',
@@ -202,7 +215,7 @@ export const siteTools: Tool[] = [
 		name: 'update_site',
 		title: 'Karteneintrag ändern',
 		description:
-			'Changes a place: only the given fields change, null clears an optional one, but `facts`, `timeline` and `article` each replace the whole content, so read them with get_site first and send them complete. `version` must be the one last read, otherwise it fails with a conflict; returns the new version. Visibility cannot be changed.',
+			'Changes a place: only the given fields change, null clears an optional one (`[]` for `hazards` and `security`), but `facts`, `timeline`, `hazards`, `security` and `article` each replace the whole content, so read them with get_site first and send them complete. `version` must be the one last read, otherwise it fails with a conflict; returns the new version. Visibility cannot be changed.',
 		input: patchInput,
 		hints: { ...siteHints, id: siteIdHint, version: 'From get_site or the last update_site.' },
 		needs: 'map.write',
@@ -246,7 +259,7 @@ export const siteTools: Tool[] = [
 		name: 'update_site_part',
 		title: 'Teilobjekt ändern',
 		description:
-			'Changes a part of a place (id from get_site). name, lat and lng are always written, so send the current values for what stays. Omitted `note` and `shape` are kept, null removes them; when a part has a shape, keep its lat/lng; a new shape computes them.',
+			'Changes a part of a place (id from get_site). name, lat and lng are always written, so send the current values for what stays. Omitted `note`, `shape`, `access` and `hazards` are kept; null removes note, shape or access, [] removes the hazards; when a part has a shape, keep its lat/lng; a new shape computes them.',
 		input: updatePartInput,
 		hints: { ...partHints, id: 'The id of the part, not of the site.' },
 		needs: 'map.write',

@@ -4,7 +4,7 @@ import type { SharedSite } from 'shared/src/shares/types'
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { SiteMap } from '~/components/map/site-map'
 import { Article, sourceAnchor } from '~/components/sites/article'
-import { SiteAccessNote, SiteFactList } from '~/components/sites/facts'
+import { SiteAccessNote, SiteFactList, SiteHazards } from '~/components/sites/facts'
 import { partAnchor, partMarkers, SitePartList } from '~/components/sites/parts'
 import { SiteTimeline } from '~/components/sites/timeline'
 import { PageHeader } from '~/components/ui/page-header'
@@ -36,6 +36,7 @@ export function SharedSiteView(props: { token: string; site: SharedSite }) {
 				</div>
 			</Show>
 			<SiteAccessNote site={s()} />
+			<SiteHazards site={s()} />
 			<Show when={s().summary}>
 				<p class="site-summary break">{s().summary}</p>
 			</Show>

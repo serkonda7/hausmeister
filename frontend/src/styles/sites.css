@@ -138,6 +138,33 @@
 .site-access-restricted {
 	color: var(--warning);
 }
+/* A warning by icon, heading and frame, not by its colour alone. */
+.site-hazards {
+	display: flex;
+	gap: var(--space-3);
+	border: 1px solid var(--warning);
+	border-radius: var(--radius-md);
+	background: color-mix(in srgb, var(--warning) 10%, transparent);
+	padding: var(--space-3);
+	font-size: var(--text-sm);
+	line-height: var(--leading-sm);
+	> svg {
+		flex: none;
+		margin-top: 0.125rem;
+		color: var(--warning);
+	}
+}
+.site-hazards-title {
+	color: var(--warning);
+	font-weight: 600;
+}
+/* In the map sheet they are not in a grid. */
+.part-state {
+	display: block;
+}
+.part-hazards {
+	color: var(--warning);
+}
 
 .site-research > summary {
 	min-height: var(--control-height);

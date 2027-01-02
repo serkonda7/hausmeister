@@ -2,7 +2,13 @@
 import type { MapPinRow } from 'shared/src/map-pins/types'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteListRow } from 'shared/src/sites/types'
-import { siteAccessLabel, siteCategoryLabel, siteConditionLabel } from '~/lib/sites/labels'
+import {
+	siteAccessLabel,
+	siteCategoryLabel,
+	siteConditionLabel,
+	siteHazardLabel,
+	siteUsageLabel,
+} from '~/lib/sites/labels'
 
 const km = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1, useGrouping: false })
 
@@ -44,6 +50,8 @@ export const siteSearchText = (site: SiteListRow) =>
 		site.condition && siteConditionLabel(site.condition),
 		site.unconfirmed && m.site_unconfirmed(),
 		site.access && siteAccessLabel(site.access),
+		site.usage && siteUsageLabel(site.usage),
+		...site.hazards.map(siteHazardLabel),
 	]
 		.filter(Boolean)
 		.join(' ')

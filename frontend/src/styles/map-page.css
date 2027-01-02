@@ -220,9 +220,15 @@
 	& > * + *:not(dialog) {
 		border-top: 1px solid var(--border);
 	}
-	& > .site-access {
+	& > .site-access,
+	& > .site-hazards {
 		border-radius: 0;
 		padding: var(--space-4);
+	}
+	/* A band like the others: no frame at the sides, where it would be cut off. */
+	& > .site-hazards {
+		border-width: 1px 0;
+		border-color: var(--warning);
 	}
 	@media (width < 48rem) {
 		.mappage-sheet-panel:not(.open) > & > .mappage-sheet-head {

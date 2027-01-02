@@ -18,7 +18,7 @@ import { QueryStatus } from '~/components/ui/query-status'
 import { mapPinsQuery } from '~/lib/map-pins/queries'
 import { actionErrorText } from '~/lib/run-action'
 import { savedFiltersQuery, useSavedFilters } from '~/lib/saved-filters'
-import { siteAccessLabel, siteConditionLabel } from '~/lib/sites/labels'
+import { siteAccessLabel, siteConditionLabel, siteUsageLabel } from '~/lib/sites/labels'
 import {
 	defaultDir,
 	parseSiteListSearch,
@@ -113,6 +113,14 @@ function SitesPage() {
 			sortable: true,
 			class: 'sites-col-detail',
 			getValue: (e) => <Condition entry={e} />,
+		},
+		{
+			key: 'usage',
+			label: m.site_usage(),
+			sortable: true,
+			defaultVisible: false,
+			class: 'sites-col-detail',
+			getValue: (e) => (!isPin(e) && e.usage ? siteUsageLabel(e.usage) : <None />),
 		},
 		{
 			key: 'access',
