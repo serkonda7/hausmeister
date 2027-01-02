@@ -3,14 +3,14 @@ import { useQuery } from '@tanstack/solid-query'
 import { formatDateTime } from 'shared/src/format'
 import { m } from 'shared/src/paraglide/messages'
 import type { SiteDetail, SiteRevisionRow } from 'shared/src/sites/types'
-import { createMemo, createSignal, For, Show } from 'solid-js'
+import { createSignal, For, Show } from 'solid-js'
 import { ConfirmButton } from '~/components/confirm-dialog'
 import { Modal } from '~/components/ui/modal'
 import { QueryStatus } from '~/components/ui/query-status'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText } from '~/lib/run-action'
-import { collapseDiff, diffLines } from '~/lib/sites/line-diff'
 import { siteRevisionsQuery } from '~/lib/sites/queries'
+import { TextDiff } from './text-diff'
 import { useSiteWrite } from './use-site-write'
 
 export function HistoryDialog(props: { site: SiteDetail; open: boolean; onClose: () => void }) {
@@ -66,12 +66,6 @@ function Revision(props: {
 	onRestored: () => void
 }) {
 	const { write } = useSiteWrite()
-	// Diffed only once opened.
-	const chunks = createMemo(() =>
-		props.open
-			? collapseDiff(diffLines(props.previous?.article ?? '', props.revision.article))
-			: [],
-	)
 	const when = () => formatDateTime(props.revision.createdAt)
 	return (
 		<li class="revision">
@@ -87,35 +81,12 @@ function Revision(props: {
 					</Show>
 				</summary>
 				<div class="stack gap-2 revision-body">
-					<div class="diff">
-						<For each={chunks()} fallback={<p class="hint">{m.site_history_same()}</p>}>
-							{(line) =>
-								line.type === 'skip' ? (
-									<p class="diff-skip">
-										{m.site_history_skipped({ count: line.count })}
-									</p>
-								) : (
-									<p class={`diff-line diff-${line.type}`}>
-										<span class="diff-mark" aria-hidden="true">
-											{line.type === 'add'
-												? '+'
-												: line.type === 'remove'
-													? '−'
-													: ''}
-										</span>
-										<Show when={line.type !== 'same'}>
-											<span class="sr-only">
-												{line.type === 'add'
-													? m.site_history_added()
-													: m.site_history_removed()}
-											</span>
-										</Show>
-										<span>{line.text}</span>
-									</p>
-								)
-							}
-						</For>
-					</div>
+					<Show when={props.open}>
+						<TextDiff
+							before={props.previous?.article ?? ''}
+							after={props.revision.article}
+						/>
+					</Show>
 					<Show when={props.revision.article !== props.site.article}>
 						<ConfirmButton
 							label={m.site_history_restore()}

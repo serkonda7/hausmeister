@@ -6,7 +6,7 @@ import { m } from 'shared/src/paraglide/messages'
 import { can } from 'shared/src/roles/rights'
 import { MAP_LINK_MAX } from 'shared/src/sites/constants'
 import { createMemo, createSignal, Match, Show, Switch } from 'solid-js'
-import { CopyPrompt } from '~/components/ai-import/copy-prompt'
+import { AiAnswerFields } from '~/components/ai-import/answer-fields'
 import { BackButton } from '~/components/back-button'
 import { AddPage } from '~/components/sites/add-page'
 import { parseKml, readMapFile } from '~/components/sites/import-map-file'
@@ -22,7 +22,6 @@ import { Button } from '~/components/ui/button'
 import { FormRow } from '~/components/ui/form-row'
 import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
-import { Textarea } from '~/components/ui/textarea'
 import { useUnsavedChanges } from '~/components/unsaved-changes'
 import { rpc } from '~/lib/rpc'
 import { actionErrorText, runAction } from '~/lib/run-action'
@@ -195,32 +194,17 @@ function ImportPage() {
 					/>
 				</Match>
 				<Match when={source() === 'json'}>
-					<div class="stack">
-						<span class="label-text label">{m.siteimport_prompt_label()}</span>
-						<CopyPrompt prompt={importPrompt} />
-						<p class="hint">{m.siteimport_intro()}</p>
-					</div>
-					<FormRow
-						id="siteimport-json"
-						label={m.siteimport_json()}
+					<AiAnswerFields
+						prompt={importPrompt}
+						hint={m.siteimport_intro()}
+						value={text()}
 						error={errorOf('json')}
-					>
-						{(a) => (
-							<Textarea
-								{...a}
-								class="siteimport-text mono"
-								rows={4}
-								spellcheck={false}
-								placeholder={m.siteimport_json_placeholder()}
-								value={text()}
-								disabled={reading()}
-								onInput={(e) => {
-									setText(e.currentTarget.value)
-									setError(undefined)
-								}}
-							/>
-						)}
-					</FormRow>
+						disabled={reading()}
+						onInput={(value) => {
+							setText(value)
+							setError(undefined)
+						}}
+					/>
 				</Match>
 			</Switch>
 			<div class="save-bar save-bar-sticky">

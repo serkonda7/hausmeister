@@ -3,6 +3,7 @@ import { m } from 'shared/src/paraglide/messages'
 import type { SiteShape } from 'shared/src/sites/shape'
 import { createEffect, createSignal, on, onCleanup, onMount, Show, untrack } from 'solid-js'
 import { Icon } from '~/components/ui/icons'
+import { createDeviceTracker } from './device-tracker'
 import type { Engine, View } from './engine'
 import type { MapMarker, MapPoint } from './types'
 
@@ -21,6 +22,8 @@ export type SiteMapProps = {
 	onContextMenu?: (point: MapPoint) => void
 	/** The "my location" button found the device. */
 	onLocate?: (point: MapPoint) => void
+	/** Every position of the device from then on. */
+	onPosition?: (point: MapPoint) => void
 	/** The map moves here whenever this changes. */
 	focus?: MapPoint
 	/** A single draggable pin for choosing a position (also moved by arrow keys); omit for none. */
@@ -132,18 +135,24 @@ export function SiteMap(props: SiteMapProps) {
 
 	const canFit = () => (props.markers?.length ?? 0) > 1 || (props.drawing?.points.length ?? 0) > 1
 
+	let lastPosition: MapPoint | undefined
+	const tracker = createDeviceTracker({
+		onFound: (point) => {
+			engine()?.goToPosition(point)
+			props.onLocate?.(point)
+		},
+		onChange: (point, heading) => {
+			setNoPosition(false)
+			engine()?.showPosition(point, heading)
+			// Turning on the spot repeats the position.
+			if (point !== lastPosition) props.onPosition?.(point)
+			lastPosition = point
+		},
+		onFailed: () => setNoPosition(true),
+	})
 	const locate = () => {
 		setNoPosition(false)
-		if (!navigator.geolocation) return setNoPosition(true)
-		navigator.geolocation.getCurrentPosition(
-			({ coords }) => {
-				const point = { lat: coords.latitude, lng: coords.longitude }
-				engine()?.showPosition(point)
-				props.onLocate?.(point)
-			},
-			() => setNoPosition(true),
-			{ enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
-		)
+		tracker.start()
 	}
 
 	return (

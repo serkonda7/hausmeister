@@ -78,7 +78,7 @@ function SiteView(props: { site: SiteDetail }) {
 	const canEdit = () => s().level !== 'view'
 	const [photo, setPhoto] = createSignal<string>()
 	const [history, setHistory] = createSignal(false)
-	/** Phones: icon buttons beside the title, and the history in the menu if there is one. */
+	/** Phones: icon buttons beside the title, and the rest in the menu if there is one. */
 	const phone = createPhone()
 	const size = () => (phone() ? 'icon' : 'default')
 	/** Only a pin and its facts so far: one card leads on instead of empty sections. */
@@ -116,6 +116,15 @@ function SiteView(props: { site: SiteDetail }) {
 							<Show when={!phone()}>{m.item_action_edit()}</Show>
 						</Link>
 						<Show when={!phone() || s().level !== 'manage'}>
+							<Link
+								to="/sites/$siteId/update"
+								params={{ siteId: s().id }}
+								class={buttonVariants({ variant: 'outline', size: size() })}
+								aria-label={m.siteupdate_open()}
+							>
+								<Icon name="sparkles" size={16} />
+								<Show when={!phone()}>{m.siteupdate_open()}</Show>
+							</Link>
 							<Button
 								variant="outline"
 								size={size()}
@@ -130,7 +139,8 @@ function SiteView(props: { site: SiteDetail }) {
 							<SiteMenu
 								site={s()}
 								user={ctx().user}
-								onHistory={phone() ? () => setHistory(true) : undefined}
+								phone={phone()}
+								onHistory={() => setHistory(true)}
 							/>
 						</Show>
 					</div>
@@ -266,8 +276,9 @@ function Unconfirmed(props: { site: SiteDetail; canEdit: boolean }) {
 function SiteMenu(props: {
 	site: SiteDetail
 	user: SessionUser
-	/** Adds the history to the menu, where it has no button of its own. */
-	onHistory?: () => void
+	/** Adds the update and the history to the menu, where they have no buttons of their own. */
+	phone: boolean
+	onHistory: () => void
 }) {
 	const { write, qc } = useSiteWrite()
 	const navigate = useNavigate()
@@ -295,7 +306,16 @@ function SiteMenu(props: {
 				class={buttonVariants({ variant: 'outline', size: 'icon' })}
 				ariaLabel={m.site_more()}
 				items={[
-					props.onHistory && {
+					props.phone && {
+						label: m.siteupdate_open(),
+						icon: iconOf('sparkles'),
+						onSelect: () =>
+							void navigate({
+								to: '/sites/$siteId/update',
+								params: { siteId: props.site.id },
+							}),
+					},
+					props.phone && {
 						label: m.site_history(),
 						icon: iconOf('history'),
 						onSelect: props.onHistory,

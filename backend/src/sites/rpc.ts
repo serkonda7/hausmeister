@@ -9,6 +9,7 @@ import {
 	addSourceInput,
 	byIdInput,
 	createSiteInput,
+	extendSiteInput,
 	importSitesInput,
 	mapLinkInput,
 	movePhotoInput,
@@ -32,6 +33,7 @@ import { deletePhoto, movePhoto, setCoverPhoto, updatePhoto } from './photos'
 import {
 	createSite,
 	deleteSite,
+	extendSite,
 	getSite,
 	importSites,
 	linkItem,
@@ -63,6 +65,10 @@ export const sitesRpc = {
 	nearby: procedure({ input: nearbyInput }, ({ ctx, data }) => searchNearby(getDb(), ctx, data)),
 	update: procedure({ input: updateSiteInput }, ({ ctx, data }) =>
 		updateSite(getDb(), ctx, data),
+	),
+	/** The result of a research, in one step with its sources and parts. */
+	extend: procedure({ input: extendSiteInput }, ({ ctx, data }) =>
+		extendSite(getDb(), ctx, data),
 	),
 	delete: procedure({ input: siteRefInput }, ({ ctx, data }) => {
 		deleteSite(getDb(), ctx, data)

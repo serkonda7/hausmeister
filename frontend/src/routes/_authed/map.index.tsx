@@ -249,7 +249,7 @@ function MapPage() {
 					picker={spot()}
 					focus={focus()}
 					onPick={setSpot}
-					onLocate={device.setPosition}
+					onPosition={device.setPosition}
 					onView={setView}
 					// A new centre or radius: everything within it.
 					fitTo={list.reference() && `${search().near} ${search().radius}`}

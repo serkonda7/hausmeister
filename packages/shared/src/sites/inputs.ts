@@ -100,12 +100,9 @@ const siteFields = {
 	article: type(`string <= ${SITE_ARTICLE_MAX}`),
 }
 
-const newSiteFields = {
-	name: siteFields.name,
+/** Also in a patch of a site. */
+const optionalFields = {
 	'aliases?': siteFields.aliases,
-	category: siteFields.category,
-	lat: siteFields.lat,
-	lng: siteFields.lng,
 	'condition?': siteFields.condition,
 	'access?': siteFields.access,
 	'accessNote?': siteFields.accessNote,
@@ -123,6 +120,22 @@ const newSiteFields = {
 	'article?': siteFields.article,
 } as const
 
+const newSiteFields = {
+	name: siteFields.name,
+	category: siteFields.category,
+	lat: siteFields.lat,
+	lng: siteFields.lng,
+	...optionalFields,
+} as const
+
+const patchFields = {
+	'name?': siteFields.name,
+	'category?': siteFields.category,
+	'lat?': siteFields.lat,
+	'lng?': siteFields.lng,
+	...optionalFields,
+} as const
+
 export const createSiteInput = type({
 	...newSiteFields,
 	/** Default: household. */
@@ -136,26 +149,7 @@ export type CreateSiteInput = typeof createSiteInput.inferIn
 export const updateSiteInput = type({
 	id: idSchema,
 	version,
-	'name?': siteFields.name,
-	'aliases?': siteFields.aliases,
-	'category?': siteFields.category,
-	'lat?': siteFields.lat,
-	'lng?': siteFields.lng,
-	'condition?': siteFields.condition,
-	'access?': siteFields.access,
-	'accessNote?': siteFields.accessNote,
-	'heritage?': siteFields.heritage,
-	'usage?': siteFields.usage,
-	'hazards?': siteFields.hazards,
-	'hazardNote?': siteFields.hazardNote,
-	'security?': siteFields.security,
-	'checkedOn?': siteFields.checkedOn,
-	'built?': siteFields.built,
-	'usedUntil?': siteFields.usedUntil,
-	'facts?': siteFields.facts,
-	'timeline?': siteFields.timeline,
-	'summary?': siteFields.summary,
-	'article?': siteFields.article,
+	...patchFields,
 	'unconfirmed?': 'boolean',
 	'visibility?': visibility,
 })
@@ -235,6 +229,26 @@ export const importSitesInput = type({
 	'unconfirmed?': 'boolean',
 })
 export type ImportSitesInput = typeof importSitesInput.inferIn
+
+/**
+ * What a research found out about an existing site: changed fields, and new sources and parts.
+ * A source's `number` is the one the texts cite it with; the site may give it another one.
+ */
+const siteUpdateFields = {
+	...patchFields,
+	'sources?': type({
+		number: type('1 <= number.integer <= 999999'),
+		text: entryTitle,
+		'url?': webUrl,
+	})
+		.array()
+		.atMostLength(100),
+	'parts?': type(partFields).array().atMostLength(SITE_PARTS_MAX),
+} as const
+export const siteUpdate = type(siteUpdateFields)
+export type SiteUpdate = typeof siteUpdate.infer
+export const extendSiteInput = type({ id: idSchema, version, ...siteUpdateFields })
+export type ExtendSiteInput = typeof extendSiteInput.inferIn
 
 /** The heading a photo appears under; empty means none. */
 export const photoGroup = type('string.trim').to(`string <= ${PHOTO_GROUP_MAX}`).pipe(nullIfEmpty)

@@ -512,6 +512,11 @@
 	cursor: pointer;
 }
 
+/* One change of an AI's research (components/sites/update-changes.tsx). */
+.siteupdate-row {
+	padding-block: var(--space-2) var(--space-3);
+}
+
 /* Places of lostplace.club around a site (routes/_authed/sites.$siteId.nearby.tsx): list and map side by side
    from 64rem. The map stays in view while the list scrolls. */
 @media screen {

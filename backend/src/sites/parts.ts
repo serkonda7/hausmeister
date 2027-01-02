@@ -35,28 +35,38 @@ export function sitePartList(db: DbOrTx, siteId: string): SitePartRow[] {
 		.all()
 }
 
+/** The caller may edit the site. */
+export function insertPart(
+	tx: DbOrTx,
+	ctx: AuthCtx,
+	siteId: string,
+	part: Omit<typeof addPartInput.infer, 'siteId'>,
+): { id: string } {
+	if (sitePartList(tx, siteId).length >= SITE_PARTS_MAX) {
+		throw new ItemsError(409, 'SITE_PART_LIMIT', String(SITE_PARTS_MAX))
+	}
+	return tx
+		.insert(siteParts)
+		.values({
+			siteId,
+			name: part.name,
+			note: part.note ?? null,
+			lat: part.lat,
+			lng: part.lng,
+			shape: part.shape ?? null,
+			access: part.access ?? null,
+			hazards: part.hazards ?? [],
+			createdBy: ctx.userId,
+		})
+		.returning({ id: siteParts.id })
+		.get()
+}
+
 export function addPart(db: AppDb, ctx: AuthCtx, raw: AddPartInput): { id: string } {
-	const input = parseInput(addPartInput, raw)
+	const { siteId, ...part } = parseInput(addPartInput, raw)
 	return db.transaction((tx) => {
-		const { site } = requireSiteForCtx(tx, ctx, input.siteId, 'edit')
-		if (sitePartList(tx, site.id).length >= SITE_PARTS_MAX) {
-			throw new ItemsError(409, 'SITE_PART_LIMIT', String(SITE_PARTS_MAX))
-		}
-		return tx
-			.insert(siteParts)
-			.values({
-				siteId: site.id,
-				name: input.name,
-				note: input.note ?? null,
-				lat: input.lat,
-				lng: input.lng,
-				shape: input.shape ?? null,
-				access: input.access ?? null,
-				hazards: input.hazards ?? [],
-				createdBy: ctx.userId,
-			})
-			.returning({ id: siteParts.id })
-			.get()
+		const { site } = requireSiteForCtx(tx, ctx, siteId, 'edit')
+		return insertPart(tx, ctx, site.id, part)
 	})
 }
 

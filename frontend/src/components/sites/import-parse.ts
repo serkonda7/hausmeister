@@ -71,7 +71,7 @@ const tidyList = (v: unknown) =>
 		: v
 
 /** Forgives what AIs like to mix up: numbers as text, years as numbers, null for "unknown". */
-function tidy(raw: Json): Json {
+export function tidy(raw: Json): Json {
 	const entry = withoutUnknown(raw)
 	tidyPosition(entry)
 	for (const key of ['built', 'usedUntil']) {
@@ -123,7 +123,7 @@ const SHORT_VALUES = [
 	'heritage',
 ]
 
-function errorText(entry: Json, path: readonly unknown[]): string {
+export function errorText(entry: Json, path: readonly unknown[]): string {
 	const key = String(path[0])
 	const row = typeof path[1] === 'number' ? path[1] + 1 : undefined
 	const field =

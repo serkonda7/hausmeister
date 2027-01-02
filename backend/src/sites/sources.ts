@@ -3,6 +3,7 @@
 // Sources from before the bibliography have their own text and url instead.
 import { and, asc, eq } from 'drizzle-orm'
 import { citationText } from 'shared/src/bibliography/citation'
+import { citedNumbers } from 'shared/src/sites/citations'
 import {
 	type AddSourceInput,
 	addSourceInput,
@@ -91,7 +92,7 @@ function nextSourceNumber(db: DbOrTx, site: Site): number {
 	]
 	let max = Math.max(0, ...used)
 	for (const text of texts) {
-		for (const m of text.matchAll(/\[\^(\d{1,6})\]/g)) max = Math.max(max, Number(m[1]))
+		for (const number of citedNumbers(text)) max = Math.max(max, number)
 	}
 	return max + 1
 }
@@ -130,22 +131,29 @@ export function addSource(
 	})
 }
 
-/** Adds a web page to the site's sources, unless it is already one of them. */
+/** Adds a source to the site, unless its address is already among them. Answers its number there. */
 export function citeUrl(
 	tx: DbOrTx,
 	ctx: AuthCtx,
 	siteId: string,
 	source: { text: string; url: string | null },
-): void {
+): number {
 	const { site } = requireSiteForCtx(tx, ctx, siteId, 'edit')
-	if (source.url && sourceRows(tx, site.id).some((row) => cited(row).url === source.url)) return
-	tx.insert(siteSources)
+	const known =
+		source.url &&
+		sourceRows(tx, site.id)
+			.map(cited)
+			.find((row) => row.url === source.url)
+	if (known) return known.number
+	return tx
+		.insert(siteSources)
 		.values({
 			siteId: site.id,
 			number: nextSourceNumber(tx, site),
 			entryId: entryForUrl(tx, ctx, source),
 		})
-		.run()
+		.returning({ number: siteSources.number })
+		.get().number
 }
 
 function requireSourceForEdit(db: DbOrTx, ctx: AuthCtx, sourceId: string) {

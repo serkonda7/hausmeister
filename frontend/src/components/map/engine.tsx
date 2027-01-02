@@ -637,16 +637,24 @@ export function createEngine(container: HTMLElement, options: EngineOptions) {
 			fitPending = false
 			ease(point, 15)
 		},
-		/** Marks the device's position and moves there. */
-		showPosition(point: MapPoint) {
+		/** Marks the device's position, with an arrow if its direction is known. */
+		showPosition(point: MapPoint, heading: number | undefined) {
 			if (!position) {
 				const el = document.createElement('div')
 				el.className = 'map-position'
 				el.setAttribute('role', 'img')
 				el.setAttribute('aria-label', m.map_position())
-				position = new Marker({ element: el })
+				el.appendChild(document.createElement('span')).className = 'map-heading'
+				position = new Marker({ element: el }).setLngLat([point.lng, point.lat]).addTo(map)
 			}
-			position.setLngLat([point.lng, point.lat]).addTo(map)
+			position.setLngLat([point.lng, point.lat])
+			// North is always up. MapLibre places the marker itself by its transform.
+			const arrow = position.getElement().querySelector<HTMLElement>('.map-heading')!
+			arrow.hidden = heading === undefined
+			arrow.style.rotate = `${heading ?? 0}deg`
+		},
+		/** Moves to the device's position. */
+		goToPosition(point: MapPoint) {
 			fitPending = false
 			ease(point, 13)
 		},

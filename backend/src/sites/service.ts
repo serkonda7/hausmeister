@@ -6,10 +6,13 @@
 // Sources, parts, photos and links don't touch it.
 import { and, asc, desc, eq, inArray } from 'drizzle-orm'
 import { foldSearchText, normalizeSearchText } from 'shared/src/normalize'
+import { renumberCitations } from 'shared/src/sites/citations'
 import { SITE_HAZARDS } from 'shared/src/sites/constants'
 import {
 	type CreateSiteInput,
 	createSiteInput,
+	type ExtendSiteInput,
+	extendSiteInput,
 	type ImportSitesInput,
 	importSitesInput,
 	restoreRevisionInput,
@@ -43,7 +46,7 @@ import {
 } from '../db/schema'
 import { conflict, ItemsError, parseInput } from '../items/errors'
 import { kickJobWorker } from '../jobs/worker'
-import { sitePartList } from './parts'
+import { insertPart, sitePartList } from './parts'
 import { photoOrder, photoRow, sitePhotoList } from './photos'
 import { citeUrl, siteSourceList } from './sources'
 
@@ -352,6 +355,31 @@ export function updateSite(db: AppDb, ctx: AuthCtx, raw: UpdateSiteInput): { ver
 		const min = input.visibility === undefined ? 'edit' : 'manage'
 		const site = requireSiteVersion(tx, ctx, input, min)
 		const { id: _id, version: _version, ...set } = input
+		return { version: writeSite(tx, ctx, site, set) }
+	})
+}
+
+/**
+ * Changes a site and adds sources and parts, or nothing. Each source gets the site's next
+ * number (or that of the same address), and the texts sent along are made to cite it.
+ */
+export function extendSite(db: AppDb, ctx: AuthCtx, raw: ExtendSiteInput): { version: number } {
+	const input = parseInput(extendSiteInput, raw)
+	const { id, version: _version, sources = [], parts = [], ...set } = input
+	if (new Set(sources.map((s) => s.number)).size < sources.length)
+		throw new ItemsError(422, 'INVALID_INPUT', 'source numbers must be unique')
+	return db.transaction((tx) => {
+		const site = requireSiteVersion(tx, ctx, input, 'edit')
+		const numbers = new Map<number, number>()
+		for (const { number, text, url = null } of sources)
+			numbers.set(number, citeUrl(tx, ctx, id, { text, url }))
+		for (const part of parts) insertPart(tx, ctx, id, part)
+		if (set.article !== undefined) set.article = renumberCitations(set.article, numbers)
+		if (set.timeline)
+			set.timeline = set.timeline.map((e) => ({
+				...e,
+				text: renumberCitations(e.text, numbers),
+			}))
 		return { version: writeSite(tx, ctx, site, set) }
 	})
 }
