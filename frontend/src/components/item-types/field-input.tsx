@@ -386,7 +386,6 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 			<Match when={f.kind === 'user'}>
 				<UserPicker
 					id={props.id}
-					label={f.label}
 					multiple={isMultiple(f)}
 					value={props.value}
 					onChange={props.onChange}
@@ -399,7 +398,6 @@ export function FieldInput(props: FieldInputProps): JSX.Element {
 			<Match when={f.kind === 'item'}>
 				<ItemPicker
 					id={props.id}
-					label={f.label}
 					multiple={isMultiple(f)}
 					value={props.value}
 					onChange={props.onChange}

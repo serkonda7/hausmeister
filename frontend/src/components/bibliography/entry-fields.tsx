@@ -162,7 +162,6 @@ export function EntryFields(props: {
 						<ItemPicker
 							id={a.id}
 							describedBy={a['aria-describedby']}
-							label={m.bib_field_item()}
 							value={itemId()}
 							search={searchVisibleItems}
 							itemName={(id) =>

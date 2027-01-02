@@ -192,7 +192,6 @@ function LabelsPage() {
 						<ItemPicker
 							id="label-items"
 							placeholder={m.common_search_placeholder()}
-							label={m.labels_items()}
 							multiple
 							value={itemIds()}
 							onChange={(v) =>

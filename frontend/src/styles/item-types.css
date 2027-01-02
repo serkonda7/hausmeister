@@ -168,38 +168,6 @@
 	width: 7rem;
 }
 
-/* Item search suggestions under an input (src/components/item-types/pickers.tsx). */
-.suggest-list {
-	position: absolute;
-	inset-inline: 0;
-	top: 100%;
-	z-index: 20;
-	margin-top: var(--space-1);
-	max-height: 16rem;
-	overflow-y: auto;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	background: var(--popover);
-	padding: var(--space-1);
-	box-shadow: var(--shadow-md);
-}
-.suggest-empty {
-	padding: var(--space-2);
-	font-size: var(--text-sm);
-	color: var(--muted-foreground);
-}
-.suggest-option {
-	display: flex;
-	align-items: center;
-	min-height: var(--control-height);
-	border-radius: var(--radius-sm);
-	padding-inline: var(--space-2);
-	cursor: pointer;
-	&[aria-selected="true"] {
-		background: var(--accent);
-	}
-}
-
 .field-toggle {
 	display: flex;
 	align-items: center;

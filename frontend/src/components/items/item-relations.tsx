@@ -186,7 +186,6 @@ function AddRelation(props: { itemId: string; itemName: string }) {
 					</label>
 					<ItemPicker
 						id="relation-item"
-						label={m.relations_other()}
 						value={other()}
 						invalid={!!error()}
 						describedBy={error() ? 'relation-item-error' : undefined}

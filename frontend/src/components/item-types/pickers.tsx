@@ -2,12 +2,11 @@
 import { useQuery } from '@tanstack/solid-query'
 import { listOf } from 'shared/src/item-types/fields'
 import { m } from 'shared/src/paraglide/messages'
-import { createMemo, createSignal, For, onCleanup, Show } from 'solid-js'
+import { batch, createMemo, createSignal, Show } from 'solid-js'
 import { Combobox, MultiCombobox } from '~/components/ui/combobox'
-import { inputClass } from '~/components/ui/input'
-import { Pill } from '~/components/ui/pill'
 import { pickerUsersQuery } from '~/lib/item-types/queries'
 import { rpc } from '~/lib/rpc'
+import { actionErrorText } from '~/lib/run-action'
 
 const idsOf = (value: unknown) => listOf(value).filter((id): id is string => typeof id === 'string')
 
@@ -24,7 +23,6 @@ export function usePickerUsers(enabled: () => boolean = () => true) {
 
 type BaseProps = {
 	id: string
-	label: string
 	describedBy?: string
 	invalid?: boolean
 	disabled?: boolean
@@ -91,10 +89,10 @@ export type ItemSearchFn = (query: string) => Promise<ItemSearchResult[]>
 /** The real item search (visible, not gone, max 20) via rpc.search.pick. */
 export const searchVisibleItems: ItemSearchFn = (q) => rpc.search.pick({ q })
 
-/**
- * Item reference picker: a search box with a result list (combobox pattern)
- * and the selection as removable chips.
- */
+/** Shorter texts match too much. */
+const MIN_SEARCH = 2
+
+/** Item reference picker: a combobox that searches on the server. */
 export function ItemPicker(
 	props: BaseProps & {
 		multiple?: boolean
@@ -106,143 +104,72 @@ export function ItemPicker(
 		itemName?: (id: string) => string | undefined
 	},
 ) {
-	const [text, setText] = createSignal('')
 	const [results, setResults] = createSignal<ItemSearchResult[]>([])
-	const [open, setOpen] = createSignal(false)
-	const [active, setActive] = createSignal(0)
+	const [loading, setLoading] = createSignal(false)
+	const [error, setError] = createSignal<string>()
 	const names = new Map<string, string>()
-	let timer: ReturnType<typeof setTimeout> | undefined
-	let seq = 0
-	onCleanup(() => clearTimeout(timer))
+	let latest = 0
 
 	const selected = () => idsOf(props.value)
-	const nameOf = (id: string) => names.get(id) ?? props.itemName?.(id) ?? m.field_unknown_item()
-	const listId = () => `${props.id}-results`
+	const option = (it: ItemSearchResult) => ({ value: it.id, label: it.name })
+	const selectedOptions = () =>
+		selected().map((id) =>
+			option({ id, name: names.get(id) ?? props.itemName?.(id) ?? m.field_unknown_item() }),
+		)
 
-	function runSearch(q: string) {
-		clearTimeout(timer)
-		if (q.trim().length < 2) {
+	async function runSearch(q: string) {
+		const mine = ++latest
+		batch(() => {
 			setResults([])
-			return
+			setError(undefined)
+			setLoading(q !== '')
+		})
+		// Cleared, too short or closed.
+		if (!q) return
+		try {
+			const found = await props.search(q)
+			if (mine !== latest) return
+			for (const it of found) names.set(it.id, it.name)
+			setResults(found)
+		} catch (err) {
+			if (mine === latest) setError(actionErrorText(err))
+		} finally {
+			if (mine === latest) setLoading(false)
 		}
-		const mine = ++seq
-		timer = setTimeout(async () => {
-			const r = await props.search(q.trim()).catch(() => [])
-			if (mine !== seq) return
-			for (const it of r) names.set(it.id, it.name)
-			setResults(r.filter((it) => !selected().includes(it.id)))
-			setActive(0)
-			setOpen(true)
-		}, 200)
 	}
 
-	function pick(it: ItemSearchResult) {
-		names.set(it.id, it.name)
-		props.onChange(props.multiple ? [...selected(), it.id] : it.id)
-		setText('')
-		setResults([])
-		setOpen(false)
-	}
-
-	function remove(id: string) {
-		const next = selected().filter((x) => x !== id)
-		props.onChange(props.multiple ? (next.length ? next : undefined) : undefined)
-		props.onBlur?.()
-	}
-
+	const shared = () => ({
+		id: props.id,
+		describedBy: props.describedBy,
+		invalid: props.invalid,
+		disabled: props.disabled,
+		onBlur: props.onBlur,
+		placeholder: props.placeholder ?? m.field_item_search(),
+		onSearch: (q: string) => void runSearch(q),
+		minSearchLength: MIN_SEARCH,
+		minSearchLabel: m.field_item_search_min({ count: MIN_SEARCH }),
+		options: results().map(option),
+		selectedOptions: selectedOptions(),
+		loading: loading(),
+		error: error(),
+	})
 	return (
-		<div class="stack">
-			<Show when={selected().length}>
-				<ul class="cluster">
-					<For each={selected()}>
-						{(id) => (
-							<li>
-								<Pill
-									variant="neutral"
-									disabled={props.disabled}
-									onRemove={() => remove(id)}
-								>
-									{nameOf(id)}
-								</Pill>
-							</li>
-						)}
-					</For>
-				</ul>
-			</Show>
-			<Show when={props.multiple || selected().length === 0}>
-				<div class="relative">
-					<input
-						id={props.id}
-						type="search"
-						role="combobox"
-						autocomplete="off"
-						class={inputClass}
-						placeholder={props.placeholder ?? m.field_item_search()}
-						aria-autocomplete="list"
-						aria-expanded={open()}
-						aria-controls={listId()}
-						aria-activedescendant={
-							open() && results().length ? `${listId()}-${active()}` : undefined
-						}
-						aria-describedby={props.describedBy}
-						aria-invalid={props.invalid || undefined}
-						disabled={props.disabled}
-						value={text()}
-						onInput={(e) => {
-							setText(e.currentTarget.value)
-							runSearch(e.currentTarget.value)
-						}}
-						onKeyDown={(e) => {
-							const r = results()
-							if (e.key === 'ArrowDown') {
-								e.preventDefault()
-								setOpen(true)
-								setActive((a) => Math.min(a + 1, r.length - 1))
-							} else if (e.key === 'ArrowUp') {
-								e.preventDefault()
-								setActive((a) => Math.max(a - 1, 0))
-							} else if (e.key === 'Enter' && open() && r[active()]) {
-								e.preventDefault()
-								pick(r[active()]!)
-							} else if (e.key === 'Escape') setOpen(false)
-						}}
-						onBlur={() => {
-							setTimeout(() => setOpen(false), 150)
-							props.onBlur?.()
-						}}
-					/>
-					<Show when={open() && text().trim().length >= 2}>
-						<div
-							id={listId()}
-							role="listbox"
-							aria-label={props.label}
-							class="suggest-list"
-						>
-							<Show
-								when={results().length}
-								fallback={<p class="suggest-empty">{m.field_item_no_results()}</p>}
-							>
-								<For each={results()}>
-									{(it, i) => (
-										// Keyboard selection runs through the combobox input (aria-activedescendant).
-										<div
-											id={`${listId()}-${i()}`}
-											role="option"
-											tabIndex={-1}
-											aria-selected={i() === active()}
-											class="suggest-option"
-											onMouseDown={(e) => e.preventDefault()}
-											onClick={() => pick(it)}
-										>
-											{it.name}
-										</div>
-									)}
-								</For>
-							</Show>
-						</div>
-					</Show>
-				</div>
-			</Show>
-		</div>
+		<Show
+			when={props.multiple}
+			fallback={
+				<Combobox
+					{...shared()}
+					emptyLabel={selected().length ? m.field_item_none() : undefined}
+					value={selected()[0] ?? ''}
+					onChange={(v) => props.onChange(v || undefined)}
+				/>
+			}
+		>
+			<MultiCombobox
+				{...shared()}
+				values={selected()}
+				onChange={(next) => props.onChange(next.length ? next : undefined)}
+			/>
+		</Show>
 	)
 }

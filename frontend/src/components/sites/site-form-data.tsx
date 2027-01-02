@@ -11,8 +11,9 @@ import {
 	type SiteEvent,
 	type SiteFact,
 } from 'shared/src/sites/constants'
-import { For, Index, Show } from 'solid-js'
+import { Index, Show } from 'solid-js'
 import { Button } from '~/components/ui/button'
+import { Combobox } from '~/components/ui/combobox'
 import { Icon } from '~/components/ui/icons'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
@@ -166,11 +167,35 @@ function RowsField<K extends string>(
 					})
 					return (
 						<div class={cn('site-data-row', props.long && 'site-data-row-long')}>
-							<Input
-								{...attrs(props.first)}
-								list={props.suggestions ? `${props.id}-suggestions` : undefined}
-								onInput={(e) => edit(i, props.first, e.currentTarget.value)}
-							/>
+							<Show
+								when={props.suggestions}
+								fallback={
+									<Input
+										{...attrs(props.first)}
+										onInput={(e) => edit(i, props.first, e.currentTarget.value)}
+									/>
+								}
+							>
+								{(labels) => (
+									<Combobox
+										freeText
+										id={inputId(i, props.first)}
+										ariaLabel={props.first.name({ number: i + 1 })}
+										invalid={props.errors?.get(i) === props.first.key}
+										describedBy={
+											props.errors?.has(i)
+												? `${props.id}-${i}-error`
+												: undefined
+										}
+										placeholder={props.first.placeholder}
+										maxLength={props.first.maxLength}
+										disabled={props.disabled}
+										options={labels().map((label) => ({ value: label, label }))}
+										value={row()[props.first.key]}
+										onChange={(text) => edit(i, props.first, text)}
+									/>
+								)}
+							</Show>
 							<Show
 								when={props.long}
 								fallback={
@@ -221,13 +246,6 @@ function RowsField<K extends string>(
 					)
 				}}
 			</Index>
-			<Show when={props.suggestions}>
-				{(labels) => (
-					<datalist id={`${props.id}-suggestions`}>
-						<For each={labels()}>{(label) => <option value={label} />}</For>
-					</datalist>
-				)}
-			</Show>
 			<Show when={props.hint}>
 				<p id={`${props.id}-hint`} class="hint">
 					{props.hint}

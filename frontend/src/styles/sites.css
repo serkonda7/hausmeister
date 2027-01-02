@@ -482,9 +482,6 @@
 		> .btn {
 			width: 2.25rem;
 		}
-		> .input::-webkit-calendar-picker-indicator {
-			display: none !important;
-		}
 	}
 }
 /* Usage history: a short date and a text of a few lines, which on narrow screens

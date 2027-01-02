@@ -156,7 +156,6 @@ export function LocationPicker(props: {
 					</label>
 					<ItemPicker
 						id={`${base}-container`}
-						label={m.item_field_container()}
 						value={props.value.containerItemId || undefined}
 						onChange={(v) =>
 							props.onChange({

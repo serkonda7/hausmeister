@@ -94,7 +94,6 @@ export function SiteLinkedItems(props: { site: SiteDetail }) {
 							</label>
 							<ItemPicker
 								id="site-item"
-								label={m.field_kind_item()}
 								value={undefined}
 								search={searchVisibleItems}
 								onChange={(v) => typeof v === 'string' && void link(v)}

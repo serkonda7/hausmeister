@@ -352,6 +352,7 @@ body {
 	padding-inline: var(--space-2);
 	padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
 }
+/* solid-components does this only for a sidebar directly in the modal body; `Modal` wraps it (ui/modal.tsx). */
 .drawer-nav {
 	width: 100%;
 	border: 0;

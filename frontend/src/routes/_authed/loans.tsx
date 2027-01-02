@@ -102,7 +102,6 @@ function NewLoan() {
 				</label>
 				<ItemPicker
 					id="loan-item"
-					label={m.field_kind_item()}
 					value={id()}
 					search={searchVisibleItems}
 					onChange={(v) => setId(typeof v === 'string' ? v : undefined)}

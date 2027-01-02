@@ -14,6 +14,7 @@ const labels = () => ({
 	searchLabel: m.common_search(),
 	noMatchesLabel: m.common_no_matches(),
 	addLabel: m.common_add(),
+	loadingLabel: m.common_loading(),
 })
 
 type Extra = {

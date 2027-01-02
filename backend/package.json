@@ -17,7 +17,7 @@
     "arktype": "catalog:",
     "better-auth": "catalog:",
     "drizzle-orm": "0.45.4",
-    "entities": "9.0.0",
+    "entities": "9.0.1",
     "hono": "5.0.8",
     "shared": "workspace:*",
     "sharp": "0.35.6"
